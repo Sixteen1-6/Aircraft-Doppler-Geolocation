@@ -1,0 +1,9 @@
+# Aircraft Doppler Geolocation
+
+Work out where a recording was made from the Doppler shift of aircraft flying over it, matched
+against public ADS-B flight tracks.
+
+| Folder | What it is |
+| --- | --- |
+| [`audio-flyover-geolocation/`](audio-flyover-geolocation/) | Agent skill (English and Simplified Chinese) with a tested Python pipeline: detection, Doppler fitting, ADS-B search and scoring. MIT licensed; see its README. |
+| [`flyover-locate/`](flyover-locate/) | `flyloc`, a standalone command-line aircraft-Doppler geolocator (`python -m flyloc`). |
