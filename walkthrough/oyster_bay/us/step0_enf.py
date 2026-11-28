@@ -3,16 +3,17 @@
 A recording made near mains-powered equipment picks up the grid's 60 Hz hum (often more clearly at 120, 240 or
 360 Hz). The grid's frequency wanders by a few hundredths of a hertz, the same everywhere on one grid, so the hum
 in the recording is a fingerprint of when it was made. seismic-enf rebuilds that wander for the whole given
-date from public seismometers, for the Eastern and the Western grid, and slides the recording's hum along each.
+date from public seismometers, for the Eastern, Western and Texas grids, and slides the recording's hum along each.
 
 Fixed rule (set on the dev recordings before blind test 2; Oyster Bay gave r 0.79 vs a runner-up of 0.32, and
 wrong-day records gave a best r of 0.11-0.40 within 0.05 of their runners-up):
   no hum      the clearest harmonic has a usable line in fewer than 80 % of seconds: nothing is used
   dated       best r >= 0.5, it beats every start more than 60 s away on that grid by >= 0.2, and the other
-              grid's best by >= 0.2. Steps 3 and 5 then use the grid and the start time.
+              grids' best by >= 0.2. Steps 3 and 5 then use the grid and the start time.
   not dated   otherwise: hum present but no clear fit. Nothing is used.
-Texas is not searched (the rebuild is untested there), and a recording on the Texas grid can only come out
-"not dated", never wrongly dated, as long as its hum does not happen to fit East or West by a wide margin.
+Texas was added after its rebuild was graded on two 2019 windows (r 0.9985, 0.8 and 1.3 mHz) and checked in
+2026 (9 agreeing stations; r 0.06 and 0.05 against the Eastern and Western records). Quebec, Alaska and Hawaii
+are separate grids and are not searched.
 
 Output: $WALK_DATA/us/NAME/enf.json, plus the two day records in $WALK_DATA/us/NAME/enf/ (each record also
 saves its per-station tracks, so it can be checked again without downloading anything). All of it is also
@@ -31,7 +32,7 @@ sys.path.insert(0, str(REPO / "seismic-enf"))
 from seismic_enf.match import audio_track, match_track
 from seismic_enf.rebuild import rebuild
 
-GRIDS = ("US-EAST", "US-WEST")
+GRIDS = ("US-EAST", "US-WEST", "US-TEXAS")
 MIN_HUM = 0.80              # share of seconds with a grid-like line on the clearest harmonic
 MIN_R = 0.50
 MIN_LEAD = 0.20             # over the runner-up start (> 60 s away) and over the other grid

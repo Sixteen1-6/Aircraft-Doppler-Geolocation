@@ -491,5 +491,5 @@
  ],
  "timing": "each value is the hum frequency over an 8 s frame centred on that UTC second",
  "data": "public FDSN archives via the EarthScope federated catalogue; cite each network used",
- "built": "2026-11-28T15:56:58+00:00"
+ "built": "2026-11-28T16:55:44+00:00"
 }

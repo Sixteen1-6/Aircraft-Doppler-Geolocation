@@ -12,6 +12,7 @@ Cloud sessions run in a container that is deleted when the session ends. Anythin
 | Step 0 match curves (`curves.npz`) and verdict (`enf.json`) | committed in the recording's `enf/` folder | ~1 MB | rerun step 0 (minutes, if the tracks are kept) |
 | Raw seismic waveforms | not kept by us; held permanently by EarthScope, SCEDC, NCEDC and each network | terabytes | always re-downloadable, but see the account note below |
 | Zenodo US grid logs (grading only) | Zenodo, DOI 10.5281/zenodo.17366693, permanent | 510 MB | re-download (checksum below) |
+| Texas grid logs (grading only) | OSF project by5hu, `FrequencyData/US_TX01`, `US_TX02` | 14 MB | re-download from osf.io/by5hu |
 
 `python -m seismic_enf recheck RECORD.tracks.npz RECORD.csv.gz` rebuilds a record from its tracks with no
 network at all. On the three records in `results/`, 92-99.9 % of seconds came back within 0.2 mHz, and the

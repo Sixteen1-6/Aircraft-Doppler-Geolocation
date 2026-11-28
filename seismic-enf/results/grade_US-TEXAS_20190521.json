@@ -1,0 +1,13 @@
+{
+ "overlap_s": 3344,
+ "our_seconds": 7200,
+ "reference_seconds_in_span": 3344,
+ "r_at_best_lag": 0.9985,
+ "best_lag_s": -1,
+ "note_lag": "ours(t + lag) matches reference(t)",
+ "r_at_lag_0": 0.9954,
+ "rms_error_mhz": 1.26,
+ "median_abs_error_mhz": 0.78,
+ "p95_abs_error_mhz": 2.52,
+ "mean_bias_mhz": -0.0
+}

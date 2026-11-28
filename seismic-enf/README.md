@@ -8,7 +8,7 @@ The US grids do not: the University of Tennessee's FNET/GridEye archive is by re
 
 Many seismometers also pick up 60 Hz hum, by accident, and their data are public and GPS-timed.
 This tool rebuilds a second-by-second grid-frequency log for the **Eastern, Western or Texas grid at any
-past time** from those stations, with no account and nothing chosen by hand:
+past time** (together, all of the continental US) from those stations, with no account and nothing chosen by hand:
 
 1. **Find** every vertical seismometer channel that was recording on that grid at that time
    (EarthScope's federated catalogue, which also routes to SCEDC, NCEDC and other data centres).
@@ -31,19 +31,25 @@ stations (so it works when most candidates are look-alikes), any time span inste
 ## Accuracy, graded against independent logs
 
 Graded against De Din, Carta and Hartmann's 1 s, GPS-timed grid logs
-([Zenodo 10.5281/zenodo.17366693](https://doi.org/10.5281/zenodo.17366693), CC BY 4.0). Neither day was used
+([Zenodo 10.5281/zenodo.17366693](https://doi.org/10.5281/zenodo.17366693), CC BY 4.0) and, for Texas, Jumar
+et al.'s power grid frequency database ([OSF by5hu](https://osf.io/by5hu/), same `Time;f60;QI` format). Neither day was used
 to tune anything here or, as far as its docs say, in Provenance.
 
 | Grid | Span (UTC) | Channels on grid | With hum | Agreeing (median) | Coverage | r | RMS error | Timing |
 |---|---|---|---|---|---|---|---|---|
 | Western | 2024-06-20 18:00–20:00 | 6,760 (1,200 probed) | 103 | 17 | 100 % | **0.995** | **1.6 mHz** | 0 s |
 | Eastern | 2023-06-25 18:00–20:00 | 1,192 (1,123 probed) | ~95 | 12 | 100 % | **0.9965** | **1.4 mHz** | 1 s |
+| Texas | 2019-05-15 18:00–20:00 | 174 | 30 | 4 | 100 % | **0.9985** | **0.8 mHz** | 0 s |
+| Texas (night) | 2019-05-21 06:00–08:00 | 174 | ~14 | 3 | 100 % | **0.9985** | **1.3 mHz** | 1 s |
 
 - Wrong-day control: the Eastern record against the true log for the same hours one and two days away gives
   r = −0.08 and −0.01. Only the right day matches.
 - Each run took about 7 minutes on 4 cores, almost all of it downloading.
-- **Texas is untested.** No independent Texas log overlapping a seismic day has been tried yet, and
-  Provenance found its Texas stations did not agree with one another.
+- **Texas** was graded against the Jumar et al. Texas logs (OSF by5hu, `US_TX01` and `US_TX02`, May 2019),
+  which Provenance had not used (its Texas stations did not agree). The 2019 core is thin: 3-4 stations, three
+  of them in a temporary Dallas array (`ZW`). For 2026 there is no independent Texas log; on 2026-09-08,
+  76 of 269 Texas channels carried hum, 9 agreed (mostly Midland Basin: `TX`, `HZ`, `4O`), and the record
+  correlated at only 0.06 and 0.05 with the Eastern and Western records, as separate grids should.
 - Two days are a start, not a benchmark. Expect gaps where few stations carry hum (nights and weekends
   have not been checked separately).
 

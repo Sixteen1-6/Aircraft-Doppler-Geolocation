@@ -46,6 +46,22 @@
    "record": "/home/user/data/walk/us/oyster_bay_auto/enf/US-WEST_20260908T0000_20260909T0000.csv.gz",
    "coverage": 1.0,
    "median_stations": 15.0
+  },
+  "US-TEXAS": {
+   "harmonic_hz": 360,
+   "hum_score": 0.954,
+   "recording_s": 3600,
+   "best_start_utc": "2026-09-08T17:28:52+00:00",
+   "r": 0.3793,
+   "runner_up_r": 0.3638,
+   "z_vs_other_starts": 3.7,
+   "starts_searched": 82801,
+   "seconds_compared": 3461,
+   "rms_error_mhz": 20.47,
+   "mean_bias_mhz": 3.22,
+   "record": "/home/user/data/walk/us/oyster_bay_auto/enf/US-TEXAS_20260908T0000_20260909T0000.csv.gz",
+   "coverage": 0.9931,
+   "median_stations": 6.0
   }
  }
 }

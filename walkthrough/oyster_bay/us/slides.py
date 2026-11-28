@@ -304,7 +304,7 @@ def enf_slides(F, utc):
             reads=["the audio file"], writes=[D(p)], code=code)]
     Cv = np.load(WORK / "enf" / "curves.npz")
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(10.5, 6.4))
-    for g, col in (("US-EAST", "#3b6fb6"), ("US-WEST", "#b65c3b")):
+    for g, col in (("US-EAST", "#3b6fb6"), ("US-WEST", "#b65c3b"), ("US-TEXAS", "#5a9e4b")):
         if f"{g}_starts" in Cv:
             s, r = Cv[f"{g}_starts"], Cv[f"{g}_r"]
             a1.plot((s % 86400) / 3600, r, lw=0.6, color=col, label=g)
@@ -344,7 +344,7 @@ def enf_slides(F, utc):
     s1 = S("0 · Mains hum: when was it recorded?", "enf.png", [
         "Mains-powered equipment hums at 60 Hz and its harmonics. The grid's frequency wanders by a few hundredths "
         "of a hertz, the same everywhere on one grid, so the hum is a fingerprint of the moment.",
-        "seismic-enf rebuilt that wander for the whole date, for the Eastern and the Western grid, from public "
+        "seismic-enf rebuilt that wander for the whole date, for the Eastern, Western and Texas grids, from public "
         "seismometers that pick up the same hum. The recording's hum is slid along both, one second at a time.",
         f"<b>{verdict}.</b>" + (" Step 3 keeps only pairs on that grid whose own clock agrees with this start, and "
                                 "step 5 checks the finalists' fitted clocks." if E["status"] == "dated" else
