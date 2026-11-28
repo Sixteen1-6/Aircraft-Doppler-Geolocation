@@ -41,6 +41,12 @@ def audio_track(path, harmonic=None, log=print):
 
 def match(audio, record, search_start=None, search_end=None, harmonic=None, exclude_s=60, log=print):
     f_a, h, score = audio_track(audio, harmonic, log)
+    return match_track(f_a, h, score, record, search_start, search_end, exclude_s)
+
+
+def match_track(f_a, h, score, record, search_start=None, search_end=None, exclude_s=60, keep_curve=False):
+    """match() for a hum track already measured (f_a: grid Hz per recording second). keep_curve=True also returns
+    r at every start tried (_starts, _r) and the record (_t0, _rec) for plotting."""
     ref = load(record)
     if not ref:
         raise SystemExit("record is empty")
@@ -74,8 +80,11 @@ def match(audio, record, search_start=None, search_end=None, harmonic=None, excl
         best_start_utc=dt.datetime.fromtimestamp(t_best, dt.timezone.utc).isoformat(),
         r=round(float(rr[j]), 4),
         runner_up_r=round(float(others.max()), 4) if len(others) else None,
-        z_vs_other_starts=round(float((rr[j] - others.mean()) / (others.std() + 1e-12)), 1) if len(others) > 10 else None,
+        z_vs_other_starts=(round(float((rr[j] - others.mean()) / (others.std() + 1e-12)), 1)
+                           if len(others) > 10 else None),
         starts_searched=int(np.isfinite(rr).sum()), seconds_compared=int(m.sum()),
         rms_error_mhz=round(float(np.sqrt(np.mean(err ** 2))), 2),
         mean_bias_mhz=round(float(np.mean(err)), 2))
+    if keep_curve:
+        res.update(_starts=starts, _r=rr, _t0=r0, _rec=R)
     return res

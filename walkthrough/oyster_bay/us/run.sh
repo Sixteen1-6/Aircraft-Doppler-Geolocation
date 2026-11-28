@@ -1,5 +1,6 @@
 #!/bin/bash
-# One recording, end to end: pick the fly-overs, steps 1-5, then the trace report and the slide deck.
+# One recording, end to end: pick the fly-overs, date it from its mains hum (step 0), steps 1-5, then the trace
+# report and the slide deck.
 #
 #   WALK_DATA=/folder/with/10GB ./run.sh NAME AUDIO DATE [ANSWER_KEY.json]
 #
@@ -29,6 +30,8 @@ run() {
 
 [ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE"
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
+[ -f "$W/enf.json" ] || run enf step0_enf.py "$AUDIO"      # mains hum: grid and start time, if the recording has hum
+grep -E "^ENF" "$L.enf.log"
 run extract step1_extract.py
 [ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
 grep -E "survive|strips" "$L.pairs.log"

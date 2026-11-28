@@ -264,3 +264,50 @@ def haversine(lat1, lon1, lat2, lon2):
              a=f"{a:.4e}".replace("e-0", r"\times10^{-").replace("e-", r"\times10^{-") + "}", d=f"{d:,.0f}")]
     return {"text": [], "eqs": eqs, "rows": [("Δφ, Δλ", f"{math.degrees(dp):.5f}°, {math.degrees(dl):.5f}°")],
             "d": d}
+
+
+# ---------------------------------------------------------------- 0 mains hum (ENF)
+
+def enf(E, Cv, pair=None):
+    """One second of the recording's hum against the grid record, the correlation behind the start time, and
+    (if given) one pair's own clock against it. Cv: step 0's curves.npz; pair: {t_a, d_a, t_e1, rec0}."""
+    g, h = E["grid"], int(Cv["harmonic"])
+    fa = Cv["f_audio"]
+    rec, r0 = Cv[f"{g}_rec"], int(Cv[f"{g}_t0"])
+    t_best = int(round(E["start_unix"]))
+    b = rec[t_best - r0: t_best - r0 + len(fa)]
+    ok = np.flatnonzero(np.isfinite(fa) & np.isfinite(b))
+    k = int(ok[len(ok) // 2])
+    f_line = h * fa[k]
+    starts, rr = Cv[f"{g}_starts"], Cv[f"{g}_r"]
+    j = int(np.nanargmax(rr))
+    far = np.abs(starts - starts[j]) > 60
+    j2 = int(np.flatnonzero(far)[np.nanargmax(rr[far])])
+    eqs = [T(r"f_\mathrm{grid}=\frac{f_\mathrm{line}}{«h»}=\frac{«fl»}{«h»}=«fg»\ \mathrm{Hz}"
+             r"\quad\text{vs record at «utc»: «fr» Hz}\quad(\Delta=«dm»\ \mathrm{mHz})",
+             h=h, fl=f"{f_line:.4f}", fg=f"{fa[k]:.5f}", utc=clock(t_best + k), fr=f"{b[k]:.5f}",
+             dm=f"{(fa[k] - b[k]) * 1000:+.1f}"),
+           T(r"r(T)=\frac{\sum_t(a_t-\bar a)(b_{T+t}-\bar b)}{\sqrt{\sum_t(a_t-\bar a)^2\,\sum_t(b_{T+t}-\bar b)^2}}"
+             r"\ \Rightarrow\ r(«t1»)=«r1»,\ \ r(«t2»)=«r2»",
+             t1=clock(starts[j]), r1=f"{rr[j]:.3f}", t2=clock(starts[j2]), r2=f"{rr[j2]:.3f}"),
+           T(r"\text{dated if } r\ge0.5,\ \ r-r_\text{runner-up}=«l1»\ge0.2,\ \ r-r_\text{other grid}=«l2»\ge0.2",
+             l1=f"{E['lead_over_other_starts']:.2f}", l2=f"{E['lead_over_other_grid']:.2f}")]
+    rows = [("clearest hum line", f"{60 * h} Hz (harmonic {h}), in {E['hum_score'] * 100:.0f} % of seconds"),
+            ("one second, recording t", f"{k} s: line {f_line:.4f} Hz → grid {fa[k]:.5f} Hz"),
+            (f"{g} record at that moment", f"{b[k]:.5f} Hz ({clock(t_best + k)} UTC)"),
+            ("best start", f"{clock(starts[j])} UTC, r = {rr[j]:.3f}"),
+            ("best start more than 60 s away", f"{clock(starts[j2])} UTC, r = {rr[j2]:.3f}"),
+            ("starts tried", f"{int(np.isfinite(rr).sum()):,} (every second of the day)")]
+    text = [f"Each second the hum line's pitch is measured (8 s window). Divided by {h} it is the grid frequency, "
+            "which is compared with the record rebuilt from seismometers. a = the recording's track, b = the record; "
+            "both are 5 s running means before r is taken, so a single second differs by a few mHz while the "
+            "wander over minutes lines up."]
+    if pair:
+        d = pair["rec0"] - E["start_unix"]
+        eqs.append(T(r"T_0=t_A+\frac{d_A}{c}-t_\mathrm{E1}=«ta»+\frac{«da»}{343}-«te»=«t0»\ \mathrm{UTC},"
+                     r"\quad T_0-T_\mathrm{hum}=«d»\ \mathrm s\ \ (\pm«tol»)",
+                     ta=clock(pair["t_a"]), da=f"{pair['d_a']:.0f}", te=f"{pair['t_e1']:.1f}",
+                     t0=clock(pair["rec0"]), d=f"{d:+.1f}", tol=f"{common.ENF_TOL:g}"))
+        rows.append(("this pair's clock (step 3)", f"{clock(pair['rec0'])} UTC: {d:+.1f} s from the hum → "
+                                                   + ("kept" if abs(d) <= common.ENF_TOL else "dropped")))
+    return {"text": text, "eqs": eqs, "rows": rows}

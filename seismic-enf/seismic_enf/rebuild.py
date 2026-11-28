@@ -61,7 +61,7 @@ def probe_order(chans):
     array cannot fill the budget, one channel per station before any station's second channel."""
     by_sta = {}
     for c in chans:
-        net, sta, _, cha = c["sid"].split(".")
+        net, sta = c["sid"].split(".")[:2]
         by_sta.setdefault((net, sta), []).append(c)
     for v in by_sta.values():
         v.sort(key=lambda c: CHANNEL_ORDER.get(c["sid"].split(".")[3], 9))
@@ -69,7 +69,7 @@ def probe_order(chans):
     for rank in range(3):                      # first channel of every station, then the second, ...
         for temp in (False, True):
             nets = {}
-            for (net, sta), v in sorted(by_sta.items()):
+            for (net, _sta), v in sorted(by_sta.items()):
                 if _temporary(net) == temp and len(v) > rank:
                     nets.setdefault(net, []).append(v[rank])
             queues = [list(q) for q in nets.values()]
@@ -153,6 +153,30 @@ def station_track(ch, t0, n):
     return f
 
 
+def save_tracks(path, t0, ids, rows, lat, lon):
+    """Per-station tracks, stored compactly: (f - 60 Hz) in 0.1 mHz steps as int16, -32768 where no hum line.
+    The tracker is good to about 1 mHz, so nothing useful is lost. load_tracks() reverses it."""
+    n = len(rows[0]) if rows else 0
+    q = np.full((len(rows), n), -32768, np.int16)
+    for k, f in enumerate(rows):
+        ok = np.isfinite(f)
+        q[k, ok] = np.clip(np.round((f[ok] - NOMINAL_HZ) * 1e4), -32767, 32767).astype(np.int16)
+    np.savez_compressed(path, t0=np.int64(t0), ids=np.array(ids), f_dmhz=q, lat=np.asarray(lat), lon=np.asarray(lon),
+                        units="f = 60 + f_dmhz / 1e4 Hz; -32768 = no line")
+
+
+def load_tracks(path):
+    """-> (t0, ids, {id: 1 s array in Hz})."""
+    z = np.load(path)
+    if "f_dmhz" in z:
+        q = z["f_dmhz"]
+        F = np.where(q == -32768, np.nan, NOMINAL_HZ + q.astype(float) / 1e4)
+    else:                                   # first version: float32 Hz
+        F = z["f"].astype(float)
+    ids = [str(i) for i in z["ids"]]
+    return int(z["t0"]), ids, dict(zip(ids, F))
+
+
 def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, workers=6,
             max_channels=1200, log=print):
     """Grid-frequency record for `grid` over [start, end) (UTC datetimes). Writes CSV.gz + JSON."""
@@ -187,6 +211,12 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
                 sp = "" if not np.isfinite(spr[k]) else f"{spr[k]:.2f}"
                 fh.write(f"{ts},{f[k]:.6f},{int(cnt[k])},{sp},{q[k]}\n")
     used = {i: d for i, d in res["stations"].items() if d["windows_used"] > 0}
+    # Keep the evidence: every downloaded station's 1 s hum track (float32, NaN where no line), so the record
+    # can be audited or rebuilt later with consensus.build() and no download at all.
+    ids = sorted(tracks)
+    pos = {c["sid"]: (c["lat"], c["lon"]) for c in chosen}
+    save_tracks(stem + ".tracks.npz", t0, ids, [tracks[i] for i in ids],
+                [pos[i][0] for i in ids], [pos[i][1] for i in ids])
     meta = dict(
         grid=grid, start=start.isoformat(), end=end.isoformat(), coverage=round(cov, 4),
         median_stations=float(np.median(cnt)) if len(cnt) else 0.0,
@@ -202,3 +232,25 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
     log(f"{grid}: {cov * 100:.1f}% of seconds covered, median {meta['median_stations']:.0f} agreeing stations "
         f"({len(used)} used) -> {stem}.csv.gz")
     return stem, meta
+
+
+def recheck(tracks_path, record_path, log=print):
+    """Rebuild a record offline from its saved per-station tracks and compare it with the saved record.
+    Needs no network: this is how a record stays checkable after the archives change or close."""
+    from .compare import load
+    t0, ids, tracks = load_tracks(tracks_path)
+    res = consensus.build(tracks, log)
+    saved = load(record_path)
+    n = len(res["f"])
+    got = {t0 + k: res["f"][k] for k in range(n) if np.isfinite(res["f"][k])}
+    both = sorted(set(saved) & set(got))
+    d = np.array([got[t] - saved[t] for t in both]) * 1000
+    if not len(d):
+        return dict(stations=len(ids), seconds_in_saved_record=len(saved), seconds_rebuilt_in_span=0)
+    return dict(stations=len(ids), seconds_in_saved_record=len(saved), seconds_rebuilt_in_span=len(both),
+                share_within_0p2_mhz=round(float(np.mean(np.abs(d) <= 0.2)), 4),
+                median_abs_diff_mhz=round(float(np.median(np.abs(d))), 3),
+                p99_abs_diff_mhz=round(float(np.percentile(np.abs(d), 99)), 3),
+                max_abs_diff_mhz=round(float(np.max(np.abs(d))), 3),
+                note="tracks are stored in 0.1 mHz steps; where two stations nearly tie, the weighted median can "
+                     "pick the other one, which moves that second by a few mHz")

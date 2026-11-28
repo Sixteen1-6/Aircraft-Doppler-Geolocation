@@ -32,6 +32,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from common import (
+    ENF_FINAL_TOL,
     F_REL,
     HOLD_R,
     HOLD_TOL,
@@ -44,6 +45,7 @@ from common import (
     WORK,
     C,
     afg_tracks,
+    enf,
     grade,
     load_cache,
     read_json,
@@ -115,6 +117,9 @@ def main():
             seen.add(key)
             hyps.append(r)
     hyps = hyps[:N_CHECK]
+    E = enf()
+    for r in hyps:                                     # the finalist's fitted clock against the mains hum (step 0)
+        r["enf_dclock_s"] = None if E is None else float(r["rec_start_utc"] - E["start_unix"])
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
         return
@@ -219,8 +224,9 @@ def main():
     for i, r in enumerate(hyps):
         r["holdout_confirmed"], r["holdout_evidence"] = int(cmat[i].sum()), float(ev[i])
         note_txt = f" ({'; '.join(notes_all[i])})" if notes_all[i] else ""
+        hum = "" if r["enf_dclock_s"] is None else f", clock vs hum {r['enf_dclock_s']:+.1f} s"
         print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: "
-              f"{int(cmat[i].sum())}/{nh} confirmed, evidence {ev[i]:.1f}{note_txt}")
+              f"{int(cmat[i].sum())}/{nh} confirmed, evidence {ev[i]:.1f}{hum}{note_txt}")
 
     margin = (hyps[0]["total"] - hyps[1]["total"]) / hyps[0]["total"] if len(hyps) > 1 else 1.0
     best_e = float(ev.max()) if nh else 0.0
@@ -244,15 +250,20 @@ def main():
         verdict = f"ambiguous: the evidence could be luck ({others:.2f} other finalists expected to reach it)"
     else:
         verdict = f"ambiguous: {len(fin)} candidates have the same hold-out evidence"
+    if E is not None and verdict.startswith("located") and fin and abs(hyps[fin[0]]["enf_dclock_s"]) > ENF_FINAL_TOL:
+        verdict = (f"ambiguous: the best candidate's clock disagrees with the mains hum by "
+                   f"{hyps[fin[0]]['enf_dclock_s']:+.1f} s (more than {ENF_FINAL_TOL:.0f} s)")
     print(f"\naudio margin #1 over #2: {margin * 100:.1f} %; best hold-out evidence {best_e:.1f}; other finalists "
           f"expected to reach it by luck: {others:.3f}")
     print(f"VERDICT: {verdict}")
     for i in fin:
         r = hyps[i]
         print(f"  finalist (audio #{i + 1}): {r['lat']:.5f}, {r['lon']:.5f}, recording start "
-              f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}")
+              f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}"
+              + ("" if r["enf_dclock_s"] is None else f", clock vs mains hum {r['enf_dclock_s']:+.1f} s"))
     write_json(WORK / "holdout.json",
                {"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+                "enf": E,
                 "luck": {"shifts": len(SHIFTS), "per_holdout": q.tolist(), "evidence_weight": w.tolist()},
                 "candidates": hyps}, indent=1, default=float)
     key = truth()

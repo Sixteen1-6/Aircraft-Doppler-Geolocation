@@ -4,14 +4,16 @@ that while it was quiet. Jets are not counted: an airliner on approach roars but
 propeller tone (Oyster Bay itself is under the LaGuardia approach, with 22 jets inside 3.5 km).
 
 Each pair fixes the recording clock (E1's plane is heard closest at E1's recording time), so
-"while it was quiet" is a fixed UTC window per pair. Output: $WALK_DATA/us/pairs_quiet.npz.
+"while it was quiet" is a fixed UTC window per pair. When step 0 dated the recording from its mains hum, a pair
+must also lie on that grid and its clock must agree with the hum's start within ENF_TOL.
+Output: $WALK_DATA/us/pairs_quiet.npz.
 """
 import time
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import QUIET_R, WORK, C, Terrain, events, load_cache, quiet_intervals, resample
+from common import ENF_TOL, QUIET_R, WORK, C, Terrain, enf, enf_grid, events, load_cache, quiet_intervals, resample
 
 from flyloc import geo
 
@@ -59,6 +61,21 @@ def main():
     keep = viol == 0
     print(f"quiet check: {keep.sum()} of {n} pairs pass ({time.time() - t0:.0f} s)")
     P.update(elev=elev, rec0=rec0, quiet_violations=viol, first_violator=np.array(first))
+    E = enf()
+    if E:
+        # step 0 dated the recording from its mains hum: the spot must be on that grid ("ambiguous" seams are
+        # kept), and the pair's own clock must agree with the hum's start time
+        grid = enf_grid(P["lat"], P["lon"])
+        on_grid = (grid == E["grid"]) | (grid == "ambiguous")
+        dclock = rec0 - E["start_unix"]
+        clock_ok = np.abs(dclock) <= ENF_TOL
+        print(f"mains hum (step 0): {E['grid']}, recording start {E['start_utc']}")
+        print(f"  of the {keep.sum()} quiet pairs: {(keep & on_grid).sum()} on {E['grid']}, "
+              f"{(keep & clock_ok).sum()} with a clock within +-{ENF_TOL:.0f} s of the hum, "
+              f"{(keep & on_grid & clock_ok).sum()} both")
+        keep &= on_grid & clock_ok
+        P.update(enf_on_grid=on_grid, enf_dclock=dclock)
+        print(f"hum check: {keep.sum()} of {n} pairs pass")
     np.savez(WORK / "pairs_checked.npz", **P)
     np.savez(WORK / "pairs_quiet.npz", **{k: v[keep] for k, v in P.items()})
 

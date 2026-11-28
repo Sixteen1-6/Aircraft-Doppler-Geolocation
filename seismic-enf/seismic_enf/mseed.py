@@ -163,7 +163,7 @@ def decode(recs):
     groups = {}
     for i, r in enumerate(recs):
         groups.setdefault((r.encoding, r.reclen, r.data_off, r.big), []).append(i)
-    for (enc, rl, do, big), idx in groups.items():
+    for (enc, _rl, do, big), idx in groups.items():
         rs = [recs[i] for i in idx]
         if enc in (10, 11):
             vals = _steim(rs, 1 if enc == 10 else 2)

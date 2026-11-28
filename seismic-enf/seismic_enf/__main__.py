@@ -9,6 +9,8 @@
            Correlation, typical error and time offset against a reference log.
   match    RECORDING.webm OURS.csv.gz [--from T --to T]
            Track the recording's mains hum and find the start time where it fits the record.
+  recheck  RECORD.tracks.npz RECORD.csv.gz
+           Rebuild a record offline from the station tracks saved with it (no network needed).
 
 Times are UTC. Cache: ~/.cache/seismic-enf (or $SEISMIC_ENF_CACHE).
 """
@@ -56,6 +58,9 @@ def main(argv=None):
     m.add_argument("--from", dest="t_from", help="earliest start to try (UTC; default: start of record)")
     m.add_argument("--to", dest="t_to", help="latest start to try (UTC)")
     m.add_argument("--harmonic", type=int, help="force a harmonic of 60 Hz (default: pick the clearest)")
+    k = sub.add_parser("recheck", help="rebuild a record offline from its saved station tracks")
+    k.add_argument("tracks", help="the .tracks.npz written next to a record")
+    k.add_argument("record", help="the record (.csv.gz) to compare with")
     a = ap.parse_args(argv)
 
     if a.cmd == "rebuild":
@@ -76,6 +81,8 @@ def main(argv=None):
         res = match(a.audio, a.record, _t(a.t_from) if a.t_from else None, _t(a.t_to) if a.t_to else None,
                     a.harmonic)
         print(json.dumps(res, indent=1))
+    elif a.cmd == "recheck":
+        print(json.dumps(RB.recheck(a.tracks, a.record), indent=1))
     elif a.cmd == "compare":
         from .compare import compare
         print(json.dumps(compare(a.ours, a.truth, a.truth_format), indent=1))

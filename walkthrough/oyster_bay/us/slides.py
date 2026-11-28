@@ -288,6 +288,83 @@ def quiet_by_hand(cross, ans, evs):
              code=[tr.func_src(US / "common.py", "quiet_intervals")], hand=True)
 
 
+def enf_slides(F, utc):
+    """Step 0: the mains-hum dating, if step 0 ran. A figure of r at every start time on both grids and the hum
+    track against the record at the best start, then the worked arithmetic."""
+    p = WORK / "enf.json"
+    if not p.exists():
+        return []
+    E = common.read_json(p)
+    code = [tr.block_src(US / "step0_enf.py", r"f_a, h, score = audio_track", r"write_json\(WORK / \"enf.json\"")]
+    if E["status"] == "no hum":
+        return [S("0 · Mains hum: none to date the recording by", None, [
+            f"The clearest harmonic of 60 Hz ({E['harmonic_hz']} Hz) carries a usable line in only "
+            f"{E['hum_score'] * 100:.0f} % of seconds (the rule needs {E['rule']['min_hum'] * 100:.0f} %). "
+            "Battery recorders far from mains wiring usually have none. The search below uses the date alone."],
+            reads=["the audio file"], writes=[D(p)], code=code)]
+    Cv = np.load(WORK / "enf" / "curves.npz")
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(10.5, 6.4))
+    for g, col in (("US-EAST", "#3b6fb6"), ("US-WEST", "#b65c3b")):
+        if f"{g}_starts" in Cv:
+            s, r = Cv[f"{g}_starts"], Cv[f"{g}_r"]
+            a1.plot((s % 86400) / 3600, r, lw=0.6, color=col, label=g)
+    a1.axhline(0.5, color="0.5", lw=0.8, ls="--")
+    a1.set_xlabel("start time of the recording tried (hours UTC)")
+    a1.set_ylabel("correlation r")
+    a1.set_xlim(0, 24)
+    a1.legend(loc="upper right", fontsize=8)
+    a1.set_title(f"the recording's {E['harmonic_hz']} Hz hum slid along the whole day on each grid")
+    g = E["grid"]
+    fa, rec, r0 = Cv["f_audio"], Cv[f"{g}_rec"], int(Cv[f"{g}_t0"])
+    t = int(round(E["start_unix"]))
+    b = rec[t - r0: t - r0 + len(fa)]
+    x = np.arange(len(fa)) / 60
+    a2.plot(x, b, color="k", lw=0.8, label=f"{g} record from seismometers")
+    a2.plot(x, fa, color="#fb8761", lw=0.5, alpha=0.8, label="recording's hum / harmonic")
+    a2.set_xlabel(f"minutes after the best start ({utc(t)})")
+    a2.set_ylabel("grid frequency (Hz)")
+    a2.legend(loc="upper right", fontsize=8)
+    fig.tight_layout()
+    fig.savefig(F("enf.png"))
+    plt.close(fig)
+    pair = None
+    checked = WORK / "pairs_checked.npz"
+    H = common.read_json(WORK / "holdout.json") if (WORK / "holdout.json").exists() else None
+    if checked.exists() and H and H["candidates"]:
+        ans = H["candidates"][H["finalists"][0]] if H.get("finalists") else H["candidates"][0]
+        Z = np.load(checked)
+        near = ((np.abs(Z["t_a"] - ans["t1_cpa"]) < 30) & (np.abs(Z["t_b"] - ans["t2_cpa"]) < 30)
+                & (common.dist_m(Z["lat"], Z["lon"], ans["lat"], ans["lon"]) < 3000))
+        if near.any():
+            j = int(np.flatnonzero(near)[0])
+            pair = dict(t_a=float(Z["t_a"][j]), d_a=float(Z["d_a"][j]), rec0=float(Z["rec0"][j]),
+                        t_e1=float(common.events()[0][0]["t_rec"]))
+    verdict = {"dated": f"dated: {g}, recording started {utc(t)}",
+               "not dated": "not dated: hum present, but no start time fits clearly"}[E["status"]]
+    s1 = S("0 · Mains hum: when was it recorded?", "enf.png", [
+        "Mains-powered equipment hums at 60 Hz and its harmonics. The grid's frequency wanders by a few hundredths "
+        "of a hertz, the same everywhere on one grid, so the hum is a fingerprint of the moment.",
+        "seismic-enf rebuilt that wander for the whole date, for the Eastern and the Western grid, from public "
+        "seismometers that pick up the same hum. The recording's hum is slid along both, one second at a time.",
+        f"<b>{verdict}.</b>" + (" Step 3 keeps only pairs on that grid whose own clock agrees with this start, and "
+                                "step 5 checks the finalists' fitted clocks." if E["status"] == "dated" else
+                                " Nothing from it is used.")],
+        [r"f_\mathrm{grid}(t)=f_\mathrm{line}(t)/h,\qquad \hat T=\arg\max_T\ r\big(f_\mathrm{grid}(t),\,"
+         r"\mathrm{record}(T+t)\big)"],
+        [("hum line", f"{E['harmonic_hz']} Hz in {E['hum_score'] * 100:.0f} % of seconds"),
+         ("best fit", f"{g}, r = {E['r']:.3f}"),
+         ("lead over other starts / other grid",
+          f"{E['lead_over_other_starts']:.2f} / {E['lead_over_other_grid']:.2f}"),
+         ("verdict", E["status"])],
+        reads=["the audio file", "public seismometer archives (FDSN)"],
+        writes=[D(p), D(WORK / "enf") + "/*.csv.gz, *.tracks.npz"], code=code, stack=True)
+    out = [s1]
+    if E["status"] == "dated":
+        out.append(H_("0 · The hum's start time, by hand", by_hand.enf(E, Cv, pair), reads=[D(WORK / "enf")],
+                      code=[tr.func_src(US / "by_hand.py", "enf")]))
+    return out
+
+
 def render(title, subtitle, slides):
     out, idx = [], []
     for i, s in enumerate(slides):
@@ -378,6 +455,9 @@ def main():
             ("UTC date (the only other input)", CFG["date"]), ("verdict", H["verdict"]),
             (ans_name, f"{ans['lat']:.5f}, {ans['lon']:.5f}"), ("recording started", utc(ans["rec_start_utc"])),
             ("plane heard as E1", ans["flight1"]), ("plane heard as E2", ans["flight2"])]
+    if H.get("enf"):
+        head.append(("mains hum (step 0)", f"{H['enf']['grid']}, started {utc(H['enf']['start_unix'])}; "
+                                           f"best candidate's clock {ans.get('enf_dclock_s') or 0:+.1f} s from it"))
     if key:
         head.append(("graded against the answer key", f"{g_km(ans):.2f} km from the truth"))
     deck.append(S(f"Where was this recorded? {CFG['name']}", None, [
@@ -393,6 +473,8 @@ def main():
               f"{spec['t'].size:,} slices × {spec['f'].size:,} pitches"),
              ("find fly-overs", "pick_events.py", Rp(REPO / CFG["spec"]), Rp(REC / "config.json") + ", E*/H*.json",
               f"{len(boxes)} detections, {sum(v.startswith('KEEP') for v in verdicts.values())} kept"),
+             ("mains hum", "step0_enf.py", "the audio file + seismometers", D(WORK / "enf.json"),
+              (common.read_json(WORK / "enf.json")["status"] if (WORK / "enf.json").exists() else "not run")),
              ("flights", "step1_extract.py", f"adsb.lol, {common.DATE}", adsb_cache,
               f"{int(us['n_air']):,} aircraft" if us else "-"),
              ("pairs", "step2_pairs.py", "fly-overs + flights", D(WORK / "pairs.npz"), f"{len(P['lat']):,} pairs"),
@@ -416,7 +498,8 @@ def main():
               ("propeller/unknown flight pieces", n_pieces),
               ("pieces fast enough for E1 or E2", int(fast.group(2)) + int(fast.group(4)) if fast else None),
               ("flight pairs that fit both fly-overs", len(P["lat"])),
-              ("pairs passing the quiet check", len(Q["lat"])),
+              ("pairs passing the quiet check", tr.num(r"quiet check: (\d+) of", L["quiet"], int)),
+              ("... and on the hum's grid and clock", len(Q["lat"]) if H.get("enf") else None),
               ("best pairs refined on the audio", min(common.TOP_PAIRS, len(Q["lat"]))),
               ("finalists given the hold-out check", len(finals)),
               ("answer", 1 if located else None)]
@@ -438,6 +521,9 @@ def main():
         "Geometry and timing do most of the work. The audio decides at the end: first by how bright the predicted "
         "curves are, then by fly-overs the search never saw.",
         "" if located else "<b>No answer:</b> the hold-out check could not single out one finalist."]))
+
+    # ---- 0 mains hum
+    deck.extend(enf_slides(F, utc))
 
     # ---- 1 spectrogram
     tr.fig_overview(spec, view, boxes, verdicts, [e for e, _ in ev_full], common.HOLDOUT_S, F("overview.png"))

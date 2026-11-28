@@ -61,7 +61,7 @@ def block_src(path, start, end, max_lines=60):
 
 def logs(prefix):
     out = {}
-    for k in ("pick", "pairs", "quiet", "score", "holdout"):
+    for k in ("pick", "enf", "pairs", "quiet", "score", "holdout"):
         p = Path(f"{prefix}.{k}.log")
         out[k] = p.read_text() if p.exists() else ""
     return out

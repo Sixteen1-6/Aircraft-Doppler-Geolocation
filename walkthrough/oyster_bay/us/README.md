@@ -32,6 +32,7 @@ candidates, only the true spot has a plane there at that moment.
 
 | Step | Question it answers | Oyster Bay numbers | Time (4 cores) |
 |---|---|---|---|
+| 0 `step0_enf.py` | When was it recorded, from its mains hum? Rebuild the Eastern and Western grid's frequency for the whole date from public seismometers (`seismic-enf/`) and slide the recording's hum along both. Used only if it is clear ("dated"); a recording without hum is searched as before. | 360 Hz hum; **Eastern grid, start 20:17:29 UTC** (r 0.79; best other start 0.35, best Western 0.42) | 11 min first time, 1 min cached |
 | 1 `step1_extract.py` | Where was every aircraft over the US that day? | 46,314 aircraft | 5 min |
 | 2 `step2_pairs.py` | Which two real planes could have made fly-overs 1 and 2, and where would the microphone be? A plane is closest when it is abeam you, so the microphone sits on the line through the plane at right angles to its heading. Two planes' lines cross at one spot; keep it if the timing (918.6 ± 12 s) and the steepness of both curves fit there. | 126,249 propeller flight pieces, 32 million sample pairs checked → **3,190 flight pairs** | 1 min |
 | 3 `step3_quiet.py` | Quiet check: while the recording hears nothing, did a propeller plane pass within 3 km (helicopter 2.5 km)? It would have been heard, so that spot is wrong. Jets are not counted: an airliner roars but makes no propeller tone. | **1,204 pairs** pass | 1 min |
@@ -50,6 +51,28 @@ candidates, only the true spot has a plane there at that moment.
 
 Each of the 15 checked had a 0–5 % chance of passing the hold-out by luck (how many slow planes pass that
 spot in a day × 30 s ÷ 86,400 s). That adds up to about 0.25 lucky passes expected among them.
+
+## With the mains-hum clock (step 0)
+
+Run on 2026-11-28 with fully automatic fly-over picks (`recordings/oyster_bay_auto`), `./run.sh` end to end:
+
+| | Without the hum | With the hum |
+|---|---|---|
+| Pairs passing the quiet check | 3,056 | 3,056 |
+| ... on the Eastern grid | | 2,138 |
+| ... with a clock within ±10 s of the hum's start | | 3 |
+| Both (what step 4 scores) | 3,056 | **2** |
+| Verdict | located (earlier run, same picks) | **located: the true pair, 0.12 km off, clock 1.0 s from the hum** |
+
+The hum alone removes all but 2 of 3,056 candidate pairs before any audio scoring, because a wrong pair implies
+a recording start that differs from the true one by minutes or hours. The date was given; the hum searched all
+82,801 possible starts that day on each grid. Step 0's outputs (both day records, their per-station tracks, the
+match curves) are kept in `recordings/oyster_bay_auto/enf/`, about 11 MB, so they survive the container
+(`seismic-enf/DATA.md`).
+
+Limits: only recordings that carry mains hum (mains-powered or near mains wiring) benefit; Texas is not searched;
+the "dated" rule (r ≥ 0.5, leads ≥ 0.2) was set on this recording and two wrong-day controls, so it needs a blind
+test with hum before it can be trusted.
 
 ## What to be careful about
 
@@ -83,7 +106,7 @@ release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by o
 ```bash
 export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
 cd walkthrough/oyster_bay/us
-python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
+python step0_enf.py AUDIO && python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
 ```
 
 Or run everything for one recording, ending with the reports below:

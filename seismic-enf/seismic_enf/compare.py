@@ -63,7 +63,8 @@ def load(path, fmt="seismic-enf", t_min=None, t_max=None):
 
 def compare(ours_path, truth_path, truth_fmt="auto", max_lag=10):
     if truth_fmt == "auto":
-        truth_fmt = "zenodo" if ("zenodo" in truth_path.lower() or truth_path.endswith(".zip") or "::" in truth_path) else "seismic-enf"
+        zen = "zenodo" in truth_path.lower() or truth_path.endswith(".zip") or "::" in truth_path
+        truth_fmt = "zenodo" if zen else "seismic-enf"
     ours = load(ours_path)
     if not ours:
         return dict(error="no rows in our record")

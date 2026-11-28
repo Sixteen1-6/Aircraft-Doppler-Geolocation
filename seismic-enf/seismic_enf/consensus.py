@@ -83,7 +83,7 @@ def _nanmedian(M):
 
 def wmedian(vals, w):
     """Weighted median along axis 0, ignoring NaN. vals (k, n), w (k,)."""
-    k, n = vals.shape
+    n = vals.shape[1]
     out = np.full(n, np.nan)
     order = np.argsort(np.where(np.isfinite(vals), vals, np.inf), axis=0)
     sv = np.take_along_axis(vals, order, 0)

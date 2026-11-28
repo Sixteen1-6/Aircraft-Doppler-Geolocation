@@ -76,6 +76,8 @@ HOLDOUTS = CFG.get("holdouts") or [{"t": float(x)} for x in CFG.get("holdout_s",
 HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
 DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)
 HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
+ENF_TOL = 10.0                           # s, a pair's coarse clock (step 3, from the crossing point) vs the mains hum
+ENF_FINAL_TOL = 3.0                      # s, a finalist's fitted clock (step 4) vs the mains hum
 N_CHECK = 15                             # top distinct pairs given the hold-out check
 
 
@@ -259,6 +261,22 @@ class Terrain:
 def dist_m(lat1, lon1, lat2, lon2):
     from flyloc import geo
     return geo.dist_m(lat1, lon1, lat2, lon2)
+
+
+def enf():
+    """Step 0's mains-hum result when it dated the recording, else None (no hum, no clear fit, or not run)."""
+    p = WORK / "enf.json"
+    if not p.exists():
+        return None
+    e = read_json(p)
+    return e if e.get("status") == "dated" else None
+
+
+def enf_grid(lat, lon):
+    """Grid of each spot, with seismic-enf's coarse borders ('ambiguous' near a seam)."""
+    sys.path.insert(0, str(REPO / "seismic-enf"))
+    from seismic_enf.grids import assign_grid
+    return np.array([assign_grid(a, b) for a, b in zip(np.ravel(lat), np.ravel(lon))])
 
 
 def truth():

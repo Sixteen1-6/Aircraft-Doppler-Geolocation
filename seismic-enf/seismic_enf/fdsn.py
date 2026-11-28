@@ -48,7 +48,7 @@ def _get(url, timeout=120, retries=3):
                 return b""
             if e.code in (401, 403):
                 raise RuntimeError(f"HTTP {e.code} from {url.split('?')[0]}: the archive now needs an account. "
-                                   "Set SEISMIC_ENF_TOKEN (see README).")
+                                   "Set SEISMIC_ENF_TOKEN (see README).") from e
             err = e
         except Exception as e:          # timeouts, resets
             err = e
