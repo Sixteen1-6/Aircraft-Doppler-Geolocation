@@ -2,15 +2,23 @@
 
 1. Spectrograms with afg: the default one (tracing and scoring) and one with --local-hz 20 (detection).
 2. afg detect --steady 20 on the second; candidate fly-overs in order of detection strength.
+   v3: two falling boxes that touch in time (gap <= MERGE_GAP s) are also tried as one box: the detector can
+   cut one pass at a box edge (TS01's E2 was cut 5 s after closest approach). The union replaces a kept part
+   only if it is usable on its own and fits better than that part (on TS01 it fitted worse, and two junk
+   boxes merged into a fake fly-over, so the rule is strict).
 3. Each falling candidate (up to MAX_TRY) is traced inside its detect box (afg trace --steady 20 on the
    default spectrogram) and fitted (afg fit). It is kept when the straight-pass fit is a fly-over:
    not flagged implausible, residual <= 1 % of the pitch (doppler-locate: real passes <= 0.5 %, junk
-   >= 1.2 %), speed 30-160 m/s, closest distance 150 m-15 km, at least 25 traced points.
-4. A kept candidate within 60 s (heard closest) of a stronger kept one is the same pass (another
-   harmonic or tone) and is dropped.
-5. Search events (v2): the strongest kept fly-over and the strongest other one heard within 20 min of it
-   (else the second strongest), in time order. The rest are hold-outs; their traces and fits are saved
-   for step 5's curve check. Every detection box is listed in the config, for step 3's quiet check.
+   >= 1.2 %), speed 30-160 m/s, closest distance 150 m-10 km (v3: was 15 km; step 5 only matches planes
+   within 10 km, so a farther fly-over can neither be searched nor confirmed), at least 25 traced points.
+4. A kept candidate is the same pass as a stronger kept one (another harmonic or tone) when it is heard
+   closest within SAME_DT s of it at a speed within SAME_DV of it (v3; v2 dropped anything within 60 s, which
+   also drops a second plane passing seconds later).
+5. Search events: the strongest kept fly-over and the strongest other one heard within 20 min of it
+   (else the second strongest), in time order: the primary search (E1, E2). The rest are hold-outs (H1...).
+   v3: up to MAX_SEARCHES pairs of kept fly-overs are searched, the primary first, then by summed detection
+   strength; each holds out every other fly-over. Search k >= 2 gets its own config in recordings/<name>/S<k>/.
+   Every detection box is listed in the config, for step 3's quiet check.
 
 Writes recordings/<name>/config.json and the event files.
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
@@ -31,6 +39,10 @@ REPO = HERE.parents[2]
 CLI = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts/afg_cli.py"
 MAX_TRY = 25                     # every falling detection up to this many: faint real passes rank low
 PARTNER_GAP = 1200.0             # s, v2: the second search fly-over is the strongest within this of the first
+MERGE_GAP = 5.0                  # s, v3: touching boxes are also tried as one
+SAME_DT, SAME_DV = 8.0, 0.25     # v3: same pass = heard closest within 8 s, speeds within 25 %
+D_MAX = 10000.0                  # m, v3: farthest usable fly-over (= step 5's match radius)
+MAX_SEARCHES = 6                 # v3: pairs of fly-overs searched
 
 
 sys.path.insert(0, str(CLI.parent))
@@ -96,8 +108,12 @@ def main():
         diag = json.load(fh)
     print(f"{len(boxes)} detected boxes (status {diag.get('status')}); trying the {MAX_TRY} strongest falling ones")
     kept = []
-    for i, b in enumerate([b for b in boxes if b["trend"] == "descending"][:MAX_TRY]):
-        tag = f"c{i + 1}"
+    desc = [b for b in boxes if b["trend"] == "descending"][:MAX_TRY]
+    falling = [dict(b, tag=f"c{i + 1}") for i, b in enumerate(desc)]
+
+    def measure(b):
+        """Trace and fit one box; returns (fit json, reasons to drop) or (None, None) if the fit failed."""
+        tag = b["tag"]
         csv, js = work / f"{a.name}.{tag}.csv", work / f"{a.name}.{tag}.json"
         try:
             afg("trace", spec, "--steady", 20, "--out", csv, "--t0", b["t0"], "--t1", b["t1"], "--fmin", b["fmin"],
@@ -105,7 +121,7 @@ def main():
             afg("fit", csv, "--out", js, "--name", tag)
         except RuntimeError as e:
             print(f"  {tag} {b['core_t0']:.0f}-{b['core_t1']:.0f} s: {str(e).splitlines()[-1][:120]}")
-            continue
+            return None, None
         with open(js) as fh:
             e = json.load(fh)
         f = e["fit"]
@@ -118,18 +134,58 @@ def main():
             why.append(f"residual {f['rms_hz'] / f['f0'] * 100:.1f} %")
         if not 30 <= f["v"] <= 160:
             why.append(f"speed {f['v']:.0f} m/s")
-        if not 150 <= f["d"] <= 15000:
+        if not 150 <= f["d"] <= D_MAX:
             why.append(f"distance {f['d']:.0f} m")
         if n < 25:
             why.append(f"{n} points")
-        if not why and any(abs(f["t_cpa_rx"] - k["fit"]["t_cpa_rx"]) < 60 for k in kept):
-            why.append("same pass as a stronger one")
-        print(f"  {tag} box {b['core_t0']:.0f}-{b['core_t1']:.0f} s, z {b['score_z']:.0f}: heard closest "
+        e["_csv"], e["_tag"], e["_z"] = str(csv), tag, float(b["score_z"])
+        return e, why
+
+    def same_pass(f, others):
+        return any(abs(f["t_cpa_rx"] - k["fit"]["t_cpa_rx"]) < SAME_DT and
+                   abs(f["v"] - k["fit"]["v"]) <= SAME_DV * max(f["v"], k["fit"]["v"]) for k in others)
+
+    def show(b, e, why):
+        f = e["fit"]
+        print(f"  {b['tag']} box {b['core_t0']:.0f}-{b['core_t1']:.0f} s, z {b['score_z']:.0f}: heard closest "
               f"{f['t_cpa_rx']:.1f} s, {f['v']:.0f} m/s, {f['d']:.0f} m, f0 {f['f0']:.1f} Hz, residual "
               f"{f['rms_hz']:.2f} Hz -> {'KEEP' if not why else 'drop (' + ', '.join(why) + ')'}")
+
+    for b in falling:
+        e, why = measure(b)
+        if e is None:
+            continue
+        if not why and same_pass(e["fit"], kept):
+            why.append("same pass as a stronger one")
+        show(b, e, why)
         if not why:
-            e["_csv"], e["_tag"] = str(csv), tag
             kept.append(e)
+    # v3: two touching boxes may be one pass cut at a box edge. Their union replaces a kept part only if it is a
+    # usable fly-over on its own and fits better (lower residual as a share of pitch) than that part.
+    def rel(e):
+        return e["fit"]["rms_hz"] / e["fit"]["f0"]
+
+    for i, b in enumerate(falling):
+        for o in falling[i + 1:]:
+            if max(b["core_t0"], o["core_t0"]) - min(b["core_t1"], o["core_t1"]) > MERGE_GAP:
+                continue
+            parts = [k for k in kept if k["_tag"] in (b["tag"], o["tag"])]
+            if not parts:
+                continue
+            m = {"tag": f"{b['tag']}+{o['tag']}", "score_z": max(b["score_z"], o["score_z"]),
+                 **{k: min(b[k], o[k]) for k in ("t0", "core_t0", "fmin")},
+                 **{k: max(b[k], o[k]) for k in ("t1", "core_t1", "fmax")}}
+            e, why = measure(m)
+            if e is None:
+                continue
+            best = min(parts, key=rel)
+            if not why and rel(e) >= rel(best):
+                why.append(f"fits worse than {best['_tag']} alone ({rel(e) * 100:.2f} vs {rel(best) * 100:.2f} %)")
+            if not why and same_pass(e["fit"], [k for k in kept if k not in parts]):
+                why.append("same pass as a stronger one")
+            show(m, e, why)
+            if not why:
+                kept = [e if k is best else k for k in kept if k is best or k not in parts]
     if len(kept) < 2:
         raise SystemExit(f"only {len(kept)} usable fly-over(s): two are needed to search without a known clock")
     # v2: the strongest fly-over and the strongest other one within PARTNER_GAP of it (the video's silence
@@ -149,20 +205,48 @@ def main():
     hol = []
     for k, e in enumerate(holdouts, 1):                 # each hold-out's trace and fit, for step 5's curve check
         shutil.copy(e["_csv"], rec / f"H{k}.csv")
+        e["_name"] = f"H{k}"
         e = {x: v for x, v in e.items() if not x.startswith("_")}
         e["trace_csv"], e["name"] = f"H{k}.csv", f"H{k}"
         with open(rec / f"H{k}.json", "w") as fh:
             json.dump(e, fh, indent=1)
         hol.append({"t": round(e["fit"]["t_cpa_rx"], 1), "fit": f"H{k}.json"})
+    for k, e in enumerate(search, 1):
+        e["_name"] = f"E{k}"
     with np.load(spec) as z:
         dur = float(z["duration"])
-    cfg = {"name": a.name, "date": a.date, "rec_len": round(dur, 1), "spec": os.path.relpath(spec, REPO),
-           "events": ["E1.json", "E2.json"], "holdouts": hol, "holdout_s": [h["t"] for h in hol],
-           "detections": [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes],
-           "note": "picked by pick_events.py v2 (fixed rule)"}
+    dets = [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes]
+    base = {"date": a.date, "rec_len": round(dur, 1), "spec": os.path.relpath(spec, REPO), "detections": dets}
+
+    # v3: more searches, each a pair of kept fly-overs holding out all the others
+    strength = {id(e): e["_z"] for e in kept}
+    pairs = [(x, y) for i, x in enumerate(kept) for y in kept[i + 1:]]
+    pairs = [p for p in pairs if {id(p[0]), id(p[1])} != {id(first), id(second)}]
+    pairs.sort(key=lambda p: -(strength[id(p[0])] + strength[id(p[1])]))
+    searches = [{"dir": "", "events": ["E1", "E2"]}]
+    for k, (x, y) in enumerate(pairs[:MAX_SEARCHES - 1], 2):
+        ev = sorted([x, y], key=lambda e: e["fit"]["t_cpa_rx"])
+        rest = [e for e in kept if e is not x and e is not y]
+        sub = rec / f"S{k}"
+        sub.mkdir(exist_ok=True)
+        h = [{"t": round(e["fit"]["t_cpa_rx"], 1), "fit": f"../{e['_name']}.json"} for e in rest]
+        with open(sub / "config.json", "w") as fh:
+            json.dump({"name": f"{a.name}/S{k}", **base, "events": [f"../{e['_name']}.json" for e in ev],
+                       "holdouts": h, "holdout_s": [x["t"] for x in h],
+                       "note": f"pick_events.py v3: search {k} of the recording {a.name}"}, fh, indent=1)
+        searches.append({"dir": f"S{k}", "events": [e["_name"] for e in ev]})
+    flyovers = [{"name": e["_name"], "fit": f"{e['_name']}.json", "t": round(e["fit"]["t_cpa_rx"], 1),
+                 "z": round(e["_z"], 1)} for e in sorted(kept, key=lambda e: e["fit"]["t_cpa_rx"])]
+    cfg = {"name": a.name, **base, "events": ["E1.json", "E2.json"], "holdouts": hol,
+           "holdout_s": [h["t"] for h in hol], "flyovers": flyovers, "searches": searches,
+           "note": "picked by pick_events.py v3 (fixed rule)"}
+    cfg = {k: cfg[k] for k in ("name", "date", "rec_len", "spec", "events", "holdouts", "holdout_s", "flyovers",
+                               "searches", "detections", "note")}
     with open(rec / "config.json", "w") as fh:
         json.dump(cfg, fh, indent=1)
     print(f"search events: {[round(e['fit']['t_cpa_rx'], 1) for e in search]} s; hold-outs: {cfg['holdout_s']} s")
+    for s_ in searches[1:]:
+        print(f"search {s_['dir']}: {' + '.join(s_['events'])}")
     print(f"wrote {rec / 'config.json'}")
 
 

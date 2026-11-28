@@ -71,12 +71,16 @@ GUARD = 25.0                             # prop tone and are not counted (as in 
 NODE_STEP = 400.0                        # m, scoring grid around each pair's crossing point
 NODE_HALF = 4                            # +-4 steps = +-1.6 km (9 x 9 nodes)
 F_REL = 0.08                             # pitch sweep: straight-line fits miss f0 by up to ~6 % (doppler-locate)
-TOP_PAIRS = 40                           # pairs refined by afg's fine pass
+TOP_PAIRS = 100                          # pairs refined by afg's fine pass (v3: 40 -> 100; TS01's true pair was
+                                         # coarse rank 37, inside v2's cut by 3)
 HOLDOUTS = CFG.get("holdouts") or [{"t": float(x)} for x in CFG.get("holdout_s", [])]   # kept out of the search
 HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
 DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)
 HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
-N_CHECK = 15                             # top distinct pairs given the hold-out check
+N_CHECK = 25                             # top distinct pairs per search given the hold-out check (v3: 15 -> 25)
+STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed at closest approach (power change)
+STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
+                                         # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed
 
 
 def events():
@@ -85,11 +89,12 @@ def events():
     evs, traces, fits = [], [], []
     for path in CFG["events"]:
         e = read_json(REC / path)
+        e["trace_csv"] = str((REC / path).parent / e["trace_csv"])       # v3: event files may sit one level up
         c = dict(e["constraints"])
         c["half_span_s"] = e.get("half_span_s", 60.0)
         c["name"] = e.get("name", path)
         evs.append(c)
-        t, f = read_trace(REC / e["trace_csv"]).T
+        t, f = read_trace(Path(e["trace_csv"])).T
         traces.append((t, f))
         fits.append(e["fit"])
     return evs, traces, fits

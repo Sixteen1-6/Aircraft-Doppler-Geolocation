@@ -6,6 +6,8 @@ Usage:
 RESULTS.json is a list (or a dict keyed by clip id) of entries like
     {"clip": "TS01", "lat": 40.1, "lon": -83.0, "start_utc": "2024-04-06T15:45:12Z", "verdict": "located"}
 `start_utc` and `verdict` are optional. A clip that is missing, or has no lat/lon, counts as "no answer".
+A clip whose verdict is "not located" also counts as "no answer" (the pipeline abstained); its top candidate's
+error is shown in brackets for information.
 
 The true site coordinates are not stored in this repository (most recorders sat at volunteers' homes). They are
 read from each clip's public Zenodo record the first time you grade, and cached in ~/.cache/flyover-test-suite/.
@@ -70,7 +72,13 @@ def main():
         if r.get("start_utc"):
             clock = f"{(parse_t(r['start_utc']) - parse_t(k['true_start_utc'])).total_seconds():+.1f} s"
         err = f"{d * 1000:.0f} m" if d < 10 else f"{d:.1f} km"
-        print(f"{cid:<6} {k['difficulty']:<10} {str(r.get('verdict', '')):<12} {err:>10} {clock:>12}")
+        verdict = str(r.get("verdict", ""))
+        if verdict.startswith("not located"):
+            # the pipeline abstained: score it as no answer; its top candidate is shown for information only
+            print(f"{cid:<6} {k['difficulty']:<10} {'no answer':<12} {'(' + err + ')':>10} {clock:>12}  "
+                  f"abstained; top candidate in brackets")
+            continue
+        print(f"{cid:<6} {k['difficulty']:<10} {verdict:<12} {err:>10} {clock:>12}")
 
 
 if __name__ == "__main__":

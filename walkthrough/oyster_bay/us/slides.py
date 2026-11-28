@@ -634,6 +634,8 @@ def main():
 
     # ---- 11 hold-out check
     q = H.get("luck", {}).get("per_holdout", [])
+    qf = H.get("luck", {}).get("per_flyover", {})        # v3: every fly-over some search held out
+    tt_fly = {f["name"]: f["t"] for f in H.get("flyovers", [])}
     hits = tr.fig_holdout_hits(spec, ans, hol_full, out / "fig")
     deck.append(S("11 · Checking with fly-overs the search never saw", None, [
         "Each finalist implies a spot and a clock. At every hold-out's moment, on that clock, a real plane must pass "
@@ -644,24 +646,31 @@ def main():
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
          r"\mathbb E[\text{other finalists reaching it by luck}]"
          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5"],
-        [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
-         for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
+        ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
+          for n, qq in qf.items()] if qf else
+         [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
+          for j, t in enumerate(common.HOLDOUT_S) if j < len(q)])
         + [(f"#{i + 1} {short(r)}",
             f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
            for i, r in enumerate(finals) if r.get("holdout_evidence", 0) > 0 or i < 3],
         reads=[D(WORK / "ranked.json"), Rp(REC / "config.json") + " (hold-outs)"], writes=[D(WORK / "holdout.json")],
         code=[tr.func_src(US / "step5_holdout.py", "curve_fits"),
-              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"if not hol:", 40)]))
+              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]))
     deck.append(H_("11 · Luck rates, evidence and the verdict", by_hand.luck(H, finals),
                    reads=[D(WORK / "holdout.json")], code=[tr.func_src(US / "by_hand.py", "luck")]))
     for name, _, hit in hits:
         j = hit["holdout"]
-        deck.append(S(f"12 · Hold-out H{j + 1} confirms the {ans_short}", name, [
+        lab = hit.get("name", f"H{j + 1}")
+        qj = qf.get(lab) if qf else (q[j] if 0 <= j < len(q) else None)
+        fit_path = hit.get("fit") or CFG["holdouts"][j]["fit"]
+        deck.append(S(f"12 · Hold-out {lab} confirms the {ans_short}", name, [
             f"{html.escape(hit['plane'])} passes {hit['dist_m'] / 1000:.1f} km from the spot at {utc(hit['utc'])}, and "
-            f"is heard exactly when H{j + 1} is.",
-            f"Its real curve misses H{j + 1}'s traced ridge by {hit['rms_hz']:.2f} Hz (robust rms).",
-            f"At wrong times a match like this turned up with probability {q[j]:.4f}." if j < len(q) else ""],
-            reads=[D(WORK / "tracks_holdout.npz"), Rp(REC / CFG["holdouts"][j]["fit"])]))
+            f"is heard exactly when {lab} is.",
+            f"Its real curve misses {lab}'s traced ridge by {hit['rms_hz']:.2f} Hz (robust rms)"
+            + (f", with the engine pitch stepping {hit['pitch_step'] * 100:+.0f} % at closest approach (a power "
+               f"change, allowed because ADS-B shows one)." if hit.get("pitch_step") else "."),
+            f"At wrong times a match like this turned up with probability {qj:.4f}." if qj is not None else ""],
+            reads=[D(WORK / "tracks_holdout.npz"), Rp(REC / fit_path)]))
 
     # ---- verdict
     deck.append(S("Verdict", None, [
