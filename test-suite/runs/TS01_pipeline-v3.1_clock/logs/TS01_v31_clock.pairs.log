@@ -1,0 +1,9 @@
+E1: heard closest at 1095.5 s, speed 44-79 m/s, k 3.29-6.67, slant 293-1919 m
+E2: heard closest at 2146.3 s, speed 54-114 m/s, k 2.30-4.67, slant 449-5670 m
+gap 1050.7 s (+-12)
+clock given: recording t = 0 at UTC 2024-04-06T15:42:48.375 +- 3 s
+101749 propeller/unknown flight pieces over the US, 16545173 samples at 4 s (13 s)
+fast enough: 5986 samples (939 pieces) for E1, 12727 (1079) for E2
+185180 nearby sample pairs checked, 10 flight pairs survive (0 s)
+  of which 3 near-parallel pairs searched as strips
+wrote /root/walk-data/us/TS01_v31_clock/pairs.npz

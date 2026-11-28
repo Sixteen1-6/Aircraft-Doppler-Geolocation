@@ -1,0 +1,30 @@
+8 pairs to score against TS01_v31_clock.spec.npz
+14 aircraft, 34 afg track pieces, 9134 samples at 1 s (7 s)
+8 of 8 pairs have afg tracks around both passes
+516 spots (2 pairs are strips)
+scoring on TS01_v31_clock.spec.npz
+coarse pass: 516 spots in 1 s
+[afg][afg][afg]  scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.1 s) scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.1 s)scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.1 s)
+
+
+[afg] scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.1 s)
+[afg] scoring: 162 unique candidates (coarse pass)
+[afg][afg][afg]   scoring: 96 unique candidates (coarse pass)scoring: 96 unique candidates (coarse pass)scoring: 162 unique candidates (coarse pass)
+
+
+[afg] scoring: fine pass on 8 nodes from 2 flight pairs
+[afg] scoring: fine pass on 8 nodes from 2 flight pairs
+[afg] scoring: fine pass on 8 nodes from 2 flight pairs
+[afg] scoring: fine pass on 8 nodes from 2 flight pairs
+fine pass: 23 hypotheses from 8 pairs in 15 s
+
+6 of 23 hypotheses reproduce the traced curves; best 10:
+   1. score  13.29  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  start 15:42:50 UTC  pitch x[1.02, 1.0066666666666666]
+   2. score  11.69  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  start 15:42:45 UTC  pitch x[1.0133333333333334, 1.0066666666666666]
+   3. score  10.88  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a9a25e/DA40/N72MZ#32  start 15:43:29 UTC  pitch x[0.9866666666666667, 1.08]
+   4. score  10.75  38.3405, -84.3355  a1675d/RV9/N19RV#27 + a530d3/BE58/N4331W#28  start 15:43:02 UTC  pitch x[1.0, 1.0666666666666667]
+   5. score  10.37  39.6491, -86.1903  ad20b5/DA40/N945L#10 + acc692/DA40/N922L#1  start 15:42:47 UTC  pitch x[1.0066666666666666, 1.0666666666666667]
+   6. score   9.41  38.5696, -91.0213  a9bf2b/C172/N727SP#22 + a12074/C177/N17187#33  start 15:43:03 UTC  pitch x[0.9933333333333333, 1.0733333333333333]
+margin over the next distinct pair: 18 %
+
+no answer key (blind): not graded

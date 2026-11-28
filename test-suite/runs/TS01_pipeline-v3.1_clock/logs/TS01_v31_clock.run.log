@@ -1,0 +1,24 @@
+===== pick 23:34:53
+  c1 box 2092-2152 s, z 129: heard closest 2146.8 s, 84 m/s, 2084 m, f0 245.9 Hz, residual 1.63 Hz -> KEEP
+  c3 box 1072-1135 s, z 127: heard closest 1095.4 s, 62 m/s, 762 m, f0 232.6 Hz, residual 1.49 Hz -> KEEP
+  c4 box 1885-1950 s, z 124: heard closest 1925.3 s, 82 m/s, 884 m, f0 138.2 Hz, residual 1.19 Hz -> KEEP
+search events: [1095.4, 2146.8] s; hold-outs: [1925.3] s
+===== extract 23:36:25
+===== pairs 23:36:25
+185180 nearby sample pairs checked, 10 flight pairs survive (0 s)
+  of which 3 near-parallel pairs searched as strips
+===== quiet 23:36:40
+quiet check: 8 of 10 pairs pass (21 s)
+===== score 23:37:02
+6 of 23 hypotheses reproduce the traced curves; best 10:
+   1. score  13.29  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  start 15:42:50 UTC  pitch x[1.02, 1.0066666666666666]
+   2. score  11.69  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  start 15:42:45 UTC  pitch x[1.0133333333333334, 1.0066666666666666]
+   3. score  10.88  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a9a25e/DA40/N72MZ#32  start 15:43:29 UTC  pitch x[0.9866666666666667, 1.08]
+===== holdout 23:37:28
+VERDICT: located
+  finalist (#1, search E1+E2, audio #1): [coordinates within 50 km of the site redacted], recording start 2024-04-06T15:42:50 UTC, a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19; explains E1, E2, H1; p_luck 0.0513
+===== trace 23:37:54
+===== slides 23:38:10
+===== done 23:38:43
+slides: /root/walk-data/us/TS01_v31_clock/report/slides/index.html
+trace:  /root/walk-data/us/TS01_v31_clock/report/trace/index.html
