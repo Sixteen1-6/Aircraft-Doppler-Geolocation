@@ -237,6 +237,46 @@ def model_curve(R, r, k, ev):
     return t_rx - r["rec_start_utc"], ev["f0"] * r["scales"][k] * ratio
 
 
+def fig_holdout_hits(spec, shown, hol_full, figdir):
+    """For each hold-out a finalist confirmed: its traced ridge with the confirming plane's real-path curve, with the
+    same pitch (+-8 %) and clock (+-5 s) freedom the check allows. Returns [(file name, caption, hit)]."""
+    out = []
+    if not shown.get("holdout_hits") or not (WORK / "tracks_holdout.npz").exists():
+        return out
+    F2 = Flights(WORK / "tracks_holdout.npz")
+    R2 = Resampled(F2, dt=1.0)
+    obs = geodetic_to_ecef(shown["lat"], shown["lon"], shown["elev"] + 2.0)
+    for hit in shown["holdout_hits"]:
+        j = hit["holdout"]
+        if j >= len(hol_full):
+            continue
+        e, tr = hol_full[j]
+        for fid in np.flatnonzero(F2.hex == hit["icao"]):
+            a, b = R2.flight_slice(fid, hit["utc"] - 200, hit["utc"] + 200)
+            if b - a < 10:
+                continue
+            t_rx, ratio, _ = doppler_from_track(R2.t[a:b], R2.ecef[a:b], R2.vel[a:b], obs, 1.0, C)
+            tt, ff = tr[:, 0], tr[:, 1]
+            best = (np.inf, 1.0, 0.0)
+            for dl in np.arange(-5, 5.01, 0.5):
+                rr = np.interp(tt + shown["rec_start_utc"] + dl, t_rx, ratio, left=np.nan, right=np.nan)
+                okk = np.isfinite(rr)
+                if okk.mean() < 0.5:
+                    continue
+                for sc in 1 + np.linspace(-0.08, 0.08, 33):
+                    rob = 1.4826 * np.median(np.abs(ff[okk] - sc * e["fit"]["f0"] * rr[okk]))
+                    if rob < best[0]:
+                        best = (rob, sc, dl)
+            name = f"hold_H{j + 1}.png"
+            fig_event(spec, e, tr, f"H{j + 1}: confirmed by {hit['plane']} ({hit['dist_m'] / 1000:.1f} km)", figdir / name,
+                      (t_rx - shown["rec_start_utc"] - best[2], best[1] * e["fit"]["f0"] * ratio,
+                       f"{hit['plane']}: real-path curve, miss {best[0]:.2f} Hz"))
+            out.append((name, f"Hold-out H{j + 1} at the finalist: the confirming plane's real curve (cyan) on the "
+                              f"hold-out's traced ridge.", hit))
+            break
+    return out
+
+
 # ---------------------------------------------------------------- the report
 
 def tex(s):
@@ -456,17 +496,28 @@ def main():
         "numbers": rows, "figures": [], "code": [func_src(A("scoring.py"), "trace_check")]})
 
     # 8 hold-out and verdict
-    rows = [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
-             f"{r.get('holdout_confirmed', r.get('holdout_matches', 0))} confirmed; timing chance each "
-             f"{r.get('holdout_chance_each', 0):.0%}") for i, r in enumerate(finals)]
+    luck = H.get("luck", {})
+    q = luck.get("per_holdout", [])
+    rows = [("verdict", H["verdict"])]
+    rows += [(f"H{j + 1} at {t:.1f} s", f"luck rate {q[j]:.4f}, a confirmation is worth ln(1/q) = {np.log(1 / q[j]):.1f}")
+             for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
+    rows += [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
+              f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
+             for i, r in enumerate(finals)]
+    shown = finals[fin_idx[0]] if fin_idx else max(finals, key=lambda r: r.get("holdout_evidence", 0))
+    figs = [(f, c) for f, c, _ in fig_holdout_hits(spec, shown, hol_full, out / "fig")]
     steps.append({"title": "Hold-out check and verdict",
         "plain": "Fly-overs the search never used test each finalist. On that finalist's own clock, a real plane must "
                  "pass within 10 km at the hold-out's moment, and its real curve at that spot must run along the "
-                 "hold-out's traced ridge. A random plane nearby rarely traces the same curve.",
+                 "hold-out's traced ridge. To know how often luck does that, every hold-out is checked again at 20 "
+                 "wrong times at every finalist. A confirmation then counts by how rare it is: a flat trace that any "
+                 "distant plane can match counts little, a real sweep counts a lot.",
         "equations": [r"\Big|\,t+\frac{r}{c}-T_0-t_\mathrm{hold}\Big|\le 15\ \mathrm s,\quad r\le 10\ \mathrm{km},\quad \mathrm{robust\ rms}\le\max(4r_\mathrm{fit},r_\mathrm{fit}+1)",
-                      r"p_\mathrm{luck}\approx\frac{n_\mathrm{slow\ planes\ \pm1h}}{T_\mathrm{rec}+2\,\mathrm h}\times 30\ \mathrm s"],
-        "numbers": [("verdict", H["verdict"])] + rows, "figures": [],
-        "code": [func_src(US / "step5_holdout.py", "curve_fits")]})
+                      r"q_j=\frac{\text{confirmations at wrong times}+1}{\text{tries}+1},\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}",
+                      r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5"],
+        "numbers": rows, "figures": figs,
+        "code": [func_src(US / "step5_holdout.py", "curve_fits"),
+                 block_src(US / "step5_holdout.py", r"# luck per hold-out", r"if not hol:", 40)]})
 
     if key:
         g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000  # noqa: E731

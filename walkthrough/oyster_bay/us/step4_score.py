@@ -14,12 +14,13 @@ by up to ~6 %) and the clock by afg's few seconds.
 Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
 """
 import json
+import os
 import time
 from multiprocessing import Pool
 
 import numpy as np
 
-from common import (C, F_REL, NODE_HALF, NODE_STEP, SPEC, TOP_PAIRS, WORK, Terrain, afg_tracks, events, grade,
+from common import (C, CFG, F_REL, NODE_HALF, NODE_STEP, SPEC, TOP_PAIRS, WORK, Terrain, afg_tracks, events, grade,
                     load_cache, truth)
 
 from afg import audio
@@ -103,7 +104,9 @@ def main():
     cand["lat"], cand["lon"], cand["elev"] = lat, lon, ter.sample(lat, lon)
     cand["fid1"], cand["t1_cpa"], cand["fid2"], cand["t2_cpa"] = fid_a[pi], P["t_a"][pi], fid_b[pi], P["t_b"][pi]
     cand["d1"], cand["d2"] = P["d_a"][pi], P["d_b"][pi]
-    spec = audio.load_spec(SPEC)
+    score_steady = float(os.environ.get("SCORE_STEADY", CFG.get("score_steady", 0.0)))
+    spec = audio.steady_view(audio.load_spec(SPEC), score_steady)   # optional steady-tone view for scoring
+    print(f"scoring on {SPEC.name}" + (f" with steady tones over {score_steady:g} s removed" if score_steady else ""))
     dmax = effective_delta_max(evs, 4.0)
     G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
     t0 = time.time()

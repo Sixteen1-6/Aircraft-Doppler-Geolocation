@@ -148,7 +148,7 @@ def main():
             r, h = hyps[i], hol[j]
             label = f"{z['reg'][row] or z['icao'][row]} {z['type'][row]}"
             if h["trace"] is None:
-                conf.setdefault((i, j), []).append((label, rng, None, True))
+                conf.setdefault((i, j), []).append((label, rng, None, True, row, te))
                 continue
             fids = [f for f, (rw, a, b) in owner.items() if rw == row and a - 30 <= te <= b + 30]
             obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
@@ -161,7 +161,7 @@ def main():
                 fit = curve_fits(t_rx, ratio, r["rec_start_utc"], h)
                 best = min(best, fit)
             ok = best[0] <= max(4 * h["rms"], h["rms"] + 1.0)
-            conf.setdefault((i, j), []).append((label, rng, best[0], ok))
+            conf.setdefault((i, j), []).append((label, rng, best[0], ok, row, te))
         for i, j, q, row, te, rng in null:
             r, h = hyps[i], hol[j]
             hs = dict(h, trace=(h["trace"][0] + SHIFTS[q], h["trace"][1]))
@@ -174,13 +174,15 @@ def main():
     cmat = np.zeros((len(hyps), nh), bool)             # confirmed hold-outs per finalist
     notes_all = []
     for i, r in enumerate(hyps):
-        notes = []
+        notes, r["holdout_hits"] = [], []
         for j, h in enumerate(hol):
             c = conf.get((i, j), [])
             good = [x for x in c if x[3]]
             if good:
                 cmat[i, j] = True
                 x = min(good, key=lambda x: x[2] if x[2] is not None else 0)
+                r["holdout_hits"].append({"holdout": j, "plane": x[0], "icao": str(z["icao"][x[4]]), "utc": x[5],
+                                          "dist_m": x[1], "rms_hz": x[2]})
                 notes.append(f"H{j + 1} {x[0]} {x[1] / 1000:.1f} km" + (f" {x[2]:.2f} Hz" if x[2] is not None else " timing"))
             elif c:
                 x = min(c, key=lambda x: x[2] if x[2] is not None else 0)

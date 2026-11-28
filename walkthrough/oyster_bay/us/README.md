@@ -84,6 +84,28 @@ cd walkthrough/oyster_bay/us
 python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
 ```
 
+Or run everything for one recording, ending with the reports below:
+
+```bash
+WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD [answer_key.json]
+```
+
+## See what a run did
+
+Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that run's own outputs:
+
+- `slides/index.html`, the deck (`slides.py`). It starts with every aircraft over the US that day on a map and
+  narrows down step by step: the fly-overs found in the spectrogram, every flight pair that fits them, the quiet
+  check, the audio score, the finalists, the hold-out check and the verdict. It ends on a regional map, a street
+  map and a satellite close-up of the answer. Each slide shows its equations, the numbers from this run, what it
+  read and wrote, and (click **code**) the functions that did it. `run.kml` opens the answer, the finalists and
+  both planes' 3-D paths in Google Earth. `--pdf` also prints the deck to `slides.pdf`.
+- `trace/index.html`, the trace (`trace_report.py`): every step with all its equations, code and numbers.
+
+The maps use Esri basemap tiles, credited on each map, and are cached in `$WALK_DATA/tiles/`. An answer key with
+`"private": true` is never drawn on a map. Keep the decks out of the repository: a correct answer for a
+volunteer's recording is their location.
+
 Each recording has a folder under `recordings/` with `config.json` (UTC date, length, the two search
 fly-overs, hold-out times) and, for grading only, `answer_key.json`; pick one with `RECORDING=recordings/<name>`
 (default `oyster_bay`). In `recordings/oyster_bay/` the fly-overs were traced by hand (`afg_cli.py trace --steady 20`
