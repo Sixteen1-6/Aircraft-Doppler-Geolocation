@@ -14,6 +14,7 @@ is never drawn on a map. Decks belong in the data folder, not the repository: a 
 volunteer's recording is their location.
 """
 import argparse
+import base64
 import html
 import io
 import math
@@ -365,6 +366,19 @@ def enf_slides(F, utc):
     return out
 
 
+def standalone(page, out):
+    """The deck as one file to download and double-click: every figure inlined as a data URI and MathJax inlined,
+    so it needs no folder beside it and no network (only the web fonts fall back)."""
+    def inline(m):
+        return 'src="data:image/png;base64,' + base64.b64encode((out / m.group(1)).read_bytes()).decode() + '"'
+    page = re.sub(r'src="(fig/[^"]+\.png)"', inline, page)
+    mj = out / "mathjax.js"
+    if mj.exists():
+        page = page.replace('<script src="mathjax.js"></script>',
+                            "<script>" + mj.read_text().replace("</script", "<\\/script") + "</script>")
+    return page
+
+
 def render(title, subtitle, slides):
     out, idx = [], []
     for i, s in enumerate(slides):
@@ -431,7 +445,13 @@ def main():
     fin_idx = H.get("finalists", [])
     located = H["verdict"].startswith("located")
     ans = finals[fin_idx[0]] if fin_idx else finals[0]
-    ans_name = "answer" if located else "best by audio (not confirmed)"
+    if located:
+        ans_short = ans_name = "answer"
+    elif fin_idx:                         # several finalists tied on hold-out evidence: show the first, say so
+        ans_short = f"finalist #{fin_idx[0] + 1}"
+        ans_name = f"{ans_short} (tied with {len(fin_idx) - 1} more, not confirmed)"
+    else:
+        ans_short, ans_name = "best by audio", "best by audio (not confirmed)"
     R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
     score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
@@ -496,7 +516,6 @@ def main():
     # ---- the funnel
     counts = [(f"aircraft over the US on {common.DATE}", int(us["n_air"]) if us else None),
               ("propeller/unknown flight pieces", n_pieces),
-              ("pieces fast enough for E1 or E2", int(fast.group(2)) + int(fast.group(4)) if fast else None),
               ("flight pairs that fit both fly-overs", len(P["lat"])),
               ("pairs passing the quiet check", tr.num(r"quiet check: (\d+) of", L["quiet"], int)),
               ("... and on the hum's grid and clock", len(Q["lat"]) if H.get("enf") else None),
@@ -607,7 +626,7 @@ def main():
         "its path (dotted).",
         f"Two planes heard {evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s apart: where their two lines cross is the only "
         "possible spot. Nearly parallel paths give a strip instead.",
-        f"Shown: the {ans_name}'s two planes."],
+        f"Shown: the {ans_short}'s two planes."],
         [r"\mathbf m=\mathbf p_A+s\,\mathbf n_A,"
          r"\qquad s=\frac{(\mathbf p_B-\mathbf p_A)\cdot\mathbf u_B}{\mathbf n_A\cdot\mathbf u_B}",
          r"k=\frac{v^2}{d}\in[k_\min,k_\max],"
@@ -618,7 +637,7 @@ def main():
         reads=rec_files[:1] + [adsb_cache], writes=[D(WORK / "pairs.npz")],
         code=[tr.block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"if not ok.any\(\)", 70)]))
     cross = by_hand.crossing(R, ans, evs)
-    deck.append(H_(f"5 · Where the {ans_name}'s two abeam lines cross", cross,
+    deck.append(H_(f"5 · Where the {ans_short}'s two abeam lines cross", cross,
                    reads=[D(WORK / "tracks_pairs.npz")], code=[tr.func_src(US / "by_hand.py", "crossing")]))
 
     # ---- 6 all pairs on the map
@@ -693,10 +712,10 @@ def main():
     # ---- 10 the answer's curves
     for k, (e, trc) in enumerate(ev_full):
         mt, mf = tr.model_curve(R, ans, k, evs[k])
-        tr.fig_event(spec, e, trc, f"E{k + 1} at the {ans_name}: the real flight path's curve", F(f"ans_E{k + 1}.png"),
+        tr.fig_event(spec, e, trc, f"E{k + 1} at the {ans_short}: the real flight path's curve", F(f"ans_E{k + 1}.png"),
                      (mt, mf, f"{ans[f'flight{k + 1}']}: real-path curve"))
         tc = (ans.get("trace_check") or {}).get("events") or [{}, {}]
-        deck.append(S(f"10 · The {ans_name}'s curve on E{k + 1}", f"ans_E{k + 1}.png", [
+        deck.append(S(f"10 · The {ans_short}'s curve on E{k + 1}", f"ans_E{k + 1}.png", [
             "Cyan dashes: what the microphone hears from the real plane at that spot, computed from its ADS-B path, "
             "not fitted to the audio.",
             "It has to sit on the bright ridge (green points) for the spot to be right."],
@@ -737,7 +756,7 @@ def main():
                    reads=[D(WORK / "holdout.json")], code=[tr.func_src(US / "by_hand.py", "luck")]))
     for name, _, hit in hits:
         j = hit["holdout"]
-        deck.append(S(f"12 · Hold-out H{j + 1} confirms the {ans_name}", name, [
+        deck.append(S(f"12 · Hold-out H{j + 1} confirms the {ans_short}", name, [
             f"{html.escape(hit['plane'])} passes {hit['dist_m'] / 1000:.1f} km from the spot at {utc(hit['utc'])}, and "
             f"is heard exactly when H{j + 1} is.",
             f"Its real curve misses H{j + 1}'s traced ridge by {hit['rms_hz']:.2f} Hz (robust rms).",
@@ -760,7 +779,7 @@ def main():
         a0, b0 = R.flight_slice(fid, tc0 - 900, tc0 + 900)
         lines.append((R.lat[a0:b0], R.lon[a0:b0], col, f"E{k + 1}: {ans[f'flight{k + 1}'].split('/')[2]}"))
     star = dict(lat=[ans["lat"]], lon=[ans["lon"]], s=220, marker="*", c="#fb8761", edgecolors="black",
-                linewidths=.7, label=ans_name, zorder=8)
+                linewidths=.7, label=ans_short, zorder=8)
     truth = [dict(lat=[key["lat"]], lon=[key["lon"]], s=90, marker="x", c="#c0392b", linewidths=2.2,
                   label="truth (answer key)", zorder=9)] if show_truth else []
     others = [dict(lat=[r["lat"] for r in finals], lon=[r["lon"] for r in finals], s=40, marker="s",
@@ -805,6 +824,9 @@ def main():
     page = render(f"{CFG['name']} run deck", subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
     (out / "index.html").write_text(page)
     print(out / "index.html", f"({len(deck)} slides)")
+    single = out / f"{CFG['name']}-slides.html"
+    single.write_text(standalone(page, out))
+    print(single, f"({single.stat().st_size / 1e6:.1f} MB, one file)")
     if a.pdf:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:

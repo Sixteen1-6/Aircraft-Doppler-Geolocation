@@ -129,7 +129,7 @@ Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that
 
 The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
 redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the
-scorer's score, the luck sum matches step 5). Both reports open by double-clicking `index.html`; keep its folder
+scorer's score, the luck sum matches step 5). Every deck is also written as one self-contained file, `report/slides/NAME-slides.html` (figures and maths inside, about 13 MB), to download or send and open with a double-click anywhere. Both reports also open by double-clicking `index.html`; keep its folder
 together (`fig/`, `mathjax.js`). The equations render offline from the bundled `mathjax.js`; without a network
 only the fonts and map tiles fall back (the maps are already drawn into the figures).
 
