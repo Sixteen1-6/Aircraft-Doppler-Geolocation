@@ -406,7 +406,7 @@ def main():
                     ("search fly-overs (s)", ", ".join(f"{e['fit']['t_cpa_rx']:.1f}" for e, _ in ev_full)),
                     ("hold-outs (s)", ", ".join(f"{t:.1f}" for t in common.HOLDOUT_S) or "none")],
         "figures": [],
-        "code": [block_src(US / "pick_events.py", r"for i, b in enumerate\(\[b for b in boxes", r"if len\(kept\) < 2"),
+        "code": [block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
                  block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]})
 
     # 2 fitting each fly-over

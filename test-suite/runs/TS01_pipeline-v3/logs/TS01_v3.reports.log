@@ -1,0 +1,30 @@
+  c1 box 2092-2152 s, z 129: heard closest 2146.8 s, 84 m/s, 2084 m, f0 245.9 Hz, residual 1.63 Hz -> KEEP
+  c3 box 1072-1135 s, z 127: heard closest 1095.4 s, 62 m/s, 762 m, f0 232.6 Hz, residual 1.49 Hz -> KEEP
+  c4 box 1885-1950 s, z 124: heard closest 1925.3 s, 82 m/s, 884 m, f0 138.2 Hz, residual 1.19 Hz -> KEEP
+search events: [1095.4, 2146.8] s; hold-outs: [1925.3] s
+===== extract 22:15:58
+282460686 nearby sample pairs checked, 9503 flight pairs survive (263 s)
+  of which 3754 near-parallel pairs searched as strips
+quiet check: 5770 of 9503 pairs pass (33 s)
+105 of 226 hypotheses reproduce the traced curves; best 10:
+   1. score  14.33  32.4276, -111.1527  a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416  start 17:07:31 UTC  pitch x[1.0066666666666666, 1.0]
+   2. score  14.03  35.7377, -86.6743  a5de1a/P28R/N47742#11439 + a68078/S22T/N518PM#15454  start 16:00:34 UTC  pitch x[1.0, 1.0]
+   3. score  14.03  27.9799, -82.4951  a56464/C182/N4468N#13428 + a393bd/BE36/N33CW#30479  start 16:06:34 UTC  pitch x[1.0066666666666666, 1.0066666666666666]
+----- search S2: ../H1.json + ../E2.json
+129535451 nearby sample pairs checked, 3032 flight pairs survive (103 s)
+quiet check: 2226 of 3032 pairs pass (25 s)
+132 of 213 hypotheses reproduce the traced curves; best 10:
+   1. score  14.86  28.4144, -82.6339  a037e7/P46T/N113FT#5376 + a2617c/COL4/N2521W#4887  start 20:02:35 UTC  pitch x[1.0, 1.0066666666666666]
+----- search S3: ../E1.json + ../H1.json
+78369167 nearby sample pairs checked, 1817 flight pairs survive (60 s)
+quiet check: 1048 of 1817 pairs pass (24 s)
+104 of 243 hypotheses reproduce the traced curves; best 10:
+   1. score  12.97  25.9779, -80.4691  a18611/C72R/N198BW#874 + 0a80a1/C208/C6-DON#2437  start 20:35:43 UTC  pitch x[1.0066666666666666, 0.9933333333333333]
+VERDICT: ambiguous: 2 candidates have the same hold-out evidence
+  finalist (#57, search E1+H1, audio #7): 34.27112, -118.73350, recording start 2024-04-06T21:14:20 UTC, ab5ab6/BE35/N8300D#3241 + a152b1/BE36/N18459#4286; explains E1, E2, H1
+  finalist (#64, search E1+H1, audio #14): 34.27389, -118.68067, recording start 2024-04-06T20:39:17 UTC, a86810/C72R/N6403V#5370 + a3a5c3/BE35/N334ME#1756; explains E1, E2, H1
+===== trace 22:15:58
+===== slides 22:16:30
+===== done 22:17:04
+slides: /root/walk-data/us/TS01_v3/report/slides/index.html
+trace:  /root/walk-data/us/TS01_v3/report/trace/index.html

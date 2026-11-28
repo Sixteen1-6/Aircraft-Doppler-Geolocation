@@ -1,0 +1,34 @@
+2226 pairs to score against TS01_v3.spec.npz
+2554 aircraft, 10443 afg track pieces, 3276263 samples at 1 s (13 s)
+2060 of 2226 pairs have afg tracks around both passes
+118019 spots (776 pairs are strips)
+scoring on TS01_v3.spec.npz
+coarse pass: 118019 spots in 40 s
+[afg] scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.0 s)
+[afg] scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.0 s)
+[afg] scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.0 s)
+[afg] scoring: time shift widened to +-5 s to cover event 1's CPA-time tolerance (4.0 s)
+[afg] scoring: 1455 unique candidates (coarse pass)
+[afg] scoring: 1664 unique candidates (coarse pass)
+[afg] scoring: 1557 unique candidates (coarse pass)
+[afg] scoring: 1618 unique candidates (coarse pass)
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+fine pass: 213 hypotheses from 100 pairs in 143 s
+
+132 of 213 hypotheses reproduce the traced curves; best 10:
+   1. score  14.86  28.4144, -82.6339  a037e7/P46T/N113FT#5376 + a2617c/COL4/N2521W#4887  start 20:02:35 UTC  pitch x[1.0, 1.0066666666666666]
+   2. score  14.80  40.4252, -74.7136  a5f270/C82R/N4820S#3065 + a2d502/C82R/N2817C#8971  start 21:10:49 UTC  pitch x[1.0, 0.9933333333333333]
+   3. score  14.34  30.5318, -87.8851  ae14c3/BE9L/161065#3373 + ae14a7/BE9L/160851#10417  start 16:14:48 UTC  pitch x[0.98, 1.0066666666666666]
+   4. score  14.28  28.4001, -82.6425  a037e7/P46T/N113FT#5376 + a2617c/COL4/N2521W#4887  start 20:02:14 UTC  pitch x[0.98, 1.0066666666666666]
+   5. score  14.27  28.7822, -81.6267  a22e9a/M20P/N24KU#4650 + a22e9a/M20P/N24KU#4650  start 13:21:43 UTC  pitch x[0.9866666666666667, 1.0133333333333334]
+   6. score  14.27  47.2098, -122.8848  aa8fdc/M20P/N78TF#6021 + a8143a/DA42/N62DL#4067  start 21:25:19 UTC  pitch x[0.9933333333333333, 1.0]
+   7. score  14.01  34.1232, -118.5918  a1f0b1/S22T/N224JM#7781 + a19fa0/BE35/N20307#2650  start 17:50:31 UTC  pitch x[0.9933333333333333, 1.0133333333333334]
+   8. score  14.00  38.3318, -77.3998  a22181/BE36/N23620#2475 + ad86fd/BE24/N9707L#9430  start 17:01:34 UTC  pitch x[1.0133333333333334, 1.0133333333333334]
+   9. score  13.96  38.6448, -85.7782  a7d4d1/BE95/N6030W#1758 + a579bc/BE36/N452C#7929  start 19:23:34 UTC  pitch x[1.0, 1.0066666666666666]
+  10. score  13.91  38.3358, -77.4047  a22181/BE36/N23620#2475 + ad86fd/BE24/N9707L#9430  start 17:01:27 UTC  pitch x[1.0133333333333334, 1.02]
+margin over the next distinct pair: 0 %
+
+no answer key (blind): not graded

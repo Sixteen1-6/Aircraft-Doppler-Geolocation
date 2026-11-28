@@ -361,6 +361,15 @@ def main():
         ans_name = f"{ans_short} (tied with {len(fin_idx) - 1} more, not confirmed)"
     else:
         ans_short, ans_name = "best by audio", "best by audio (not confirmed)"
+    ans_v, ans_v_name = ans, ans_name                     # the verdict's answer
+    if ans.get("search_dir"):
+        # v3: the answer came from another search (another pair of fly-overs). The deck walks through the primary
+        # search's steps, so its worked examples follow the primary search's best finalist; the verdict shows both.
+        prim = [r for r in finals if not r.get("search_dir")]
+        ans = max(prim, key=lambda r: (r.get("holdout_evidence", 0.0), r["total"]))
+        ans_short = "primary search's best finalist"
+        ans_name = (f"{ans_short} (the verdict's {ans_v_name} came from search "
+                    f"{'+'.join(ans_v['search_events'])})")
     R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
     score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
@@ -472,7 +481,7 @@ def main():
         f"Hold-outs, kept back to check the answer: {', '.join(f'{t:.0f}' for t in common.HOLDOUT_S)} s."],
         [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le160\ \mathrm{m/s},\ \ 150\le d\le15000\ \mathrm m"],
         rows, reads=[Rp(REPO / CFG["spec"])], writes=[Rp(boxes_path)] + rec_files,
-        code=[tr.block_src(US / "pick_events.py", r"for i, b in enumerate\(\[b for b in boxes", r"if len\(kept\) < 2"),
+        code=[tr.block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
               tr.block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]))
 
     # ---- 3 the two search fly-overs
@@ -675,7 +684,9 @@ def main():
     # ---- verdict
     deck.append(S("Verdict", None, [
         f"<b class='big'>{html.escape(H['verdict'])}</b>",
-        f"{ans_name}: {ans['lat']:.5f}, {ans['lon']:.5f}; recording started {utc(ans['rec_start_utc'])}.",
+        f"{ans_v_name}: {ans_v['lat']:.5f}, {ans_v['lon']:.5f}; recording started {utc(ans_v['rec_start_utc'])}"
+        + (f"; found by search {'+'.join(ans_v['search_events'])}, explains {', '.join(ans_v.get('explains', []))}."
+           if ans_v.get("search_events") else "."),
         f"Audio lead of #1 over #2: {H['margin'] * 100:.1f} %. Other finalists expected to match the best hold-out "
         f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
         "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "

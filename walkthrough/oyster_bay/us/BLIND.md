@@ -35,3 +35,11 @@ Settings tuned after seeing Oyster Bay results (so Oyster Bay is not a blind res
 - hold-outs judged by timing only;
 - `pick_events.py` trying 25 detections;
 - the verdict rule in `step5_holdout.py`.
+
+## v3 (after TS01; dev, not blind)
+
+v3 adds the TS01 list: a pitch step for power changes in the hold-out check, a multi-pair search, stricter picking
+(10 km limit, a tighter same-pass rule, merged boxes only when they fit better), a wider fine pass, and abstentions
+graded as no answer. On TS01 (answer known) it says **ambiguous**: the true pair now confirms its hold-out, but with
+three fly-overs each search has only one hold-out, and wrong finalists from the other searches tie or beat it. See
+`test-suite/runs/TS01_pipeline-v3/RUN.md`. Measuring v3 needs a fresh sealed clip.
