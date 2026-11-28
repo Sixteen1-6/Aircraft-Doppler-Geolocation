@@ -18,6 +18,7 @@ scripts that fetch everything else.
 | [`audio/clips.json`](audio/clips.json) | Test clips: source, checksum, date and answer key (grading only). |
 | [`third_party.json`](third_party.json) | Outside projects evaluated, pinned to the commits tested. |
 | [`regression/`](regression/) | Notes on finding more real recordings with known locations. |
+| [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with a sealed answer key and a grader, for testing any locator. |
 
 ## Requirements
 
