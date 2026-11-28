@@ -616,7 +616,8 @@ def main():
     deck.append(S("13 · Zoom: the region", "zoom_region.png", [
         "Orange: the E1 plane's path; blue: the E2 plane's, from their ADS-B records. The star is where both are heard "
         "exactly as recorded." + gk,
-        'Open <a href="run.kml" download>run.kml</a> in Google Earth to see both paths in 3-D, at their real heights.'],
+        "<code>run.kml</code>, saved next to this deck, opens both paths in Google Earth in 3-D, at their real "
+        "heights, with the answer and every finalist."],
         reads=[D(WORK / "tracks_pairs.npz")], writes=["run.kml"]))
     deck.append(S("14 · Zoom: local streets", "zoom_local.png", [
         "1 km scale bar. The two paths pass on either side; where both are heard as recorded is the spot."]))
@@ -654,6 +655,7 @@ DECK = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap">
 <style>
 /* One 16:9 slide at a time on screen; one slide per page when printed. Figures are white-background PNGs. */
