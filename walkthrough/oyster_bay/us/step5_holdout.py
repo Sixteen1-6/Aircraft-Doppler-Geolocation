@@ -26,12 +26,17 @@ Verdict (fixed on the dev recordings before blind test 2):
   ambiguous    several finalists tie, or luck could reach the best evidence
   not located  no finalist confirms a hold-out (or, with no hold-outs, the audio's #1 leads #2 by less
                than 10 %)
+
+Known start (config "start_utc"): the rule above is unchanged. Step 4 already holds every candidate's clock
+within CLOCK_TOL of the given start; a hypothesis further off (a ranking made without the start) is dropped
+here, and each candidate's clock minus the given start is reported.
 """
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from common import (
+    CLOCK,
     F_REL,
     HOLD_R,
     HOLD_TOL,
@@ -108,6 +113,11 @@ def curve_fits(t_rx, ratio, rec0, h):
 
 def main():
     ranked = [r for r in read_json(WORK / "ranked.json") if r["trace_check"]["consistent"] is not False]
+    if CLOCK is not None:                              # known start: no candidate may be on another clock
+        n_all = len(ranked)
+        ranked = [r for r in ranked if abs(r["rec_start_utc"] - CLOCK[0]) <= CLOCK[1] + 1e-6]
+        print(f"known start {np.datetime64(int(round(CLOCK[0] * 1000)), 'ms')} UTC: {n_all - len(ranked)} of {n_all} "
+              f"hypotheses dropped for a clock more than {CLOCK[1]:.1f} s from it")
     hyps, seen = [], set()
     for r in ranked:                                   # best hypothesis per distinct pair
         key = (r["hex1"], r["hex2"])
@@ -251,6 +261,10 @@ def main():
         r = hyps[i]
         print(f"  finalist (audio #{i + 1}): {r['lat']:.5f}, {r['lon']:.5f}, recording start "
               f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}")
+    if CLOCK is not None:
+        for i, r in enumerate(hyps):
+            r["clock_minus_given_s"] = float(r["rec_start_utc"] - CLOCK[0])
+            print(f"  clock (audio #{i + 1}): {r['clock_minus_given_s']:+.2f} s from the given start")
     write_json(WORK / "holdout.json",
                {"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
                 "luck": {"shifts": len(SHIFTS), "per_holdout": q.tolist(), "evidence_weight": w.tolist()},

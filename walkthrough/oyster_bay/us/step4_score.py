@@ -11,6 +11,10 @@ by up to ~6 %) and the clock by afg's few seconds.
 2. The best TOP_PAIRS pairs go through afg's score_candidates: fine pass and hill-climb to 25 m.
 3. afg's trace_check: does the winner's model curve actually follow the traced ridge points?
 
+Known start (config "start_utc"): afg's known-clock option is on in both passes, clock = (START, CLOCK_TOL).
+A time shift is allowed only if the recording start it implies is within CLOCK_TOL of the given one; a spot
+with no allowed shift gets no score.
+
 Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
 """
 import os
@@ -21,6 +25,7 @@ import numpy as np
 
 from common import (
     CFG,
+    CLOCK,
     F_REL,
     NODE_HALF,
     NODE_STEP,
@@ -69,7 +74,7 @@ def _coarse(chunk):
 def _fine(group):
     sub = G["cand"][np.isin(G["pi"], group)]
     ranked, _, _ = score_candidates(sub, G["R"], G["spec"], G["evs"], G["ter"], C, 2.0, len(group), 4, 100.0, 1, None,
-                                    (1, 2), "joint", 60.0, 4.0, F_REL)
+                                    (1, 2), "joint", 60.0, 4.0, F_REL, clock=CLOCK)
     return ranked
 
 
@@ -78,6 +83,13 @@ def main():
     P = dict(np.load(WORK / "pairs_quiet.npz"))
     n = len(P["lat"])
     print(f"{n} pairs to score against {SPEC.name}")
+    if CLOCK is not None:
+        print(f"known start {np.datetime64(int(round(CLOCK[0] * 1000)), 'ms')} UTC: time shifts held within "
+              f"+-{CLOCK[1]:.1f} s of it")
+        if n == 0:                                   # likely with a known start: nothing left to score
+            write_json(WORK / "ranked.json", [])
+            print("no pair left to score: wrote an empty ranking")
+            return
     t0 = time.time()
     z, cls = load_cache()
     win = {}
@@ -101,6 +113,10 @@ def main():
                       for r, t in zip(P["row_b"], P["t_b"])])
     ok = (fid_a >= 0) & (fid_b >= 0)
     print(f"{ok.sum()} of {n} pairs have afg tracks around both passes")
+    if CLOCK is not None and not ok.any():           # with a known start the few pairs left may all lack tracks
+        write_json(WORK / "ranked.json", [])
+        print("no pair left to score: wrote an empty ranking")
+        return
 
     # spots on the ground: a 9 x 9 grid around every crossing point; for a near-parallel pair (v2), a band
     # along its whole strip (the abeam line) and +-800 m across it
@@ -134,6 +150,8 @@ def main():
     print(f"scoring on {SPEC.name}" + (f" with steady tones over {score_steady:g} s removed" if score_steady else ""))
     dmax = effective_delta_max(evs, 4.0)
     G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
+    if CLOCK is not None:
+        G["cfg"]["clock"] = CLOCK
     t0 = time.time()
     chunks = np.array_split(np.arange(len(cand)), max(1, len(cand) // 500))
     with Pool(4) as pool:
@@ -167,9 +185,12 @@ def main():
               f"start {time.strftime('%H:%M:%S', time.gmtime(r['rec_start_utc']))} UTC  pitch x{r['scales']}")
     if len(cons) > 1:
         leader = (cons[0]["fid1"], cons[0]["fid2"])
-        runner_up = next(r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader)
-        print(f"margin over the next distinct pair: "
-              f"{(cons[0]['total'] - runner_up) / cons[0]['total'] * 100:.0f} %")
+        runner_up = next((r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader), None)
+        if runner_up is None:                        # one pair only (usual with a known start): nothing to compare
+            print("margin over the next distinct pair: none, every hypothesis is the same pair")
+        else:
+            print(f"margin over the next distinct pair: "
+                  f"{(cons[0]['total'] - runner_up) / cons[0]['total'] * 100:.0f} %")
 
     # ---- answer key: grading only ----
     key = truth()

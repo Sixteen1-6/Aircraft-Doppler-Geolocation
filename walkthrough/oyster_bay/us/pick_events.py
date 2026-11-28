@@ -13,10 +13,14 @@
    for step 5's curve check. Every detection box is listed in the config, for step 3's quiet check.
 
 Writes recordings/<name>/config.json and the event files.
-    python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
+    python pick_events.py AUDIO --name NAME --date YYYY-MM-DD [--start-utc 2024-04-06T15:42:48.375Z]
+
+--start-utc (optional) is the known UTC time of the first sample. It is only written into the config
+("start_utc") for steps 2-5 to use as a hard constraint; it plays no part in picking the fly-overs.
 """
 import argparse
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -79,7 +83,14 @@ def main():
     ap.add_argument("audio")
     ap.add_argument("--name", required=True)
     ap.add_argument("--date", required=True, help="UTC date of the recording (given)")
+    ap.add_argument("--start-utc", help="known UTC time of the first sample (ISO 8601, ending in Z), if given")
     a = ap.parse_args()
+    if a.start_utc:
+        t = datetime.datetime.fromisoformat(a.start_utc.strip().replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            raise SystemExit(f"--start-utc {a.start_utc} has no time zone: end it with Z")
+        if t.astimezone(datetime.timezone.utc).date().isoformat() != a.date:
+            raise SystemExit(f"--start-utc {a.start_utc} is not on --date {a.date}")
     work = REPO / "work"
     work.mkdir(exist_ok=True)
     rec = HERE / "recordings" / a.name
@@ -160,6 +171,8 @@ def main():
            "events": ["E1.json", "E2.json"], "holdouts": hol, "holdout_s": [h["t"] for h in hol],
            "detections": [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes],
            "note": "picked by pick_events.py v2 (fixed rule)"}
+    if a.start_utc:
+        cfg["start_utc"] = a.start_utc.strip()       # given, not measured: steps 2-5 hold the clock to it
     with open(rec / "config.json", "w") as fh:
         json.dump(cfg, fh, indent=1)
     print(f"search events: {[round(e['fit']['t_cpa_rx'], 1) for e in search]} s; hold-outs: {cfg['holdout_s']} s")

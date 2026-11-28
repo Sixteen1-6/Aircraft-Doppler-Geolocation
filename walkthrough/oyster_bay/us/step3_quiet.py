@@ -4,14 +4,15 @@ that while it was quiet. Jets are not counted: an airliner on approach roars but
 propeller tone (Oyster Bay itself is under the LaGuardia approach, with 22 jets inside 3.5 km).
 
 Each pair fixes the recording clock (E1's plane is heard closest at E1's recording time), so
-"while it was quiet" is a fixed UTC window per pair. Output: $WALK_DATA/us/pairs_quiet.npz.
+"while it was quiet" is a fixed UTC window per pair. With a known start (config "start_utc") the
+clock is that start for every pair. Output: $WALK_DATA/us/pairs_quiet.npz.
 """
 import time
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import QUIET_R, WORK, C, Terrain, events, load_cache, quiet_intervals, resample
+from common import QUIET_R, START, WORK, C, Terrain, events, load_cache, quiet_intervals, resample
 
 from flyloc import geo
 
@@ -37,6 +38,10 @@ def main():
     elev = ter.sample(P["lat"], P["lon"])
     mic = geo.ecef(P["lat"], P["lon"], elev - 30.0 + 2.0)          # sea level -> ellipsoid, plus microphone
     rec0 = P["t_a"] + P["d_a"] / C - evs[0]["t_rec"]               # UTC of recording t = 0, per pair
+    if START is not None:                                          # known start: the same clock for every pair
+        P["rec0_pair"] = rec0
+        rec0 = np.full(n, START)
+        print(f"clock: the given start {np.datetime64(int(round(START * 1000)), 'ms')} UTC for every pair")
     thr = np.array([QUIET_R[c] for c in rcls])
     viol = np.zeros(n, int)
     first = [""] * n

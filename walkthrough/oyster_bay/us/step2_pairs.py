@@ -12,6 +12,11 @@ along the (nearly common) abeam line, bounded by both curves' steepness and dist
 middle and half-length are kept, and step 4 lays its spots along the whole strip. (v1 dropped these pairs,
 which lost the true pair of blind test 1: its tracks were 6 degrees from parallel.)
 
+Known start (config "start_utc", optional): recording time t is UTC START + t, so each fly-over must be heard
+closest at a known UTC time. Only samples in that fly-over's time window are paired, a crossing point is kept
+only if both planes are heard closest there within PAIR_CLOCK_TOL of their fly-over's time, and of a flight
+pair's crossing points the one that fits the clock best is kept (instead of the best gap).
+
 Output: $WALK_DATA/us/<name>/pairs.npz, one row per flight pair (its best crossing point or strip).
 """
 import time
@@ -19,7 +24,22 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, PAIR_CLASSES, R_MAX, WORK, C, events, load_cache, resample
+from common import (
+    ALIGN_TOL,
+    GAP_TOL,
+    MIN_CROSS_DEG,
+    PAIR_CLASSES,
+    PAIR_CLOCK_TOL,
+    R_MAX,
+    START,
+    WORK,
+    C,
+    clock_residual,
+    clock_window,
+    events,
+    load_cache,
+    resample,
+)
 
 from flyloc import geo
 
@@ -31,6 +51,10 @@ def main():
         print(f"{e['name']}: heard closest at {e['t_rec']:.1f} s, speed {e['v_min']:.0f}-{e['v_max']:.0f} m/s, "
               f"k {e['k_min']:.2f}-{e['k_max']:.2f}, slant {e['d_min']:.0f}-{e['d_max']:.0f} m")
     print(f"gap {gap:.1f} s (+-{GAP_TOL:.0f})")
+    if START is not None:
+        print(f"known start {np.datetime64(int(round(START * 1000)), 'ms')} UTC: E1 heard closest at "
+              f"{np.datetime64(int(round(START + e1['t_rec'])), 's')}, E2 at "
+              f"{np.datetime64(int(round(START + e2['t_rec'])), 's')}, each +-{PAIR_CLOCK_TOL:.0f} s")
     t0 = time.time()
     z, cls = load_cache()
     S = resample(z, cls, PAIR_CLASSES)
@@ -44,6 +68,9 @@ def main():
         k_mid = 0.5 * (e["k_min"] + e["k_max"])
         d_nom = S["gs"] ** 2 / k_mid
         m &= (hagl < e["d_max"]) & (d_nom > e["d_min"] * 0.8) & (d_nom < e["d_max"] * 1.2)
+        if START is not None:                                 # known start: only samples near this fly-over's time
+            lo, hi = clock_window(e)
+            m &= (S["t"] >= lo) & (S["t"] <= hi)
         idx = np.flatnonzero(m)
         return idx, S["t"][idx] + d_nom[idx] / C              # when this sample would be heard
 
@@ -114,10 +141,15 @@ def main():
         ok &= (kB >= e2["k_min"]) & (kB <= e2["k_max"]) & (dB >= e2["d_min"]) & (dB <= e2["d_max"])
         dgap = (S["t"][b] + dB / C) - (S["t"][a] + dA / C) - gap
         ok &= np.abs(dgap) < GAP_TOL + 2 * half / C               # a strip spans a range of heard times
+        if START is not None:                                     # known start: both heard at their UTC times
+            res1, res2 = clock_residual(e1, S["t"][a], dA), clock_residual(e2, S["t"][b], dB)
+            ok &= (np.abs(res1) <= PAIR_CLOCK_TOL + half / C) & (np.abs(res2) <= PAIR_CLOCK_TOL + half / C)
         if not ok.any():
             continue
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])
         cost = (dgap[ok] / GAP_TOL) ** 2
+        if START is not None:                                     # keep the crossing point that fits the clock best
+            cost = (res1[ok] ** 2 + res2[ok] ** 2) / PAIR_CLOCK_TOL ** 2
         for j, (fa, fb) in enumerate(zip(S["fid"][a][ok], S["fid"][b][ok])):
             key = (int(fa), int(fb))
             if key not in best or cost[j] < best[key][0]:

@@ -79,6 +79,45 @@ HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
 N_CHECK = 15                             # top distinct pairs given the hold-out check
 
 
+# ---- known recording start (optional) -------------------------------------------------------------------
+# With "start_utc" in the recording's config (pick_events.py --start-utc), recording time t is UTC START + t
+# and the steps use it as a hard constraint; the tolerances are set out in that run's METHOD.md. Without
+# it START is None and every step solves for the clock as before. None of the settings above changes.
+
+def parse_utc(text):
+    """An ISO 8601 UTC time ('2024-04-06T15:42:48.375Z', or with an explicit offset) as Unix seconds."""
+    from datetime import datetime
+    t = datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError(f"start time {text!r} has no time zone: end it with Z")
+    return t.timestamp()
+
+
+START = parse_utc(CFG["start_utc"]) if CFG.get("start_utc") else None   # Unix s of the first sample
+START_TOL = 1.0                          # s, accuracy of the given start time
+ADSB_TOL = 1.0                           # s, ADS-B time stamps and position delay
+SOUND_TOL = 1.0                          # s, travel time: sound speed fixed at C, wind, ground height
+CLOCK_TOL = START_TOL + ADSB_TOL + SOUND_TOL                # 3 s: steps 4 and 5
+PAIR_CLOCK_TOL = CLOCK_TOL + GAP_TOL     # 15 s, step 2: plus its own allowance (fit, 4 s samples, sea-level ground)
+CLOCK = None if START is None else (START, CLOCK_TOL)       # afg's known-clock option (scoring.score_point)
+if START is not None and np.datetime_as_string(np.datetime64(int(START), "s"), unit="D") != DATE:
+    raise SystemExit(f"start_utc {CFG['start_utc']} is not on the recording's date {DATE}")
+
+
+def clock_window(e):
+    """UTC window for flight samples that could be fly-over e: heard closest at START + t_rec within
+    PAIR_CLOCK_TOL, having left the aircraft up to (d_max + R_MAX) / C earlier (a strip's far end included).
+    Wider than step 2's exact test on clock_residual, never narrower."""
+    heard = START + e["t_rec"]
+    return heard - PAIR_CLOCK_TOL - (e["d_max"] + R_MAX) / C, heard + PAIR_CLOCK_TOL
+
+
+def clock_residual(e, t, d):
+    """Seconds between when an aircraft at closest approach at UTC t, slant distance d (m), is heard closest
+    (t + d / C) and when fly-over e was heard closest on the known clock (START + t_rec)."""
+    return np.asarray(t, float) + np.asarray(d, float) / C - (START + e["t_rec"])
+
+
 def events():
     """The two measured fly-overs, as afg_cli's _load_events returns them: search constraints
     (t_rec, v/k/d windows, f0, t_tol), traced ridge points, and the straight-line fit."""
