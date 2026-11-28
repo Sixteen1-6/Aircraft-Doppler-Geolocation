@@ -34,13 +34,14 @@ from scipy.ndimage import map_coordinates
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "audio-flyover-geolocation", "skills", "en",
                                 "audio-flyover-geolocation", "scripts"))
-from afg import adsb, audio  # noqa: E402
-from afg.geo import geodetic_to_ecef  # noqa: E402
-from afg.physics import doppler_from_track  # noqa: E402
-from afg.tracks import Flights, Resampled  # noqa: E402
+from afg import adsb, audio
+from afg.geo import geodetic_to_ecef
+from afg.physics import doppler_from_track
+from afg.tracks import Flights, Resampled
 
 TRUTH = (40.876466, -73.524951)   # camera position given in the video
-OBS_H = 22.0                      # m above MSL: ground ~20 m plus the microphone (a 30 m error moves slant ranges ~10 m)
+OBS_H = 22.0                      # m above MSL: ground ~20 m plus the microphone
+                                  # (a 30 m error moves slant ranges ~10 m)
 REC0 = 1788898650.0               # 2026-09-08 20:17:30 UTC = recording t = 0 (dopplertrack and our runs agree to < 1 s)
 C = 343.0
 PASSES = [  # hex, f0 search range (Hz), harmonics scored, half window (s)
@@ -162,7 +163,7 @@ def main():
     ap.add_argument("--json", help="write the table as JSON")
     a = ap.parse_args()
     curves = truth_curves()
-    for hx, c in curves.items():
+    for c in curves.values():
         print(f"truth {c['reg']:7s} {c['type']:5s} heard closest at {c['cpa']:7.1f} s, {c['d']:5.0f} m, "
               f"{c['gs']:5.1f} m/s, {c['alt']:5.0f} m")
     specs, labels, fits = [], [], []
@@ -182,7 +183,7 @@ def main():
                   + (f"  BEATEN by {r['beaten_by']} of {a.null}" if r["beaten_by"] else ""))
     if a.json:
         with open(a.json, "w") as fh:
-            json.dump({lab: rows for lab, rows in zip(labels, fits)}, fh, indent=1)
+            json.dump(dict(zip(labels, fits)), fh, indent=1)
     if a.plot:
         plot(specs, labels, curves, fits, a.plot)
         print(a.plot)

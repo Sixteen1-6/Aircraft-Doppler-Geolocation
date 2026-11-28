@@ -34,8 +34,8 @@ PARTNER_GAP = 1200.0             # s, v2: the second search fly-over is the stro
 
 
 sys.path.insert(0, str(CLI.parent))
-import afg_cli  # noqa: E402
-from afg import audio  # noqa: E402
+import afg_cli
+from afg import audio
 
 # afg's own commands run in this process; the spectrogram and its steady-tone view are loaded once and
 # reused (each trace used to reload ~300 MB per hour of audio and rebuild the view). Results are unchanged.
@@ -90,8 +90,10 @@ def main():
     if not loc.exists():
         afg("spectrogram", a.audio, "--out", work / f"{a.name}.local", "--local-hz", 20)
     afg("detect", loc, "--steady", 20, "--out", work / f"{a.name}.boxes.json")
-    boxes = sorted(json.load(open(work / f"{a.name}.boxes.json")), key=lambda e: -e["score_z"])
-    diag = json.load(open(work / f"{a.name}.boxes.diag.json"))
+    with open(work / f"{a.name}.boxes.json") as fh:
+        boxes = sorted(json.load(fh), key=lambda e: -e["score_z"])
+    with open(work / f"{a.name}.boxes.diag.json") as fh:
+        diag = json.load(fh)
     print(f"{len(boxes)} detected boxes (status {diag.get('status')}); trying the {MAX_TRY} strongest falling ones")
     kept = []
     for i, b in enumerate([b for b in boxes if b["trend"] == "descending"][:MAX_TRY]):
@@ -104,9 +106,11 @@ def main():
         except RuntimeError as e:
             print(f"  {tag} {b['core_t0']:.0f}-{b['core_t1']:.0f} s: {str(e).splitlines()[-1][:120]}")
             continue
-        e = json.load(open(js))
+        with open(js) as fh:
+            e = json.load(fh)
         f = e["fit"]
-        n = sum(1 for ln in open(csv) if ln[:1] not in "#t" and ln.strip())
+        with open(csv) as fh:
+            n = sum(1 for ln in fh if ln[:1] not in "#t" and ln.strip())
         why = []
         if e.get("implausible"):
             why.append("implausible")
@@ -140,13 +144,15 @@ def main():
         shutil.copy(e["_csv"], rec / f"E{k}.csv")
         e = {x: v for x, v in e.items() if not x.startswith("_")}
         e["trace_csv"], e["name"] = f"E{k}.csv", f"E{k}"
-        json.dump(e, open(rec / f"E{k}.json", "w"), indent=1)
+        with open(rec / f"E{k}.json", "w") as fh:
+            json.dump(e, fh, indent=1)
     hol = []
     for k, e in enumerate(holdouts, 1):                 # each hold-out's trace and fit, for step 5's curve check
         shutil.copy(e["_csv"], rec / f"H{k}.csv")
         e = {x: v for x, v in e.items() if not x.startswith("_")}
         e["trace_csv"], e["name"] = f"H{k}.csv", f"H{k}"
-        json.dump(e, open(rec / f"H{k}.json", "w"), indent=1)
+        with open(rec / f"H{k}.json", "w") as fh:
+            json.dump(e, fh, indent=1)
         hol.append({"t": round(e["fit"]["t_cpa_rx"], 1), "fit": f"H{k}.json"})
     with np.load(spec) as z:
         dur = float(z["duration"])
@@ -154,7 +160,8 @@ def main():
            "events": ["E1.json", "E2.json"], "holdouts": hol, "holdout_s": [h["t"] for h in hol],
            "detections": [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes],
            "note": "picked by pick_events.py v2 (fixed rule)"}
-    json.dump(cfg, open(rec / "config.json", "w"), indent=1)
+    with open(rec / "config.json", "w") as fh:
+        json.dump(cfg, fh, indent=1)
     print(f"search events: {[round(e['fit']['t_cpa_rx'], 1) for e in search]} s; hold-outs: {cfg['holdout_s']} s")
     print(f"wrote {rec / 'config.json'}")
 

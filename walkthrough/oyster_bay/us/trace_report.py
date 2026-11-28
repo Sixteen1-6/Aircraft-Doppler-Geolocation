@@ -12,24 +12,23 @@ model curves drawn on the spectrogram, which use the same afg functions the scor
 import argparse
 import ast
 import html
-import json
 import os
 import re
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 
 import common
-from common import C, CFG, REC, REPO, WORK
+from common import CFG, REC, REPO, WORK, C
 
-import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from afg import audio  # noqa: E402
-from afg.geo import geodetic_to_ecef  # noqa: E402
-from afg.physics import doppler_from_track, doppler_linear  # noqa: E402
-from afg.tracks import Flights, Resampled  # noqa: E402
+from afg import audio
+from afg.geo import geodetic_to_ecef
+from afg.physics import doppler_from_track, doppler_linear
+from afg.tracks import Flights, Resampled
 
 AFG = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts"
 US = Path(__file__).resolve().parent
@@ -73,10 +72,8 @@ def num(pattern, text, cast=float, default=None):
 
 
 def load_event(path):
-    e = json.load(open(REC / path))
-    rows = [ln.split(",")[:3] for ln in open(REC / e["trace_csv"]) if ln[:1] not in "#t" and ln.strip()]
-    tr = np.array(rows, float)
-    return e, tr
+    e = common.read_json(REC / path)
+    return e, common.read_trace(REC / e["trace_csv"], 3)
 
 
 # ---------------------------------------------------------------- figures
@@ -140,8 +137,10 @@ def fig_event(spec, e, tr, title, out, model=None):
 def fig_pairs_map(P, Q, finals, answer, key, out):
     fig, ax = plt.subplots(figsize=(9, 5.2))
     strip = P.get("strip", np.zeros(len(P["lat"])))
-    ax.scatter(P["lon"][strip == 0], P["lat"][strip == 0], s=2, c="#999", label=f"crossing pairs ({int((strip == 0).sum())})")
-    ax.scatter(P["lon"][strip > 0], P["lat"][strip > 0], s=2, c="#4a90d9", label=f"strip pairs ({int((strip > 0).sum())})")
+    ax.scatter(P["lon"][strip == 0], P["lat"][strip == 0], s=2, c="#999",
+               label=f"crossing pairs ({int((strip == 0).sum())})")
+    ax.scatter(P["lon"][strip > 0], P["lat"][strip > 0], s=2, c="#4a90d9",
+               label=f"strip pairs ({int((strip > 0).sum())})")
     ax.scatter(Q["lon"], Q["lat"], s=5, facecolors="none", edgecolors="#2a9d5c", lw=0.4,
                label=f"pass the quiet check ({len(Q['lat'])})")
     ax.scatter([r["lon"] for r in finals], [r["lat"] for r in finals], s=30, marker="s", facecolors="none",
@@ -166,7 +165,8 @@ def fig_geometry(R, r, out):
     from afg.geo import ecef_to_enu
     obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
     fig, ax = plt.subplots(figsize=(5.6, 5.0))
-    for fid, tc, col, lab in ((r["fid1"], r["t1_cpa"], "#fb8761", "plane 1 (E1)"), (r["fid2"], r["t2_cpa"], "#5ee0ff", "plane 2 (E2)")):
+    planes = ((r["fid1"], r["t1_cpa"], "#fb8761", "plane 1 (E1)"), (r["fid2"], r["t2_cpa"], "#5ee0ff", "plane 2 (E2)"))
+    for fid, tc, col, lab in planes:
         a, b = R.flight_slice(fid, tc - 180, tc + 180)
         if b - a < 5:
             continue
@@ -178,7 +178,8 @@ def fig_geometry(R, r, out):
         ax.plot([0, en[k, 0] / 1000], [0, en[k, 1] / 1000], ":", color=col, lw=1)
         ax.plot(en[k, 0] / 1000, en[k, 1] / 1000, "o", color=col, ms=4)
         ax.annotate(f"{np.linalg.norm(R.ecef[a + k] - obs) / 1000:.2f} km slant\nheight {en[k, 2]:.0f} m",
-                    (en[k, 0] / 1000, en[k, 1] / 1000), fontsize=7, color=col, xytext=(5, 5), textcoords="offset points")
+                    (en[k, 0] / 1000, en[k, 1] / 1000), fontsize=7, color=col, xytext=(5, 5),
+                    textcoords="offset points")
     ax.plot(0, 0, "*", ms=14, color="white", mec="black", label="microphone")
     span = max(4.0, 1.6 * max(abs(v) for ln in ax.lines for v in np.r_[ln.get_xdata()[-1:], ln.get_ydata()[-1:]]))
     ax.set_xlim(-span, span)
@@ -268,7 +269,8 @@ def fig_holdout_hits(spec, shown, hol_full, figdir):
                     if rob < best[0]:
                         best = (rob, sc, dl)
             name = f"hold_H{j + 1}.png"
-            fig_event(spec, e, tr, f"H{j + 1}: confirmed by {hit['plane']} ({hit['dist_m'] / 1000:.1f} km)", figdir / name,
+            fig_event(spec, e, tr, f"H{j + 1}: confirmed by {hit['plane']} ({hit['dist_m'] / 1000:.1f} km)",
+                      figdir / name,
                       (t_rx - shown["rec_start_utc"] - best[2], best[1] * e["fit"]["f0"] * ratio,
                        f"{hit['plane']}: real-path curve, miss {best[0]:.2f} Hz"))
             out.append((name, f"Hold-out H{j + 1} at the finalist: the confirming plane's real curve (cyan) on the "
@@ -290,14 +292,15 @@ def code_block(ref):
 
 
 def page(meta, steps):
-    nav = "".join(f'<li><button type="button" data-i="{i}"><span class="n">{i}</span>{html.escape(s["title"])}</button></li>'
-                  for i, s in enumerate(steps))
+    nav = "".join(f'<li><button type="button" data-i="{i}"><span class="n">{i}</span>'
+                  f'{html.escape(s["title"])}</button></li>' for i, s in enumerate(steps))
     body = []
     for i, s in enumerate(steps):
-        nums = "".join(f"<tr><td>{html.escape(k)}</td><td class=\"v\">{html.escape(str(v))}</td></tr>" for k, v in s["numbers"])
+        nums = "".join(f'<tr><td>{html.escape(k)}</td><td class="v">{html.escape(str(v))}</td></tr>'
+                       for k, v in s["numbers"])
         eqs = "".join(f'<div class="eq">\\[{tex(e)}\\]</div>' for e in s["equations"])
-        figs = "".join(f'<figure><img src="fig/{f}" alt="{html.escape(c)}" loading="lazy"><figcaption>{html.escape(c)}</figcaption></figure>'
-                       for f, c in s["figures"])
+        figs = "".join(f'<figure><img src="fig/{f}" alt="{html.escape(c)}" loading="lazy">'
+                       f'<figcaption>{html.escape(c)}</figcaption></figure>' for f, c in s["figures"])
         code = "".join(code_block(c) for c in s["code"])
         body.append(f'''<section class="step" id="s{i}" data-i="{i}"{' hidden' if i else ''}>
 <h2><span class="n">{i}</span>{html.escape(s["title"])}</h2>
@@ -320,13 +323,13 @@ def main():
     out = Path(a.out)
     (out / "fig").mkdir(parents=True, exist_ok=True)
     L = logs(a.logs)
-    key = json.load(open(a.key)) if a.key else None
+    key = common.read_json(a.key) if a.key else None
     spec = audio.load_spec(REPO / CFG["spec"])
     view = audio.steady_view(spec, 20.0)
-    evs, traces, fits = common.events()
+    evs, _, _ = common.events()
     ev_full = [load_event(p) for p in CFG["events"]]
     hol_full = [load_event(h["fit"]) for h in CFG.get("holdouts", []) if h.get("fit")]
-    boxes = json.load(open(REPO / "work" / f"{CFG['name']}.boxes.json"))
+    boxes = common.read_json(REPO / "work" / f"{CFG['name']}.boxes.json")
     verdicts = {}
     for ln in L["pick"].splitlines():
         m = re.match(r"\s+c\d+ box (\d+)-(\d+) s.*-> (.*)$", ln)
@@ -335,14 +338,14 @@ def main():
     P = dict(np.load(WORK / "pairs.npz"))
     Q = dict(np.load(WORK / "pairs_quiet.npz"))
     Cz = np.load(WORK / "coarse.npz")
-    H = json.load(open(WORK / "holdout.json"))
+    H = common.read_json(WORK / "holdout.json")
     finals = H["candidates"]
     fin_idx = H.get("finalists", [])
     answer = finals[fin_idx[0]] if fin_idx else None
     best = finals[0]
     R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
     steps = []
-    A = lambda name: AFG / "afg" / name  # noqa: E731
+    A = lambda name: AFG / "afg" / name
 
     # 0 audio and spectrogram
     fig_overview(spec, view, boxes, verdicts, [e for e, _ in ev_full], common.HOLDOUT_S, out / "fig/overview.png")
@@ -352,8 +355,10 @@ def main():
                  "picture shows how many dB a pitch stands above normal. A second view also removes tones that hold "
                  "one pitch for more than ~10 s (engines, pumps); a plane's sweep crosses each pitch in about a second "
                  "and survives.",
-        "equations": [r"X_m[k]=\sum_{n=0}^{N-1}x[mH+n]\,w[n]\,e^{-2\pi i kn/N_\mathrm{FFT}},\quad w[n]=\tfrac12-\tfrac12\cos\tfrac{2\pi n}{N}",
-                      r"W_m[k]=10\log_{10}P_m[k]-\operatorname{median}_{120\,\mathrm s}\big(10\log_{10}P[k]\big)-\operatorname{median}_k(\cdot)",
+        "equations": [r"X_m[k]=\sum_{n=0}^{N-1}x[mH+n]\,w[n]\,e^{-2\pi i kn/N_\mathrm{FFT}},"
+                      r"\quad w[n]=\tfrac12-\tfrac12\cos\tfrac{2\pi n}{N}",
+                      r"W_m[k]=10\log_{10}P_m[k]-\operatorname{median}_{120\,\mathrm s}\big(10\log_{10}P[k]\big)"
+                      r"-\operatorname{median}_k(\cdot)",
                       r"S_m[k]=W_m[k]-\max\!\big(0,\operatorname{median}_{|j-m|\le 50}W_j[k]\big)"],
         "numbers": [("recording length", f"{spec['duration']:.0f} s"), ("slices (columns)", f"{spec['t'].size:,}"),
                     ("pitch rows", f"{spec['f'].size:,} ({spec['f'][1] - spec['f'][0]:.3f} Hz apart)"),
@@ -368,10 +373,11 @@ def main():
     kept = [v for v in verdicts.values() if v.startswith("KEEP")]
     steps.append({"title": "Find the fly-overs",
         "plain": "The detector looks for falling tones in 60 s windows. The picker then traces and fits each of the "
-                 "strongest falling detections and keeps it if the fit looks like a plane: a small miss (at most 1 % of "
-                 "the pitch), a plane-like speed (30–160 m/s) and distance (150 m–15 km). The strongest kept fly-over and "
-                 "the strongest other one within 20 min become the search events; the rest are hold-outs.",
-        "equations": [r"\text{keep if}\ \ \mathrm{rms}\le 0.01\,f_0,\quad 30\le v\le 160\ \mathrm{m/s},\quad 150\le d\le 15\,000\ \mathrm m"],
+                 "strongest falling detections and keeps it if the fit looks like a plane: a small miss (at most 1 % "
+                 "of the pitch), a plane-like speed (30–160 m/s) and distance (150 m–15 km). The strongest kept "
+                 "fly-over and the strongest other one within 20 min become the search events; the rest are hold-outs.",
+        "equations": [r"\text{keep if}\ \ \mathrm{rms}\le 0.01\,f_0,\quad 30\le v\le 160\ \mathrm{m/s},"
+                      r"\quad 150\le d\le 15\,000\ \mathrm m"],
         "numbers": [("detections", len(boxes)), ("tried (strongest falling)", len(verdicts)), ("kept", len(kept)),
                     ("search fly-overs (s)", ", ".join(f"{e['fit']['t_cpa_rx']:.1f}" for e, _ in ev_full)),
                     ("hold-outs (s)", ", ".join(f"{t:.1f}" for t in common.HOLDOUT_S) or "none")],
@@ -391,17 +397,20 @@ def main():
     for k, (e, _) in enumerate(ev_full, 1):
         f = e["fit"]
         nums += [(f"E{k}: heard closest / f0", f"{f['t_cpa_rx']:.1f} s / {f['f0']:.2f} Hz"),
-                 (f"E{k}: speed / distance / k=v²/d", f"{f['v']:.1f} m/s / {f['d']:.0f} m / {f['v'] ** 2 / f['d']:.2f}"),
+                 (f"E{k}: speed / distance / k=v²/d",
+                  f"{f['v']:.1f} m/s / {f['d']:.0f} m / {f['v'] ** 2 / f['d']:.2f}"),
                  (f"E{k}: miss (rms)", f"{f['rms_hz']:.2f} Hz"),
                  (f"E{k}: search windows", f"v {e['constraints']['v_min']:.0f}-{e['constraints']['v_max']:.0f}, "
                                           f"k {e['constraints']['k_min']:.2f}-{e['constraints']['k_max']:.2f}")]
     steps.append({"title": "Measure each fly-over",
         "plain": "The bright ridge of each fly-over is traced (best falling path through the picture), then fitted "
-                 "with a straight, steady pass. The flat ends give the speed, the steep middle gives speed² ÷ distance, "
-                 "and the middle is when the plane was heard closest. The fits only set generous search windows; the "
-                 "final scoring uses the planes' real paths.",
-        "equations": [r"f_\mathrm{heard}=\frac{f_0}{1+\dot R/c},\qquad R=\sqrt{d^2+v^2\tau^2},\quad \dot R=\frac{v^2\tau}{R},\quad t_r=\tau+\frac{R}{c}",
-                      r"v=c\,\frac{f_\mathrm{hi}-f_\mathrm{lo}}{f_\mathrm{hi}+f_\mathrm{lo}},\qquad \left.\frac{df}{dt}\right|_\mathrm{CPA}=-\frac{f_0}{c}\,\frac{v^2}{d}",
+                 "with a straight, steady pass. The flat ends give the speed, the steep middle gives speed² ÷ "
+                 "distance, and the middle is when the plane was heard closest. The fits only set generous search "
+                 "windows; the final scoring uses the planes' real paths.",
+        "equations": [r"f_\mathrm{heard}=\frac{f_0}{1+\dot R/c},\qquad R=\sqrt{d^2+v^2\tau^2},"
+                      r"\quad \dot R=\frac{v^2\tau}{R},\quad t_r=\tau+\frac{R}{c}",
+                      r"v=c\,\frac{f_\mathrm{hi}-f_\mathrm{lo}}{f_\mathrm{hi}+f_\mathrm{lo}},"
+                      r"\qquad \left.\frac{df}{dt}\right|_\mathrm{CPA}=-\frac{f_0}{c}\,\frac{v^2}{d}",
                       r"v\pm[\max(3\sigma_v,0.2v)+0.04v],\qquad k\pm[\max(3\sigma_k,0.08k)+0.04k]"],
         "numbers": nums, "figures": figs,
         "code": [func_src(A("audio.py"), "track_ridge"), func_src(A("physics.py"), "doppler_linear"),
@@ -413,7 +422,7 @@ def main():
                  "Each propeller plane's path is resampled every 4 s for the search.",
         "equations": [],
         "numbers": [("propeller/unknown flight pieces", num(r"(\d+) propeller/unknown flight pieces", L["pairs"], int)),
-                    ("samples at 4 s", f"{num(r'pieces over the US, (\d+) samples', L['pairs'], int, 0):,}"),
+                    ("samples at 4 s", f"{num(r'pieces over the US, ([0-9]+) samples', L['pairs'], int, 0):,}"),
                     ("samples fast enough for E1", num(r"fast enough: (\d+) samples", L["pairs"], int)),
                     ("samples fast enough for E2", num(r"for E1, (\d+) \(", L["pairs"], int))],
         "figures": [], "code": [func_src(US / "common.py", "resample")]})
@@ -422,15 +431,17 @@ def main():
     fig_pairs_map(P, Q, finals, answer, key, out / "fig/pairs.png")
     fig_geometry(R, best, out / "fig/geometry.png")
     steps.append({"title": "Pair flights and place the microphone",
-        "plain": "At closest approach a plane is abeam of the microphone, so the microphone lies on the line through the "
-                 "plane at right angles to its heading. For every plane that could be E1 and every plane heard the "
+        "plain": "At closest approach a plane is abeam of the microphone, so the microphone lies on the line through "
+                 "the plane at right angles to its heading. For every plane that could be E1 and every plane heard the "
                  "measured gap later that could be E2, the two lines cross at the one possible spot. Nearly parallel "
                  "tracks never cross; their spot is a strip along the shared line, bounded by both curves' steepness.",
-        "equations": [r"s=\frac{\mathbf g\cdot\mathbf u_B}{\mathbf n_A\cdot\mathbf u_B},\quad \mathbf o=s\,\mathbf n_A,\quad d=\sqrt{r^2+h^2}",
-                      r"k_A=\frac{v_A^2}{d_A}\in[k_\min,k_\max]_\mathrm{E1},\quad k_B=\frac{v_B^2}{d_B}\in[k_\min,k_\max]_\mathrm{E2}",
+        "equations": [r"s=\frac{\mathbf g\cdot\mathbf u_B}{\mathbf n_A\cdot\mathbf u_B},"
+                      r"\quad \mathbf o=s\,\mathbf n_A,\quad d=\sqrt{r^2+h^2}",
+                      r"k_A=\frac{v_A^2}{d_A}\in[k_\min,k_\max]_\mathrm{E1},"
+                      r"\quad k_B=\frac{v_B^2}{d_B}\in[k_\min,k_\max]_\mathrm{E2}",
                       r"\Big|\big(t_B+\tfrac{d_B}{c}\big)-\big(t_A+\tfrac{d_A}{c}\big)-\Delta\Big|\lt 12\ \mathrm s"],
         "numbers": [("measured gap Δ", f"{evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s"),
-                    ("sample pairs checked", f"{num(r'(\d+) nearby sample pairs', L['pairs'], int, 0):,}"),
+                    ("sample pairs checked", f"{num(r'([0-9]+) nearby sample pairs', L['pairs'], int, 0):,}"),
                     ("flight pairs that fit", f"{len(P['lat']):,}"),
                     ("of which strips (near-parallel)", f"{int((P.get('strip', np.zeros(1)) > 0).sum()):,}")],
         "figures": [("pairs.png", "Where each candidate pair puts the microphone."),
@@ -451,7 +462,8 @@ def main():
                     ("pairs passing", f"{len(Q['lat']):,} of {len(P['lat']):,}")],
         "figures": [("quiet.png", "Which parts of the recording count as quiet.")],
         "code": [func_src(US / "common.py", "quiet_intervals"),
-                 block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point", r"keep = viol == 0")]})
+                 block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+                           r"keep = viol == 0")]})
 
     # 6 scoring
     m = re.search(r"best coarse score ([\d.]+)", L["score"]) if key else None
@@ -470,13 +482,16 @@ def main():
                  "microphone would have heard every second (sound travel time, turns and climbs included), and adds up "
                  "how bright the spectrogram is along both curves. Each pitch may shift ±8 %; both events share one "
                  "clock shift of a few seconds.",
-        "equations": [r"\dot R_i=\frac{(\mathbf p_i-\mathbf o)\cdot\mathbf u_i}{\lVert\mathbf p_i-\mathbf o\rVert},\quad t_{r,i}=\tau_i+\frac{R_i}{c},\quad \mathrm{ratio}_i=\frac{1}{1+\dot R_i/c}",
-                      r"E(\sigma,\delta)=\frac{1}{2N}\sum_i\sum_{h=1}^{2}\operatorname{clip}\big(W(t_i,\,h\sigma f_0\,\mathrm{ratio}(t_i+T_0+\delta)),0,30\big)",
+        "equations": [r"\dot R_i=\frac{(\mathbf p_i-\mathbf o)\cdot\mathbf u_i}{\lVert\mathbf p_i-\mathbf o\rVert},"
+                      r"\quad t_{r,i}=\tau_i+\frac{R_i}{c},\quad \mathrm{ratio}_i=\frac{1}{1+\dot R_i/c}",
+                      r"E(\sigma,\delta)=\frac{1}{2N}\sum_i\sum_{h=1}^{2}"
+                      r"\operatorname{clip}\big(W(t_i,\,h\sigma f_0\,\mathrm{ratio}(t_i+T_0+\delta)),0,30\big)",
                       r"\mathrm{score}=\max_\delta\big[\max_\sigma E_1+\max_\sigma E_2\big]"],
-        "numbers": [("spots scored", f"{num(r'(\d+) spots', L['score'], int, 0):,}"),
+        "numbers": [("spots scored", f"{num(r'([0-9]+) spots', L['score'], int, 0):,}"),
                     ("#1", f"{best['flight1']} + {best['flight2']}: {best['total']:.2f}"),
                     ("#1 recording start", str(np.datetime64(int(round(best['rec_start_utc'])), 's')) + " UTC"),
-                    ("runner-up", f"{runner['flight1']} + {runner['flight2']}: {runner['total']:.2f}" if runner else "-"),
+                    ("runner-up",
+                     f"{runner['flight1']} + {runner['flight2']}: {runner['total']:.2f}" if runner else "-"),
                     ("audio lead", f"{H['margin'] * 100:.1f} %")],
         "figures": figs,
         "code": [func_src(A("physics.py"), "doppler_from_track"), func_src(A("scoring.py"), "_event_scores"),
@@ -492,14 +507,16 @@ def main():
     steps.append({"title": "Trace check",
         "plain": "A wrong curve can collect brightness by crossing clutter. So a candidate's real-path curve must also "
                  "follow the traced ridge points closely.",
-        "equations": [r"\mathrm{robust\ rms}\big(f_\mathrm{model}(t_i)-f_i\big)\le\max\big(4\,r_\mathrm{fit},\ r_\mathrm{fit}+1\ \mathrm{Hz}\big)"],
+        "equations": [r"\mathrm{robust\ rms}\big(f_\mathrm{model}(t_i)-f_i\big)"
+                      r"\le\max\big(4\,r_\mathrm{fit},\ r_\mathrm{fit}+1\ \mathrm{Hz}\big)"],
         "numbers": rows, "figures": [], "code": [func_src(A("scoring.py"), "trace_check")]})
 
     # 8 hold-out and verdict
     luck = H.get("luck", {})
     q = luck.get("per_holdout", [])
     rows = [("verdict", H["verdict"])]
-    rows += [(f"H{j + 1} at {t:.1f} s", f"luck rate {q[j]:.4f}, a confirmation is worth ln(1/q) = {np.log(1 / q[j]):.1f}")
+    rows += [(f"H{j + 1} at {t:.1f} s",
+              f"luck rate {q[j]:.4f}, a confirmation is worth ln(1/q) = {np.log(1 / q[j]):.1f}")
              for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
     rows += [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
               f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
@@ -512,17 +529,20 @@ def main():
                  "hold-out's traced ridge. To know how often luck does that, every hold-out is checked again at 20 "
                  "wrong times at every finalist. A confirmation then counts by how rare it is: a flat trace that any "
                  "distant plane can match counts little, a real sweep counts a lot.",
-        "equations": [r"\Big|\,t+\frac{r}{c}-T_0-t_\mathrm{hold}\Big|\le 15\ \mathrm s,\quad r\le 10\ \mathrm{km},\quad \mathrm{robust\ rms}\le\max(4r_\mathrm{fit},r_\mathrm{fit}+1)",
-                      r"q_j=\frac{\text{confirmations at wrong times}+1}{\text{tries}+1},\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}",
-                      r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5"],
+        "equations": [r"\Big|\,t+\frac{r}{c}-T_0-t_\mathrm{hold}\Big|\le 15\ \mathrm s,\quad r\le 10\ \mathrm{km},"
+                      r"\quad \mathrm{robust\ rms}\le\max(4r_\mathrm{fit},r_\mathrm{fit}+1)",
+                      r"q_j=\frac{\text{confirmations at wrong times}+1}{\text{tries}+1},"
+                      r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}",
+                      r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}"
+                      r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5"],
         "numbers": rows, "figures": figs,
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
                  block_src(US / "step5_holdout.py", r"# luck per hold-out", r"if not hol:", 40)]})
 
     if key:
-        g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000  # noqa: E731
-        rows = [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}", f"{g(r):.2f} km from the truth")
-                for i, r in enumerate(finals)]
+        g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000
+        rows = [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
+                 f"{g(r):.2f} km from the truth") for i, r in enumerate(finals)]
         m = re.search(r"true pair .*?: (step 2 .*?)\n", L["score"])
         steps.append({"title": "Grading (answer key)",
             "plain": "Only after the verdict: how far each finalist is from the true spot, and where the true pair was "
@@ -531,7 +551,8 @@ def main():
 
     meta = {"title": f"Trace: {CFG['name']}",
             "query": html.escape(f"{CFG['name']} · UTC date {CFG['date']} · {CFG['rec_len']:.0f} s of audio"),
-            "verdict": html.escape(H["verdict"] + (f" · answer {answer['lat']:.5f}, {answer['lon']:.5f}" if answer else ""))}
+            "verdict": html.escape(H["verdict"]
+                                   + (f" · answer {answer['lat']:.5f}, {answer['lon']:.5f}" if answer else ""))}
     (out / "index.html").write_text(page(meta, steps))
     print(out / "index.html")
 
@@ -556,8 +577,10 @@ header p { margin: 4px 0 0; color: var(--muted); }
 .verdict { margin-top: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
 .grid { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 20px; margin-top: 18px; }
 @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; position: sticky; top: env(safe-area-inset-top, 0px); }
-nav button { width: 100%; text-align: left; font: inherit; color: var(--fg); background: transparent; border: 1px solid transparent;
+nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; position: sticky;
+  top: env(safe-area-inset-top, 0px); }
+nav button { width: 100%; text-align: left; font: inherit; color: var(--fg); background: transparent;
+  border: 1px solid transparent;
   border-radius: 6px; padding: 6px 8px; cursor: pointer; }
 nav button:hover { border-color: var(--rule); }
 nav button[aria-current="step"] { background: var(--panel); border-color: var(--accent); }
@@ -565,7 +588,8 @@ nav button[aria-current="step"] { background: var(--panel); border-color: var(--
 main { min-width: 0; }
 .step { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
 .step h2 { margin: 0 0 6px; font-size: 1.2rem; font-weight: 600; }
-.step h3 { margin: 18px 0 6px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.step h3 { margin: 18px 0 6px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); }
 .plain { max-width: 75ch; margin: 0; }
 .eq { overflow-x: auto; }
 .tw { overflow-x: auto; }
@@ -579,7 +603,8 @@ details { margin: 6px 0; } summary { cursor: pointer; }
 summary code, pre { font-family: var(--font-mono); font-size: 12px; }
 pre { background: var(--code); border-radius: 6px; padding: 10px 12px; overflow-x: auto; max-height: 30rem; }
 .pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
-.pager button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+.pager button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 6px;
   padding: 6px 14px; cursor: pointer; }
 .pager button:disabled { opacity: .4; cursor: default; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -589,7 +614,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <div class="grid">
 <nav aria-label="Steps"><ol>{{NAV}}</ol></nav>
 <main>{{BODY}}
-<div class="pager"><button type="button" id="prev">← Previous step</button><button type="button" id="next">Next step →</button></div>
+<div class="pager"><button type="button" id="prev">← Previous step</button>
+<button type="button" id="next">Next step →</button></div>
 </main></div></div>
 <script>
 window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "global" } };
@@ -599,14 +625,20 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   function show(i) {
     cur = Math.max(0, Math.min(steps.length - 1, i));
     steps.forEach((s, k) => { s.hidden = k !== cur; });
-    navs.forEach((b, k) => { if (k === cur) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+    navs.forEach((b, k) => {
+      if (k === cur) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+    });
     document.getElementById("prev").disabled = cur === 0;
     document.getElementById("next").disabled = cur === steps.length - 1;
   }
   navs.forEach((b) => b.addEventListener("click", () => show(+b.dataset.i)));
   document.getElementById("prev").addEventListener("click", () => show(cur - 1));
   document.getElementById("next").addEventListener("click", () => show(cur + 1));
-  document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") show(cur + 1); if (e.key === "ArrowLeft") show(cur - 1); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") show(cur + 1);
+    if (e.key === "ArrowLeft") show(cur - 1);
+  });
   show(0);
 })();
 </script>

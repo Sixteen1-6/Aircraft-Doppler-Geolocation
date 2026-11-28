@@ -7,6 +7,7 @@ up as smooth descending curves once the spectrogram is (a) zoomed to the band,
 (b) given enough frequency resolution, and (c) whitened against the
 stationary background.
 """
+import itertools
 import os
 import shutil
 import subprocess
@@ -16,9 +17,6 @@ import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 from scipy.ndimage import map_coordinates, maximum_filter1d, median_filter, uniform_filter1d
-
-from .common import log
-
 
 # ----------------------------------------------------------------------------
 # Loading
@@ -46,15 +44,15 @@ def load_audio(path, fs=None, channel="mix"):
     if sr is None:
         if not shutil.which("ffmpeg"):
             raise RuntimeError("ffmpeg is required to decode " + path)
-        tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-        tmp.close()
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            wav = tmp.name                       # ffmpeg writes here once the handle is closed
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-c:a", "pcm_s24le"]
         if fs:
             cmd += ["-ar", str(int(fs))]
-        cmd += [tmp.name]
+        cmd += [wav]
         subprocess.run(cmd, check=True)
-        sr, x = wavfile.read(tmp.name)
-        os.unlink(tmp.name)
+        sr, x = wavfile.read(wav)
+        os.unlink(wav)
     x = _to_float(np.asarray(x))
     nch = 1 if x.ndim == 1 else x.shape[1]
     if x.ndim > 1:
@@ -217,7 +215,7 @@ def gate_transients(W, occ_db=6.0, k_mad=6.0, dilate=2):
     """Zero frames dominated by broadband/harmonic-rich transients (speech,
     door slams, wind gusts). A fly-by tone lights up only a handful of bins per
     frame; speech lights up a large fraction. Returns (W_gated, mask)."""
-    occ = (W > occ_db).mean(axis=0)
+    occ = (occ_db < W).mean(axis=0)
     med = np.median(occ)
     mad = 1.4826 * np.median(np.abs(occ - med)) + 1e-6
     bad = occ > max(med + k_mad * mad, 2.5 * med + 0.01)
@@ -360,7 +358,7 @@ def trace_curve(spec, t0, t1, fmin, fmax, n_harm=3, max_jump_hz=None, penalty=0.
     restrict pass 1 to a corridor - the 'trace it by hand' approach for very
     faint curves. Returns (t, f, snr) of accepted points on the boxed line.
     """
-    t, f, s, tt, fg, H = _trace_pass(spec, t0, t1, fmin, fmax, n_harm, max_jump_hz, penalty, monotone,
+    t, f, s, tt, _fg, _H = _trace_pass(spec, t0, t1, fmin, fmax, n_harm, max_jump_hz, penalty, monotone,
                                      anchors, corridor_hz, min_snr, refine)
     if not model_guided or t.size < 25:
         return t, f, s
@@ -388,7 +386,6 @@ def _trace_pass(spec, t0, t1, fmin, fmax, n_harm, max_jump_hz, penalty, monotone
     gated = np.interp(tt, spec["t"], gated.astype(float)) > 0.5
     hb = H[:, ~gated] if (~gated).any() else H
     med = np.median(hb)
-    mad = 1.4826 * np.median(np.abs(hb - med)) + 1e-6
     if anchors:
         a = np.asarray(sorted(anchors), float)
         line = np.interp(tt, a[:, 0], a[:, 1])
@@ -494,9 +491,10 @@ def detect_events(spec, fmin=40.0, fmax=400.0, n_harm=1, thr_db=0.8, min_dur_s=1
     more is not returned but listed in info['rejected']; 'flat' ridges are
     kept. Under a rejected stretch the tone's ridge is masked and the
     stretch searched again, so a pass the tone outshone still comes out as
-    an event (with a 'note') or a short hit, and the tone gets a warning. warnings flags an event whose ridge rises again after falling, or
-    falls by more than 45 % (more than one propeller pass can): probably more
-    than one source, or a jump between harmonics, in the box.
+    an event (with a 'note') or a short hit, and the tone gets a warning.
+    warnings flags an event whose ridge rises again after falling, or falls
+    by more than 45 % (more than one propeller pass can): probably more than
+    one source, or a jump between harmonics, in the box.
 
     Returns list of dicts: t0, t1, fmin, fmax (padded box), peak_snr_db (ridge
     excess over the baseline, dB), score_z, basis, noise_excess_db, trend
@@ -528,7 +526,7 @@ def detect_events(spec, fmin=40.0, fmax=400.0, n_harm=1, thr_db=0.8, min_dur_s=1
             "span_s": float(tt[-1] - tt[0]), "gated_fraction": float(gated.mean()),
             "win_s": float(min(nw, tt.size) * hop), "step_s": float(ns * hop),
             "harmonics": {"requested": int(n_harm), "used": int(K)}, "short_hits": [], "rejected": []}
-    if K < n_harm:
+    if n_harm > K:
         info["harmonics"]["note"] = (f"only {K} of {n_harm} harmonics fit under the spectrogram top "
                                      f"({spec['f'][-1]:.0f} Hz) for --fmax {fmax:g}; lower --fmax to "
                                      f"{spec['f'][-1] / n_harm:.0f} Hz or raise the spectrogram --fmax to stack more")
@@ -664,7 +662,7 @@ def detect_events(spec, fmin=40.0, fmax=400.0, n_harm=1, thr_db=0.8, min_dur_s=1
             info["short_hits"].append({"t0": float(tt[a]), "t1": float(tt[b]), "peak_snr_db": float(level[g].max())})
             continue
 
-        def over(i0, i1):  # hit windows of this group that overlap group frames i0..i1
+        def over(i0, i1, g=g, a=a):  # hit windows of this group that overlap group frames i0..i1
             return [i for i in g if spans[i][0] <= a + i1 and spans[i][1] - 1 >= a + i0] or g
 
         # one continuous ridge over the whole span -> follows a single harmonic line
@@ -776,7 +774,7 @@ def _swings(sm, tol):
     pv = _turning_points(sm, tol)
     if len(pv) < 2:
         return [(0, sm.size - 1, False)]
-    seg = [[j0, j1] for j0, j1 in zip(pv[:-1], pv[1:])]
+    seg = [[j0, j1] for j0, j1 in itertools.pairwise(pv)]
     for k, (j0, j1) in enumerate(seg):
         if sm[j1] <= sm[j0] + tol:
             continue                             # falling stretch

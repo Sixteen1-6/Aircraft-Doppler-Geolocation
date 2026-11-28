@@ -15,8 +15,8 @@ from scipy.ndimage import median_filter
 SCRIPTS = os.path.join(os.path.dirname(__file__), "..", "skills", "en", "audio-flyover-geolocation", "scripts")
 sys.path.insert(0, os.path.abspath(SCRIPTS))
 
-from afg import audio  # noqa: E402
-from afg.physics import doppler_linear  # noqa: E402
+from afg import audio
+from afg.physics import doppler_linear
 
 FS = 4000
 

@@ -16,13 +16,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from afg import adsb, audio, physics  # noqa: E402
-from afg.common import dump_json, iso, load_json, log, parse_bbox, parse_time  # noqa: E402
-from afg.dem import ElevationModel, fetch_copernicus  # noqa: E402
-from afg.geo import Grid, haversine_m  # noqa: E402
-
+from afg import adsb, audio, physics
+from afg.common import dump_json, iso, load_json, log, parse_bbox, parse_time
+from afg.dem import ElevationModel, fetch_copernicus
+from afg.geo import Grid, haversine_m
 
 # ----------------------------------------------------------------------------- helpers
 
@@ -47,7 +46,7 @@ def _read_trace(path):
     t, f = [], []
     with open(path, encoding="utf-8") as fh:
         for line in fh:
-            if line.startswith("#") or line.startswith("t,"):
+            if line.startswith(("#", "t,")):
                 continue
             a = line.strip().split(",")
             if len(a) >= 2:
@@ -153,7 +152,7 @@ def cmd_trace(a):
         fh.write(f"# win_s={spec['win_s']} hop_s={spec['hop_s']} spec={os.path.abspath(a.spec)}\n")
         fh.write("t,f,snr_db\n")
         for row in zip(t, f, s):
-            fh.write("%.3f,%.4f,%.2f\n" % row)
+            fh.write("{:.3f},{:.4f},{:.2f}\n".format(*row))
     png = os.path.splitext(a.out)[0] + ".png"
     audio.plot_spec(spec, png, a.t0, a.t1, a.fmin, a.fmax, points=(t, f), title="trace " + os.path.basename(a.out))
     k = audio.harmonics_used(spec, a.fmax, a.harmonics)
@@ -199,8 +198,9 @@ def cmd_fit(a):
         out["notes"].append("left/right residual asymmetry: aircraft probably turned or changed speed - "
                             "keep wide v/d margins; trajectory scoring will use the real path")
     if split and abs(split["v_out"] - split["v_in"]) > 0.08 * fit["v"]:
-        out["notes"].append(f"approach/recede speeds differ ({split['v_in']:.0f} vs {split['v_out']:.0f} m/s): speed or "
-                            "climb changed during the pass - v and d individually biased; k=v^2/d window still holds")
+        out["notes"].append(f"approach/recede speeds differ ({split['v_in']:.0f} vs {split['v_out']:.0f} m/s): "
+                            "speed or climb changed during the pass - v and d individually biased; "
+                            "k=v^2/d window still holds")
     if fit["sigma_inflation"] > 1.2 * corr:
         out["notes"].append(f"residuals stay correlated over {fit['resid_corr_time']:.0f} points (a turn, a speed or "
                             f"power change, or a trace along a smooth wrong path): sigmas are widened "
@@ -223,10 +223,12 @@ def cmd_fit(a):
         ovs = [{"t": tt, "f": physics.doppler_linear(tt, fit["f0"], fit["v"], fit["d"], fit["t_cpa_rx"], c),
                 "color": "cyan", "label": "linear fit"}]
         if split:
-            ovs.append({"t": tt, "f": physics.doppler_split(tt, split["f0"], split["v_in"], split["v_out"], split["d"],
-                                                            split["t_cpa_rx"], c), "color": "orange", "label": "split fit"})
+            f_split = physics.doppler_split(tt, split["f0"], split["v_in"], split["v_out"], split["d"],
+                                            split["t_cpa_rx"], c)
+            ovs.append({"t": tt, "f": f_split, "color": "orange", "label": "split fit"})
         audio.plot_spec(spec, png, t.min() - 10, t.max() + 10, f.min() - 5, f.max() + 5, points=(t, f), overlays=ovs,
-                        title=f"fit: f0={fit['f0']:.2f}Hz v={fit['v']:.1f}m/s d={fit['d']:.0f}m tCPA={fit['t_cpa_rx']:.1f}s")
+                        title=f"fit: f0={fit['f0']:.2f}Hz v={fit['v']:.1f}m/s d={fit['d']:.0f}m "
+                              f"tCPA={fit['t_cpa_rx']:.1f}s")
     print(json.dumps(out, indent=2, default=float))
 
 
@@ -249,7 +251,8 @@ def cmd_adsb_ingest(a):
     cls = {}
     for f in flights:
         cls[f["cls"]] = cls.get(f["cls"], 0) + 1
-    print(json.dumps({"segments": len(flights), "samples": int(cols["t"].size), "classes": cls, "out": a.out}, indent=2))
+    summary = {"segments": len(flights), "samples": int(cols["t"].size), "classes": cls, "out": a.out}
+    print(json.dumps(summary, indent=2))
 
 
 def cmd_dem_fetch(a):
@@ -287,8 +290,16 @@ def cmd_search(a):
 
 
 def cmd_score(a):
-    from afg.scoring import (ambiguity, heatmap, model_overlay, pass_geometry, rank_consistent,
-                             score_candidates, score_region, trace_check)
+    from afg.scoring import (
+        ambiguity,
+        heatmap,
+        model_overlay,
+        pass_geometry,
+        rank_consistent,
+        score_candidates,
+        score_region,
+        trace_check,
+    )
     events, all_traces, fits = _load_events(a.events)
     traces = all_traces if a.trace_mode else None
     cand = np.load(a.cands)
@@ -346,7 +357,8 @@ def cmd_score(a):
                "n_consistent": sum(r["trace_check"]["consistent"] is not False for r in ranked),
                "distinct_aircraft": len({(r["fid1"], r["fid2"]) for r in ranked}),
                "margin_vs_2nd": float((tot[0] - tot[1]) / max(tot[0], 1e-9)) if tot.size > 1 else None,
-               "robust_z": float((tot[0] - np.median(tot)) / (1.4826 * np.median(np.abs(tot - np.median(tot))) + 1e-9)) if tot.size > 3 else None,
+               "robust_z": (float((tot[0] - np.median(tot)) / (1.4826 * np.median(np.abs(tot - np.median(tot))) + 1e-9))
+                            if tot.size > 3 else None),
                "ambiguous_alternatives": amb,
                "coarse_plateau": {k: v for k, v in plateau.items() if k not in ("lat", "lon")},
                "geometry": pass_geometry(R, best, nev),
@@ -362,15 +374,16 @@ def cmd_score(a):
         for e, o in zip(events, ov):
             o["color"] = "cyan"
             lo, hi = np.nanmin(o["f"]), np.nanmax(o["f"])
-            audio.plot_spec(spec, f"{base}.rank{k + 1}.{e['name']}.png", e["t_rec"] - 90, e["t_rec"] + 90, lo - 8, hi + 8,
-                            overlays=[o], title=f"rank {k + 1} score={r['total']:.2f}  {e['name']}")
+            audio.plot_spec(spec, f"{base}.rank{k + 1}.{e['name']}.png", e["t_rec"] - 90, e["t_rec"] + 90,
+                            lo - 8, hi + 8, overlays=[o], title=f"rank {k + 1} score={r['total']:.2f}  {e['name']}")
     if not a.no_heatmap:
         la, lo, tot_g, per_g, E, N = heatmap(R, spec, events, dem, ranked[0], c, a.mic_height, a.heat_radius,
                                              a.heat_step, traces, harm, a.lock, a.half_window, a.delta_max, a.f_rel,
                                              clock)
         _plot_heat(base + ".heatmap.png", E, N, tot_g, per_g, ranked[0])
         k = np.nanargmax(tot_g)
-        summary["heatmap_peak"] = {"lat": float(la.ravel()[k]), "lon": float(lo.ravel()[k]), "score": float(np.nanmax(tot_g))}
+        summary["heatmap_peak"] = {"lat": float(la.ravel()[k]), "lon": float(lo.ravel()[k]),
+                                   "score": float(np.nanmax(tot_g))}
         thr = np.nanmax(tot_g) * a.region_frac
         m = tot_g >= thr
         summary["region_frac"] = a.region_frac
@@ -466,7 +479,7 @@ def cmd_thunder(a):
     m = (st["t"] >= t0 - 120) & (st["t"] <= t1 + len(env) / a.rate + 120)
     st = {k: v[m] for k, v in st.items()}
     bb = parse_bbox(a.bbox)
-    ids, la, lo = Grid(a.grid).nodes_in_bbox(*bb)
+    _, la, lo = Grid(a.grid).nodes_in_bbox(*bb)
     el = _dem(a).sample(la, lo)
     log(f"thunder: {st['t'].size} strikes, {la.size} grid nodes")
     sc, bt = thunder.locate(env, a.rate, st, la, lo, el, t0, t1, _c(a), a.source_h, a.p)
@@ -483,7 +496,7 @@ def cmd_thunder(a):
 
 def cmd_audit(a):
     """Privacy audit of YOUR OWN recording before publishing it."""
-    x, fs, nch = audio.load_audio(a.audio, fs=4000)
+    x, fs, _ = audio.load_audio(a.audio, fs=4000)
     dur = len(x) / fs
     try:
         spec = audio.compute_spectrogram(x, fs, 1.0, 0.2, 20, 600, 120)
@@ -536,7 +549,7 @@ def cmd_audit(a):
 
 def cmd_simulate(a):
     from afg.simulate import simulate
-    truth, wav, tdir = simulate(a.out, a.lat, a.lon, a.ground, a.seed)
+    _, wav, tdir = simulate(a.out, a.lat, a.lon, a.ground, a.seed)
     print(json.dumps({"wav": wav, "traces": tdir, "truth": os.path.join(a.out, "truth.json")}, indent=2))
 
 
@@ -562,7 +575,7 @@ def cmd_selftest(a):
     c = 343.0
     events, rep, traces, fits = [], [], [], []
     for k, b in enumerate(boxes):
-        t, f, s = audio.trace_curve(spec, b["t0"], b["t1"], b["fmin"], b["fmax"], n_harm=3)
+        t, f, _ = audio.trace_curve(spec, b["t0"], b["t1"], b["fmin"], b["fmax"], n_harm=3)
         fit = physics.fit_linear(t, f, c=c, corr_factor=np.sqrt(1.0 / 0.2))
         traces.append((t, f))
         fits.append(fit)
@@ -571,7 +584,8 @@ def cmd_selftest(a):
         cons["name"] = f"e{k + 1}"
         events.append(cons)
         tr = truth["events"][k]
-        rep.append({"event": k + 1, "fit_v": fit["v"], "true_v": tr["speed_ms"], "fit_d": fit["d"], "true_d": tr["d_cpa_m"],
+        rep.append({"event": k + 1, "fit_v": fit["v"], "true_v": tr["speed_ms"],
+                    "fit_d": fit["d"], "true_d": tr["d_cpa_m"],
                     "fit_tcpa_rec": fit["t_cpa_rx"], "true_tcpa_rec": tr["t_cpa_rec_s"],
                     "implausible": physics.plausibility(fit)})
     log("event fits vs truth:", json.dumps(rep, default=float))
@@ -600,7 +614,8 @@ def cmd_selftest(a):
             ok &= np.isin(cd["fid2"], list(true_f[ks[1]]))
         if not ok.any():
             return {"truth_pair_in_funnel": False}
-        dmin = float(haversine_m(cd["lat"][ok], cd["lon"][ok], truth["observer"]["lat"], truth["observer"]["lon"]).min())
+        obs = truth["observer"]
+        dmin = float(haversine_m(cd["lat"][ok], cd["lon"][ok], obs["lat"], obs["lon"]).min())
         return {"truth_pair_in_funnel": True, "nearest_true_pair_node_m": dmin}
 
     cand, stats = run_search(R, fl, events, dem, bbox, 200.0, c, rec_duration=truth["rec_duration_s"])
@@ -693,7 +708,8 @@ def _judge(ranked, truth, fl, single=None):
     pair_ok = ids(best) == want
     e1 = err(best)
     tot = [r["total"] for r in ranked]
-    res = {"error_m": e1, "pair_correct": pair_ok, "rec_start_error_s": abs(best["rec_start_utc"] - truth["rec_start_unix"]),
+    res = {"error_m": e1, "pair_correct": pair_ok,
+           "rec_start_error_s": abs(best["rec_start_utc"] - truth["rec_start_unix"]),
            "score": best["total"], "margin_vs_2nd": (tot[0] - tot[1]) / tot[0] if len(tot) > 1 else 1.0,
            "n_hypotheses": len(ranked), "ambiguous_alternatives": amb, "best": {"lat": best["lat"], "lon": best["lon"]}}
     if pair_ok and e1 < 250:
@@ -809,7 +825,8 @@ def main(argv=None):
     s.add_argument("--bbox")
     s.add_argument("--alt-source", choices=["auto", "geom", "baro"], default="auto")
     s.add_argument("--qnh", type=float, default=1013.25, help="local altimeter setting hPa (METAR) for baro altitudes")
-    s.add_argument("--geoid-n", type=float, default=0.0, help="geoid undulation N (m); MSL = HAE - N (CONUS ~ -20..-35)")
+    s.add_argument("--geoid-n", type=float, default=0.0,
+                   help="geoid undulation N (m); MSL = HAE - N (CONUS ~ -20..-35)")
     s.add_argument("--max-gap", type=float, default=45.0)
     s.add_argument("--types", help="icao_aircraft_types.js (tar1090-db) path")
     s.add_argument("--offline", action="store_true")

@@ -16,7 +16,6 @@ volunteer's recording is their location.
 import argparse
 import html
 import io
-import json
 import math
 import os
 import re
@@ -24,19 +23,19 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 
 import common
 import trace_report as tr
 from common import CFG, REC, REPO, WORK
 
-import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from PIL import Image  # noqa: E402
+import matplotlib.pyplot as plt
+from PIL import Image
 
-from afg import audio  # noqa: E402
-from afg.tracks import Flights, Resampled  # noqa: E402
+from afg import audio
+from afg.tracks import Flights, Resampled
 
 US, AFG = tr.US, tr.AFG / "afg"
 ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
@@ -44,13 +43,14 @@ TILES = {"light": (ESRI.format("Canvas/World_Light_Gray_Base"),
                    "Basemap: Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community"),
          "streets": (ESRI.format("World_Topo_Map"),
                      "Basemap: Esri, HERE, Garmin, USGS, © OpenStreetMap contributors, and the GIS user community"),
-         "sat": (ESRI.format("World_Imagery"), "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS user community")}
+         "sat": (ESRI.format("World_Imagery"),
+                 "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS user community")}
 UA = {"User-Agent": "aircraft-doppler-geolocation research (non-commercial)"}
 RM = 6378137.0
 CONUS_BOX = (24.0, 50.0, -125.0, -66.0)                  # lat0, lat1, lon0, lon1
 CLASSES = ("jet", "prop", "rotor", "unknown")
-D = lambda p: "$WALK_DATA/" + os.path.relpath(p, common.DATA)  # noqa: E731
-Rp = lambda p: os.path.relpath(p, REPO)  # noqa: E731
+D = lambda p: "$WALK_DATA/" + os.path.relpath(p, common.DATA)
+Rp = lambda p: os.path.relpath(p, REPO)
 
 
 # ---------------------------------------------------------------- maps on web tiles
@@ -110,7 +110,8 @@ def scalebar(ax, lat, km, style):
     xs, ys = x1 - 0.04 * (x1 - x0) - m, y0 + 0.06 * (y1 - y0)          # bottom right, above the credit line
     col = "white" if style == "sat" else "black"
     ax.plot([xs, xs + m], [ys, ys], "-", color=col, lw=3, zorder=6)
-    ax.text(xs + m / 2, ys + 0.015 * (y1 - y0), f"{km:g} km", color=col, ha="center", fontsize=8, weight="bold", zorder=6)
+    ax.text(xs + m / 2, ys + 0.015 * (y1 - y0), f"{km:g} km", color=col, ha="center", fontsize=8, weight="bold",
+            zorder=6)
 
 
 def map_fig(path, title, box, layers=(), lines=(), style="light", km=None):
@@ -221,21 +222,24 @@ def kml(path, ans, finals, R, label):
         return (f"<Placemark><name>{html.escape(name)}</name><description>{html.escape(desc)}</description>"
                 f"<styleUrl>#{style}</styleUrl><Point><coordinates>{lon:.6f},{lat:.6f},0</coordinates></Point></Placemark>")
     parts = []
-    for k, (fid, tc, col) in enumerate(((ans["fid1"], ans["t1_cpa"], "ff6187fb"), (ans["fid2"], ans["t2_cpa"], "ffdb6f2a"))):
+    # KML colours are aabbggrr: orange for E1, blue for E2
+    planes = ((ans["fid1"], ans["t1_cpa"], "ff6187fb"), (ans["fid2"], ans["t2_cpa"], "ffdb6f2a"))
+    for k, (fid, tc, col) in enumerate(planes):
         a, b = R.flight_slice(fid, tc - 600, tc + 600)
         coords = " ".join(f"{lo:.6f},{la:.6f},{h:.0f}" for la, lo, h in zip(R.lat[a:b:5], R.lon[a:b:5], R.h[a:b:5]))
-        parts.append(f"<Placemark><name>E{k + 1}: {html.escape(ans['flight%d' % (k + 1)])}</name>"
+        parts.append(f"<Placemark><name>E{k + 1}: {html.escape(ans[f'flight{k + 1}'])}</name>"
                      f"<Style><LineStyle><color>{col}</color><width>3</width></LineStyle></Style>"
                      f"<LineString><extrude>1</extrude><altitudeMode>absolute</altitudeMode>"
                      f"<coordinates>{coords}</coordinates></LineString></Placemark>")
-    fins = "".join(pm(f"#{i + 1}", r["lat"], r["lon"], f"{r['flight1']} + {r['flight2']}, audio score {r['total']:.2f}, "
+    fins = "".join(pm(f"#{i + 1}", r["lat"], r["lon"],
+                      f"{r['flight1']} + {r['flight2']}, audio score {r['total']:.2f}, "
                       f"hold-out evidence {r.get('holdout_evidence', 0):.1f}") for i, r in enumerate(finals))
+    start = np.datetime64(int(round(ans["rec_start_utc"])), "s")
     doc = ('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
            f"<name>{html.escape(CFG['name'])}</name>"
            '<Style id="ans"><IconStyle><color>ff6187fb</color><scale>1.4</scale></IconStyle></Style>'
            '<Style id="fin"><IconStyle><color>ff5c1f7a</color><scale>0.8</scale></IconStyle></Style>'
-           + pm(label, ans["lat"], ans["lon"], f"recording start {np.datetime64(int(round(ans['rec_start_utc'])), 's')} UTC",
-                "ans")
+           + pm(label, ans["lat"], ans["lon"], f"recording start {start} UTC", "ans")
            + f"<Folder><name>both planes, 10 min either side of closest approach</name>{''.join(parts)}</Folder>"
            + f"<Folder><name>the {len(finals)} finalists</name>{fins}</Folder></Document></kml>")
     Path(path).write_text(doc)
@@ -252,7 +256,9 @@ def S(title, figure=None, text=(), eqs=(), nums=(), reads=(), writes=(), code=()
 def render(title, subtitle, slides):
     out, idx = [], []
     for i, s in enumerate(slides):
-        fig = f'<div class="fig"><img src="fig/{s["figure"]}" alt="{html.escape(s["title"])}"></div>' if s["figure"] else ""
+        fig = ""
+        if s["figure"]:
+            fig = f'<div class="fig"><img src="fig/{s["figure"]}" alt="{html.escape(s["title"])}"></div>'
         side = ("".join(f"<p>{t}</p>" for t in s["text"])
                 + "".join(f'<div class="eq">\\[{html.escape(e, quote=False)}\\]</div>' for e in s["eqs"])
                 + (("<table>" + "".join(f"<tr><td>{html.escape(str(k))}</td><td>{html.escape(str(v))}</td></tr>"
@@ -290,9 +296,9 @@ def main():
     a = ap.parse_args()
     out = Path(a.out)
     (out / "fig").mkdir(parents=True, exist_ok=True)
-    F = lambda name: out / "fig" / name  # noqa: E731
+    F = lambda name: out / "fig" / name
     L = tr.logs(a.logs)
-    key = json.load(open(a.key)) if a.key else None
+    key = common.read_json(a.key) if a.key else None
     show_truth = key is not None and not key.get("private")
     spec = audio.load_spec(REPO / CFG["spec"])
     view = audio.steady_view(spec, 20.0)
@@ -300,13 +306,13 @@ def main():
     ev_full = [tr.load_event(p) for p in CFG["events"]]
     hol_full = [tr.load_event(h["fit"]) for h in CFG.get("holdouts", []) if h.get("fit")]
     boxes_path = REPO / "work" / f"{CFG['name']}.boxes.json"
-    boxes = json.load(open(boxes_path))
+    boxes = common.read_json(boxes_path)
     picks = re.findall(r"\s+c\d+ box (\d+)-(\d+) s.*?heard closest ([\d.]+) s, (\d+) m/s, (\d+) m, f0 ([\d.]+) Hz, "
                        r"residual ([\d.]+) Hz -> (.*)", L["pick"])
     verdicts = {(int(p[0]), int(p[1])): p[7] for p in picks}
     P, Q = dict(np.load(WORK / "pairs.npz")), dict(np.load(WORK / "pairs_quiet.npz"))
     Cz = dict(np.load(WORK / "coarse.npz"))
-    H = json.load(open(WORK / "holdout.json"))
+    H = common.read_json(WORK / "holdout.json")
     finals = H["candidates"]
     fin_idx = H.get("finalists", [])
     located = H["verdict"].startswith("located")
@@ -314,9 +320,9 @@ def main():
     ans_name = "answer" if located else "best by audio (not confirmed)"
     R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
-    utc = lambda s: str(np.datetime64(int(round(s)), "s")).replace("T", " ") + " UTC"  # noqa: E731
+    utc = lambda s: str(np.datetime64(int(round(s)), "s")).replace("T", " ") + " UTC"
     g_km = (lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000) if key else None
-    short = lambda r: f"{r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}"  # noqa: E731
+    short = lambda r: f"{r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}"
     n_pieces = tr.num(r"(\d+) propeller/unknown flight pieces", L["pairs"], int)
     fast = re.search(r"fast enough: (\d+) samples \((\d+) pieces\) for E1, (\d+) \((\d+)\) for E2", L["pairs"])
     n_spots = tr.num(r"(\d+) spots", L["score"], int)
@@ -352,7 +358,8 @@ def main():
              ("flights", "step1_extract.py", f"adsb.lol, {common.DATE}", adsb_cache,
               f"{int(us['n_air']):,} aircraft" if us else "-"),
              ("pairs", "step2_pairs.py", "fly-overs + flights", D(WORK / "pairs.npz"), f"{len(P['lat']):,} pairs"),
-             ("quiet check", "step3_quiet.py", "pairs + flights", D(WORK / "pairs_quiet.npz"), f"{len(Q['lat']):,} pairs"),
+             ("quiet check", "step3_quiet.py", "pairs + flights", D(WORK / "pairs_quiet.npz"),
+              f"{len(Q['lat']):,} pairs"),
              ("score on audio", "step4_score.py", "quiet pairs + spectrogram", D(WORK / "ranked.json"),
               f"{n_spots or 0:,} spots → {len(finals)} finalists"),
              ("hold-out check", "step5_holdout.py", "finalists + hold-outs", D(WORK / "holdout.json"), H["verdict"])]
@@ -360,7 +367,8 @@ def main():
     deck.append(S("What ran, in order", None, [
         "<table class='steps'><tr><th>step</th><th>script</th><th>reads</th><th>writes</th><th>result</th></tr>"
         + "".join(f"<tr><td>{html.escape(s1)}</td><td><code>{html.escape(s2)}</code></td><td>{html.escape(s3)}</td>"
-                  f"<td><code>{html.escape(s4)}</code></td><td>{html.escape(s5)}</td></tr>" for s1, s2, s3, s4, s5 in steps)
+                  f"<td><code>{html.escape(s4)}</code></td><td>{html.escape(s5)}</td></tr>"
+                  for s1, s2, s3, s4, s5 in steps)
         + "</table>",
         f"Logs of this run: <code>{html.escape(logs)}.*.log</code>. Scripts are in "
         "<code>walkthrough/oyster_bay/us/</code>; afg's functions in <code>audio-flyover-geolocation/…/afg/</code>."]))
@@ -428,10 +436,11 @@ def main():
         tr.fig_event(spec, e, trc, f"E{k}: traced ridge and straight-pass fit", F(f"E{k}.png"))
         deck.append(S(f"3 · Measuring fly-over E{k}", f"E{k}.png", [
             "Green: the ridge traced through the picture. White: the best straight, steady pass through it.",
-            "The flat ends give the speed. The steepness at the middle gives speed² ÷ distance. The middle is the moment "
-            "of closest approach."],
+            "The flat ends give the speed. The steepness at the middle gives speed² ÷ distance. The middle is the "
+            "moment of closest approach."],
             [r"f(t)=\frac{f_0}{1+\dot R/c},\qquad \dot R=\frac{v^2\tau}{\sqrt{d^2+v^2\tau^2}}",
-             r"\frac{f_\mathrm{hi}}{f_\mathrm{lo}}\approx\frac{c+v}{c-v},\qquad \left.\frac{df}{dt}\right|_\mathrm{CPA}=-\frac{f_0}{c}\,\frac{v^2}{d}"],
+             r"\frac{f_\mathrm{hi}}{f_\mathrm{lo}}\approx\frac{c+v}{c-v},"
+             r"\qquad \left.\frac{df}{dt}\right|_\mathrm{CPA}=-\frac{f_0}{c}\,\frac{v^2}{d}"],
             [("heard closest", f"{f['t_cpa_rx']:.1f} s"), ("engine pitch f0", f"{f['f0']:.1f} Hz"),
              ("speed v", f"{f['v']:.0f} m/s"), ("closest distance d", f"{f['d']:.0f} m"),
              ("k = v²/d", f"{f['v'] ** 2 / f['d']:.2f} m/s²")],
@@ -443,7 +452,8 @@ def main():
     if us is not None:
         c = us["cls"]
         nb = us["air_by_class"]
-        map_fig(F("flights.png"), f"every aircraft position over the US on {common.DATE} (1 in {int(us['n_pts']) // len(c):,} drawn)",
+        map_fig(F("flights.png"),
+                f"every aircraft position over the US on {common.DATE} (1 in {int(us['n_pts']) // len(c):,} drawn)",
                 CONUS_BOX, [dict(lat=us["lat"][c == 0], lon=us["lon"][c == 0], s=0.15, c="#8a8a8a", alpha=.35,
                                  label=f"jets ({nb[0]:,} aircraft)"),
                             dict(lat=us["lat"][c != 0], lon=us["lon"][c != 0], s=0.25, c="#2a6fdb", alpha=.5,
@@ -469,8 +479,10 @@ def main():
         f"Two planes heard {evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s apart: where their two lines cross is the only "
         "possible spot. Nearly parallel paths give a strip instead.",
         f"Shown: the {ans_name}'s two planes."],
-        [r"\mathbf m=\mathbf p_A+s\,\mathbf n_A,\qquad s=\frac{(\mathbf p_B-\mathbf p_A)\cdot\mathbf u_B}{\mathbf n_A\cdot\mathbf u_B}",
-         r"k=\frac{v^2}{d}\in[k_\min,k_\max],\quad \Big|\big(t_B+\tfrac{d_B}{c}\big)-\big(t_A+\tfrac{d_A}{c}\big)-\Delta t\Big|\lt 12\,\mathrm s"],
+        [r"\mathbf m=\mathbf p_A+s\,\mathbf n_A,"
+         r"\qquad s=\frac{(\mathbf p_B-\mathbf p_A)\cdot\mathbf u_B}{\mathbf n_A\cdot\mathbf u_B}",
+         r"k=\frac{v^2}{d}\in[k_\min,k_\max],"
+         r"\quad \Big|\big(t_B+\tfrac{d_B}{c}\big)-\big(t_A+\tfrac{d_A}{c}\big)-\Delta t\Big|\lt 12\,\mathrm s"],
         [("E1 must have", e1.group(1).split(", ", 1)[1] if e1 else "-"),
          ("E2 must have", e2.group(1).split(", ", 1)[1] if e2 else "-"),
          ("heard gap Δt", f"{evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s")],
@@ -504,11 +516,13 @@ def main():
         "Between E1 and E2 the recording hears no other plane, except where something was detected (timeline).",
         "So on each pair's own clock, no propeller plane may pass within 3 km of its spot during those quiet "
         "stretches. A pair that needs a plane nobody heard is out."],
-        [r"t_\mathrm{rec}=t+\frac{r(t)}{c}-T_0,\qquad \text{out if } t_\mathrm{rec}\in\text{quiet and } r\le 3\ \mathrm{km}"],
+        [r"t_\mathrm{rec}=t+\frac{r(t)}{c}-T_0,"
+         r"\qquad \text{out if } t_\mathrm{rec}\in\text{quiet and } r\le 3\ \mathrm{km}"],
         [("quiet stretches (s)", qs.group(1) if qs else "-"), ("pairs passing", f"{len(Q['lat']):,}")],
         reads=[D(WORK / "pairs.npz"), adsb_cache], writes=[D(WORK / "pairs_quiet.npz")],
         code=[tr.func_src(US / "common.py", "quiet_intervals"),
-              tr.block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point", r"keep = viol == 0")],
+              tr.block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+                           r"keep = viol == 0")],
         note='<img class="strip" src="fig/quiet.png" alt="timeline of the quiet stretches">'))
 
     # ---- 8 scoring
@@ -526,7 +540,8 @@ def main():
          r"E=\frac{1}{2N}\sum_{i}\sum_{h=1,2}\operatorname{clip}\big(W(t_{r,i},\,h\,\sigma f_0 f_{r,i}/f_0),0,30\big)"],
         [("spots scored", f"{n_spots or 0:,}"), ("best pairs refined to 25 m", len(order)),
          ("pitch freedom σ", f"±{common.F_REL * 100:.0f} %"), ("clock freedom", "±5 s")],
-        reads=[D(WORK / "pairs_quiet.npz"), Rp(REPO / CFG["spec"])], writes=[D(WORK / "coarse.npz"), D(WORK / "ranked.json")],
+        reads=[D(WORK / "pairs_quiet.npz"), Rp(REPO / CFG["spec"])],
+        writes=[D(WORK / "coarse.npz"), D(WORK / "ranked.json")],
         code=[tr.func_src(AFG / "physics.py", "doppler_from_track"), tr.func_src(AFG / "scoring.py", "_event_scores"),
               tr.func_src(AFG / "scoring.py", "score_point")]))
     tp = None
@@ -546,14 +561,15 @@ def main():
     for k, (e, trc) in enumerate(ev_full):
         mt, mf = tr.model_curve(R, ans, k, evs[k])
         tr.fig_event(spec, e, trc, f"E{k + 1} at the {ans_name}: the real flight path's curve", F(f"ans_E{k + 1}.png"),
-                     (mt, mf, f"{ans['flight%d' % (k + 1)]}: real-path curve"))
+                     (mt, mf, f"{ans[f'flight{k + 1}']}: real-path curve"))
         tc = (ans.get("trace_check") or {}).get("events") or [{}, {}]
         deck.append(S(f"10 · The {ans_name}'s curve on E{k + 1}", f"ans_E{k + 1}.png", [
-            "Cyan dashes: what the microphone hears from the real plane at that spot, computed from its ADS-B path, not "
-            "fitted to the audio.",
+            "Cyan dashes: what the microphone hears from the real plane at that spot, computed from its ADS-B path, "
+            "not fitted to the audio.",
             "It has to sit on the bright ridge (green points) for the spot to be right."],
-            [r"\mathrm{robust\ rms}\big(f_\mathrm{model}(t_i)-f_i\big)\le\max(4\,r_\mathrm{fit},\ r_\mathrm{fit}+1\ \mathrm{Hz})"],
-            [("plane", ans["flight%d" % (k + 1)]), ("pitch scale", f"{ans['scales'][k]:.3f}"),
+            [r"\mathrm{robust\ rms}\big(f_\mathrm{model}(t_i)-f_i\big)"
+             r"\le\max(4\,r_\mathrm{fit},\ r_\mathrm{fit}+1\ \mathrm{Hz})"],
+            [("plane", ans[f"flight{k + 1}"]), ("pitch scale", f"{ans['scales'][k]:.3f}"),
              ("brightness under the curve", f"{ans['events'][k]:.2f} dB"),
              ("miss from the traced ridge", f"{tc[k].get('rms_hz', float('nan')):.2f} Hz")],
             reads=[D(WORK / "ranked.json"), D(WORK / "tracks_pairs.npz")]))
@@ -566,11 +582,14 @@ def main():
         "within 10 km, and its real curve at the spot must run along the hold-out's traced ridge.",
         "Luck is measured, not assumed: every hold-out is checked again at 20 wrong times. A confirmation counts "
         "ln(1/luck rate): a flat trace any distant plane can match counts little, a sharp sweep a lot."],
-        [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
-         r"\mathbb E[\text{other finalists reaching it by luck}]=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5"],
+        [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
+         r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
+         r"\mathbb E[\text{other finalists reaching it by luck}]"
+         r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5"],
         [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
          for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
-        + [(f"#{i + 1} {short(r)}", f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
+        + [(f"#{i + 1} {short(r)}",
+            f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
            for i, r in enumerate(finals) if r.get("holdout_evidence", 0) > 0 or i < 3],
         reads=[D(WORK / "ranked.json"), Rp(REC / "config.json") + " (hold-outs)"], writes=[D(WORK / "holdout.json")],
         code=[tr.func_src(US / "step5_holdout.py", "curve_fits"),
@@ -595,9 +614,10 @@ def main():
 
     # ---- 13-15 zoom on the answer
     lines = []
-    for k, (fid, tc0, col) in enumerate(((ans["fid1"], ans["t1_cpa"], "#fb8761"), (ans["fid2"], ans["t2_cpa"], "#2a6fdb"))):
+    planes = ((ans["fid1"], ans["t1_cpa"], "#fb8761"), (ans["fid2"], ans["t2_cpa"], "#2a6fdb"))
+    for k, (fid, tc0, col) in enumerate(planes):
         a0, b0 = R.flight_slice(fid, tc0 - 900, tc0 + 900)
-        lines.append((R.lat[a0:b0], R.lon[a0:b0], col, f"E{k + 1}: {ans['flight%d' % (k + 1)].split('/')[2]}"))
+        lines.append((R.lat[a0:b0], R.lon[a0:b0], col, f"E{k + 1}: {ans[f'flight{k + 1}'].split('/')[2]}"))
     star = dict(lat=[ans["lat"]], lon=[ans["lon"]], s=220, marker="*", c="#fb8761", edgecolors="black",
                 linewidths=.7, label=ans_name, zorder=8)
     truth = [dict(lat=[key["lat"]], lon=[key["lon"]], s=90, marker="x", c="#c0392b", linewidths=2.2,
@@ -636,7 +656,8 @@ def main():
             + [(f"#{i + 1} {short(r)}", f"{g_km(r):.2f} km from the truth") for i, r in enumerate(finals)],
             reads=["answer key"]))
 
-    (out / "index.html").write_text(render(f"{CFG['name']} run deck", f"{CFG['name']} · {CFG['date']} · {H['verdict']}", deck))
+    subtitle = f"{CFG['name']} · {CFG['date']} · {H['verdict']}"
+    (out / "index.html").write_text(render(f"{CFG['name']} run deck", subtitle, deck))
     print(out / "index.html", f"({len(deck)} slides)")
     if a.pdf:
         from playwright.sync_api import sync_playwright
@@ -659,8 +680,10 @@ DECK = r"""<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap">
 <style>
 /* One 16:9 slide at a time on screen; one slide per page when printed. Figures are white-background PNGs. */
-:root { --bg: #f3f2f6; --slide: #ffffff; --fg: #1d1b25; --muted: #5f5b70; --accent: #b4401f; --rule: #e2e0e9; --code: #f6f5f9;
-  --font: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+:root { --bg: #f3f2f6; --slide: #ffffff; --fg: #1d1b25; --muted: #5f5b70; --accent: #b4401f; --rule: #e2e0e9;
+  --code: #f6f5f9;
+  --font: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #111017; --slide: #1b1a22; --fg: #ece9f3;
   --muted: #a7a3b7; --accent: #fb8761; --rule: #2e2c38; --code: #15141b; color-scheme: dark; } }
 :root[data-theme="dark"] { --bg: #111017; --slide: #1b1a22; --fg: #ece9f3; --muted: #a7a3b7; --accent: #fb8761;
@@ -668,17 +691,22 @@ DECK = r"""<!doctype html>
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font); margin: 0; }
 .top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between;
-  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); max-width: 1312px; margin: 0 auto; }
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  max-width: 1312px; margin: 0 auto; }
 .top h1 { font-size: 15px; font-weight: 600; margin: 0; } .top .sub { color: var(--muted); font-size: 13px; }
 .nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
-.nav button, .nav select { font: inherit; font-size: 14px; color: var(--fg); background: var(--slide); border: 1px solid var(--rule);
+.nav button, .nav select { font: inherit; font-size: 14px; color: var(--fg); background: var(--slide);
+  border: 1px solid var(--rule);
   border-radius: 6px; padding: 6px 12px; cursor: pointer; max-width: min(70vw, 460px); }
-.nav button:focus-visible, .nav select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav button:focus-visible, .nav select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent);
+  outline-offset: 2px; }
 .deck { padding: 12px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
   display: grid; justify-items: center; }
-.slide { position: relative; width: min(1280px, 100%); aspect-ratio: 16 / 9; background: var(--slide); border: 1px solid var(--rule);
+.slide { position: relative; width: min(1280px, 100%); aspect-ratio: 16 / 9; background: var(--slide);
+  border: 1px solid var(--rule);
   border-radius: 8px; padding: 1.8% 2.6% 1.2%; display: flex; flex-direction: column; overflow: hidden; }
-.slide header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--accent); }
+.slide header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  border-bottom: 2px solid var(--accent); }
 .slide h2 { margin: 0 0 .35em; font-size: clamp(14px, 2.2vw, 28px); font-weight: 600; text-wrap: balance; }
 .no { color: var(--muted); font-family: var(--mono); font-size: clamp(10px, 1vw, 13px); white-space: nowrap; }
 .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.5fr 1fr; gap: 2.4%; padding-top: 1.2%; }
@@ -690,25 +718,31 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font); margin
 .side { min-width: 0; min-height: 0; overflow: auto; font-size: clamp(10px, 1.25vw, 16px); line-height: 1.45; }
 .side p { margin: 0 0 .55em; } .side .big { font-size: 1.6em; color: var(--accent); }
 .side table { border-collapse: collapse; font-size: .86em; margin: .3em 0 .5em; width: 100%; }
-.side td, .side th { padding: .22em .7em .22em 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.side td, .side th { padding: .22em .7em .22em 0; border-bottom: 1px solid var(--rule); text-align: left;
+  vertical-align: top; }
 .side td + td { font-family: var(--mono); font-size: .95em; }
 .side table.steps td + td { font-family: inherit; } .side code { font-family: var(--mono); font-size: .88em; }
 .side a { color: var(--accent); }
 .eq { overflow-x: auto; overflow-y: hidden; font-size: .92em; margin: .2em 0; }
 .note img.strip { width: 100%; background: #fff; border-radius: 4px; margin-top: .3em; }
-footer { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--rule);
+footer { display: flex; gap: 12px; align-items: baseline; justify-content: space-between;
+  border-top: 1px solid var(--rule);
   margin-top: .6%; padding-top: .5%; font-size: clamp(9px, .9vw, 12px); color: var(--muted); }
 footer .io { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 footer code { font-family: var(--mono); color: var(--fg); }
 details.code summary { cursor: pointer; color: var(--accent); font-weight: 600; white-space: nowrap; }
-details.code .src { position: absolute; inset: 9% 2.6% 7% 2.6%; overflow: auto; background: var(--code); border: 1px solid var(--rule);
+details.code .src { position: absolute; inset: 9% 2.6% 7% 2.6%; overflow: auto; background: var(--code);
+  border: 1px solid var(--rule);
   border-radius: 6px; padding: 10px 14px; z-index: 5; color: var(--fg); }
-.src h4 { margin: .6em 0 .2em; font-weight: 500; } .src pre { margin: 0 0 .8em; font: 12px/1.45 var(--mono); white-space: pre; }
+.src h4 { margin: .6em 0 .2em; font-weight: 500; } .src pre { margin: 0 0 .8em; font: 12px/1.45 var(--mono);
+  white-space: pre; }
 .slide:not(.on) { display: none; }
 @media (max-width: 700px) { .slide { aspect-ratio: auto; min-height: 80vh; } .body { grid-template-columns: 1fr; }
   footer .io { white-space: normal; } }
-@media print { @page { size: 1280px 720px; margin: 0; } body { background: #fff; color: #1d1b25; } .top { display: none; }
-  .deck { padding: 0; } .slide, .slide:not(.on) { display: flex; width: 1280px; height: 720px; border: 0; border-radius: 0;
+@media print { @page { size: 1280px 720px; margin: 0; } body { background: #fff; color: #1d1b25; }
+  .top { display: none; }
+  .deck { padding: 0; } .slide, .slide:not(.on) { display: flex; width: 1280px; height: 720px; border: 0;
+  border-radius: 0;
   break-after: page; } details.code { display: none; } }
 </style>
 <div class="top"><div><h1>{{TITLE}}</h1><div class="sub">{{SUB}}</div></div>

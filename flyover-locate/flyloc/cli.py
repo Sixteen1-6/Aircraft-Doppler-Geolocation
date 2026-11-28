@@ -64,7 +64,8 @@ def _search_box(box):
 
 
 def cmd_locate(a):
-    ev = json.load(open(a.events, encoding="utf-8"))
+    with open(a.events, encoding="utf-8") as fh:
+        ev = json.load(fh)
     ea = locate.Event.from_dict("A", ev["a"])
     eb = locate.Event.from_dict("B", ev["b"])
     gap = a.gap if a.gap is not None else (eb.th - ea.th)
@@ -107,8 +108,9 @@ def cmd_locate(a):
     for r in results[: a.top]:
         fa, fb = flights[r["flight_a"]], flights[r["flight_b"]]
         rows.append({**r, "label_a": fa.label, "label_b": fb.label})
-    json.dump({"date": a.date, "box": a.box, "classes": a.classes, "gap": gap, "events": ev, "results": rows},
-              open(out, "w", encoding="utf-8"), indent=2)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump({"date": a.date, "box": a.box, "classes": a.classes, "gap": gap, "events": ev, "results": rows},
+                  fh, indent=2)
     print(f"\n{len(results)} scored pairs; top {len(rows)} (written to {out}):")
     for i, r in enumerate(rows, 1):
         print(f" {i:2d}. score={r['score']:6.3f} (A {r['score_a']:.2f} B {r['score_b']:.2f}) at "
@@ -125,7 +127,8 @@ def _utc(t):
 def cmd_plot(a):
     """Overlay the modeled curves of the top results of a locate run on the recording's spectrogram."""
     from flyloc.dem import DEM
-    res = json.load(open(a.results, encoding="utf-8"))
+    with open(a.results, encoding="utf-8") as fh:
+        res = json.load(fh)
     ea = locate.Event.from_dict("A", res["events"]["a"])
     eb = locate.Event.from_dict("B", res["events"]["b"])
     flights = adsb.load(adsb.cache_path(res["date"], tuple(res["box"])), classes=tuple(res["classes"].split(",")))
@@ -172,7 +175,7 @@ def cmd_selftest(a):
     lon = float(rng.uniform(lon0 + 0.15, lon1 - 0.15)) if a.at is None else a.at[1]
     sbox = (lat - a.half, lon - a.half / np.cos(np.radians(lat)), lat + a.half, lon + a.half / np.cos(np.radians(lat)))
     dem = DEM(sbox)
-    results, truth = synth.selftest(flights, dem, sbox, lat, lon, seed=a.seed, refine=a.refine, audible=a.audible)
+    results, _ = synth.selftest(flights, dem, sbox, lat, lon, seed=a.seed, refine=a.refine, audible=a.audible)
     print(f"\n{len(results)} scored pairs; top 10:")
     for i, r in enumerate(results[:10], 1):
         print(f" {i:2d}. score={r['score']:6.3f} {'TRUTH' if r['is_truth'] else '     '} "

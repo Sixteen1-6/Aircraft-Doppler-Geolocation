@@ -21,8 +21,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from flyloc import data_root
-from flyloc import geo
+from flyloc import data_root, geo
 from flyloc.doppler import Track
 
 TYPES_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/icao_aircraft_types2.js"
@@ -65,7 +64,7 @@ def fetch(date, variant="prod"):
                     print(f"    {done / a['size']:.0%}", flush=True)
                     t0 = time.time()
         if dst.stat().st_size != a["size"]:
-            raise IOError(f"{dst} incomplete; rerun fetch to resume")
+            raise OSError(f"{dst} incomplete; rerun fetch to resume")
     return out
 
 
@@ -92,7 +91,7 @@ class _Concat(io.RawIOBase):
             if self.f is None:
                 if not self.paths:
                     return 0
-                self.f = open(self.paths.pop(0), "rb")
+                self.f = open(self.paths.pop(0), "rb")  # noqa: SIM115 - kept open across reads, closed at its end
             n = self.f.readinto(b)
             if n:
                 return n
@@ -157,7 +156,7 @@ def extract(date, box, variant="prod", workers=None):
         return dst
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     stream = io.BufferedReader(_Concat(parts(date, variant)), buffer_size=1 << 22)
-    tf = tarfile.open(fileobj=stream, mode="r|")
+    tf = tarfile.open(fileobj=stream, mode="r|")  # noqa: SIM115 - one streaming pass; _Concat closes the parts
     flights, pending, batch = [], [], []
     t0, n = time.time(), 0
     print(f"  scanning {day_dir(date, variant).name} for region {box} with {workers} workers")

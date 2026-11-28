@@ -28,7 +28,26 @@ sys.path.insert(0, str(AFG))
 DATA = Path(os.environ.get("WALK_DATA", HERE / "data")).resolve()
 os.environ.setdefault("FLYLOC_DATA", str(DATA))
 REC = Path(os.environ.get("RECORDING", HERE / "recordings" / "oyster_bay")).resolve()
-CFG = json.load(open(REC / "config.json"))
+
+
+def read_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def write_json(path, obj, **kw):
+    with open(path, "w") as f:
+        json.dump(obj, f, **kw)
+
+
+def read_trace(path, ncol=2):
+    """The first ncol columns (t, f, ...) of an afg trace CSV as a float array; comment and header lines skipped."""
+    with open(path) as f:
+        rows = [ln.split(",")[:ncol] for ln in f if ln[:1] not in "#t" and ln.strip()]
+    return np.array(rows, float)
+
+
+CFG = read_json(REC / "config.json")
 NAME = CFG["name"]
 WORK = DATA / "us" / NAME
 WORK.mkdir(parents=True, exist_ok=True)
@@ -65,13 +84,12 @@ def events():
     (t_rec, v/k/d windows, f0, t_tol), traced ridge points, and the straight-line fit."""
     evs, traces, fits = [], [], []
     for path in CFG["events"]:
-        e = json.load(open(REC / path))
+        e = read_json(REC / path)
         c = dict(e["constraints"])
         c["half_span_s"] = e.get("half_span_s", 60.0)
         c["name"] = e.get("name", path)
         evs.append(c)
-        rows = [ln.split(",")[:2] for ln in open(REC / e["trace_csv"]) if ln[:1] not in "#t" and ln.strip()]
-        t, f = np.array(rows, float).T
+        t, f = read_trace(REC / e["trace_csv"]).T
         traces.append((t, f))
         fits.append(e["fit"])
     return evs, traces, fits
@@ -191,7 +209,7 @@ def afg_tracks(z, cls, windows, path):
                 owner.append((int(row), float(seg["t"][s]), float(seg["t"][e - 1])))
     cols, flights = aadsb.finalize(acc, "auto", 1013.25, GEOID_N)
     aadsb.save_tracks(path, cols, flights, {"source": "flyloc cache", "geoid_n": GEOID_N})
-    return {i: o for i, o in enumerate(owner)}
+    return dict(enumerate(owner))
 
 
 # ---- terrain (AWS Terrarium tiles, ~250 m at zoom 9) ----------------------------------------------------
@@ -215,7 +233,8 @@ class Terrain:
         if key not in self.cache:
             p = WORK / "terrain" / f"{self.ZOOM}_{key[0]}_{key[1]}.png"
             if not p.exists():
-                p.write_bytes(urllib.request.urlopen(self.URL.format(z=self.ZOOM, x=key[0], y=key[1]), timeout=60).read())
+                url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
+                p.write_bytes(urllib.request.urlopen(url, timeout=60).read())
             import matplotlib.image as mi
             a = np.round(mi.imread(p)[..., :3] * 255.0)
             self.cache[key] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768

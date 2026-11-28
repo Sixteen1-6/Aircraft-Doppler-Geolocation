@@ -115,7 +115,8 @@ def simulate(outdir, lat0=39.10, lon0=-94.60, ground=250.0, seed=7, n_prop=45, n
     # a few distractors deliberately pass close to the observer OUTSIDE the recording
     for _ in range(4):
         Tc = T1 + rng.choice([-1, 1]) * rng.uniform(2500, 6000)
-        f = target(Tc, rng.uniform(500, 2000), rng.uniform(400, 1200), rng.uniform(55, 100), [], PROPS[rng.integers(len(PROPS))])
+        f = target(Tc, rng.uniform(500, 2000), rng.uniform(400, 1200), rng.uniform(55, 100), [],
+                   PROPS[rng.integers(len(PROPS))])
         if min_dist_in_window(f["tr"]) > 5000:
             flights.append(f)
     flights += [rand_flight("prop") for _ in range(n_prop)]
@@ -136,7 +137,8 @@ def simulate(outdir, lat0=39.10, lon0=-94.60, ground=250.0, seed=7, n_prop=45, n
                 step = rng.uniform(8, 25)
             ts.append(ts[-1] + step + rng.uniform(-0.3, 0.3))
         ts = np.array(ts[:-1])
-        g = lambda k: np.interp(ts, tr["t"], tr[k])  # noqa: E731
+        def g(k, ts=ts, tr=tr):
+            return np.interp(ts, tr["t"], tr[k])
         x, y = g("x") + rng.normal(0, 2.5, ts.size), g("y") + rng.normal(0, 2.5, ts.size)
         la, lo = offset_latlon(lat0, lon0, x, y)
         z, spd, vz = g("z"), g("spd"), g("vz")
@@ -192,9 +194,11 @@ def simulate(outdir, lat0=39.10, lon0=-94.60, ground=250.0, seed=7, n_prop=45, n
             audio[m] += tone_amp * 1000.0 / Rt * sig
             if i < 2:
                 j = int(np.argmin(R))
-                ev_truth.append({"event": i + 1, "hex": f["hex"], "type": typ, "bpf_hz": bpf, "t_cpa_emit": iso(sub["t"][j]),
-                                 "d_cpa_m": float(R[j]), "t_cpa_rx_unix": float(sub["t"][j] + R[j] / c),
-                                 "t_cpa_rec_s": float(sub["t"][j] + R[j] / c - rec_start), "speed_ms": float(sub["spd"][j])})
+                ev_truth.append({"event": i + 1, "hex": f["hex"], "type": typ, "bpf_hz": bpf,
+                                 "t_cpa_emit": iso(sub["t"][j]), "d_cpa_m": float(R[j]),
+                                 "t_cpa_rx_unix": float(sub["t"][j] + R[j] / c),
+                                 "t_cpa_rec_s": float(sub["t"][j] + R[j] / c - rec_start),
+                                 "speed_ms": float(sub["spd"][j])})
         else:
             noise = rng.normal(0, 1, m.sum())
             from scipy import signal as _s
@@ -232,7 +236,8 @@ def simulate(outdir, lat0=39.10, lon0=-94.60, ground=250.0, seed=7, n_prop=45, n
              "rec_start_utc": iso(rec_start), "rec_start_unix": rec_start, "rec_duration_s": rec_dur,
              "events": ev_truth, "region_center": [lat0, lon0], "area_km": area_km,
              "bbox": [lat0 - area_km / 222.0, lat0 + area_km / 222.0,
-                      lon0 - area_km / (222.0 * np.cos(np.radians(lat0))), lon0 + area_km / (222.0 * np.cos(np.radians(lat0)))],
+                      lon0 - area_km / (222.0 * np.cos(np.radians(lat0))),
+                      lon0 + area_km / (222.0 * np.cos(np.radians(lat0)))],
              "day_window": [iso(t_day - 3600), iso(t_day + (span_h + 1) * 3600)], "c": c, "fs": fs,
              "n_flights": len(flights)}
     dump_json(truth, os.path.join(outdir, "truth.json"))

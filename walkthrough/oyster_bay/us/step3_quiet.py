@@ -11,7 +11,7 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import C, QUIET_R, WORK, Terrain, events, load_cache, quiet_intervals, resample
+from common import QUIET_R, WORK, C, Terrain, events, load_cache, quiet_intervals, resample
 
 from flyloc import geo
 

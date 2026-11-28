@@ -18,11 +18,11 @@ import numpy as np
 SCRIPTS = os.path.join(os.path.dirname(__file__), "..", "skills", "en", "audio-flyover-geolocation", "scripts")
 sys.path.insert(0, os.path.abspath(SCRIPTS))
 
-import afg_cli  # noqa: E402
-from afg import audio, physics  # noqa: E402
-from afg.geo import geodetic_to_ecef, offset_latlon  # noqa: E402
-from afg.scoring import CurveModel, effective_delta_max, rank_consistent, trace_check  # noqa: E402
-from afg.search import EV_DTYPE, _crossing_stats, _pair  # noqa: E402
+import afg_cli
+from afg import audio, physics
+from afg.geo import geodetic_to_ecef, offset_latlon
+from afg.scoring import CurveModel, effective_delta_max, rank_consistent, trace_check
+from afg.search import EV_DTYPE, _crossing_stats, _pair
 
 LAT0, LON0, GROUND = 39.10, -94.60, 250.0
 
@@ -64,7 +64,8 @@ class Pairing(unittest.TestCase):
         ev1, ev2 = np.zeros(n, EV_DTYPE), np.zeros(n, EV_DTYPE)
         ev1["node"], ev2["node"] = nodes[rng.integers(0, nodes.size, n)], nodes[rng.integers(0, nodes.size, n)]
         ev1["t_rx"] = 1.79e9 + rng.uniform(0, 7200, n)
-        ev2["t_rx"] = np.r_[ev1["t_rx"][: n // 2] + dT + rng.normal(0, 4, n // 2), 1.79e9 + rng.uniform(0, 9000, n - n // 2)]
+        ev2["t_rx"] = np.r_[ev1["t_rx"][: n // 2] + dT + rng.normal(0, 4, n // 2),
+                            1.79e9 + rng.uniform(0, 9000, n - n // 2)]
         ev2["node"][: n // 2] = ev1["node"][: n // 2]
         return ev1, ev2
 
@@ -216,7 +217,7 @@ class Cli(unittest.TestCase):
 
     def test_trace_without_hint_when_it_covers_the_box(self):
         out = os.path.join(self.dir.name, "e1.csv")
-        code, stdout = run(["trace", self.spec, "--t0", "40", "--t1", "80", "--fmin", "60", "--fmax", "125",
+        _code, stdout = run(["trace", self.spec, "--t0", "40", "--t1", "80", "--fmin", "60", "--fmax", "125",
                             "--out", out])
         full = json.loads(stdout)
         self.assertGreater(full["box_coverage"], 0.9)
@@ -228,12 +229,12 @@ class Cli(unittest.TestCase):
         piece = (t, 100.0 - 0.5 * (t - 44.3), np.full(t.size, 8.0))
         out = os.path.join(self.dir.name, "e1.csv")
         with mock.patch.object(afg_cli.audio, "trace_curve", return_value=piece):
-            code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
+            _code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
                                 "--out", out])
             part = json.loads(stdout)
             self.assertLess(part["box_coverage"], 0.2)
             self.assertIn("--no-monotone", part["hint"])
-            code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
+            _code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
                                 "--no-monotone", "--out", out])
             self.assertNotIn("--no-monotone", json.loads(stdout)["hint"])
 

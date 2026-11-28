@@ -27,13 +27,31 @@ Verdict (fixed on the dev recordings before blind test 2):
   not located  no finalist confirms a hold-out (or, with no hold-outs, the audio's #1 leads #2 by less
                than 10 %)
 """
-import json
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import (C, F_REL, HOLD_R, HOLD_TOL, HOLD_V, HOLDOUTS, N_CHECK, QUIET_R, REC, REC_LEN, WORK,
-                    afg_tracks, grade, load_cache, resample, truth)
+from common import (
+    F_REL,
+    HOLD_R,
+    HOLD_TOL,
+    HOLD_V,
+    HOLDOUTS,
+    N_CHECK,
+    QUIET_R,
+    REC,
+    REC_LEN,
+    WORK,
+    C,
+    afg_tracks,
+    grade,
+    load_cache,
+    read_json,
+    read_trace,
+    resample,
+    truth,
+    write_json,
+)
 
 from afg.geo import geodetic_to_ecef
 from afg.physics import doppler_from_track
@@ -61,9 +79,8 @@ def load_holdouts():
     for h in HOLDOUTS:
         d = {"t": float(h["t"]), "trace": None}
         if h.get("fit"):
-            e = json.load(open(REC / h["fit"]))
-            rows = [ln.split(",")[:2] for ln in open(REC / e["trace_csv"]) if ln[:1] not in "#t" and ln.strip()]
-            t, f = np.array(rows, float).T
+            e = read_json(REC / h["fit"])
+            t, f = read_trace(REC / e["trace_csv"]).T
             sel = np.abs(t - d["t"]) <= CURVE_HALF
             d.update(trace=(t[sel], f[sel]), f0=float(e["fit"]["f0"]), rms=float(e["fit"]["rms_hz"]))
         out.append(d)
@@ -90,7 +107,7 @@ def curve_fits(t_rx, ratio, rec0, h):
 
 
 def main():
-    ranked = [r for r in json.load(open(WORK / "ranked.json")) if r["trace_check"]["consistent"] is not False]
+    ranked = [r for r in read_json(WORK / "ranked.json") if r["trace_check"]["consistent"] is not False]
     hyps, seen = [], set()
     for r in ranked:                                   # best hypothesis per distinct pair
         key = (r["hex1"], r["hex2"])
@@ -162,7 +179,7 @@ def main():
                 best = min(best, fit)
             ok = best[0] <= max(4 * h["rms"], h["rms"] + 1.0)
             conf.setdefault((i, j), []).append((label, rng, best[0], ok, row, te))
-        for i, j, q, row, te, rng in null:
+        for i, j, q, row, te, _rng in null:
             r, h = hyps[i], hol[j]
             hs = dict(h, trace=(h["trace"][0] + SHIFTS[q], h["trace"][1]))
             if curve_ok(R, owner, row, te, r, hs):
@@ -175,7 +192,7 @@ def main():
     notes_all = []
     for i, r in enumerate(hyps):
         notes, r["holdout_hits"] = [], []
-        for j, h in enumerate(hol):
+        for j in range(nh):
             c = conf.get((i, j), [])
             good = [x for x in c if x[3]]
             if good:
@@ -183,7 +200,8 @@ def main():
                 x = min(good, key=lambda x: x[2] if x[2] is not None else 0)
                 r["holdout_hits"].append({"holdout": j, "plane": x[0], "icao": str(z["icao"][x[4]]), "utc": x[5],
                                           "dist_m": x[1], "rms_hz": x[2]})
-                notes.append(f"H{j + 1} {x[0]} {x[1] / 1000:.1f} km" + (f" {x[2]:.2f} Hz" if x[2] is not None else " timing"))
+                fit_note = f" {x[2]:.2f} Hz" if x[2] is not None else " timing"
+                notes.append(f"H{j + 1} {x[0]} {x[1] / 1000:.1f} km{fit_note}")
             elif c:
                 x = min(c, key=lambda x: x[2] if x[2] is not None else 0)
                 notes.append(f"H{j + 1} {x[0]} curve off {x[2]:.1f} Hz" if x[2] is not None and np.isfinite(x[2])
@@ -200,8 +218,9 @@ def main():
           f"chance a random plane confirms it: " + ", ".join(f"H{j + 1} {q[j]:.4f}" for j in range(nh)))
     for i, r in enumerate(hyps):
         r["holdout_confirmed"], r["holdout_evidence"] = int(cmat[i].sum()), float(ev[i])
-        print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: {int(cmat[i].sum())}/{nh} confirmed, "
-              f"evidence {ev[i]:.1f}{' (' + '; '.join(notes_all[i]) + ')' if notes_all[i] else ''}")
+        note_txt = f" ({'; '.join(notes_all[i])})" if notes_all[i] else ""
+        print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: "
+              f"{int(cmat[i].sum())}/{nh} confirmed, evidence {ev[i]:.1f}{note_txt}")
 
     margin = (hyps[0]["total"] - hyps[1]["total"]) / hyps[0]["total"] if len(hyps) > 1 else 1.0
     best_e = float(ev.max()) if nh else 0.0
@@ -232,9 +251,10 @@ def main():
         r = hyps[i]
         print(f"  finalist (audio #{i + 1}): {r['lat']:.5f}, {r['lon']:.5f}, recording start "
               f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}")
-    json.dump({"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
-               "luck": {"shifts": len(SHIFTS), "per_holdout": q.tolist(), "evidence_weight": w.tolist()},
-               "candidates": hyps}, open(WORK / "holdout.json", "w"), indent=1, default=float)
+    write_json(WORK / "holdout.json",
+               {"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+                "luck": {"shifts": len(SHIFTS), "per_holdout": q.tolist(), "evidence_weight": w.tolist()},
+                "candidates": hyps}, indent=1, default=float)
     key = truth()
     if key is None:
         print("\nno answer key (blind): not graded")

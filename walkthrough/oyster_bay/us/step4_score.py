@@ -13,20 +13,41 @@ by up to ~6 %) and the clock by afg's few seconds.
 
 Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
 """
-import json
 import os
 import time
 from multiprocessing import Pool
 
 import numpy as np
 
-from common import (C, CFG, F_REL, NODE_HALF, NODE_STEP, SPEC, TOP_PAIRS, WORK, Terrain, afg_tracks, events, grade,
-                    load_cache, truth)
+from common import (
+    CFG,
+    F_REL,
+    NODE_HALF,
+    NODE_STEP,
+    SPEC,
+    TOP_PAIRS,
+    WORK,
+    C,
+    Terrain,
+    afg_tracks,
+    events,
+    grade,
+    load_cache,
+    truth,
+    write_json,
+)
 
 from afg import audio
 from afg.geo import geodetic_to_ecef, offset_latlon
-from afg.scoring import (CurveModel, effective_delta_max, make_cfg, rank_consistent, score_candidates, score_point,
-                         trace_check)
+from afg.scoring import (
+    CurveModel,
+    effective_delta_max,
+    make_cfg,
+    rank_consistent,
+    score_candidates,
+    score_point,
+    trace_check,
+)
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
@@ -94,7 +115,9 @@ def main():
             de_, dn_ = a2 * ne + c2 * nn, a2 * nn - c2 * ne
         else:
             de_, dn_ = de0, dn0
-        pis.append(np.full(de_.size, i)); des.append(de_); dns.append(dn_)
+        pis.append(np.full(de_.size, i))
+        des.append(de_)
+        dns.append(dn_)
     pi, de, dn = np.concatenate(pis), np.concatenate(des), np.concatenate(dns)
     lat, lon = offset_latlon(P["lat"][pi], P["lon"][pi], de, dn)
     print(f"{pi.size} spots ({int((strip[ok] > 0).sum())} pairs are strips)")
@@ -132,16 +155,19 @@ def main():
     for r in ranked:
         r["flight1"], r["flight2"] = fl.label(r["fid1"]), fl.label(r["fid2"])
         r["hex1"], r["hex2"] = str(fl.hex[r["fid1"]]), str(fl.hex[r["fid2"]])
-    json.dump(ranked, open(WORK / "ranked.json", "w"), indent=1, default=float)
+    write_json(WORK / "ranked.json", ranked, indent=1, default=float)
 
     cons = [r for r in ranked if r["trace_check"]["consistent"] is not False]
     print(f"\n{len(cons)} of {len(ranked)} hypotheses reproduce the traced curves; best 10:")
     for i, r in enumerate(cons[:10]):
-        print(f"  {i + 1:2d}. score {r['total']:6.2f}  {r['lat']:.4f}, {r['lon']:.4f}  {r['flight1']} + {r['flight2']}  "
+        print(f"  {i + 1:2d}. score {r['total']:6.2f}  {r['lat']:.4f}, {r['lon']:.4f}  "
+              f"{r['flight1']} + {r['flight2']}  "
               f"start {time.strftime('%H:%M:%S', time.gmtime(r['rec_start_utc']))} UTC  pitch x{r['scales']}")
     if len(cons) > 1:
+        leader = (cons[0]["fid1"], cons[0]["fid2"])
+        runner_up = next(r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader)
         print(f"margin over the next distinct pair: "
-              f"{(cons[0]['total'] - next(r['total'] for r in cons if (r['fid1'], r['fid2']) != (cons[0]['fid1'], cons[0]['fid2']))) / cons[0]['total'] * 100:.0f} %")
+              f"{(cons[0]['total'] - runner_up) / cons[0]['total'] * 100:.0f} %")
 
     # ---- answer key: grading only ----
     key = truth()
@@ -165,10 +191,12 @@ def main():
             rank = int(np.flatnonzero(order == in3[0])[0]) + 1
             print(f"  coarse rank {rank} of {n}, best coarse score {pbest[in3[0]]:.2f} (leader {pbest[order[0]]:.2f})")
             fin = [i for i, r in enumerate(cons) if (r["hex1"], r["hex2"]) == pair]
-            print(f"  fine pass: {'rank ' + str(fin[0] + 1) + ' of the consistent hypotheses' if fin else 'not in the fine pass'}")
+            where = f"rank {fin[0] + 1} of the consistent hypotheses" if fin else "not in the fine pass"
+            print(f"  fine pass: {where}")
     for i, r in enumerate(cons[:3]):
         clock = f"clock {r['rec_start_utc'] - key['rec_start_utc']:+.1f} s, " if key.get("rec_start_utc") else ""
-        print(f"  #{i + 1}: {grade(r['lat'], r['lon']) / 1000:.2f} km from the answer, {clock}pair {r['hex1']}+{r['hex2']}")
+        print(f"  #{i + 1}: {grade(r['lat'], r['lon']) / 1000:.2f} km from the answer, "
+              f"{clock}pair {r['hex1']}+{r['hex2']}")
 
 
 if __name__ == "__main__":

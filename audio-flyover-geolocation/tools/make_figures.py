@@ -99,9 +99,14 @@ def fig_doppler(th, out, mode):
     save(fig, out, "doppler-curves", mode)
 
 
+def _read_json(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 def fig_spectrogram(th, work, out, mode):
     spec = load_spec(os.path.join(work, "rec.spec.npz"))
-    ev = json.load(open(os.path.join(work, "e1.json"), encoding="utf-8"))
+    ev = _read_json(os.path.join(work, "e1.json"))
     fit = ev["fit"]
     with open(os.path.join(work, "e1.csv"), encoding="utf-8") as fh:
         rows = list(csv.DictReader(line for line in fh if not line.startswith("#")))
@@ -155,7 +160,7 @@ def fig_spectrogram(th, work, out, mode):
 
 def fig_map(th, work, out, mode, half_km=12.0):
     z = np.load(os.path.join(work, "tracks.npz"), allow_pickle=True)
-    r = json.load(open(os.path.join(work, "result.json"), encoding="utf-8"))
+    r = _read_json(os.path.join(work, "result.json"))
     b = r["best"]
     truth = _truth(work)
     lat0, lon0 = (truth["observer"]["lat"], truth["observer"]["lon"]) if truth else (b["lat"], b["lon"])
@@ -205,10 +210,11 @@ def fig_map(th, work, out, mode, half_km=12.0):
 
 
 def fig_heatmap(th, work, out, mode):
-    rows = list(csv.DictReader(open(os.path.join(work, "result.heatmap.csv"), encoding="utf-8")))
+    with open(os.path.join(work, "result.heatmap.csv"), encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
     lat = np.array([float(x["lat"]) for x in rows])
     lon = np.array([float(x["lon"]) for x in rows])
-    r = json.load(open(os.path.join(work, "result.json"), encoding="utf-8"))
+    r = _read_json(os.path.join(work, "result.json"))
     b = r["best"]
     truth = _truth(work)
     E, N = latlon_to_local_en(lat, lon, b["lat"], b["lon"])

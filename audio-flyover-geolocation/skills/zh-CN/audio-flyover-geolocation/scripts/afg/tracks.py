@@ -44,7 +44,7 @@ class Resampled:
         bounds = np.flatnonzero(np.diff(fid_sorted)) + 1
         starts = np.r_[0, bounds]
         ends = np.r_[bounds, fid_sorted.size]
-        allowed = None if fids is None else set(int(x) for x in fids)
+        allowed = None if fids is None else {int(x) for x in fids}
         for s, e in zip(starts, ends):
             ii = order[s:e]
             f = int(fl.fid[ii[0]])

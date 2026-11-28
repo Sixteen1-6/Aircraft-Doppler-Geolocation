@@ -19,7 +19,7 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import ALIGN_TOL, C, GAP_TOL, MIN_CROSS_DEG, PAIR_CLASSES, R_MAX, WORK, events, load_cache, resample
+from common import ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, PAIR_CLASSES, R_MAX, WORK, C, events, load_cache, resample
 
 from flyloc import geo
 

@@ -36,7 +36,8 @@ def parse_time(value):
 def iso(t):
     if t is None or not np.isfinite(t):
         return None
-    return _dt.datetime.fromtimestamp(float(t), _dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    stamp = _dt.datetime.fromtimestamp(float(t), _dt.timezone.utc).isoformat(timespec="milliseconds")
+    return stamp.replace("+00:00", "Z")
 
 
 class _Enc(json.JSONEncoder):
@@ -58,7 +59,7 @@ def dump_json(obj, path):
 
 
 def load_json(path):
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 

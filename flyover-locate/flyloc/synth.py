@@ -82,7 +82,7 @@ def selftest(flights, dem, box, lat, lon, geoid=-30.0, seed=0, log=print, **run_
     ev_b.v, ev_b.d = (vb * 0.6, vb * 1.5), (max(db * 0.4, 200), db * 2.0)
     results = locate.run(flights, spec, ev_a, ev_b, box, gap=gap, log=log, **run_kw)
     truth = {"lat": lat, "lon": lon, "flight_a": fa, "flight_b": fb}
-    for i, r in enumerate(results, 1):
+    for r in results:
         r["dist_m"] = float(geo.dist_m(lat, lon, r["lat"], r["lon"]))
         r["is_truth"] = r["flight_a"] == fa and r["flight_b"] == fb
     return results, truth
