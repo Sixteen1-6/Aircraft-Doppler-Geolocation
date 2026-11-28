@@ -74,9 +74,16 @@ def events():
     return evs, traces, fits
 
 
+HOLD_HALF = 100.0                        # s, audible half-span assumed around a hold-out fly-over
+
+
 def quiet_intervals(evs):
-    """Recording time not covered by a measured fly-over (afg.search's rule)."""
-    busy = sorted((e["t_rec"] - GUARD - e["half_span_s"], e["t_rec"] + GUARD + e["half_span_s"]) for e in evs)
+    """Recording time not covered by any measured fly-over: the two search events (their traced
+    half-span) and, since v1.1, every hold-out fly-over (HOLD_HALF). v1 counted only the search
+    events, so planes heard at hold-out times broke the quiet check at the true spot."""
+    busy = [(e["t_rec"] - GUARD - e["half_span_s"], e["t_rec"] + GUARD + e["half_span_s"]) for e in evs]
+    busy += [(t - GUARD - HOLD_HALF, t + GUARD + HOLD_HALF) for t in HOLDOUT_S]
+    busy = sorted(busy)
     out, a = [], GUARD
     for b0, b1 in busy:
         if b0 > a:

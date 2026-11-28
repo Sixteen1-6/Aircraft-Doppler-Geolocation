@@ -1,0 +1,24 @@
+hold-outs at [8095.7, 3982.9, 228.3, 6015.3, 8316.0, 10337.0, 1507.8, 6591.2, 6652.0] s (+-15 s), any non-jet within 10 km:
+   1. a6fdd0/M20P/N55HQ#565 + a18021/C310/N196TC#2940  score 21.97: 0/9 matched  (chance each 0%)
+   2. ab34a4/PA44/N821AT#485 + a1e1d7/PC12/N220JP#3183  score 21.76: 0/9 matched  (chance each 2%)
+   3. abb2ce/RV7/N853DF#2563 + a0d14b/BE35/N1517Z#1082  score 20.80: 1/9 matched (N1027T M20P at 3.2 km, heard 8303 s) (chance each 1%)
+   4. aa04a7/PA30/N7446Y#3223 + a8fd11/PA24/N6789P#434  score 20.39: 0/9 matched  (chance each 1%)
+   5. a8ff99/BE36/N67901#2685 + a0dfc8/BE33/N15549#1208  score 20.11: 0/9 matched  (chance each 2%)
+   6. a42ba5/DHC6/N368SS#2019 + a3cc6d/DHC6/N344CS#1687  score 20.04: 0/9 matched  (chance each 1%)
+   7. a1ef8f/C82T/N22373#293 + a28188/P28R/N2601R#43  score 19.77: 0/9 matched  (chance each 3%)
+   8. a1f33a/SR22/N2247R#1130 + ae35cd/T206/21-01970#2170  score 19.71: 0/9 matched  (chance each 4%)
+   9. a9408a/PA23/N6956Y#1443 + abb779/BE33/N854P#2983  score 19.68: 1/9 matched (N6066H P28A at 8.4 km, heard 236 s) (chance each 3%)
+  10. a3e514/COL4/N350CW#2922 + a876f4/C172/N64433#2408  score 19.67: 1/9 matched (N1452U C172 at 3.9 km, heard 1507 s) (chance each 4%)
+  11. a1182b/RV4/N17PT#1459 + a48cc8/P28R/N3921X#1196  score 19.55: 0/9 matched  (chance each 1%)
+  12. a22dad/BE35/N24AG#2155 + a8b2db/BE36/N66LA#2143  score 19.49: 0/9 matched  (chance each 0%)
+  13. aa9924/PA44/N782ND#966 + a02e20/S22T/N110VT#2564  score 19.42: 0/9 matched  (chance each 6%)
+  14. a19608/M20P/N201DC#2701 + aa1d20/P28A/N7505R#2571  score 19.38: 0/9 matched  (chance each 1%)
+  15. ac6af5/RV6/N9EY#828 + a78070/P28A/N5825U#773  score 19.19: 0/9 matched  (chance each 1%)
+
+audio margin #1 over #2: 1.0 %; expected chance matches of >= 1 hold-out(s) among the other candidates: 2.35
+VERDICT: ambiguous: 3 candidates match 1 hold-out(s) (2.35 expected by chance)
+  finalist (audio #3): 31.74035, -83.11013, recording start 2024-04-08T17:04:34 UTC, abb2ce/RV7/N853DF#2563 + a0d14b/BE35/N1517Z#1082
+  finalist (audio #9): 39.84145, -84.56002, recording start 2024-04-08T19:54:08 UTC, a9408a/PA23/N6956Y#1443 + abb779/BE33/N854P#2983
+  finalist (audio #10): 40.94357, -79.90603, recording start 2024-04-08T22:18:12 UTC, a3e514/COL4/N350CW#2922 + a876f4/C172/N64433#2408
+
+no answer key (blind): not graded

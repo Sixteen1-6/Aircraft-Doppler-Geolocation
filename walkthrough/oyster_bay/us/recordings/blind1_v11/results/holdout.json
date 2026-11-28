@@ -1,0 +1,1104 @@
+{
+ "verdict": "ambiguous: 3 candidates match 1 hold-out(s) (2.35 expected by chance)",
+ "margin": 0.009653255345747298,
+ "expected_chance_others": 2.3486610756945936,
+ "finalists": [
+  2,
+  8,
+  9
+ ],
+ "candidates": [
+  {
+   "total": 21.97354507446289,
+   "events": [
+    11.834179878234863,
+    10.139365196228027
+   ],
+   "delta": -2.0,
+   "scales": [
+    1.0,
+    1.0133333333333334
+   ],
+   "rec_start_utc": 1712592676.061715,
+   "d_cpa": [
+    2223.08562061214,
+    1592.3044220875047
+   ],
+   "t_cpa_rx": [
+    1712593670.188062,
+    1712596847.6026
+   ],
+   "lat": 42.49967592236841,
+   "lon": -90.25533305960327,
+   "elev": 300.0,
+   "fid1": 565,
+   "fid2": 2940,
+   "t1_cpa": 1712593648.0,
+   "t2_cpa": 1712596832.0,
+   "coarse": 20.934118270874023,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.602273494634801,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.8554608020393564,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.9843801806651336,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.1081617156777026,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a6fdd0/M20P/N55HQ#565",
+   "flight2": "a18021/C310/N196TC#2940",
+   "hex1": "a6fdd0",
+   "hex2": "a18021",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.002777777777777778
+  },
+  {
+   "total": 21.761428833007812,
+   "events": [
+    11.56439208984375,
+    10.197036743164062
+   ],
+   "delta": -2.25,
+   "scales": [
+    1.0,
+    1.0466666666666666
+   ],
+   "rec_start_utc": 1712607209.717893,
+   "d_cpa": [
+    2274.6134902613935,
+    3133.778780293898
+   ],
+   "t_cpa_rx": [
+    1712608204.09424,
+    1712611377.583648
+   ],
+   "lat": 32.64347018847082,
+   "lon": -98.07033321822871,
+   "elev": 268.0,
+   "fid1": 485,
+   "fid2": 3183,
+   "t1_cpa": 1712608200.0,
+   "t2_cpa": 1712611384.0,
+   "coarse": 20.14162254333496,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6596142634369357,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.9369068236657464,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7615685615003465,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 0.8573325025176586,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "ab34a4/PA44/N821AT#485",
+   "flight2": "a1e1d7/PC12/N220JP#3183",
+   "hex1": "ab34a4",
+   "hex2": "a1e1d7",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.018055555555555554
+  },
+  {
+   "total": 20.80021095275879,
+   "events": [
+    10.437723159790039,
+    10.36248779296875
+   ],
+   "delta": -2.25,
+   "scales": [
+    1.0,
+    1.0066666666666666
+   ],
+   "rec_start_utc": 1712595874.204497,
+   "d_cpa": [
+    2468.413041170496,
+    1365.7092829376145
+   ],
+   "t_cpa_rx": [
+    1712596868.5808442,
+    1712600046.5035918
+   ],
+   "lat": 31.74035185477926,
+   "lon": -83.11013056913669,
+   "elev": 66.0,
+   "fid1": 2563,
+   "fid2": 1082,
+   "t1_cpa": 1712596868.0,
+   "t2_cpa": 1712600052.0,
+   "coarse": 19.495296478271484,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.8283376685070891,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 1.1765591754791787,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7356708321668155,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 0.8281782461296329,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "abb2ce/RV7/N853DF#2563",
+   "flight2": "a0d14b/BE35/N1517Z#1082",
+   "hex1": "abb2ce",
+   "hex2": "a0d14b",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    {
+     "plane": "N1027T M20P",
+     "dist_m": 3158.1371720609104,
+     "heard_s": 8303.002899885178
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 1,
+   "holdout_chance_each": 0.009722222222222222
+  },
+  {
+   "total": 20.38905429840088,
+   "events": [
+    11.345383644104004,
+    9.043670654296875
+   ],
+   "delta": -2.0,
+   "scales": [
+    1.0,
+    1.0066666666666666
+   ],
+   "rec_start_utc": 1712580995.2741473,
+   "d_cpa": [
+    2255.2271140100693,
+    1677.3148563160762
+   ],
+   "t_cpa_rx": [
+    1712581989.4004943,
+    1712585167.5937421
+   ],
+   "lat": 37.025585531560736,
+   "lon": -93.96527753024306,
+   "elev": 389.0,
+   "fid1": 3223,
+   "fid2": 434,
+   "t1_cpa": 1712581984.0,
+   "t2_cpa": 1712585168.0,
+   "coarse": 20.561731338500977,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6172034732538805,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.8766671337104068,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.8994781017192198,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.0125835688221498,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa04a7/PA30/N7446Y#3223",
+   "flight2": "a8fd11/PA24/N6789P#434",
+   "hex1": "aa04a7",
+   "hex2": "a8fd11",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.014583333333333334
+  },
+  {
+   "total": 20.107086181640625,
+   "events": [
+    11.108464241027832,
+    8.998621940612793
+   ],
+   "delta": -1.25,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712609696.3257334,
+   "d_cpa": [
+    2053.3486347509534,
+    1748.5428347443797
+   ],
+   "t_cpa_rx": [
+    1712610689.7020805,
+    1712613867.679233
+   ],
+   "lat": 30.18308312604726,
+   "lon": -97.93166655803284,
+   "elev": 295.0,
+   "fid1": 2685,
+   "fid2": 1208,
+   "t1_cpa": 1712610680.0,
+   "t2_cpa": 1712613864.0,
+   "coarse": 20.4775972366333,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6532781734158846,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.9279071305039401,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.3468037059003526,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.516158426110504,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a8ff99/BE36/N67901#2685",
+   "flight2": "a0dfc8/BE33/N15549#1208",
+   "hex1": "a8ff99",
+   "hex2": "a0dfc8",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.019444444444444445
+  },
+  {
+   "total": 20.043031692504883,
+   "events": [
+    11.456950187683105,
+    8.586081504821777
+   ],
+   "delta": -2.75,
+   "scales": [
+    0.9933333333333333,
+    1.0266666666666666
+   ],
+   "rec_start_utc": 1712608667.3138642,
+   "d_cpa": [
+    2311.595373541706,
+    2113.3575356290135
+   ],
+   "t_cpa_rx": [
+    1712609662.1902113,
+    1712612837.578547
+   ],
+   "lat": 32.96476933330268,
+   "lon": -118.34418450537873,
+   "elev": 0.0,
+   "fid1": 2019,
+   "fid2": 1687,
+   "t1_cpa": 1712609616.0,
+   "t2_cpa": 1712612800.0,
+   "coarse": 19.072631359100342,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6475144033382492,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.9197203525412568,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.2209839287521638,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.3745173581071715,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a42ba5/DHC6/N368SS#2019",
+   "flight2": "a3cc6d/DHC6/N344CS#1687",
+   "hex1": "a42ba5",
+   "hex2": "a3cc6d",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.005208333333333333
+  },
+  {
+   "total": 19.77352285385132,
+   "events": [
+    11.783421516418457,
+    7.990101337432861
+   ],
+   "delta": -2.5,
+   "scales": [
+    1.0,
+    0.9866666666666667
+   ],
+   "rec_start_utc": 1712611582.2012663,
+   "d_cpa": [
+    2155.8909299202937,
+    1281.1148638580287
+   ],
+   "t_cpa_rx": [
+    1712612576.8276134,
+    1712615756.3907464
+   ],
+   "lat": 40.367368217436656,
+   "lon": -80.14709601758929,
+   "elev": 333.0,
+   "fid1": 293,
+   "fid2": 43,
+   "t1_cpa": 1712612564.0,
+   "t2_cpa": 1712615748.0,
+   "coarse": 18.66840648651123,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.5754449579993661,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.8173539258906592,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.6008195059876302,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.802115610502171,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a1ef8f/C82T/N22373#293",
+   "flight2": "a28188/P28R/N2601R#43",
+   "hex1": "a1ef8f",
+   "hex2": "a28188",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.029513888888888888
+  },
+  {
+   "total": 19.71117877960205,
+   "events": [
+    10.188652992248535,
+    9.522525787353516
+   ],
+   "delta": -3.0,
+   "scales": [
+    0.9933333333333333,
+    0.9666666666666667
+   ],
+   "rec_start_utc": 1712593165.8414664,
+   "d_cpa": [
+    2719.8279773853465,
+    836.9519171293093
+   ],
+   "t_cpa_rx": [
+    1712594160.9678135,
+    1712597342.9133604
+   ],
+   "lat": 41.33239541060409,
+   "lon": -74.05805065663259,
+   "elev": 293.0,
+   "fid1": 1130,
+   "fid2": 2170,
+   "t1_cpa": 1712594152.0,
+   "t2_cpa": 1712597340.0,
+   "coarse": 18.91313648223877,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.8283765470948765,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 1.1766143980785244,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.3582718407826169,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.5290686291767284,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a1f33a/SR22/N2247R#1130",
+   "flight2": "ae35cd/T206/21-01970#2170",
+   "hex1": "a1f33a",
+   "hex2": "ae35cd",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.035069444444444445
+  },
+  {
+   "total": 19.679752349853516,
+   "events": [
+    10.612065315246582,
+    9.067687034606934
+   ],
+   "delta": -1.75,
+   "scales": [
+    1.0,
+    1.0066666666666666
+   ],
+   "rec_start_utc": 1712606048.4935498,
+   "d_cpa": [
+    2523.1865670885495,
+    1826.9816575388193
+   ],
+   "t_cpa_rx": [
+    1712607042.369897,
+    1712610220.5871222
+   ],
+   "lat": 39.84144919980772,
+   "lon": -84.56001648203684,
+   "elev": 313.0,
+   "fid1": 1443,
+   "fid2": 2983,
+   "t1_cpa": 1712607032.0,
+   "t2_cpa": 1712610216.0,
+   "coarse": 17.789268493652344,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6719575461276577,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.9544390488167241,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.1542080800313108,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.299344736250507,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a9408a/PA23/N6956Y#1443",
+   "flight2": "abb779/BE33/N854P#2983",
+   "hex1": "a9408a",
+   "hex2": "abb779",
+   "holdout": [
+    null,
+    null,
+    {
+     "plane": "N6066H P28A",
+     "dist_m": 8416.56056413464,
+     "heard_s": 236.04452753067017
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 1,
+   "holdout_chance_each": 0.026041666666666668
+  },
+  {
+   "total": 19.670319080352783,
+   "events": [
+    11.714994430541992,
+    7.955324649810791
+   ],
+   "delta": -2.5,
+   "scales": [
+    1.0,
+    0.96
+   ],
+   "rec_start_utc": 1712614692.0401163,
+   "d_cpa": [
+    2098.9351098155817,
+    782.5454267100617
+   ],
+   "t_cpa_rx": [
+    1712615686.6664634,
+    1712618869.7654004
+   ],
+   "lat": 40.94356689658272,
+   "lon": -79.90602679787236,
+   "elev": 388.0,
+   "fid1": 2922,
+   "fid2": 2408,
+   "t1_cpa": 1712615676.0,
+   "t2_cpa": 1712618856.0,
+   "coarse": 16.635843753814697,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6621199576697165,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.9404658765165445,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.696493393615583,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 0.7840744147304101,
+      "n": 263,
+      "coverage": 0.6059907834101382,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a3e514/COL4/N350CW#2922",
+   "flight2": "a876f4/C172/N64433#2408",
+   "hex1": "a3e514",
+   "hex2": "a876f4",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "plane": "N1452U C172",
+     "dist_m": 3917.6415773130093,
+     "heard_s": 1507.3815791606903
+    },
+    null,
+    null
+   ],
+   "holdout_matches": 1,
+   "holdout_chance_each": 0.03888888888888889
+  },
+  {
+   "total": 19.549362182617188,
+   "events": [
+    9.966459274291992,
+    9.582902908325195
+   ],
+   "delta": -1.75,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712601250.9600666,
+   "d_cpa": [
+    2046.2510556762625,
+    1004.0835429601539
+   ],
+   "t_cpa_rx": [
+    1712602244.8364136,
+    1712605423.7096162
+   ],
+   "lat": 31.195040594485963,
+   "lon": -98.07265066729062,
+   "elev": 324.0,
+   "fid1": 1459,
+   "fid2": 1196,
+   "t1_cpa": 1712602244.0,
+   "t2_cpa": 1712605428.0,
+   "coarse": 19.11607837677002,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.753894054742517,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 1.0708205133845359,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.048910747487313,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.1808067211825901,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a1182b/RV4/N17PT#1459",
+   "flight2": "a48cc8/P28R/N3921X#1196",
+   "hex1": "a1182b",
+   "hex2": "a48cc8",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.012847222222222222
+  },
+  {
+   "total": 19.48993492126465,
+   "events": [
+    10.96284008026123,
+    8.527094841003418
+   ],
+   "delta": -0.5,
+   "scales": [
+    1.0066666666666666,
+    1.04
+   ],
+   "rec_start_utc": 1712583683.5063758,
+   "d_cpa": [
+    2575.0622112014553,
+    1837.5549408631337
+   ],
+   "t_cpa_rx": [
+    1712584676.1327229,
+    1712587853.0008588
+   ],
+   "lat": 35.535717363113406,
+   "lon": -83.20406541494145,
+   "elev": 1025.0,
+   "fid1": 2155,
+   "fid2": 2143,
+   "t1_cpa": 1712584664.0,
+   "t2_cpa": 1712587848.0,
+   "coarse": 20.08824348449707,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7427419612347137,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 1.054980236597346,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.2349422855751033,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.3902309177142926,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a22dad/BE35/N24AG#2155",
+   "flight2": "a8b2db/BE36/N66LA#2143",
+   "hex1": "a22dad",
+   "hex2": "a8b2db",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.004166666666666667
+  },
+  {
+   "total": 19.421638011932373,
+   "events": [
+    11.490799903869629,
+    7.930838108062744
+   ],
+   "delta": -2.5,
+   "scales": [
+    1.0,
+    1.0066666666666666
+   ],
+   "rec_start_utc": 1712542352.1410532,
+   "d_cpa": [
+    2145.847488202179,
+    730.4953092227508
+   ],
+   "t_cpa_rx": [
+    1712543346.7674003,
+    1712546524.1802616
+   ],
+   "lat": 40.26290949978099,
+   "lon": -79.83664725701364,
+   "elev": 348.0,
+   "fid1": 966,
+   "fid2": 2564,
+   "t1_cpa": 1712543328.0,
+   "t2_cpa": 1712546512.0,
+   "coarse": 20.506088733673096,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6871253096873318,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.9759831268734382,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.3946502170450659,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.570021428353694,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa9924/PA44/N782ND#966",
+   "flight2": "a02e20/S22T/N110VT#2564",
+   "hex1": "aa9924",
+   "hex2": "a02e20",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.06145833333333333
+  },
+  {
+   "total": 19.38138484954834,
+   "events": [
+    11.470498085021973,
+    7.910886764526367
+   ],
+   "delta": -2.25,
+   "scales": [
+    1.0,
+    0.9666666666666667
+   ],
+   "rec_start_utc": 1712599549.4546015,
+   "d_cpa": [
+    2176.668837706716,
+    1047.1956049943635
+   ],
+   "t_cpa_rx": [
+    1712600543.8309486,
+    1712603726.6098902
+   ],
+   "lat": 35.12991507252998,
+   "lon": -78.27243761622097,
+   "elev": 52.0,
+   "fid1": 2701,
+   "fid2": 2571,
+   "t1_cpa": 1712600540.0,
+   "t2_cpa": 1712603720.0,
+   "coarse": 17.52211856842041,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6166941054795814,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 0.8759436348870041,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 2.2866816258869402,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 2.5742219149915724,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a19608/M20P/N201DC#2701",
+   "flight2": "aa1d20/P28A/N7505R#2571",
+   "hex1": "a19608",
+   "hex2": "aa1d20",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.014583333333333334
+  },
+  {
+   "total": 19.185973167419434,
+   "events": [
+    10.037714958190918,
+    9.148258209228516
+   ],
+   "delta": -2.25,
+   "scales": [
+    1.0,
+    0.9733333333333334
+   ],
+   "rec_start_utc": 1712595278.8537407,
+   "d_cpa": [
+    1944.322390483576,
+    852.9645864536666
+   ],
+   "t_cpa_rx": [
+    1712596273.2300878,
+    1712599455.0720258
+   ],
+   "lat": 38.3310648729115,
+   "lon": -122.47029194871736,
+   "elev": 222.0,
+   "fid1": 828,
+   "fid2": 773,
+   "t1_cpa": 1712596268.0,
+   "t2_cpa": 1712599452.0,
+   "coarse": 17.929594039916992,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7872196126216693,
+      "ref_hz": 0.7040340050637326,
+      "ratio": 1.1181556671405473,
+      "n": 379,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.5933932317209591,
+      "ref_hz": 0.8883001160738804,
+      "ratio": 1.7937555144802388,
+      "n": 434,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "ac6af5/RV6/N9EY#828",
+   "flight2": "a78070/P28A/N5825U#773",
+   "hex1": "ac6af5",
+   "hex2": "a78070",
+   "holdout": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "holdout_matches": 0,
+   "holdout_chance_each": 0.013194444444444444
+  }
+ ]
+}
