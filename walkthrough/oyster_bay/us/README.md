@@ -84,5 +84,11 @@ cd walkthrough/oyster_bay/us
 python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
 ```
 
-The two fly-overs are in `inputs/`: `afg_cli.py trace --steady 20` on the default spectrogram, then `fit`.
-`results/holdout.json` holds the final top 15.
+Each recording has a folder under `recordings/` with `config.json` (UTC date, length, the two search
+fly-overs, hold-out times) and, for grading only, `answer_key.json`; pick one with `RECORDING=recordings/<name>`
+(default `oyster_bay`). In `recordings/oyster_bay/` the fly-overs were traced by hand (`afg_cli.py trace --steady 20`
+on the default spectrogram, then `fit`); `results/holdout.json` there holds the final top 15.
+
+`pick_events.py` measures the fly-overs of a new recording by a fixed rule instead (detect, trace, fit, keep
+plausible passes). It is being tuned on Oyster Bay (`recordings/oyster_bay_auto/`) before a blind test: so far it
+finds E1 and E2 but keeps boat-like sounds as hold-outs and misses the faint plane at 1,409 s.

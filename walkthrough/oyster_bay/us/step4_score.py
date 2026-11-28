@@ -20,7 +20,7 @@ from multiprocessing import Pool
 import numpy as np
 
 from common import (C, F_REL, NODE_HALF, NODE_STEP, SPEC, TOP_PAIRS, WORK, Terrain, afg_tracks, events, grade,
-                    load_cache, TRUTH)
+                    load_cache, truth)
 
 from afg import audio
 from afg.geo import geodetic_to_ecef, offset_latlon
@@ -128,17 +128,20 @@ def main():
               f"{(cons[0]['total'] - next(r['total'] for r in cons if (r['fid1'], r['fid2']) != (cons[0]['fid1'], cons[0]['fid2']))) / cons[0]['total'] * 100:.0f} %")
 
     # ---- answer key: grading only ----
+    key = truth()
+    if key is None:
+        print("\nno answer key (blind): not graded")
+        return
     print("\nanswer key (grading only):")
-    tp = [i for i in range(n) if str(z["icao"][P["row_a"][i]]) == TRUTH["pair"][0]
-          and str(z["icao"][P["row_b"][i]]) == TRUTH["pair"][1]]
+    tp = [i for i in range(n) if (str(z["icao"][P["row_a"][i]]), str(z["icao"][P["row_b"][i]])) == tuple(key.get("pair", ()))]
     if tp:
         rank = int(np.flatnonzero(order == tp[0])[0]) + 1
-        print(f"  true pair {TRUTH['names']}: coarse rank {rank} of {n}")
-    else:
+        print(f"  true pair {key.get('names', key['pair'])}: coarse rank {rank} of {n}")
+    elif key.get("pair"):
         print("  true pair did not reach scoring")
     for i, r in enumerate(cons[:3]):
-        print(f"  #{i + 1}: {grade(r['lat'], r['lon']) / 1000:.2f} km from the answer, "
-              f"clock {r['rec_start_utc'] - TRUTH['rec_start_utc']:+.1f} s, pair {r['hex1']}+{r['hex2']}")
+        clock = f"clock {r['rec_start_utc'] - key['rec_start_utc']:+.1f} s, " if key.get("rec_start_utc") else ""
+        print(f"  #{i + 1}: {grade(r['lat'], r['lon']) / 1000:.2f} km from the answer, {clock}pair {r['hex1']}+{r['hex2']}")
 
 
 if __name__ == "__main__":

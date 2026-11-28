@@ -1,0 +1,15 @@
+{
+ "name": "oyster_bay_auto",
+ "date": "2026-09-08",
+ "rec_len": 3600.2,
+ "spec": "work/oyster_bay_auto.spec.npz",
+ "events": [
+  "E1.json",
+  "E2.json"
+ ],
+ "holdout_s": [
+  3133.8,
+  3473.0
+ ],
+ "note": "picked by pick_events.py (fixed rule)"
+}

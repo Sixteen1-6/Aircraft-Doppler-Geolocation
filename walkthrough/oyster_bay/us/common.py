@@ -1,8 +1,10 @@
-"""US-wide search for the Oyster Bay recording, from the real audio.
+"""US-wide search for where a recording was made, from its audio.
 
-The only facts given about the recording are its date and its audio. The flight data is every
-aircraft adsb.lol saw over the continental US that day. All settings below were fixed before
-the run; the answer key (TRUTH) is read only by grade(), after the ranking is final.
+The only facts given about a recording are its UTC date and its audio. The flight data is every
+aircraft adsb.lol saw over the continental US that day. Each recording has a folder
+(recordings/<name>/) with config.json (date, length, measured fly-overs, hold-out times) and,
+for grading only, answer_key.json. Choose it with RECORDING=<folder>; default oyster_bay.
+The settings below are frozen: change them only between tests, never during one.
 """
 from __future__ import annotations
 
@@ -25,13 +27,17 @@ sys.path.insert(0, str(AFG))
 # Big files stay out of the repository: WALK_DATA holds the adsb.lol day (adsb/<tag>/*.tar.a?) and work files.
 DATA = Path(os.environ.get("WALK_DATA", HERE / "data")).resolve()
 os.environ.setdefault("FLYLOC_DATA", str(DATA))
-WORK = DATA / "us"
+REC = Path(os.environ.get("RECORDING", HERE / "recordings" / "oyster_bay")).resolve()
+CFG = json.load(open(REC / "config.json"))
+NAME = CFG["name"]
+WORK = DATA / "us" / NAME
 WORK.mkdir(parents=True, exist_ok=True)
-SPEC = Path(os.environ.get("OYSTER_SPEC", REPO / "work" / "oyster_bay.spec.npz"))   # afg_cli.py spectrogram output
+SPEC = Path(os.environ.get("SPEC", REPO / CFG.get("spec", f"work/{NAME}.spec.npz")))   # afg_cli.py spectrogram output
+KEY = REC / "answer_key.json"            # grading only; absent while a test is blind
 
-DATE = "2026-09-08"                      # given
+DATE = CFG["date"]                       # given: UTC date of the recording
 CONUS = (24.0, -125.0, 50.0, -66.0)      # lat_min, lon_min, lat_max, lon_max
-REC_LEN = 3600.0                         # the clip is one hour long
+REC_LEN = float(CFG["rec_len"])          # s
 C = 343.0
 GEOID_N = -30.0                          # geoid height, m (CONUS -8..-50): ADS-B GNSS heights are ellipsoidal
 
@@ -46,25 +52,23 @@ NODE_STEP = 400.0                        # m, scoring grid around each pair's cr
 NODE_HALF = 4                            # +-4 steps = +-1.6 km (9 x 9 nodes)
 F_REL = 0.08                             # pitch sweep: straight-line fits miss f0 by up to ~6 % (doppler-locate)
 TOP_PAIRS = 40                           # pairs refined by afg's fine pass
-E3_T = 1408.8                            # s, the faint third fly-over: held out, timing only
+HOLDOUT_S = [float(x) for x in CFG.get("holdout_s", [])]   # fly-overs kept out of the search: timing only
 HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
-
-# Answer key: used ONLY by grade(), after the ranking is final.
-TRUTH = {"lat": 40.876466, "lon": -73.524951, "rec_start_utc": 1788898650.0,
-         "pair": ("a1dfeb", "ace391"), "names": "N22NY (PC-12) + N93CQ (King Air 350)"}
+N_CHECK = 15                             # top distinct pairs given the hold-out check
 
 
 def events():
     """The two measured fly-overs, as afg_cli's _load_events returns them: search constraints
     (t_rec, v/k/d windows, f0, t_tol), traced ridge points, and the straight-line fit."""
     evs, traces, fits = [], [], []
-    for name in ("E1", "E2"):
-        e = json.load(open(HERE / "inputs" / f"{name}.json"))
+    for path in CFG["events"]:
+        e = json.load(open(REC / path))
         c = dict(e["constraints"])
         c["half_span_s"] = e.get("half_span_s", 60.0)
-        c["name"] = name
+        c["name"] = e.get("name", path)
         evs.append(c)
-        t, f = np.loadtxt(HERE / "inputs" / e["trace_csv"], delimiter=",", skiprows=2, usecols=(0, 1), unpack=True)
+        rows = [ln.split(",")[:2] for ln in open(REC / e["trace_csv"]) if ln[:1] not in "#t" and ln.strip()]
+        t, f = np.array(rows, float).T
         traces.append((t, f))
         fits.append(e["fit"])
     return evs, traces, fits
@@ -221,6 +225,12 @@ def dist_m(lat1, lon1, lat2, lon2):
     return geo.dist_m(lat1, lon1, lat2, lon2)
 
 
+def truth():
+    """The answer key, or None while the test is blind. Read only after the ranking is final."""
+    return json.load(open(KEY)) if KEY.exists() else None
+
+
 def grade(lat, lon):
     """Distance (m) from the answer. Only for reporting, after the ranking is final."""
-    return float(dist_m(TRUTH["lat"], TRUTH["lon"], lat, lon))
+    t = truth()
+    return float(dist_m(t["lat"], t["lon"], lat, lon))
