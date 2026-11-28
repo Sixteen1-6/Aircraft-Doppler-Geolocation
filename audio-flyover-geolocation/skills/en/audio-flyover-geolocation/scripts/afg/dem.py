@@ -63,10 +63,9 @@ class ElevationModel:
             if not paths:
                 raise ValueError("ElevationModel needs DEM paths or a constant")
             try:
-                import rasterio  # noqa: F401
+                import rasterio
             except ImportError as e:
                 raise ImportError("Reading a DEM needs `pip install rasterio` (or pass --ground-elev)") from e
-            import rasterio
             for p in paths:
                 with rasterio.open(p) as ds:
                     b = ds.bounds
@@ -100,8 +99,8 @@ class ElevationModel:
         if self.constant is not None:
             return np.full(lat.shape, float(self.constant))
         out = np.full(lat.shape, np.nan)
-        for path, l, b, r, t in self.tiles:
-            m = np.isnan(out) & (lon >= l) & (lon <= r) & (lat >= b) & (lat <= t)
+        for path, west, south, east, north in self.tiles:
+            m = np.isnan(out) & (lon >= west) & (lon <= east) & (lat >= south) & (lat <= north)
             if not m.any():
                 continue
             arr, tr = self._load(path)

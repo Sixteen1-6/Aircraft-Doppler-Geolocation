@@ -12,6 +12,7 @@ scripts that fetch everything else.
 | --- | --- |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) | Agent skill (English and Simplified Chinese) with a tested Python pipeline: detection, Doppler fitting, ADS-B search and scoring. MIT licensed; see its README. |
 | [`flyover-locate/`](flyover-locate/) | `flyloc`, a standalone command-line aircraft-Doppler geolocator (`python -m flyloc`). |
+| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker, blind test 1 and its grading. |
 | [`evaluations/`](evaluations/) | Results on the Oyster Bay clip. Start with [SUMMARY.md](evaluations/SUMMARY.md) and [RESEARCH.md](evaluations/RESEARCH.md). |
 | [`viz/`](viz/) | Exports flight tracks and results as map layers for QGIS and Google Earth Pro, optionally live. |
 | [`scripts/`](scripts/) | Setup, data download, opening the maps, cloning the outside projects. |

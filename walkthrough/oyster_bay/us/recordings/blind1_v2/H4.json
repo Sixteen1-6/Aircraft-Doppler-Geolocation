@@ -1,0 +1,72 @@
+{
+ "name": "H4",
+ "trace_csv": "H4.csv",
+ "fit": {
+  "f0": 126.50873593480509,
+  "v": 84.04760191394318,
+  "d": 2616.978950514498,
+  "t_cpa_rx": 6015.2999063298585,
+  "sigma": {
+   "f0": 0.3537367212880404,
+   "v": 1.7821282608594464,
+   "d": 170.1737801415904,
+   "t_cpa_rx": 0.5939956709624404
+  },
+  "rms_hz": 1.0717360380646788,
+  "rms_left_hz": 0.47635369438014485,
+  "rms_right_hz": 1.2382636192211705,
+  "n_points": 696,
+  "n_inliers": 686,
+  "resid_corr_time": 16.320052324567797,
+  "sigma_inflation": 4.039808451469921,
+  "n_eff": 42.03417895709273,
+  "corr_v_d": 0.9477485393902839,
+  "f_hi_asym": 167.56939401355788,
+  "f_lo_asym": 101.61044396728029,
+  "cpa_slope_hz_s": -0.9955815042339525,
+  "c": 343.0
+ },
+ "fit_split": {
+  "f0": 125.82608556728107,
+  "v": 83.02167758765182,
+  "v_in": 84.61379957356438,
+  "v_out": 81.42955560173925,
+  "d": 2579.035650008379,
+  "t_cpa_rx": 6015.720386194503,
+  "v_span": [
+   81.42955560173925,
+   84.61379957356438
+  ],
+  "sigma": {
+   "f0": 2.0378809524954664,
+   "v": 5.1422768986569185,
+   "v_in": 3.1077465692681123,
+   "v_out": 6.384066954468272,
+   "d": 185.72373557160768,
+   "t_cpa_rx": 1.5114022503506923
+  },
+  "rms_hz": 1.1293530548835333,
+  "n_inliers": 696,
+  "c": 343.0
+ },
+ "constraints": {
+  "v_min": 63.09647496661538,
+  "v_max": 104.21902637328955,
+  "k_min": 1.7638822893487751,
+  "k_max": 3.5812155571626647,
+  "d_min": 1111.6798443618206,
+  "d_max": 6008.371538564977,
+  "t_rec": 6015.720386194503,
+  "t_tol": 4.534206751051897,
+  "d_fit_min": 2106.457610089727,
+  "d_fit_max": 3127.5002909392692,
+  "f0": 126.50873593480509,
+  "f0_rel_tol": 0.008388433858125058
+ },
+ "half_span_s": 134.00009367014172,
+ "notes": [
+  "left/right residual asymmetry: aircraft probably turned or changed speed - keep wide v/d margins; trajectory scoring will use the real path",
+  "residuals stay correlated over 16 points (a turn, a speed or power change, or a trace along a smooth wrong path): sigmas are widened x1.8 beyond the frame-overlap factor"
+ ],
+ "implausible": []
+}
