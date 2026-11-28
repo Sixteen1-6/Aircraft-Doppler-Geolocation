@@ -11,12 +11,12 @@ search events: [1095.4, 2146.8] s; hold-outs: [1925.3] s
 quiet check: 8 of 10 pairs pass (21 s)
 ===== score 23:37:02
 6 of 23 hypotheses reproduce the traced curves; best 10:
-   1. score  13.29  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  start 15:42:50 UTC  pitch x[1.02, 1.0066666666666666]
-   2. score  11.69  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  start 15:42:45 UTC  pitch x[1.0133333333333334, 1.0066666666666666]
-   3. score  10.88  [coordinates within 50 km of the site redacted]  a9a25e/DA40/N72MZ#31 + a9a25e/DA40/N72MZ#32  start 15:43:29 UTC  pitch x[0.9866666666666667, 1.08]
+   1. score  13.29  [coordinates within 50 km of the site redacted]  aircraft-A/DA40 + aircraft-B/C310  start [redacted] UTC  pitch x[1.02, 1.0066666666666666]
+   2. score  11.69  [coordinates within 50 km of the site redacted]  aircraft-A/DA40 + aircraft-B/C310  start [redacted] UTC  pitch x[1.0133333333333334, 1.0066666666666666]
+   3. score  10.88  [coordinates within 50 km of the site redacted]  aircraft-A/DA40 + aircraft-A/DA40  start [redacted] UTC  pitch x[0.9866666666666667, 1.08]
 ===== holdout 23:37:28
 VERDICT: located
-  finalist (#1, search E1+E2, audio #1): [coordinates within 50 km of the site redacted], recording start 2024-04-06T15:42:50 UTC, a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19; explains E1, E2, H1; p_luck 0.0513
+  finalist (#1, search E1+E2, audio #1): [coordinates within 50 km of the site redacted], recording start [start time redacted], aircraft-A/DA40 + aircraft-B/C310; explains E1, E2, H1; p_luck 0.0513
 ===== trace 23:37:54
 ===== slides 23:38:10
 ===== done 23:38:43

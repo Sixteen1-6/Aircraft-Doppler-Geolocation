@@ -3,13 +3,13 @@
   luck shifts for H1: 1 of 20 skipped (land on another fly-over)
 fly-overs E1 1095.4 s, H1 1925.3 s, E2 2146.8 s; a match needs a plane heard within +-15 s, within 10 km, whose curve fits (v3: a pitch step up to 25 % at closest approach when ADS-B shows a power change):
 luck check: each hold-out repeated at up to 20 wrong times at every finalist that held it out; chance a random plane confirms it: H1 0.0513 (38 tries)
-    1. [E1+E2 #1] a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19  score 13.29: 1/1 confirmed, evidence 3.0 (H1 N80254 C172 0.9 km 1.07 Hz, pitch step -18 %)
+    1. [E1+E2 #1] aircraft-A/DA40 + aircraft-B/C310  score 13.29: 1/1 confirmed, evidence 3.0 (H1 plane-C C172 0.9 km 1.07 Hz, pitch step -18 %)
     2. [E1+E2 #2] ad20b5/DA40/N945L#10 + acc692/DA40/N922L#1  score 10.37: 0/1 confirmed, evidence 0.0
 suspect fly-overs (confirmed only with a pitch step): H1; 0 finalists of searches built on them left out
 
 2 finalists from 1 searches (2 kept) form 2 distinct answers; 1 confirm at least one hold-out
 audio margin #1 over #2 (primary search): 22.0 %; best answer: evidence 3.0, chance of luck p 0.0513; other answers expected to do as well by luck: 0.051
 VERDICT: located
-  finalist (#1, search E1+E2, audio #1): [coordinates within 50 km of the site redacted], recording start 2024-04-06T15:42:50 UTC, a9a25e/DA40/N72MZ#31 + a65a72/C310/N5083J#19; explains E1, E2, H1; p_luck 0.0513
+  finalist (#1, search E1+E2, audio #1): [coordinates within 50 km of the site redacted], recording start [start time redacted], aircraft-A/DA40 + aircraft-B/C310; explains E1, E2, H1; p_luck 0.0513
 
 no answer key (blind): not graded

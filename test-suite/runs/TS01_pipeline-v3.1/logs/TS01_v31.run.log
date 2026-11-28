@@ -1,0 +1,27 @@
+===== pick 23:38:56
+  c1 box 2092-2152 s, z 129: heard closest 2146.8 s, 84 m/s, 2084 m, f0 245.9 Hz, residual 1.63 Hz -> KEEP
+  c3 box 1072-1135 s, z 127: heard closest 1095.4 s, 62 m/s, 762 m, f0 232.6 Hz, residual 1.49 Hz -> KEEP
+  c4 box 1885-1950 s, z 124: heard closest 1925.3 s, 82 m/s, 884 m, f0 138.2 Hz, residual 1.19 Hz -> KEEP
+search events: [1095.4, 2146.8] s; hold-outs: [1925.3] s
+===== extract 23:40:43
+===== pairs 23:40:44
+282460686 nearby sample pairs checked, 9503 flight pairs survive (287 s)
+  of which 3754 near-parallel pairs searched as strips
+===== quiet 23:45:56
+quiet check: 5770 of 9503 pairs pass (40 s)
+===== score 23:46:36
+105 of 226 hypotheses reproduce the traced curves; best 10:
+   1. score  14.33  32.4276, -111.1527  a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416  start [redacted] UTC  pitch x[1.0066666666666666, 1.0]
+   2. score  14.03  35.7377, -86.6743  a5de1a/P28R/N47742#11439 + a68078/S22T/N518PM#15454  start [redacted] UTC  pitch x[1.0, 1.0]
+   3. score  14.03  27.9799, -82.4951  a56464/C182/N4468N#13428 + a393bd/BE36/N33CW#30479  start [redacted] UTC  pitch x[1.0066666666666666, 1.0066666666666666]
+===== holdout 23:51:57
+VERDICT: ambiguous: 4 candidates have the same hold-out evidence
+  finalist (#1, search E1+E2, audio #1): 32.42757, -111.15266, recording start [start time redacted], a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416; explains E1, E2, H1; p_luck 0.0693
+  finalist (#9, search E1+E2, audio #9): 42.65080, -84.15928, recording start [start time redacted], ad69c8/C72R/N9631B#12530 + a75960/M20P/N57280#20104; explains E1, E2, H1; p_luck 0.0693
+  finalist (#11, search E1+E2, audio #11): [coordinates within 50 km of the site redacted], recording start [start time redacted], aircraft-A/DA40 + aircraft-B/C310; explains E1, E2, H1; p_luck 0.0693
+  finalist (#16, search E1+E2, audio #16): 40.37297, -74.66423, recording start [start time redacted], a61cc0/C72R/N493RM#19431 + a53b26/PC12/N436TW#32441; explains E1, E2, H1; p_luck 0.0693
+===== trace 23:52:27
+===== slides 23:53:03
+===== done 23:53:40
+slides: /root/walk-data/us/TS01_v31/report/slides/index.html
+trace:  /root/walk-data/us/TS01_v31/report/trace/index.html

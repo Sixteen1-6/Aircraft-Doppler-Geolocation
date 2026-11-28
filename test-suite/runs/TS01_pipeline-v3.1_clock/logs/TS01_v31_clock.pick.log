@@ -25,7 +25,7 @@
   c24 box 1586-1615 s, z 26: heard closest 1500.8 s, 227 m/s, 46789 m, f0 114.8 Hz, residual 0.85 Hz -> drop (implausible, speed 227 m/s, distance 46789 m)
   c25 box 519-558 s, z 25: heard closest 540.0 s, 4 m/s, 5 m, f0 140.4 Hz, residual 0.96 Hz -> drop (implausible, speed 4 m/s, distance 5 m)
   c1+c2 box 2092-2240 s, z 129: heard closest 2143.0 s, 73 m/s, 1519 m, f0 254.3 Hz, residual 2.45 Hz -> drop (fits worse than c1 alone (0.96 vs 0.66 %))
-clock given: recording starts 2024-04-06T15:42:48.375 UTC +- 3 s
+clock given: recording starts [start time redacted] +- 3 s
 3 fly-overs (< 5): primary search only
 search events: [1095.4, 2146.8] s; hold-outs: [1925.3] s
 wrote /home/user/Aircraft-Doppler-Geolocation/walkthrough/oyster_bay/us/recordings/TS01_v31_clock/config.json

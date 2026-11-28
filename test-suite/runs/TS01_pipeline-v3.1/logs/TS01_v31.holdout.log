@@ -1,0 +1,40 @@
+  search 1 (E1 + E2): 25 finalists
+  luck shifts for H1: 1 of 20 skipped (land on another fly-over)
+fly-overs E1 1095.4 s, H1 1925.3 s, E2 2146.8 s; a match needs a plane heard within +-15 s, within 10 km, whose curve fits (v3: a pitch step up to 25 % at closest approach when ADS-B shows a power change):
+luck check: each hold-out repeated at up to 20 wrong times at every finalist that held it out; chance a random plane confirms it: H1 0.0693 (475 tries)
+    1. [E1+E2 #1] a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416  score 14.33: 1/1 confirmed, evidence 2.7 (H1 N8837N P28A 3.6 km 4.50 Hz, pitch step -25 %)
+    2. [E1+E2 #2] a5de1a/P28R/N47742#11439 + a68078/S22T/N518PM#15454  score 14.03: 0/1 confirmed, evidence 0.0
+    3. [E1+E2 #3] a56464/C182/N4468N#13428 + a393bd/BE36/N33CW#30479  score 14.03: 0/1 confirmed, evidence 0.0
+    4. [E1+E2 #4] ab5b30/P28A/N8303W#23627 + a661ba/PA23/N510D#13796  score 13.84: 0/1 confirmed, evidence 0.0
+    5. [E1+E2 #5] a5ac8a/DA40/N465DS#14467 + acae6f/BE35/N916RC#19639  score 13.80: 0/1 confirmed, evidence 0.0
+    6. [E1+E2 #6] a3040e/C177/N29379#24221 + a2645a/GLAS/N253TP#31562  score 13.78: 0/1 confirmed, evidence 0.0
+    7. [E1+E2 #7] a2491b/C82T/N2463S#11397 + ac9491/RV6/N91CN#19481  score 13.61: 0/1 confirmed, evidence 0.0
+    8. [E1+E2 #8] a17c6a/AC11/N195TC#13742 + a9a215/C208/N72KA#6217  score 13.36: 0/1 confirmed, evidence 0.0
+    9. [E1+E2 #9] ad69c8/C72R/N9631B#12530 + a75960/M20P/N57280#20104  score 13.35: 1/1 confirmed, evidence 2.7 (H1 N88259 PA11 2.7 km 2.95 Hz, pitch step -25 %)
+   10. [E1+E2 #10] a32de9/P28B/N3038B#15 + a0dc46/BE35/N1546S#23244  score 13.31: 0/1 confirmed, evidence 0.0
+   11. [E1+E2 #11] aircraft-A/DA40 + aircraft-B/C310  score 13.29: 1/1 confirmed, evidence 2.7 (H1 plane-C C172 0.9 km 1.07 Hz, pitch step -18 %)
+   12. [E1+E2 #12] a51331/DV20/N426PC#17761 + ad62fb/BE35/N9615Y#21223  score 13.29: 0/1 confirmed, evidence 0.0
+   13. [E1+E2 #13] a7f901/BE95/N6123V#26098 + a637b6/PA46/N50BF#19176  score 13.23: 0/1 confirmed, evidence 0.0
+   14. [E1+E2 #14] acf00f/M20P/N9324V#22740 + a1b9a8/C210/N210BN#29288  score 13.21: 0/1 confirmed, evidence 0.0
+   15. [E1+E2 #15] aa75ca/C172/N773SP#18274 + aad1a8/BE35/N7967M#29085  score 13.19: 0/1 confirmed, evidence 0.0
+   16. [E1+E2 #16] a61cc0/C72R/N493RM#19431 + a53b26/PC12/N436TW#32441  score 13.15: 1/1 confirmed, evidence 2.7 (H1 N493RM C72R 0.9 km 1.97 Hz, pitch step -16 %)
+   17. [E1+E2 #17] ab3c72/C172/N823EP#13479 + a6fd56/SR22/N55CT#30381  score 13.09: 0/1 confirmed, evidence 0.0
+   18. [E1+E2 #18] a51e69/VELO/N429PX#8152 + a2645a/GLAS/N253TP#31563  score 13.07: 0/1 confirmed, evidence 0.0 (H1 N9886K P28A curve off 7.2 Hz (power gate open))
+   19. [E1+E2 #19] ad2a91/C182/N94772#19474 + a7cc4d/AEST/N601PT#29814  score 13.03: 0/1 confirmed, evidence 0.0
+   20. [E1+E2 #20] a70e7b/SR22/N554CB#21581 + ac11ea/C310/N877SC#20887  score 12.99: 0/1 confirmed, evidence 0.0
+   21. [E1+E2 #21] ac178e/RV9/N8788R#29874 + a43563/?/N370SH#13289  score 12.97: 0/1 confirmed, evidence 0.0
+   22. [E1+E2 #22] a1ad95/C82S/N207SA#21835 + abc428/PA24/N8573P#22111  score 12.94: 0/1 confirmed, evidence 0.0
+   23. [E1+E2 #23] a3f7bd/M20P/N355DT#30542 + aa1898/BE95/N75KG#11286  score 12.93: 0/1 confirmed, evidence 0.0
+   24. [E1+E2 #24] a299bb/C172/N267HP#7009 + a81115/S22T/N619KG#6205  score 12.86: 0/1 confirmed, evidence 0.0
+   25. [E1+E2 #25] a68c33/C172/N52062#23106 + a0514d/S22T/N1199Z#29828  score 12.80: 0/1 confirmed, evidence 0.0
+suspect fly-overs (confirmed only with a pitch step): H1; 0 finalists of searches built on them left out
+
+25 finalists from 1 searches (25 kept) form 25 distinct answers; 4 confirm at least one hold-out
+audio margin #1 over #2 (primary search): 2.1 %; best answer: evidence 2.7, chance of luck p 0.0693; other answers expected to do as well by luck: 1.664
+VERDICT: ambiguous: 4 candidates have the same hold-out evidence
+  finalist (#1, search E1+E2, audio #1): 32.42757, -111.15266, recording start [start time redacted], a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416; explains E1, E2, H1; p_luck 0.0693
+  finalist (#9, search E1+E2, audio #9): 42.65080, -84.15928, recording start [start time redacted], ad69c8/C72R/N9631B#12530 + a75960/M20P/N57280#20104; explains E1, E2, H1; p_luck 0.0693
+  finalist (#11, search E1+E2, audio #11): [coordinates within 50 km of the site redacted], recording start [start time redacted], aircraft-A/DA40 + aircraft-B/C310; explains E1, E2, H1; p_luck 0.0693
+  finalist (#16, search E1+E2, audio #16): 40.37297, -74.66423, recording start [start time redacted], a61cc0/C72R/N493RM#19431 + a53b26/PC12/N436TW#32441; explains E1, E2, H1; p_luck 0.0693
+
+no answer key (blind): not graded
