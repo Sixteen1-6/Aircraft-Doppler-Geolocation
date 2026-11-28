@@ -15,10 +15,11 @@ Writes recordings/<name>/config.json and the event files.
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
 """
 import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,11 +31,45 @@ CLI = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scri
 MAX_TRY = 25                     # every falling detection up to this many: faint real passes rank low
 
 
+sys.path.insert(0, str(CLI.parent))
+import afg_cli  # noqa: E402
+from afg import audio  # noqa: E402
+
+# afg's own commands run in this process; the spectrogram and its steady-tone view are loaded once and
+# reused (each trace used to reload ~300 MB per hour of audio and rebuild the view). Results are unchanged.
+_load, _steady, _cache = audio.load_spec, audio.steady_view, {}
+
+
+def _load_cached(path):
+    key = ("spec", os.path.abspath(str(path)))
+    if key not in _cache:
+        _cache[key] = _load(path)
+    return _cache[key]
+
+
+def _steady_cached(spec, steady_s):
+    key = ("steady", id(spec), float(steady_s or 0))
+    if key not in _cache:
+        _cache[key] = _steady(spec, steady_s)
+    return _cache[key]
+
+
+audio.load_spec, audio.steady_view = _load_cached, _steady_cached
+
+
 def afg(*args):
-    r = subprocess.run([sys.executable, str(CLI), *map(str, args)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(f"afg {args[0]} failed: {r.stderr[-800:]}")
-    return r.stdout
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = afg_cli.main([str(x) for x in args])
+    except SystemExit as e:
+        rc = e.code if isinstance(e.code, int) else 1
+        err = io.StringIO(str(e.code))
+    except Exception as e:                       # a failed trace or fit: report it, try the next candidate
+        raise RuntimeError(f"afg {args[0]} failed: {type(e).__name__}: {e}") from None
+    if rc:
+        raise RuntimeError(f"afg {args[0]} failed: {err.getvalue()[-800:]}")
+    return out.getvalue()
 
 
 def main():

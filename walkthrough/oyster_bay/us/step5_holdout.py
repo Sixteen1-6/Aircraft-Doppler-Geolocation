@@ -9,12 +9,16 @@ not its distance (at Oyster Bay a plane turning 8 km out read as a 750 m straigh
 The chance that a random spot matches one hold-out is about
 (slow passes per day within 10 km) x 30 s / 86,400 s.
 
-Verdict (fixed before the first blind test):
-  located      the audio's #1 matches at least one hold-out, and more of them than any other
-               checked candidate (the top N_CHECK distinct pairs that reproduce the traced curves)
-  ambiguous    #1 matches, but another candidate matches as many; or there are no hold-outs and
-               #1 leads #2 by less than 10 % on the audio
-  not located  #1 matches no hold-out
+Verdict (fixed on the Oyster Bay dev runs, before the first blind test):
+  located      exactly one of the checked candidates (the top N_CHECK distinct pairs by audio that
+               reproduce the traced curves) matches the most hold-outs (at least one), and fewer than
+               0.5 of the other candidates are expected to match that many by chance
+  ambiguous    several candidates match the most hold-outs, or a lone match is within chance;
+               all finalists are listed
+  not located  no candidate matches a hold-out (or, with no hold-outs, the audio's #1 leads #2 by
+               less than 10 %)
+The audio alone often cannot separate the finalists (Oyster Bay: 1 % between the truth and a pair
+1,700 km away), so the hold-outs decide; the audio's order only picks the 15 finalists.
 """
 import json
 
@@ -72,23 +76,36 @@ def main():
         print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: "
               f"{r['holdout_matches']}/{len(HOLDOUT_S)} matched {('(' + txt + ')') if txt else ''} "
               f"(chance each {p1:.0%})")
-    m = [r["holdout_matches"] for r in hyps]
+    m = np.array([r["holdout_matches"] for r in hyps])
     margin = (hyps[0]["total"] - hyps[1]["total"]) / hyps[0]["total"] if len(hyps) > 1 else 1.0
+    mx = int(m.max()) if m.size else 0
+    win = [i for i in range(len(hyps)) if m[i] == mx] if mx > 0 else []
+    # chance that a candidate matches >= mx of the hold-outs by luck (binomial with its own rate)
+    from math import comb
+    def p_atleast(p, n, k):
+        return sum(comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(k, n + 1))
+    nh = len(HOLDOUT_S)
+    others = sum(p_atleast(r["holdout_chance_each"], nh, max(mx, 1)) for i, r in enumerate(hyps) if i not in win[:1])
     if not HOLDOUT_S:
-        verdict = "located (audio only)" if margin >= 0.10 else "ambiguous (no hold-out; audio margin < 10 %)"
-    elif m[0] == 0:
-        verdict = "not located: the audio's #1 matches no hold-out"
-    elif all(m[0] > x for x in m[1:]):
+        verdict = "located (audio only)" if margin >= 0.10 else "not located: no hold-out and audio margin < 10 %"
+        win = [0] if margin >= 0.10 else []
+    elif mx == 0:
+        verdict = "not located: no candidate matches a hold-out"
+    elif len(win) == 1 and others < 0.5:
         verdict = "located"
+    elif len(win) == 1:
+        verdict = f"ambiguous: the only match could be luck ({others:.2f} chance matches expected among the others)"
     else:
-        verdict = f"ambiguous: {sum(x >= m[0] for x in m[1:])} other candidate(s) match as many hold-outs"
-    best = hyps[0]
-    print(f"\naudio margin #1 over #2: {margin * 100:.1f} %; candidates expected to match a hold-out by chance: "
-          f"{expected:.2f}")
+        verdict = f"ambiguous: {len(win)} candidates match {mx} hold-out(s) ({others:.2f} expected by chance)"
+    print(f"\naudio margin #1 over #2: {margin * 100:.1f} %; expected chance matches of >= {max(mx, 1)} "
+          f"hold-out(s) among the other candidates: {others:.2f}")
     print(f"VERDICT: {verdict}")
-    print(f"answer: {best['lat']:.5f}, {best['lon']:.5f}, recording start "
-          f"{np.datetime64(int(round(best['rec_start_utc'])), 's')} UTC")
-    json.dump({"verdict": verdict, "margin": margin, "expected_chance": expected, "candidates": hyps},
+    for i in win:
+        r = hyps[i]
+        print(f"  finalist (audio #{i + 1}): {r['lat']:.5f}, {r['lon']:.5f}, recording start "
+              f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}")
+    json.dump({"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": win,
+               "candidates": hyps},
               open(WORK / "holdout.json", "w"), indent=1, default=float)
     key = truth()
     if key is None:

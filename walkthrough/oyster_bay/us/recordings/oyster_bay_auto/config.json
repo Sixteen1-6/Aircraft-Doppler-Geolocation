@@ -9,7 +9,9 @@
  ],
  "holdout_s": [
   3133.8,
-  3473.0
+  3473.0,
+  363.0,
+  1408.6
  ],
  "note": "picked by pick_events.py (fixed rule)"
 }
