@@ -33,7 +33,7 @@ NAME = CFG["name"]
 WORK = DATA / "us" / NAME
 WORK.mkdir(parents=True, exist_ok=True)
 SPEC = Path(os.environ.get("SPEC", REPO / CFG.get("spec", f"work/{NAME}.spec.npz")))   # afg_cli.py spectrogram output
-KEY = REC / "answer_key.json"            # grading only; absent while a test is blind
+KEY = Path(os.environ.get("ANSWER_KEY", REC / "answer_key.json"))   # grading only; absent while a test is blind
 
 DATE = CFG["date"]                       # given: UTC date of the recording
 CONUS = (24.0, -125.0, 50.0, -66.0)      # lat_min, lon_min, lat_max, lon_max
@@ -46,13 +46,16 @@ PAIR_CLASSES = ("prop", "unknown")       # the two fly-overs are propeller tones
 GAP_TOL = 12.0                           # s, time between the two fly-overs (fit error + 4 s sampling)
 R_MAX = 9500.0                           # m, horizontal reach of a fly-over
 MIN_CROSS_DEG = 15.0                     # tracks crossing at less than this give a strip, not a point
+ALIGN_TOL = 400.0                        # m, near-parallel pairs: B within this of abeam on A's line (4 s samples)
 QUIET_R = {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}   # afg's thresholds; jets make no
 GUARD = 25.0                             # prop tone and are not counted (as in dopplertrack and doppler-locate)
 NODE_STEP = 400.0                        # m, scoring grid around each pair's crossing point
 NODE_HALF = 4                            # +-4 steps = +-1.6 km (9 x 9 nodes)
 F_REL = 0.08                             # pitch sweep: straight-line fits miss f0 by up to ~6 % (doppler-locate)
 TOP_PAIRS = 40                           # pairs refined by afg's fine pass
-HOLDOUT_S = [float(x) for x in CFG.get("holdout_s", [])]   # fly-overs kept out of the search: timing only
+HOLDOUTS = CFG.get("holdouts") or [{"t": float(x)} for x in CFG.get("holdout_s", [])]   # kept out of the search
+HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
+DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)
 HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
 N_CHECK = 15                             # top distinct pairs given the hold-out check
 
@@ -75,22 +78,29 @@ def events():
 
 
 HOLD_HALF = 100.0                        # s, audible half-span assumed around a hold-out fly-over
+DET_PAD = 30.0                           # s, around every detection box: something tonal was heard there
 
 
 def quiet_intervals(evs):
-    """Recording time not covered by any measured fly-over: the two search events (their traced
-    half-span) and, since v1.1, every hold-out fly-over (HOLD_HALF). v1 counted only the search
-    events, so planes heard at hold-out times broke the quiet check at the true spot."""
-    busy = [(e["t_rec"] - GUARD - e["half_span_s"], e["t_rec"] + GUARD + e["half_span_s"]) for e in evs]
-    busy += [(t - GUARD - HOLD_HALF, t + GUARD + HOLD_HALF) for t in HOLDOUT_S]
-    busy = sorted(busy)
-    out, a = [], GUARD
-    for b0, b1 in busy:
+    """When the recording is known to hear no plane (v2, the video's rule): only the time BETWEEN the two
+    search fly-overs (from the end of the first's traced span to the start of the second's), minus
+    +-(HOLD_HALF + GUARD) around every hold-out fly-over and +-DET_PAD around every detection box,
+    kept or dropped by the picker. v1 used the whole recording and only the search events; in busy
+    airspace the picker misses or misfits real passes, and those vetoed the true spot (blind test 1)."""
+    e1, e2 = sorted(evs, key=lambda e: e["t_rec"])[:2]
+    lo = e1["t_rec"] + GUARD + e1["half_span_s"]
+    hi = e2["t_rec"] - GUARD - e2["half_span_s"]
+    busy = [(t - GUARD - HOLD_HALF, t + GUARD + HOLD_HALF) for t in HOLDOUT_S]
+    busy += [(a - DET_PAD, b + DET_PAD) for a, b in DETECTIONS]
+    out, a = [], lo
+    for b0, b1 in sorted(busy):
+        if b1 <= a or b0 >= hi:
+            continue
         if b0 > a:
             out.append((a, b0))
         a = max(a, b1)
-    if a < REC_LEN - GUARD:
-        out.append((a, REC_LEN - GUARD))
+    if a < hi:
+        out.append((a, hi))
     return out
 
 

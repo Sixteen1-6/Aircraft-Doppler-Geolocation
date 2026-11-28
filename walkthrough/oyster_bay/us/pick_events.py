@@ -8,8 +8,9 @@
    >= 1.2 %), speed 30-160 m/s, closest distance 150 m-15 km, at least 25 traced points.
 4. A kept candidate within 60 s (heard closest) of a stronger kept one is the same pass (another
    harmonic or tone) and is dropped.
-5. The two strongest kept fly-overs are the search events, in time order; the rest are hold-outs
-   (their heard-closest times).
+5. Search events (v2): the strongest kept fly-over and the strongest other one heard within 20 min of it
+   (else the second strongest), in time order. The rest are hold-outs; their traces and fits are saved
+   for step 5's curve check. Every detection box is listed in the config, for step 3's quiet check.
 
 Writes recordings/<name>/config.json and the event files.
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
@@ -29,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 CLI = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts/afg_cli.py"
 MAX_TRY = 25                     # every falling detection up to this many: faint real passes rank low
+PARTNER_GAP = 1200.0             # s, v2: the second search fly-over is the strongest within this of the first
 
 
 sys.path.insert(0, str(CLI.parent))
@@ -126,17 +128,32 @@ def main():
             kept.append(e)
     if len(kept) < 2:
         raise SystemExit(f"only {len(kept)} usable fly-over(s): two are needed to search without a known clock")
-    search = sorted(kept[:2], key=lambda e: e["fit"]["t_cpa_rx"])
+    # v2: the strongest fly-over and the strongest other one within PARTNER_GAP of it (the video's silence
+    # rule only covers the time between the two, and a short gap leaves fewer passes to miss); if none is
+    # that close, the second strongest
+    first = kept[0]
+    near = [e for e in kept[1:] if abs(e["fit"]["t_cpa_rx"] - first["fit"]["t_cpa_rx"]) <= PARTNER_GAP]
+    second = near[0] if near else kept[1]
+    search = sorted([first, second], key=lambda e: e["fit"]["t_cpa_rx"])
+    holdouts = [e for e in kept if e is not first and e is not second]
     for k, e in enumerate(search, 1):
         shutil.copy(e["_csv"], rec / f"E{k}.csv")
         e = {x: v for x, v in e.items() if not x.startswith("_")}
         e["trace_csv"], e["name"] = f"E{k}.csv", f"E{k}"
         json.dump(e, open(rec / f"E{k}.json", "w"), indent=1)
+    hol = []
+    for k, e in enumerate(holdouts, 1):                 # each hold-out's trace and fit, for step 5's curve check
+        shutil.copy(e["_csv"], rec / f"H{k}.csv")
+        e = {x: v for x, v in e.items() if not x.startswith("_")}
+        e["trace_csv"], e["name"] = f"H{k}.csv", f"H{k}"
+        json.dump(e, open(rec / f"H{k}.json", "w"), indent=1)
+        hol.append({"t": round(e["fit"]["t_cpa_rx"], 1), "fit": f"H{k}.json"})
     with np.load(spec) as z:
         dur = float(z["duration"])
     cfg = {"name": a.name, "date": a.date, "rec_len": round(dur, 1), "spec": os.path.relpath(spec, REPO),
-           "events": ["E1.json", "E2.json"], "holdout_s": [round(e["fit"]["t_cpa_rx"], 1) for e in kept[2:]],
-           "note": "picked by pick_events.py (fixed rule)"}
+           "events": ["E1.json", "E2.json"], "holdouts": hol, "holdout_s": [h["t"] for h in hol],
+           "detections": [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes],
+           "note": "picked by pick_events.py v2 (fixed rule)"}
     json.dump(cfg, open(rec / "config.json", "w"), indent=1)
     print(f"search events: {[round(e['fit']['t_cpa_rx'], 1) for e in search]} s; hold-outs: {cfg['holdout_s']} s")
     print(f"wrote {rec / 'config.json'}")

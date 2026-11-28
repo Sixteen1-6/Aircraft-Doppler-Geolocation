@@ -7,14 +7,19 @@ fits fly-over 2 and would be heard the measured gap later, the two perpendicular
 the one spot that hears both planes at closest approach. Keep it if the distances there give
 each curve's steepness k = v^2 / d (the well-measured number) within afg's windows.
 
-Output: $WALK_DATA/us/pairs.npz, one row per flight pair (its best crossing point).
+v2: tracks within MIN_CROSS_DEG of parallel have no crossing point; for them the microphone lies on a strip
+along the (nearly common) abeam line, bounded by both curves' steepness and distance windows. The strip's
+middle and half-length are kept, and step 4 lays its spots along the whole strip. (v1 dropped these pairs,
+which lost the true pair of blind test 1: its tracks were 6 degrees from parallel.)
+
+Output: $WALK_DATA/us/<name>/pairs.npz, one row per flight pair (its best crossing point or strip).
 """
 import time
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import C, GAP_TOL, MIN_CROSS_DEG, PAIR_CLASSES, R_MAX, WORK, events, load_cache, resample
+from common import ALIGN_TOL, C, GAP_TOL, MIN_CROSS_DEG, PAIR_CLASSES, R_MAX, WORK, events, load_cache, resample
 
 from flyloc import geo
 
@@ -65,19 +70,50 @@ def main():
         gb = np.column_stack([np.einsum("ij,ij->i", dXb, e_), np.einsum("ij,ij->i", dXb, n_)])
         ua = np.column_stack([np.sin(S["trk"][a]), np.cos(S["trk"][a])])
         ub = np.column_stack([np.sin(S["trk"][b]), np.cos(S["trk"][b])])
-        ok = np.abs(ua[:, 0] * ub[:, 1] - ua[:, 1] * ub[:, 0]) > np.sin(np.radians(MIN_CROSS_DEG))
         na = np.column_stack([-ua[:, 1], ua[:, 0]])
+        cross = np.abs(ua[:, 0] * ub[:, 1] - ua[:, 1] * ub[:, 0]) > np.sin(np.radians(MIN_CROSS_DEG))
+        ga, gp, nab = np.einsum("ij,ij->i", gb, ub), np.einsum("ij,ij->i", gb, na), np.einsum("ij,ij->i", na, ub)
+        found = []                                   # (index into a/b, s along na, strip half-length)
+        # (1) tracks that cross: the one spot where both planes are abeam
         with np.errstate(divide="ignore", invalid="ignore"):
-            sA = np.einsum("ij,ij->i", gb, ub) / np.einsum("ij,ij->i", na, ub)
-        xm = sA[:, None] * na                                     # microphone, east/north of plane A
-        rA, rB = np.abs(sA), np.hypot(*(xm - gb).T)
-        ok &= (rA < R_MAX) & (rB < R_MAX)
+            sc = ga / nab
+        found.append((np.flatnonzero(cross), sc[cross], np.zeros(cross.sum())))
+        # (2) near-parallel tracks (v2): the abeam lines nearly coincide, so the spot is a strip along them,
+        # bounded by each curve's steepness and distance windows (|s| for A, |s - gp| for B)
+        par = np.flatnonzero(~cross)
+        if par.size:
+            def r_range(e, gs, h):
+                dlo = np.maximum(gs ** 2 / e["k_max"], e["d_min"])
+                dhi = np.minimum(gs ** 2 / e["k_min"], e["d_max"])
+                lo = np.sqrt(np.maximum(dlo ** 2 - h ** 2, 0.0))
+                hi = np.where(dhi > h, np.sqrt(np.maximum(dhi ** 2 - h ** 2, 0.0)), -1.0)
+                return lo, np.minimum(hi, R_MAX)
+            alo, ahi = r_range(e1, S["gs"][a[par]], hagl[a[par]])
+            blo, bhi = r_range(e2, S["gs"][b[par]], hagl[b[par]])
+            g = gp[par]
+            for sa in (1.0, -1.0):
+                for sb in (1.0, -1.0):
+                    A0, A1 = (alo, ahi) if sa > 0 else (-ahi, -alo)
+                    B0, B1 = (g + blo, g + bhi) if sb > 0 else (g - bhi, g - blo)
+                    lo, hi = np.maximum(A0, B0), np.minimum(A1, B1)
+                    m = (ahi >= alo) & (bhi >= blo) & (hi >= lo)
+                    found.append((par[m], 0.5 * (lo[m] + hi[m]), 0.5 * (hi[m] - lo[m])))
+        idx = np.concatenate([f[0] for f in found])
+        sv = np.concatenate([f[1] for f in found])
+        half = np.concatenate([f[2] for f in found])
+        if idx.size == 0:
+            continue
+        a, b, na_, gb_ = a[idx], b[idx], na[idx], gb[idx]
+        xm = sv[:, None] * na_                                    # microphone, east/north of plane A
+        rA, rB = np.abs(sv), np.hypot(*(xm - gb_).T)
+        ok = (rA < R_MAX) & (rB < R_MAX)
+        ok &= np.abs(sv * nab[idx] - ga[idx]) <= np.where(half > 0, ALIGN_TOL, np.inf)   # B abeam on the strip
         dA, dB = np.hypot(rA, hagl[a]), np.hypot(rB, hagl[b])
         kA, kB = S["gs"][a] ** 2 / dA, S["gs"][b] ** 2 / dB
         ok &= (kA >= e1["k_min"]) & (kA <= e1["k_max"]) & (dA >= e1["d_min"]) & (dA <= e1["d_max"])
         ok &= (kB >= e2["k_min"]) & (kB <= e2["k_max"]) & (dB >= e2["d_min"]) & (dB <= e2["d_max"])
         dgap = (S["t"][b] + dB / C) - (S["t"][a] + dA / C) - gap
-        ok &= np.abs(dgap) < GAP_TOL
+        ok &= np.abs(dgap) < GAP_TOL + 2 * half / C               # a strip spans a range of heard times
         if not ok.any():
             continue
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])
@@ -86,12 +122,14 @@ def main():
             key = (int(fa), int(fb))
             if key not in best or cost[j] < best[key][0]:
                 best[key] = (cost[j], mlat[j], mlon[j], S["t"][a][ok][j], S["t"][b][ok][j], dA[ok][j], dB[ok][j],
-                             dgap[ok][j])
+                             dgap[ok][j], half[ok][j], na_[ok][j, 0], na_[ok][j, 1])
     print(f"{n_near} nearby sample pairs checked, {len(best)} flight pairs survive ({time.time() - t0:.0f} s)")
     keys = np.array(list(best.keys()), np.int64).reshape(-1, 2)
-    v = np.array(list(best.values())).reshape(-1, 8)
+    v = np.array(list(best.values())).reshape(-1, 11)
+    print(f"  of which {int((v[:, 8] > 0).sum())} near-parallel pairs searched as strips")
     np.savez(WORK / "pairs.npz", row_a=S["src"][keys[:, 0]], row_b=S["src"][keys[:, 1]], cost=v[:, 0], lat=v[:, 1],
-             lon=v[:, 2], t_a=v[:, 3], t_b=v[:, 4], d_a=v[:, 5], d_b=v[:, 6], dgap=v[:, 7])
+             lon=v[:, 2], t_a=v[:, 3], t_b=v[:, 4], d_a=v[:, 5], d_b=v[:, 6], dgap=v[:, 7], strip=v[:, 8],
+             strip_e=v[:, 9], strip_n=v[:, 10])
     print(f"wrote {WORK / 'pairs.npz'}")
 
 

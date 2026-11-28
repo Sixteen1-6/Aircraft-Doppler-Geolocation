@@ -78,12 +78,25 @@ def main():
     ok = (fid_a >= 0) & (fid_b >= 0)
     print(f"{ok.sum()} of {n} pairs have afg tracks around both passes")
 
-    # 9 x 9 spots around every crossing point, on the ground
+    # spots on the ground: a 9 x 9 grid around every crossing point; for a near-parallel pair (v2), a band
+    # along its whole strip (the abeam line) and +-800 m across it
     ter = Terrain()
     k = np.arange(-NODE_HALF, NODE_HALF + 1) * NODE_STEP
-    de, dn = [a.ravel() for a in np.meshgrid(k, k)]
-    pi = np.repeat(np.flatnonzero(ok), de.size)
-    lat, lon = offset_latlon(P["lat"][pi], P["lon"][pi], np.tile(de, ok.sum()), np.tile(dn, ok.sum()))
+    de0, dn0 = [a.ravel() for a in np.meshgrid(k, k)]
+    strip = P.get("strip", np.zeros(n))
+    pis, des, dns = [], [], []
+    for i in np.flatnonzero(ok):
+        if strip[i] > 0:
+            ne, nn = P["strip_e"][i], P["strip_n"][i]            # unit vector along the strip (east, north)
+            along = np.arange(-strip[i] - NODE_STEP, strip[i] + NODE_STEP + 1e-6, NODE_STEP)
+            a2, c2 = [x.ravel() for x in np.meshgrid(along, np.arange(-2, 3) * NODE_STEP)]
+            de_, dn_ = a2 * ne + c2 * nn, a2 * nn - c2 * ne
+        else:
+            de_, dn_ = de0, dn0
+        pis.append(np.full(de_.size, i)); des.append(de_); dns.append(dn_)
+    pi, de, dn = np.concatenate(pis), np.concatenate(des), np.concatenate(dns)
+    lat, lon = offset_latlon(P["lat"][pi], P["lon"][pi], de, dn)
+    print(f"{pi.size} spots ({int((strip[ok] > 0).sum())} pairs are strips)")
     ter.prefetch(lat, lon)
     cand = np.zeros(pi.size, CAND_DTYPE)
     cand["node_id"] = np.arange(pi.size)
@@ -133,12 +146,23 @@ def main():
         print("\nno answer key (blind): not graded")
         return
     print("\nanswer key (grading only):")
-    tp = [i for i in range(n) if (str(z["icao"][P["row_a"][i]]), str(z["icao"][P["row_b"][i]])) == tuple(key.get("pair", ()))]
-    if tp:
-        rank = int(np.flatnonzero(order == tp[0])[0]) + 1
-        print(f"  true pair {key.get('names', key['pair'])}: coarse rank {rank} of {n}")
-    elif key.get("pair"):
-        print("  true pair did not reach scoring")
+    pair = tuple(key.get("pair", ()))
+    if pair:                                             # where did the true pair get lost? (v2)
+        def has(path):
+            Q = np.load(path)
+            return np.flatnonzero((z["icao"][Q["row_a"]] == pair[0]) & (z["icao"][Q["row_b"]] == pair[1]))
+        in2, in3 = has(WORK / "pairs.npz"), has(WORK / "pairs_quiet.npz")
+        print(f"  true pair {key.get('names', pair)}: step 2 {'kept' if in2.size else 'DROPPED (pairing)'}, "
+              f"step 3 {'kept' if in3.size else ('DROPPED (quiet check)' if in2.size else '-')}")
+        if in2.size and not in3.size:
+            C3 = np.load(WORK / "pairs_checked.npz")
+            j = has(WORK / "pairs_checked.npz")[0]
+            print(f"    quiet violations {int(C3['quiet_violations'][j])}, first {C3['first_violator'][j]}")
+        if in3.size:
+            rank = int(np.flatnonzero(order == in3[0])[0]) + 1
+            print(f"  coarse rank {rank} of {n}, best coarse score {pbest[in3[0]]:.2f} (leader {pbest[order[0]]:.2f})")
+            fin = [i for i, r in enumerate(cons) if (r["hex1"], r["hex2"]) == pair]
+            print(f"  fine pass: {'rank ' + str(fin[0] + 1) + ' of the consistent hypotheses' if fin else 'not in the fine pass'}")
     for i, r in enumerate(cons[:3]):
         clock = f"clock {r['rec_start_utc'] - key['rec_start_utc']:+.1f} s, " if key.get("rec_start_utc") else ""
         print(f"  #{i + 1}: {grade(r['lat'], r['lon']) / 1000:.2f} km from the answer, {clock}pair {r['hex1']}+{r['hex2']}")
