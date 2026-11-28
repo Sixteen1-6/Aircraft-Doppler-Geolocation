@@ -95,6 +95,23 @@ class Pairing(unittest.TestCase):
         self.assertEqual(a["pairs_below_25"], 1)
 
 
+class Tracks(unittest.TestCase):
+    def test_flight_without_samples_has_an_empty_slice(self):
+        """A flight piece with fewer than 3 positions is dropped by the resampler; asking for its curve must give
+        "no track" (None), not a crash (seen on a 3 h recording with 1.4 M scored spots)."""
+        from afg.tracks import Resampled
+        t = np.r_[np.arange(0.0, 120.0, 4.0), 500.0, 504.0]
+        fl = types.SimpleNamespace(
+            fid=np.r_[np.zeros(30, int), 1, 1], t=t, lat=np.r_[40 + np.arange(30) * 1e-3, 41.0, 41.0],
+            lon=np.full(32, -73.0), h=np.full(32, 900.0), gs=np.full(32, 60.0), trk=np.zeros(32), vr=np.zeros(32))
+        R = Resampled(fl, dt=1.0)
+        self.assertEqual(R.flight_slice(1, 400, 600), (0, 0))
+        self.assertGreater(np.subtract(*R.flight_slice(0)[::-1]), 100)
+        obs = geodetic_to_ecef(40.01, -73.0, 0.0)
+        self.assertIsNone(CurveModel(R).curve(1, obs, 502.0, 30.0))
+        self.assertIsNotNone(CurveModel(R).curve(0, obs, 60.0, 30.0))
+
+
 class FitUncertainty(unittest.TestCase):
     def test_corr_time(self):
         rng = np.random.default_rng(1)

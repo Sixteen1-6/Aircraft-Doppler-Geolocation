@@ -14,6 +14,7 @@ import ast
 import html
 import os
 import re
+import urllib.request
 from pathlib import Path
 
 import matplotlib
@@ -280,6 +281,23 @@ def fig_holdout_hits(spec, shown, hol_full, figdir):
 
 
 # ---------------------------------------------------------------- the report
+
+MATHJAX = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js"
+
+
+def local_mathjax(out):
+    """Put a copy of MathJax (one self-contained file, cached in $WALK_DATA/vendor) next to the report, so its
+    equations render offline. Returns the script's src: the local file, or the web copy if it can't be fetched."""
+    cache = common.DATA / "vendor" / "mathjax-3.2.2-tex-svg.js"
+    try:
+        if not cache.exists():
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(MATHJAX, headers={"User-Agent": "aircraft-doppler-geolocation reports"})
+            cache.write_bytes(urllib.request.urlopen(req, timeout=60).read())
+        (Path(out) / "mathjax.js").write_bytes(cache.read_bytes())
+        return "mathjax.js"
+    except OSError:
+        return MATHJAX
 
 def tex(s):
     return html.escape(s, quote=False)
@@ -553,7 +571,7 @@ def main():
             "query": html.escape(f"{CFG['name']} · UTC date {CFG['date']} · {CFG['rec_len']:.0f} s of audio"),
             "verdict": html.escape(H["verdict"]
                                    + (f" · answer {answer['lat']:.5f}, {answer['lon']:.5f}" if answer else ""))}
-    (out / "index.html").write_text(page(meta, steps))
+    (out / "index.html").write_text(page(meta, steps).replace("{{MATHJAX}}", local_mathjax(out)))
     print(out / "index.html")
 
 
@@ -642,7 +660,7 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   show(0);
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js"></script>
+<script src="{{MATHJAX}}"></script>
 """
 
 if __name__ == "__main__":

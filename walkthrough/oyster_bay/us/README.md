@@ -73,10 +73,12 @@ The real test is a new recording run with these settings frozen.
 
 ## Run it
 
-Needs ~10 GB free in `WALK_DATA`, the two release assets of `adsblol/globe_history_2026` tag
-`v2026.09.08-planes-readsb-prod-0` in `$WALK_DATA/adsb/v2026.09.08-planes-readsb-prod-0/`, and
-the spectrogram from `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default
-settings). Network access to the AWS terrain tiles and the tar1090-db type table.
+Needs ~10 GB free in `WALK_DATA` and network access to github.com (the day's flight archive), the AWS terrain
+tiles and the tar1090-db type table. Step 1 downloads the day's adsb.lol archive (`adsblol/globe_history_YYYY`,
+release `vYYYY.MM.DD-planes-readsb-prod-0`, about 4 GB) into `$WALK_DATA/adsb/` if it is not there yet, resuming
+a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
+release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by one, the spectrogram comes from
+`afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
 
 ```bash
 export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
@@ -101,6 +103,12 @@ Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that
   read and wrote, and (click **code**) the functions that did it. `run.kml` opens the answer, the finalists and
   both planes' 3-D paths in Google Earth. `--pdf` also prints the deck to `slides.pdf`.
 - `trace/index.html`, the trace (`trace_report.py`): every step with all its equations, code and numbers.
+
+The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
+redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the
+scorer's score, the luck sum matches step 5). Both reports open by double-clicking `index.html`; keep its folder
+together (`fig/`, `mathjax.js`). The equations render offline from the bundled `mathjax.js`; without a network
+only the fonts and map tiles fall back (the maps are already drawn into the figures).
 
 The maps use Esri basemap tiles, credited on each map, and are cached in `$WALK_DATA/tiles/`. An answer key with
 `"private": true` is never drawn on a map. Keep the decks out of the repository: a correct answer for a

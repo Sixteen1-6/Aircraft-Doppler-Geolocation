@@ -716,7 +716,8 @@ def main():
                            code=[tr.func_src(US / "by_hand.py", "haversine")]))
 
     subtitle = f"{CFG['name']} · {CFG['date']} · {H['verdict']}"
-    (out / "index.html").write_text(render(f"{CFG['name']} run deck", subtitle, deck))
+    page = render(f"{CFG['name']} run deck", subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
+    (out / "index.html").write_text(page)
     print(out / "index.html", f"({len(deck)} slides)")
     if a.pdf:
         from playwright.sync_api import sync_playwright
@@ -839,7 +840,7 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   show(Number.isFinite(h) ? h - 1 : 0);
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js"></script>
+<script src="{{MATHJAX}}"></script>
 """
 
 if __name__ == "__main__":

@@ -113,7 +113,10 @@ class Resampled:
         self._last = {f: a + int(cnt[f]) - 1 for f, a in zip(fids.tolist(), first.tolist())}
 
     def flight_slice(self, fid, ta=None, tb=None):
-        """Index range [i0, i1) of flight fid restricted to [ta, tb]."""
+        """Index range [i0, i1) of flight fid restricted to [ta, tb]; empty (0, 0) for a flight that has no samples
+        (fewer than 3 positions, or too short to resample)."""
+        if int(fid) not in self._first:
+            return 0, 0
         a, b = self._first[int(fid)], self._last[int(fid)] + 1
         if ta is not None:
             a = max(a, a + int(np.ceil((ta - self.t[a]) / self.dt)))
