@@ -43,28 +43,34 @@ that it solves for:
 | ADS-B time stamps and position delay | 1.0 s | positions are stamped on reception |
 | Sound travel time | 1.0 s | speed of sound fixed at 343 m/s (real value and wind differ by a few %), ground height |
 | **Scoring tolerance (steps 4 and 5)** | **3.0 s** | sum of the three above |
-| Step 2 sampling | 2.0 s | flights are sampled every 4 s; the nearest sample is up to 2 s from closest approach |
-| Fly-over timing from the fit | `t_tol_k` | the fit's own tolerance for fly-over k (3 sigma, at least 4 s), as `afg` uses it |
-| **Step 2 tolerance for fly-over k** | **`t_tol_k` + 5.0 s** (at least 9.0 s) | 3.0 + 2.0 + `t_tol_k` |
+| Step 2's own timing error | 12.0 s | the pipeline's existing allowance for step 2 (`GAP_TOL`: fit error and 4 s sampling) |
+| **Step 2 tolerance, each fly-over** | **15.0 s** | 3.0 + 12.0 |
+
+Step 2 is rough on purpose: it reads flights every 4 s, takes the fly-over time from a straight-line fit and
+treats the ground as sea level, which moves its crossing point (and so the sample times) at a site above sea
+level. Its existing 12 s allowance covers that for the time between two fly-overs; here the same 12 s is given
+to each fly-over's time on the known clock. Step 4 then works on the real paths and the real ground, with 3.0 s.
+
+Why a wider step 2 costs little: 15 s out of a day still removes about 2,900 of every 2,901 pairs that only fit
+by time of day, and every pair that passes must still meet the 3.0 s tolerance in step 4.
 
 The start time is not used to pick the fly-overs from the audio.
 
 ### Step 2 (pair search): hard constraint, the earliest point where flights are read
 
-For fly-over k (k = 1, 2) with fitted time `t_k`, tolerance `tol_k = t_tol_k + 5.0` s and distance window up to
+For fly-over k (k = 1, 2) with fitted time `t_k`, tolerance `tol = 15.0` s and distance window up to
 `d_max_k`:
 
 1. **Sample filter.** Only flight samples with time in
-   `[T0 + t_k - tol_k - (d_max_k + 9500) / 343,  T0 + t_k + tol_k]` are considered for fly-over k.
+   `[T0 + t_k - tol - (d_max_k + 9500) / 343,  T0 + t_k + tol]` are considered for fly-over k.
    This is wider than the exact test in 2, so it removes nothing that test would keep.
 2. **Exact test.** A sample pair with its crossing point is kept only if, for both fly-overs,
-   `| t_sample + d / 343 - (T0 + t_k) | <= tol_k`, with `d` the slant distance from the crossing point to that
+   `| t_sample + d / 343 - (T0 + t_k) | <= tol`, with `d` the slant distance from the crossing point to that
    aircraft. For a near-parallel pair (a strip) the strip's half-length / 343 is added, as the existing
    gap test already does.
-3. **Which crossing point is kept per flight pair.** The one with the smallest
-   `(r_1 / tol_1)^2 + (r_2 / tol_2)^2`, where `r_k` is the difference in the exact test. (Without a start time
-   it is the one with the smallest gap error, as before.) This centres step 4's grid on the spot that fits the
-   known clock.
+3. **Which crossing point is kept per flight pair.** The one with the smallest `r_1^2 + r_2^2`, where `r_k`
+   is the difference in the exact test. (Without a start time it is the one with the smallest gap error, as
+   before.) This centres step 4's grid on the spot that fits the known clock.
 
 Every existing test in step 2 still applies unchanged: aircraft classes, speed windows, steepness windows,
 distance windows, reach, crossing angle, strip rule and the 12 s gap test.
@@ -130,7 +136,7 @@ The slide deck and the trace report are not built (they draw maps of the answer)
 | Step 4 leaves no hypothesis, or none that reproduces the traced curves | Not located (step 5's existing message). |
 | Several finalists | Step 5's rule decides: equal hold-out evidence gives "ambiguous". All are reported in chat. |
 | One candidate and no hold-out fly-overs | Step 5's existing rule applies as written: with no hold-outs the leader is "located (audio only)" if it leads the next pair by 10 % or more; a single candidate counts as leading. |
-| A candidate confirms no hold-out although hold-outs exist | Step 5's existing rule applies as written: not located. The clock match is not counted as a hold-out. |
+| A candidate confirms no hold-out although hold-outs exist | Step 5's existing rule applies as written: not located. The clock match is not counted as a hold-out. Candidates that passed steps 2 to 4 on the given clock are listed in chat as "not confirmed", outside the answer; `results.json` stays `null`. |
 | A finalist whose fitted clock disagrees with the given start | Cannot differ by more than 3.0 s (step 4 forbids it, step 5 drops it). Inside 3.0 s the difference is reported and changes nothing. |
 
 ## Verdict and results.json
@@ -151,6 +157,12 @@ The verdict is step 5's, unchanged, reduced to three words:
 
 Coordinates are step 5's values rounded to 5 decimal places. The number of finalists is the length of step 5's
 finalist list (0 when not located).
+
+## Revisions before any flight data
+
+- First version: step 2 tolerance `t_tol_k` + 5.0 s (at least 9.0 s). Changed to a flat 15.0 s, for the reason
+  given under "Tolerances", and the "not confirmed" chat listing added. Both changes were made before the
+  flight archive was downloaded and before any code that reads flight data was run.
 
 ## No tuning
 
