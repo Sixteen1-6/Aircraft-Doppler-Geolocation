@@ -44,7 +44,7 @@ class Resampled:
         bounds = np.flatnonzero(np.diff(fid_sorted)) + 1
         starts = np.r_[0, bounds]
         ends = np.r_[bounds, fid_sorted.size]
-        allowed = None if fids is None else set(int(x) for x in fids)
+        allowed = None if fids is None else {int(x) for x in fids}
         for s, e in zip(starts, ends):
             ii = order[s:e]
             f = int(fl.fid[ii[0]])
@@ -113,7 +113,10 @@ class Resampled:
         self._last = {f: a + int(cnt[f]) - 1 for f, a in zip(fids.tolist(), first.tolist())}
 
     def flight_slice(self, fid, ta=None, tb=None):
-        """Index range [i0, i1) of flight fid restricted to [ta, tb]."""
+        """Index range [i0, i1) of flight fid restricted to [ta, tb]; empty (0, 0) for a flight that has no samples
+        (fewer than 3 positions, or too short to resample)."""
+        if int(fid) not in self._first:
+            return 0, 0
         a, b = self._first[int(fid)], self._last[int(fid)] + 1
         if ta is not None:
             a = max(a, a + int(np.ceil((ta - self.t[a]) / self.dt)))

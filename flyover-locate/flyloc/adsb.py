@@ -9,11 +9,13 @@ from __future__ import annotations
 import gzip
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
 import tarfile
 import time
+import urllib.error
 import urllib.request
 import zlib
 from concurrent.futures import ProcessPoolExecutor
@@ -21,8 +23,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from flyloc import data_root
-from flyloc import geo
+from flyloc import data_root, geo
 from flyloc.doppler import Track
 
 TYPES_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/icao_aircraft_types2.js"
@@ -40,12 +41,46 @@ def day_dir(date, variant="prod"):
 
 # ---------------------------------------------------------------- download
 
+def _direct_assets(repo, tag):
+    """The day's archive parts without the GitHub API (blocked on some networks): <tag>.tar.aa, .ab, ... (or a
+    single <tag>.tar) at the release's plain download URL, probed with HEAD until one is missing."""
+    base = f"https://github.com/adsblol/{repo}/releases/download/{tag}/"
+
+    def size(name):
+        try:
+            req = urllib.request.Request(base + name, headers=UA, method="HEAD")
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return int(r.headers["Content-Length"])
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise
+
+    out = []
+    for a, b in itertools.product("abcdefghij", "abcdefghijklmnopqrstuvwxyz"):     # .aa, .ab, ...
+        name = f"{tag}.tar.{a}{b}"
+        n = size(name)
+        if n is None:
+            break
+        out.append({"name": name, "size": n, "browser_download_url": base + name})
+    if not out and (n := size(f"{tag}.tar")) is not None:
+        out.append({"name": f"{tag}.tar", "size": n, "browser_download_url": base + f"{tag}.tar"})
+    return out
+
+
 def fetch(date, variant="prod"):
+    """Download (or resume) the day's archive parts into day_dir; parts already complete are skipped."""
     repo, tag = tag_for(date, variant)
-    api = f"https://api.github.com/repos/adsblol/{repo}/releases/tags/{tag}"
-    req = urllib.request.Request(api, headers={**UA, "Accept": "application/vnd.github+json"})
-    rel = json.load(urllib.request.urlopen(req, timeout=60))
-    assets = sorted(rel["assets"], key=lambda a: a["name"])
+    try:
+        api = f"https://api.github.com/repos/adsblol/{repo}/releases/tags/{tag}"
+        req = urllib.request.Request(api, headers={**UA, "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            assets = sorted(json.load(r)["assets"], key=lambda a: a["name"])
+    except OSError as e:                                  # urllib's errors are OSErrors: blocked, offline, rate limit
+        print(f"  GitHub API unavailable ({e}); using the release's download URLs")
+        assets = _direct_assets(repo, tag)
+    if not assets:
+        raise FileNotFoundError(f"no ADS-B archive for {date}: adsblol/{repo} has no release {tag}")
     out = day_dir(date, variant)
     out.mkdir(parents=True, exist_ok=True)
     for a in assets:
@@ -65,7 +100,7 @@ def fetch(date, variant="prod"):
                     print(f"    {done / a['size']:.0%}", flush=True)
                     t0 = time.time()
         if dst.stat().st_size != a["size"]:
-            raise IOError(f"{dst} incomplete; rerun fetch to resume")
+            raise OSError(f"{dst} incomplete; rerun fetch to resume")
     return out
 
 
@@ -92,7 +127,7 @@ class _Concat(io.RawIOBase):
             if self.f is None:
                 if not self.paths:
                     return 0
-                self.f = open(self.paths.pop(0), "rb")
+                self.f = open(self.paths.pop(0), "rb")  # noqa: SIM115 - kept open across reads, closed at its end
             n = self.f.readinto(b)
             if n:
                 return n
@@ -157,7 +192,7 @@ def extract(date, box, variant="prod", workers=None):
         return dst
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     stream = io.BufferedReader(_Concat(parts(date, variant)), buffer_size=1 << 22)
-    tf = tarfile.open(fileobj=stream, mode="r|")
+    tf = tarfile.open(fileobj=stream, mode="r|")  # noqa: SIM115 - one streaming pass; _Concat closes the parts
     flights, pending, batch = [], [], []
     t0, n = time.time(), 0
     print(f"  scanning {day_dir(date, variant).name} for region {box} with {workers} workers")

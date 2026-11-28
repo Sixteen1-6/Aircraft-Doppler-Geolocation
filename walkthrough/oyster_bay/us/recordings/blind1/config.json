@@ -1,0 +1,22 @@
+{
+ "name": "blind1",
+ "date": "2024-04-08",
+ "rec_len": 10800.0,
+ "spec": "work/blind1.spec.npz",
+ "events": [
+  "E1.json",
+  "E2.json"
+ ],
+ "holdout_s": [
+  8095.7,
+  3982.9,
+  228.3,
+  6015.3,
+  8316.0,
+  10337.0,
+  1507.8,
+  6591.2,
+  6652.0
+ ],
+ "note": "picked by pick_events.py (fixed rule)"
+}

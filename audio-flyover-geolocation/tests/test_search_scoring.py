@@ -18,11 +18,11 @@ import numpy as np
 SCRIPTS = os.path.join(os.path.dirname(__file__), "..", "skills", "en", "audio-flyover-geolocation", "scripts")
 sys.path.insert(0, os.path.abspath(SCRIPTS))
 
-import afg_cli  # noqa: E402
-from afg import audio, physics  # noqa: E402
-from afg.geo import geodetic_to_ecef, offset_latlon  # noqa: E402
-from afg.scoring import CurveModel, effective_delta_max, rank_consistent, trace_check  # noqa: E402
-from afg.search import EV_DTYPE, _crossing_stats, _pair  # noqa: E402
+import afg_cli
+from afg import audio, physics
+from afg.geo import geodetic_to_ecef, offset_latlon
+from afg.scoring import CurveModel, effective_delta_max, rank_consistent, trace_check
+from afg.search import EV_DTYPE, _crossing_stats, _pair
 
 LAT0, LON0, GROUND = 39.10, -94.60, 250.0
 
@@ -64,7 +64,8 @@ class Pairing(unittest.TestCase):
         ev1, ev2 = np.zeros(n, EV_DTYPE), np.zeros(n, EV_DTYPE)
         ev1["node"], ev2["node"] = nodes[rng.integers(0, nodes.size, n)], nodes[rng.integers(0, nodes.size, n)]
         ev1["t_rx"] = 1.79e9 + rng.uniform(0, 7200, n)
-        ev2["t_rx"] = np.r_[ev1["t_rx"][: n // 2] + dT + rng.normal(0, 4, n // 2), 1.79e9 + rng.uniform(0, 9000, n - n // 2)]
+        ev2["t_rx"] = np.r_[ev1["t_rx"][: n // 2] + dT + rng.normal(0, 4, n // 2),
+                            1.79e9 + rng.uniform(0, 9000, n - n // 2)]
         ev2["node"][: n // 2] = ev1["node"][: n // 2]
         return ev1, ev2
 
@@ -92,6 +93,23 @@ class Pairing(unittest.TestCase):
         self.assertAlmostEqual(a["max"], 90.0, places=6)
         self.assertAlmostEqual(a["min"], 2 * np.degrees(np.arctan2(10, 70)), places=6)
         self.assertEqual(a["pairs_below_25"], 1)
+
+
+class Tracks(unittest.TestCase):
+    def test_flight_without_samples_has_an_empty_slice(self):
+        """A flight piece with fewer than 3 positions is dropped by the resampler; asking for its curve must give
+        "no track" (None), not a crash (seen on a 3 h recording with 1.4 M scored spots)."""
+        from afg.tracks import Resampled
+        t = np.r_[np.arange(0.0, 120.0, 4.0), 500.0, 504.0]
+        fl = types.SimpleNamespace(
+            fid=np.r_[np.zeros(30, int), 1, 1], t=t, lat=np.r_[40 + np.arange(30) * 1e-3, 41.0, 41.0],
+            lon=np.full(32, -73.0), h=np.full(32, 900.0), gs=np.full(32, 60.0), trk=np.zeros(32), vr=np.zeros(32))
+        R = Resampled(fl, dt=1.0)
+        self.assertEqual(R.flight_slice(1, 400, 600), (0, 0))
+        self.assertGreater(np.subtract(*R.flight_slice(0)[::-1]), 100)
+        obs = geodetic_to_ecef(40.01, -73.0, 0.0)
+        self.assertIsNone(CurveModel(R).curve(1, obs, 502.0, 30.0))
+        self.assertIsNotNone(CurveModel(R).curve(0, obs, 60.0, 30.0))
 
 
 class FitUncertainty(unittest.TestCase):
@@ -216,7 +234,7 @@ class Cli(unittest.TestCase):
 
     def test_trace_without_hint_when_it_covers_the_box(self):
         out = os.path.join(self.dir.name, "e1.csv")
-        code, stdout = run(["trace", self.spec, "--t0", "40", "--t1", "80", "--fmin", "60", "--fmax", "125",
+        _code, stdout = run(["trace", self.spec, "--t0", "40", "--t1", "80", "--fmin", "60", "--fmax", "125",
                             "--out", out])
         full = json.loads(stdout)
         self.assertGreater(full["box_coverage"], 0.9)
@@ -228,12 +246,12 @@ class Cli(unittest.TestCase):
         piece = (t, 100.0 - 0.5 * (t - 44.3), np.full(t.size, 8.0))
         out = os.path.join(self.dir.name, "e1.csv")
         with mock.patch.object(afg_cli.audio, "trace_curve", return_value=piece):
-            code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
+            _code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
                                 "--out", out])
             part = json.loads(stdout)
             self.assertLess(part["box_coverage"], 0.2)
             self.assertIn("--no-monotone", part["hint"])
-            code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
+            _code, stdout = run(["trace", self.spec, "--t0", "5", "--t1", "101", "--fmin", "60", "--fmax", "125",
                                 "--no-monotone", "--out", out])
             self.assertNotIn("--no-monotone", json.loads(stdout)["hint"])
 

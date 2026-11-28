@@ -9,6 +9,7 @@
 | `--hop` | 0.2 s | Frame step; adjacent frames are correlated, so the fit covariance is inflated by √(win/hop) |
 | `--fmin/--fmax` | 20/600 Hz | Helicopter main rotors need `--fmin 8` and a longer window |
 | `--bg` | 120 s | Background median window (whitening) |
+| `--local-hz` | 0 (off) | Per-frame noise floor from the median over ±this many Hz instead of the whole band; try 20 when broadband bursts leave stripes |
 
 Slope versus window trade-off: the frequency change within one window, Δf = |slope|·win, should be ≲ 1/win,
 i.e. win ≲ 1/√|slope|. Example: a CPA slope of 2 Hz/s → win ≲ 0.7 s.
@@ -22,6 +23,26 @@ i.e. win ≲ 1/√|slope|. Example: a CPA slope of 2 Hz/s → win ≲ 0.7 s.
   and show as black vertical bars in the spectrogram.
 - Videos with a lot of speech have many gated frames. That is fine as long as the curve is continuously visible
   in the gaps between them.
+- **Local noise floor** (`spectrogram --local-hz 20`): each frame's floor is the median over ±20 Hz instead of
+  the whole band. A low-pitched burst (wind, a truck) then leaves no bright stripe at the low end, and its frames
+  are no longer gated, so a pass heard through it stays usable. Off by default: alone, on the Oyster Bay
+  recording it barely moved the contrast of the true curves, and in the self-test it moved single-event errors
+  both ways.
+- **Steady-tone view** (`--steady 20` on `plot`, `detect`, `trace` and `score`): from each bin, subtract the
+  positive part of its 20 s running median. A tone that holds one bin for more than about 10 s disappears: boat
+  and generator engines, pumps, the plateaus of stepped engine tones. A Doppler sweep crosses a bin in seconds
+  and stays. The flat approach and departure of a close pass go too, so it is a view for matching curves, not
+  for reading speed off the asymptotes; for a close pass in a short clip leave it off.
+  - On the Oyster Bay recording (an hour of harbour audio with stepped boat engines and a pump cycling between
+    65 and 75 Hz), curves modelled from the true aircraft's ADS-B tracks at the true spot stood out against the
+    same curve at 300 random wrong times and fundamentals at z = 36 / 9 / 7 for the three passes, against
+    26 / 8 / 3 without it; without it a wrong placement on a steady tone beat the true curve of passes 2 and 3.
+  - `detect --steady 20` found 51 boxes instead of 61 (37 with `spectrogram --local-hz 20` as well), with the two
+    real fly-overs first. `trace --steady 20` moved event 2's straight-line fit from 92 m/s / 2.15 km to
+    104 m/s / 3.00 km (true 104 m/s / 3.63 km, descending): a boat tone had sat on its approach.
+  - For a long outdoor recording with engines or boats, `spectrogram --local-hz 20` plus `--steady 20` on
+    `detect` and `trace` gave the cleanest result.
+  - Whether `score` should use it by default is open; it needs a full search to decide.
 
 ## 3. Detection (`detect`)
 

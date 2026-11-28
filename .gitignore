@@ -12,3 +12,6 @@ viz_out/
 
 # Local tool settings (machine-specific paths)
 .claude/
+
+# Walkthrough run outputs
+work/
