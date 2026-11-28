@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Big data never goes in the repo: it lives in $FLYOVER_DATA (default ~/flyover-data)
+viz_out/
+*.gpkg
+*.tar.a?
+*.npz
+*.wav
+
+# Local tool settings (machine-specific paths)
+.claude/
