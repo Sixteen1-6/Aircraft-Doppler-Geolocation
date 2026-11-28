@@ -1,0 +1,22 @@
+hold-outs at [8095.7, 3982.9, 228.3, 6015.3, 8316.0, 10337.0, 1507.8, 6591.2, 6652.0] s (+-15 s), any non-jet within 10 km:
+   1. a6fdd0/M20P/N55HQ#387 + a18021/C310/N196TC#2158  score 21.97: 0/9 matched  (chance each 0%)
+   2. abb2ce/RV7/N853DF#1868 + a0d14b/BE35/N1517Z#758  score 20.80: 1/9 matched (N1027T M20P at 3.2 km, heard 8303 s) (chance each 1%)
+   3. aa04a7/PA30/N7446Y#2324 + a8fd11/PA24/N6789P#319  score 20.39: 0/9 matched  (chance each 1%)
+   4. a80e1b/RV7/N618SW#738 + a8d670/AC50/N669J#540  score 20.35: 0/9 matched  (chance each 2%)
+   5. a8ff99/BE36/N67901#1938 + a0dfc8/BE33/N15549#826  score 20.11: 0/9 matched  (chance each 2%)
+   6. a42ba5/DHC6/N368SS#1432 + a3cc6d/DHC6/N344CS#1158  score 20.04: 0/9 matched  (chance each 1%)
+   7. a1f33a/SR22/N2247R#781 + ae35cd/T206/21-01970#1565  score 19.71: 0/9 matched  (chance each 4%)
+   8. a9408a/PA23/N6956Y#964 + abb779/BE33/N854P#2191  score 19.68: 1/9 matched (N6066H P28A at 8.4 km, heard 236 s) (chance each 3%)
+   9. a3e514/COL4/N350CW#2140 + a876f4/C172/N64433#1751  score 19.67: 1/9 matched (N1452U C172 at 3.9 km, heard 1507 s) (chance each 4%)
+  10. a1182b/RV4/N17PT#974 + a48cc8/P28R/N3921X#817  score 19.55: 0/9 matched  (chance each 1%)
+  11. a22dad/BE35/N24AG#1555 + a8b2db/BE36/N66LA#1543  score 19.49: 0/9 matched  (chance each 0%)
+  12. ac6af5/RV6/N9EY#596 + a78070/P28A/N5825U#541  score 19.19: 0/9 matched  (chance each 1%)
+  13. a28deb/PA44/N264AT#2110 + a0d347/C208/N152TA#2058  score 19.18: 3/9 matched (N59VL C172 at 6.9 km, heard 3968 s; N160MH VELO at 6.5 km, heard 6007 s; N1306M C172 at 9.6 km, heard 10328 s) (chance each 5%)
+  14. ab25cc/P32R/N8170Y#2289 + ac2224/GB1/N881GB#675  score 19.09: 0/9 matched  (chance each 1%)
+  15. a8b8ea/DA40/N661L#1414 + ab792a/PA32/N8385S#775  score 18.96: 1/9 matched (N977L DA40 at 3.2 km, heard 1499 s) (chance each 3%)
+
+audio margin #1 over #2: 5.3 %; expected chance matches of >= 3 hold-out(s) among the other candidates: 0.01
+VERDICT: located
+  finalist (audio #13): 38.21920, -78.35370, recording start 2024-04-08T15:49:24 UTC, a28deb/PA44/N264AT#2110 + a0d347/C208/N152TA#2058
+
+no answer key (blind): not graded

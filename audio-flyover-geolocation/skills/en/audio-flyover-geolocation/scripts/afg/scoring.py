@@ -166,7 +166,8 @@ def score_candidates(cand, R, spec, events, dem, c=343.0, mic_height=2.0, top_pa
     fine = make_cfg(True, half_w, delta_max, f_rel, harmonics, lock_mode)
     coarse["clock"] = fine["clock"] = clock
     # unique (node, fid1, t1, fid2, t2)
-    key = np.c_[cand["node_id"], cand["fid1"], np.round(cand["t1_cpa"]), cand["fid2"], np.round(np.nan_to_num(cand["t2_cpa"]))]
+    key = np.c_[cand["node_id"], cand["fid1"], np.round(cand["t1_cpa"]),
+                cand["fid2"], np.round(np.nan_to_num(cand["t2_cpa"]))]
     _, ui = np.unique(key, axis=0, return_index=True)
     cand = cand[np.sort(ui)]
     log(f"scoring: {len(cand)} unique candidates (coarse pass)")
@@ -361,11 +362,12 @@ def score_region(cand, cs, frac=0.9, best=None):
         sel &= (cand["fid1"] == best["fid1"]) & (cand["fid2"] == best["fid2"])
     ok = sel & (cs >= frac * np.max(cs[sel])) if sel.any() else np.zeros(len(cs), bool)
     la, lo = cand["lat"][ok], cand["lon"][ok]
-    out = {"frac": frac, "n_nodes": int(ok.sum()), "lat": la, "lon": lo, "length_m": 0.0, "width_m": 0.0, "axis_deg": None}
+    out = {"frac": frac, "n_nodes": int(ok.sum()), "lat": la, "lon": lo,
+           "length_m": 0.0, "width_m": 0.0, "axis_deg": None}
     if la.size >= 2:
         e, n = latlon_to_local_en(la, lo, float(la.mean()), float(lo.mean()))
         X = np.c_[e - e.mean(), n - n.mean()]
-        w, V = np.linalg.eigh(X.T @ X)
+        _, V = np.linalg.eigh(X.T @ X)
         p = X @ V  # columns: minor, major axis
         out["length_m"] = float(np.ptp(p[:, 1]))
         out["width_m"] = float(np.ptp(p[:, 0]))

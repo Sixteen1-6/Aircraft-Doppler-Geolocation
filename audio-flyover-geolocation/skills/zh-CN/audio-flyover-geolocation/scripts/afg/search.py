@@ -174,7 +174,8 @@ def run_search(R, flights, events, dem, bbox=None, grid_m=200.0, c=343.0, rec_st
                               "max": float(nelev.max()) if nelev.size else None}
 
     ev1 = cpa_events(necef, R, s1, e1["d_max"] * 1.02, c)
-    ok = (~ev1["edge"]) & _in_window(ev1["d"], e1["d_min"], e1["d_max"]) & _in_window(ev1["gs"], e1["v_min"], e1["v_max"])
+    ok = ((~ev1["edge"]) & _in_window(ev1["d"], e1["d_min"], e1["d_max"])
+          & _in_window(ev1["gs"], e1["v_min"], e1["v_max"]))
     ok &= _k_ok(ev1, e1)
     if rec_start is not None:
         ok &= np.abs(ev1["t_rx"] - (rec_start + e1["t_rec"])) <= (rec_start_tol or 0) + e1["t_tol"]
@@ -199,7 +200,8 @@ def run_search(R, flights, events, dem, bbox=None, grid_m=200.0, c=343.0, rec_st
         s2 = np.flatnonzero(m2)
         ev2 = cpa_events(necef[cand_nodes], R, s2, e2["d_max"] * 1.02, c)
         ev2["node"] = cand_nodes[ev2["node"]]
-        ok2 = (~ev2["edge"]) & _in_window(ev2["d"], e2["d_min"], e2["d_max"]) & _in_window(ev2["gs"], e2["v_min"], e2["v_max"])
+        ok2 = ((~ev2["edge"]) & _in_window(ev2["d"], e2["d_min"], e2["d_max"])
+               & _in_window(ev2["gs"], e2["v_min"], e2["v_max"]))
         ok2 &= _k_ok(ev2, e2)
         ev2 = ev2[ok2]
         pairs = _pair(ev1, ev2, dT, tol, allow_same_aircraft) if ev2.size else np.zeros((0, 2), np.int64)
@@ -213,7 +215,8 @@ def run_search(R, flights, events, dem, bbox=None, grid_m=200.0, c=343.0, rec_st
     # ---- C: silence filter -------------------------------------------------
     if rec_duration is not None and len(pairs):
         if quiet_intervals is None:
-            busy = [(e["t_rec"] - guard_s - e.get("half_span_s", 60), e["t_rec"] + guard_s + e.get("half_span_s", 60)) for e in events]
+            busy = [(e["t_rec"] - guard_s - e.get("half_span_s", 60), e["t_rec"] + guard_s + e.get("half_span_s", 60))
+                    for e in events]
             quiet_intervals = _complement(busy, guard_s, rec_duration - guard_s)
         stats["quiet_intervals"] = quiet_intervals
         pnodes = ev1["node"][pairs[:, 0]]
@@ -247,7 +250,8 @@ def run_search(R, flights, events, dem, bbox=None, grid_m=200.0, c=343.0, rec_st
         a = ev1[pairs[:, 0]]
         k = a["node"]
         cand["node_id"], cand["lat"], cand["lon"], cand["elev"] = node_ids[k], nlat[k], nlon[k], nelev[k]
-        cand["fid1"], cand["t1_cpa"], cand["t1_rx"], cand["d1"], cand["v1"] = a["fid"], a["t_cpa"], a["t_rx"], a["d"], a["gs"]
+        cand["fid1"], cand["t1_cpa"], cand["t1_rx"] = a["fid"], a["t_cpa"], a["t_rx"]
+        cand["d1"], cand["v1"] = a["d"], a["gs"]
         has2 = pairs[:, 1] >= 0
         cand["fid2"] = -1
         if has2.any():

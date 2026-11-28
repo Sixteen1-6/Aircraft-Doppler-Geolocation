@@ -192,7 +192,8 @@ def fit_linear(t, f, c=343.0, weights=None, corr_factor=1.0, robust=True):
     except np.linalg.LinAlgError:
         cov = np.full((4, 4), np.nan)
         sig = np.full(4, np.nan)
-    rho_vd = float(cov[1, 2] / np.sqrt(cov[1, 1] * cov[2, 2])) if np.all(np.isfinite(cov)) and cov[1, 1] > 0         and cov[2, 2] > 0 else np.nan
+    ok_cov = np.all(np.isfinite(cov)) and cov[1, 1] > 0 and cov[2, 2] > 0
+    rho_vd = float(cov[1, 2] / np.sqrt(cov[1, 1] * cov[2, 2])) if ok_cov else np.nan
     res_all = doppler_linear(t, *x, c) - f
     left = t < x[3]
     rms_l = float(np.sqrt(np.mean(res_all[left & inl] ** 2))) if (left & inl).any() else np.nan
@@ -299,7 +300,8 @@ def search_constraints(fit, v_rel_margin=0.20, d_rel_margin=0.15, t_margin_s=4.0
         "t_rec": fit["t_cpa_rx"], "t_tol": dt,
         # the distance the fit itself supports (+-nsig sigma), for comparison with the search window above,
         # which follows from the speed and k windows and is deliberately much wider
-        "d_fit_min": max(d - nsig * np.nan_to_num(s["d"], nan=d * 0.3), 0.0), "d_fit_max": d + nsig * np.nan_to_num(s["d"], nan=d * 0.3),
+        "d_fit_min": max(d - nsig * np.nan_to_num(s["d"], nan=d * 0.3), 0.0),
+        "d_fit_max": d + nsig * np.nan_to_num(s["d"], nan=d * 0.3),
         "f0": fit["f0"], "f0_rel_tol": max(0.004, 3 * np.nan_to_num(s["f0"], nan=0) / fit["f0"]),
     }
 
