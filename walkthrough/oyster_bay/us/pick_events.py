@@ -43,6 +43,7 @@ MERGE_GAP = 5.0                  # s, v3: touching boxes are also tried as one
 SAME_DT, SAME_DV = 8.0, 0.25     # v3: same pass = heard closest within 8 s, speeds within 25 %
 D_MAX = 10000.0                  # m, v3: farthest usable fly-over (= step 5's match radius)
 MAX_SEARCHES = 6                 # v3: pairs of fly-overs searched
+MIN_FLY_MULTI = 5                # v3.1: extra searches only with this many kept fly-overs (= common.py)
 
 
 sys.path.insert(0, str(CLI.parent))
@@ -91,6 +92,9 @@ def main():
     ap.add_argument("audio")
     ap.add_argument("--name", required=True)
     ap.add_argument("--date", required=True, help="UTC date of the recording (given)")
+    ap.add_argument("--start-utc", help="v3.1 option: the recording's known start, ISO UTC "
+                                         "(e.g. 2024-04-06T15:42:48.4)")
+    ap.add_argument("--clock-tol", type=float, default=3.0, help="s, how far the given start may be off")
     a = ap.parse_args()
     work = REPO / "work"
     work.mkdir(exist_ok=True)
@@ -217,11 +221,18 @@ def main():
         dur = float(z["duration"])
     dets = [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes]
     base = {"date": a.date, "rec_len": round(dur, 1), "spec": os.path.relpath(spec, REPO), "detections": dets}
+    if a.start_utc:                                    # v3.1 option: the start time is given
+        t0 = np.datetime64(a.start_utc.rstrip("Z"), "ms").astype("int64") / 1000.0
+        base["clock"] = {"rec_start_utc": t0, "tol_s": a.clock_tol, "given": a.start_utc}
+        print(f"clock given: recording starts {a.start_utc} UTC +- {a.clock_tol:g} s")
 
     # v3: more searches, each a pair of kept fly-overs holding out all the others
     strength = {id(e): e["_z"] for e in kept}
     pairs = [(x, y) for i, x in enumerate(kept) for y in kept[i + 1:]]
     pairs = [p for p in pairs if {id(p[0]), id(p[1])} != {id(first), id(second)}]
+    if len(kept) < MIN_FLY_MULTI:                      # v3.1: too few fly-overs for extra searches to add evidence
+        print(f"{len(kept)} fly-overs (< {MIN_FLY_MULTI}): primary search only")
+        pairs = []
     pairs.sort(key=lambda p: -(strength[id(p[0])] + strength[id(p[1])]))
     searches = [{"dir": "", "events": ["E1", "E2"]}]
     for k, (x, y) in enumerate(pairs[:MAX_SEARCHES - 1], 2):
@@ -239,9 +250,9 @@ def main():
                  "z": round(e["_z"], 1)} for e in sorted(kept, key=lambda e: e["fit"]["t_cpa_rx"])]
     cfg = {"name": a.name, **base, "events": ["E1.json", "E2.json"], "holdouts": hol,
            "holdout_s": [h["t"] for h in hol], "flyovers": flyovers, "searches": searches,
-           "note": "picked by pick_events.py v3 (fixed rule)"}
-    cfg = {k: cfg[k] for k in ("name", "date", "rec_len", "spec", "events", "holdouts", "holdout_s", "flyovers",
-                               "searches", "detections", "note")}
+           "note": "picked by pick_events.py v3.1 (fixed rule)"}
+    cfg = {k: cfg[k] for k in ("name", "date", "rec_len", "spec", "clock", "events", "holdouts", "holdout_s",
+                               "flyovers", "searches", "detections", "note") if k in cfg}
     with open(rec / "config.json", "w") as fh:
         json.dump(cfg, fh, indent=1)
     print(f"search events: {[round(e['fit']['t_cpa_rx'], 1) for e in search]} s; hold-outs: {cfg['holdout_s']} s")

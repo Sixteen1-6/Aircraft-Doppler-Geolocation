@@ -653,8 +653,9 @@ def main():
         "ln(1/luck rate): a flat trace any distant plane can match counts little, a sharp sweep a lot."],
         [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
-         r"\mathbb E[\text{other finalists reaching it by luck}]"
-         r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5"],
+         (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt 0.5"
+          if qf else r"\mathbb E[\text{other finalists reaching it by luck}]"
+          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5")],
         ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
           for n, qq in qf.items()] if qf else
          [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")

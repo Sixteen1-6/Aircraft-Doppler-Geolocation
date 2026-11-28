@@ -38,6 +38,20 @@ v3 (after TS01, so tuned on a recording whose answer is known):
   rate is counted over every finalist that held it out. Finalists from different searches that agree (spots
   within MERGE_KM, clocks within MERGE_S) are one answer, with the evidence of its best member (not summed).
   E[others] sums, over every other answer, the chance that luck alone gives it the best evidence.
+
+v3.1 (after reviewing v3 on TS01; still dev):
+- Evidence on one scale: each answer's p_luck = the chance that luck alone gives it at least its evidence over its
+  own hold-outs. Answers are ranked by p_luck (raw ln(1/q) sums from different hold-out sets are not comparable),
+  and E[others] = sum over every other answer of P(luck gives it a p_luck <= the best one's).
+- Agreement counts: an answer found by several searches takes the union of its members' confirmed hold-outs
+  (each fly-over once) over the union of their hold-out sets, not the best member's evidence.
+- A fly-over that the primary search's finalists confirm only with a pitch step (a power change) is suspect;
+  finalists of any search built on it are left out (they cannot contain a plane flying at the fly-over's speed).
+- The pitch step no longer widens a constant pitch: the mean pitch scale stays within 1 +- F_REL, only the step
+  between the two halves may reach STEP_MAX (v3 accepted a constant pitch up to 20.5 % off).
+- Luck shifts that would land a hold-out within HOLD_TOL + 5 s of another measured fly-over are skipped (one TS01
+  shift put H1 on E1's own plane at every primary finalist).
+- With a given clock (config "clock"), finalists whose start is off by more than tol + CLOCK_SLACK are left out.
 """
 
 
@@ -46,6 +60,8 @@ from scipy.spatial import cKDTree
 
 from common import (
     CFG,
+    CLOCK,
+    CLOCK_SLACK,
     F_REL,
     HOLD_R,
     HOLD_TOL,
@@ -128,8 +144,9 @@ def curve_fits(t_rx, ratio, rec0, h, rng=None, split=False):
             best = (float(rob[j]), float(cov), 0.0)
     if not split or rng is None:
         return best
-    wide = 1 + np.arange(-(F_REL + STEP_MAX / 2), F_REL + STEP_MAX / 2 + 1e-9, 0.005)
-    ratio_ok = np.abs(wide[None, :] / wide[:, None] - 1) <= STEP_MAX          # [approach scale, recede scale]
+    wide = 1 + np.arange(-0.25, 0.2501, 0.005)
+    mean = np.sqrt(wide[:, None] * wide[None, :])                             # [approach scale, recede scale]
+    ratio_ok = (np.abs(wide[None, :] / wide[:, None] - 1) <= STEP_MAX) & (np.abs(mean - 1) <= F_REL)   # v3.1
     t_cpa = t_rx[int(np.argmin(rng))] - rec0                                 # closest approach, recording time
     for delta in np.arange(-5.0, 5.01, 1.0):
         r = np.interp(tt + rec0 + delta, t_rx, ratio, left=np.nan, right=np.nan)
@@ -199,6 +216,12 @@ def finalists():
             print(f"  search {si + 1} ({' + '.join(s['events'])}): no ranked.json, skipped")
             continue
         ranked = [r for r in read_json(path) if r["trace_check"]["consistent"] is not False]
+        if CLOCK:                                      # v3.1: the start time is given
+            n_all = len(ranked)
+            ranked = [r for r in ranked if abs(r["rec_start_utc"] - CLOCK["rec_start_utc"])
+                      <= CLOCK["tol_s"] + CLOCK_SLACK]
+            print(f"  search {si + 1}: {len(ranked)} of {n_all} consistent hypotheses start within "
+                  f"{CLOCK['tol_s'] + CLOCK_SLACK:g} s of the given clock")
         seen, n0 = set(), len(hyps)
         for r in ranked:                               # best hypothesis per distinct pair
             key = (r["hex1"], r["hex2"])
@@ -221,6 +244,13 @@ def main():
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
         return
+    # v3.1: luck shifts that would land a hold-out on another measured fly-over are not used
+    OKS = [{q for q, sh in enumerate(SHIFTS)
+            if all(abs(f["t"] + sh - g["t"]) > HOLD_TOL + 5.0 for g in FLY if g is not f)} for f in FLY]
+    for f, ok in zip(FLY, OKS):
+        if len(ok) < len(SHIFTS):
+            print(f"  luck shifts for {f['name']}: {len(SHIFTS) - len(ok)} of {len(SHIFTS)} skipped (land on another "
+                  f"fly-over)")
     z, cls = load_cache()
     S = resample(z, cls, tuple(QUIET_R))
     X = geo.ecef(S["lat"], S["lon"], S["h"])
@@ -250,7 +280,7 @@ def main():
                         timing.append((i, j, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
                     if h["trace"] is not None:                 # luck check: the same hold-out at wrong times
                         for q, sh in enumerate(SHIFTS):
-                            if abs(heard - h["t"] - sh) <= HOLD_TOL:
+                            if q in OKS[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
                                 null.append((i, j, q, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
         r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
 
@@ -308,7 +338,7 @@ def main():
         notes_all.append(notes)
 
     # luck per hold-out, measured at wrong times at every finalist that held it out
-    tries = np.array([sum(1 for r in hyps if j in r["holdout_ids"]) * len(SHIFTS) for j in range(nf)])
+    tries = np.array([sum(1 for r in hyps if j in r["holdout_ids"]) * len(OKS[j]) for j in range(nf)])
     held = tries > 0
     timing_q = float(np.mean([r["holdout_chance_each"] for r in hyps]))
     q = np.array([(sum(1 for (i, jj, k) in null_conf if jj == j) + 1) / (tries[j] + 1)
@@ -316,7 +346,7 @@ def main():
     q = np.where(held, q, 1.0)
     w = np.log(1.0 / np.clip(q, 1e-9, 1.0))            # evidence of one confirmation: how rare it is by luck
     ev = cmat.astype(float) @ w
-    print(f"luck check: each hold-out repeated at {len(SHIFTS)} wrong times at every finalist that held it out; "
+    print(f"luck check: each hold-out repeated at up to {len(SHIFTS)} wrong times at every finalist that held it out; "
           f"chance a random plane confirms it: "
           + ", ".join(f"{FLY[j]['name']} {q[j]:.4f} ({tries[j]} tries)" for j in range(nf) if held[j]))
     for i, r in enumerate(hyps):
@@ -327,44 +357,84 @@ def main():
               f"score {r['total']:.2f}: {int(cmat[i].sum())}/{len(r['holdout_ids'])} confirmed, evidence "
               f"{ev[i]:.1f}{note_txt}")
 
-    # v3: finalists of different searches that agree are one answer (evidence of its best member)
-    group = list(range(len(hyps)))
-    for i in range(len(hyps)):
-        for k in range(i):
-            a, b = hyps[i], hyps[k]
-            if a["search"] != b["search"] and abs(a["rec_start_utc"] - b["rec_start_utc"]) <= MERGE_S and \
-                    dist_m(a["lat"], a["lon"], b["lat"], b["lon"]) <= MERGE_KM * 1000:
-                old, new = group[i], group[k]
-                group = [new if g == old else g for g in group]
-    groups = sorted(set(group))
-    rep = {g: max((i for i in range(len(hyps)) if group[i] == g), key=lambda i: (ev[i], -i)) for g in groups}
+    # v3.1: a fly-over the primary finalists confirm only with a pitch step is suspect (power change: its fitted
+    # speed is wrong), so a search built on it cannot hold the right plane; its finalists are left out
+    suspect = set()
+    for j in range(nf):
+        hits = [h for i, r in enumerate(hyps) if r["search"] == 0 for h in r["holdout_hits"] if h["flyover"] == j]
+        if hits and all(h["pitch_step"] for h in hits):
+            suspect.add(FLY[j]["name"])
+    live = [i for i, r in enumerate(hyps) if not (set(r["search_events"]) & suspect)]
     for i, r in enumerate(hyps):
-        r["answer_group"] = int(groups.index(group[i]))
-        r["explains"] = sorted({n for k in range(len(hyps)) if group[k] == group[i]
-                                for n in hyps[k]["search_events"] + [FLY[j]["name"] for j in np.flatnonzero(cmat[k])]})
-    gev = {g: float(ev[rep[g]]) for g in groups}
+        bad = ", ".join(sorted(set(r["search_events"]) & suspect))
+        r["left_out"] = "" if i in live else f"search built on suspect fly-over {bad}"
+    if suspect:
+        print(f"suspect fly-overs (confirmed only with a pitch step): {', '.join(sorted(suspect))}; "
+              f"{len(hyps) - len(live)} finalists of searches built on them left out")
 
-    prim = [i for i, r in enumerate(hyps) if r["search"] == 0]
-    margin = (hyps[prim[0]]["total"] - hyps[prim[1]]["total"]) / hyps[prim[0]]["total"] if len(prim) > 1 else 1.0
-    best_e = max(gev.values()) if gev else 0.0
-    fin_g = [g for g in groups if best_e > 0 and gev[g] >= best_e - 1e-9]
-
-    def p_reach(i):          # chance luck alone gives finalist i at least best_e, over its own hold-outs
-        js = hyps[i]["holdout_ids"]
+    def p_luck(js, e_min):
+        """Chance that luck alone confirms a subset of hold-outs js worth at least e_min."""
+        if e_min <= 0:
+            return 1.0
         qq, ww = q[js], w[js]
         p = 0.0
         for mask in range(1, 2 ** len(js)):
             sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
-            if ww[sel].sum() >= best_e - 1e-9:
+            if ww[sel].sum() >= e_min - 1e-9:
                 p += float(np.prod(np.where(sel, qq, 1 - qq)))
         return p
 
-    others = sum(p_reach(rep[g]) for g in groups if g not in fin_g[:1]) if best_e > 0 else 0.0
-    fin = [rep[g] for g in fin_g]
+    def p_reach(js, p_star):
+        """Chance that luck alone gives an answer with hold-outs js a p_luck <= p_star."""
+        out = 0.0
+        for mask in range(1, 2 ** len(js)):
+            sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
+            if p_luck(js, float(w[js][sel].sum())) <= p_star + 1e-12:
+                out += float(np.prod(np.where(sel, q[js], 1 - q[js])))
+        return out
+
+    # finalists of different searches that agree are one answer; v3.1: its evidence is the union of the fly-overs
+    # its members confirmed (each once), over the union of their hold-out sets
+    group = {i: i for i in live}
+    for x in live:
+        for y in live:
+            if y >= x:
+                break
+            a_, b_ = hyps[x], hyps[y]
+            if a_["search"] != b_["search"] and abs(a_["rec_start_utc"] - b_["rec_start_utc"]) <= MERGE_S and \
+                    dist_m(a_["lat"], a_["lon"], b_["lat"], b_["lon"]) <= MERGE_KM * 1000:
+                old_g, new_g = group[x], group[y]
+                group = {k: (new_g if g == old_g else g) for k, g in group.items()}
+    groups = sorted(set(group.values()))
+    G = {}
+    for g in groups:
+        mem = [i for i in live if group[i] == g]
+        js = sorted({j for i in mem for j in hyps[i]["holdout_ids"]})
+        conf_js = sorted({j for i in mem for j in np.flatnonzero(cmat[i])})
+        e_g = float(w[conf_js].sum()) if conf_js else 0.0
+        G[g] = {"members": mem, "holdouts": js, "confirmed": conf_js, "evidence": e_g,
+                "p": p_luck(js, e_g) if e_g > 0 else 1.0, "rep": min(mem, key=lambda i: hyps[i]["audio_rank"] + 1000 *
+                                                                     hyps[i]["search"])}
+    for g, d in G.items():
+        for i in d["members"]:
+            r = hyps[i]
+            r["answer_group"], r["answer_p_luck"], r["answer_evidence"] = int(groups.index(g)), d["p"], d["evidence"]
+            r["answer_holdouts"] = [FLY[j]["name"] for j in d["holdouts"]]
+            r["explains"] = sorted({n for k in d["members"] for n in hyps[k]["search_events"]}
+                                   | {FLY[j]["name"] for j in d["confirmed"]})
+            r["answer_searches"] = sorted({hyps[k]["search"] for k in d["members"]})
+
+    prim = [i for i, r in enumerate(hyps) if r["search"] == 0]
+    margin = (hyps[prim[0]]["total"] - hyps[prim[1]]["total"]) / hyps[prim[0]]["total"] if len(prim) > 1 else 1.0
+    confirmed_g = [g for g in groups if G[g]["evidence"] > 0]
+    p_star = min((G[g]["p"] for g in confirmed_g), default=1.0)
+    fin_g = [g for g in confirmed_g if G[g]["p"] <= p_star + 1e-12]
+    others = sum(p_reach(G[g]["holdouts"], p_star) for g in groups if g not in fin_g[:1]) if confirmed_g else 0.0
+    fin = [G[g]["rep"] for g in fin_g]
     if not any(held):
         verdict = "located (audio only)" if margin >= 0.10 else "not located: no hold-out and audio margin < 10 %"
         fin = [prim[0]] if margin >= 0.10 and prim else []
-    elif best_e == 0:
+    elif not confirmed_g:
         verdict = "not located: no candidate confirms a hold-out"
     elif len(fin) == 1 and others < 0.5:
         verdict = "located"
@@ -372,22 +442,24 @@ def main():
         verdict = f"ambiguous: the evidence could be luck ({others:.2f} other finalists expected to reach it)"
     else:
         verdict = f"ambiguous: {len(fin)} candidates have the same hold-out evidence"
-    print(f"\n{len(hyps)} finalists from {len({r['search'] for r in hyps})} searches form {len(groups)} distinct "
-          f"answers")
-    print(f"audio margin #1 over #2 (primary search): {margin * 100:.1f} %; best hold-out evidence {best_e:.1f}; "
-          f"other answers expected to reach it by luck: {others:.3f}")
+    best_e = max((G[g]["evidence"] for g in fin_g), default=0.0)
+    print(f"\n{len(hyps)} finalists from {len({r['search'] for r in hyps})} searches ({len(live)} kept) form "
+          f"{len(groups)} distinct answers; {len(confirmed_g)} confirm at least one hold-out")
+    print(f"audio margin #1 over #2 (primary search): {margin * 100:.1f} %; best answer: evidence {best_e:.1f}, "
+          f"chance of luck p {p_star:.4f}; other answers expected to do as well by luck: {others:.3f}")
     print(f"VERDICT: {verdict}")
     for i in fin:
         r = hyps[i]
         print(f"  finalist (#{i + 1}, search {'+'.join(r['search_events'])}, audio #{r['audio_rank']}): "
               f"{r['lat']:.5f}, {r['lon']:.5f}, recording start "
               f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}; "
-              f"explains {', '.join(r['explains'])}")
+              f"explains {', '.join(r['explains'])}; p_luck {r['answer_p_luck']:.4f}")
     names = [f["name"] for f in FLY]
     prim_hold = [names.index((h.get("fit") or "").rsplit(".", 1)[0]) if (h.get("fit") or "").rsplit(".", 1)[0]
                  in names else -1 for h in HOLDOUTS]
     write_json(WORK / "holdout.json",
                {"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+                "best_p_luck": p_star, "suspect_flyovers": sorted(suspect),
                 "flyovers": [{"name": f["name"], "t": f["t"], "fit": f["fit"]} for f in FLY],
                 "luck": {"shifts": len(SHIFTS), "per_holdout": [float(q[j]) for j in prim_hold if j >= 0],
                          "evidence_weight": [float(w[j]) for j in prim_hold if j >= 0],

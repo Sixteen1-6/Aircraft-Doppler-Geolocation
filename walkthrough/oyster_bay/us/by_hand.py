@@ -255,47 +255,53 @@ def luck(H, finals):
 
 
 def luck_v3(H, finals):
-    """v3 (several searches): each fly-over's luck rate is counted over the finalists that held it out; finalists
-    of different searches that agree are one answer; E[others] sums, over every other answer, the chance that luck
-    alone gives its best member the best evidence, using that member's own hold-outs."""
+    """v3.1 (several searches): each fly-over's luck rate is counted over the finalists that held it out. An answer's
+    p_luck is the chance that luck alone confirms, over its own hold-outs, at least its evidence; answers are ranked
+    by p_luck, and E[others] sums, over every other answer, the chance that luck gives it a p_luck as small."""
     L = H["luck"]
     q, n = L["per_flyover"], L["tries_per_flyover"]
-    best = max(r.get("holdout_evidence", 0.0) for r in finals)
+    w = {k: math.log(1 / v) for k, v in q.items()}
     rows = [(k, f"{round(q[k] * (n[k] + 1) - 1)} lucky matches in {n[k]} tries: q = ({round(q[k] * (n[k] + 1) - 1)}"
-                f"+1)/({n[k]}+1) = {q[k]:.4f}, worth ln(1/q) = {math.log(1 / q[k]):.2f}") for k in q]
-    groups = {}
-    for i, r in enumerate(finals):
-        groups.setdefault(r["answer_group"], []).append(i)
-    rep = {g: max(ix, key=lambda i: (finals[i].get("holdout_evidence", 0.0), -i)) for g, ix in groups.items()}
+                f"+1)/({n[k]}+1) = {q[k]:.4f}, worth ln(1/q) = {w[k]:.2f}") for k in q]
+
+    def p_luck(js, e_min):
+        if e_min <= 0:
+            return 1.0
+        return sum(float(np.prod([q[k] if k in sub else 1 - q[k] for k in js]))
+                   for m in range(1, len(js) + 1) for sub in itertools.combinations(js, m)
+                   if sum(w[k] for k in sub) >= e_min - 1e-9)
+
+    answers = {}
+    for r in finals:
+        if "answer_group" in r and not r.get("left_out"):
+            answers.setdefault(r["answer_group"], r)
     fin = H.get("finalists", [])
     first = finals[fin[0]]["answer_group"] if fin else None
+    p_star = H.get("best_p_luck", 1.0)
     terms = []
-    for g, i in sorted(rep.items()):
-        if g == first or best <= 0:
+    for g, r in sorted(answers.items()):
+        if g == first:
             continue
-        js = finals[i]["holdout_names"]
-        p = 0.0
-        for m in range(1, len(js) + 1):
-            for sub in itertools.combinations(js, m):
-                if sum(math.log(1 / q[k]) for k in sub) >= best - 1e-9:
-                    p += float(np.prod([q[k] if k in sub else 1 - q[k] for k in js]))
-        terms.append((g, i, js, p))
+        js = r["answer_holdouts"]
+        p = sum(float(np.prod([q[k] if k in sub else 1 - q[k] for k in js]))
+                for m in range(1, len(js) + 1) for sub in itertools.combinations(js, m)
+                if p_luck(js, sum(w[k] for k in sub)) <= p_star + 1e-12)
+        terms.append((g, finals.index(r), js, p))
     others = sum(t[3] for t in terms)
     shown = sorted(terms, key=lambda t: -t[3])[:6]
-    rows += [(f"answer {g + 1} (#{i + 1})", f"hold-outs {'+'.join(js)}: chance luck reaches {best:.2f} = {p:.5f}")
-             for g, i, js, p in shown]
+    rows += [(f"answer {g + 1} (#{i + 1})",
+              f"hold-outs {'+'.join(js)}: chance luck gives p_luck ≤ {p_star:.4f} = {p:.5f}") for g, i, js, p in shown]
     if len(terms) > len(shown):
         rows.append((f"{len(terms) - len(shown)} more answers", f"adding {others - sum(t[3] for t in shown):.5f}"))
     verdict = r"\ \lt\ 0.5" if others < 0.5 else r"\ \ge\ 0.5"
-    eqs = [T(r"P_g=\sum_{S\subseteq H_g:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ «b»}\ "
-             r"\prod_{j\in S}q_j\prod_{j\in H_g\setminus S}(1-q_j)", b=f"{best:.2f}"),
-           T(r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P_g=«e»" + verdict, e=f"{others:.3f}")]
-    text = [f"{len(finals)} finalists from {len({r['search'] for r in finals})} searches form {len(rep)} answers. "
-            f"Each fly-over was checked again at {L['shifts']} wrong times at every finalist that held it out. H_g is "
-            f"the set of fly-overs answer g's search held out; a subset S counts if it is worth at least the best "
-            f"evidence ({best:.2f})."]
+    eqs = [T(r"p_\mathrm{luck}(E;H)=\sum_{S\subseteq H:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E}\ "
+             r"\prod_{j\in S}q_j\prod_{j\in H\setminus S}(1-q_j),\qquad p^*=«p»", p=f"{p_star:.4f}"),
+           T(r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P\big(p_\mathrm{luck,g}\le p^*\big)=«e»" + verdict,
+             e=f"{others:.3f}")]
+    text = [f"{len(finals)} finalists from {len({r['search'] for r in finals})} searches form {len(answers)} "
+            f"answers (finalists of searches built on a suspect fly-over left out). Each fly-over was checked again at "
+            f"up to {L['shifts']} wrong times at every finalist that held it out. H is an answer's set of hold-outs."]
     return {"text": text, "eqs": eqs, "rows": rows, "others": others}
-
 
 # ---------------------------------------------------------------- 6 grading distance
 

@@ -78,6 +78,10 @@ HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
 DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)
 HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
 N_CHECK = 25                             # top distinct pairs per search given the hold-out check (v3: 15 -> 25)
+MIN_FLY_MULTI = 5                        # v3.1: extra searches only with >= 5 kept fly-overs (each then keeps
+                                         # >= 3 hold-outs); with fewer, one hold-out per search is too weak
+CLOCK = CFG.get("clock")                 # v3.1 option: {"rec_start_utc": s, "tol_s": s} when the start is known
+CLOCK_SLACK = 4.0                        # s, ADS-B samples are 4 s apart (step 2) / afg's clock refinement
 STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed at closest approach (power change)
 STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
                                          # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed

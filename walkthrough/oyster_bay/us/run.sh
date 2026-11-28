@@ -3,6 +3,7 @@
 # v3: steps 2-4 run once per search (pairs of fly-overs); step 5 checks every search's finalists.
 #
 #   WALK_DATA=/folder/with/10GB ./run.sh NAME AUDIO DATE [ANSWER_KEY.json]
+#   v3.1 option, when the start time is known: START_UTC=2024-04-06T15:42:48.4 [CLOCK_TOL=3] ./run.sh ...
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -28,7 +29,8 @@ run() {
     python -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
-[ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE"
+[ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
+    ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
 run extract step1_extract.py
 [ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
