@@ -27,6 +27,7 @@ scripts that fetch everything else.
 | Python packages | see [requirements.txt](requirements.txt) | numpy, scipy, matplotlib, yt-dlp | `python scripts/bootstrap.py` |
 | ffmpeg | any recent | decode video / compressed audio | Windows `winget install Gyan.FFmpeg`, macOS `brew install ffmpeg`, Linux `apt install ffmpeg` |
 | Git | any | clone this repo and the outside projects | |
+| Git LFS | 3.x | audio and binary data in this repo (`*.webm *.wav *.npz *.gpkg ...`, see `.gitattributes`) | `git lfs install` once; Git for Windows includes it, macOS `brew install git-lfs` |
 | Disk | ~15 GB free | one ADS-B day is ~4 GB, plus extracts | |
 | RAM | 8 GB minimum, 16 GB+ recommended | US-wide searches; some tools need 6-7 GB free | |
 | QGIS | 3.34+ (LTR 3.44 tested) | map of all tracks and candidates | `winget install OSGeo.QGIS_LTR` / `brew install --cask qgis` / [qgis.org](https://qgis.org/download/) |
@@ -44,6 +45,7 @@ missing; add `--install-apps` to install them (winget on Windows, Homebrew on ma
 All commands run from the repo root. Data goes to `FLYOVER_DATA` (default `~/flyover-data`), never into the repo.
 
 ```bash
+git lfs install                             # once per machine, so audio/data files download
 git clone https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation
 cd Aircraft-Doppler-Geolocation
 python scripts/bootstrap.py                 # add --install-apps to install QGIS, Google Earth Pro, Audacity, ffmpeg
