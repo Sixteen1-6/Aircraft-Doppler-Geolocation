@@ -46,3 +46,23 @@ is 8.6 s from the measured one.
 - Estimate hold-out luck from traffic at that hour and place, not from the daily average, and ask for more
   than timing (the matching plane's speed should fit the hold-out's curve).
 - Show the true-pair score when it is known (dev) so missing-candidate failures are visible.
+
+## v2 re-run (development, not blind: the answer was already known)
+
+The v2 fixes were made after grading v1, so this re-run of the same recording is a development check, not a
+second blind test. v2 picks its fly-overs automatically: E1 at 3,983 s and E2 at 4,173 s, which the answer key
+matches to the true pair (a C208 heard at 3,984 s and a PA-28 at 4,166 s).
+
+| Step | Result |
+|---|---|
+| 2 pairing (now with near-parallel strips) | 29,174 pairs; **true pair kept** |
+| 3 quiet check (now only between the two fly-overs) | 24,918 pairs; **true pair kept** |
+| 4 audio score | true pair ranked **3,310 of 24,918** (best coarse 18.67 dB, leader 24.74): not refined, not a finalist |
+| 5 hold-out check (measured luck) | **ambiguous**: 3 finalists tied on hold-out evidence (3.8), 1.68 others expected by luck |
+
+The finalists are 197 to 4,137 km from the truth. v2 abstained instead of naming a wrong spot, so the two v1
+failures (pairing, quiet check) are fixed, and the measured-luck rule no longer turns a lucky match into a
+confident answer. The recording is now lost at the audio score: in this busy, tonal 3-hour clip, wrong pairs
+find brighter streaks under their predicted curves than the true pair does. That is the next thing to study
+(for example the scoring spectrogram's window and steady-tone removal), and a fresh sealed recording is needed
+for the next blind test.
