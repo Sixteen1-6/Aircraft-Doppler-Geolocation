@@ -10,21 +10,24 @@ least half of its traced points. That is afg's trace-check rule. A plane that is
 right moment does not trace the same curve, so luck rarely passes. A hold-out without a trace (older
 configs) falls back to timing only.
 
-Chance of a lucky timing match at a spot: (slow planes passing within 10 km within an hour either side
-of the recording) / (recording length + 2 h) x 30 s. v1 used the whole day's average, which made a
-busy afternoon look quiet (blind test 1).
+Chance of a lucky confirmation (v2): measured. Every hold-out is checked again at 20 deliberately wrong
+times (shifted 2-15 min) at every finalist, with the same trace; any confirmation there is luck. The rate
+is (confirmations + 1) / (tries + 1). The timing-only chance (slow planes within 10 km within an hour of
+the recording x 30 s) is still reported, and used for hold-outs that have no trace.
 
 Verdict (fixed on the dev recordings before blind test 2):
-  located      exactly one of the checked candidates (the top N_CHECK distinct pairs by audio that
-               reproduce the traced curves) has the most confirmed hold-outs (at least one), and fewer
-               than 0.5 of the others are expected to reach that many by chance (timing chance, an
-               upper bound once curves must also match)
-  ambiguous    several candidates tie, or a lone match is within chance; all finalists are listed
-  not located  no candidate confirms a hold-out (or, with no hold-outs, the audio's #1 leads #2 by
-               less than 10 %)
+  Each hold-out j gets a luck rate q_j: how often a random plane confirms it when it is moved to 20 wrong
+  times, at every finalist ((confirmations + 1) / (tries + 1)). A confirmation is worth ln(1/q_j): a flat,
+  boat-like trace that any distant plane can match is worth little, a real sweep or turn is worth a lot.
+  A finalist's evidence is the sum over its confirmed hold-outs.
+  located      exactly one finalist (of the top N_CHECK distinct pairs by audio that reproduce the traced
+               curves) has the most evidence, and fewer than 0.5 of the other finalists are expected to
+               reach it by luck (every subset of hold-outs, exactly)
+  ambiguous    several finalists tie, or luck could reach the best evidence
+  not located  no finalist confirms a hold-out (or, with no hold-outs, the audio's #1 leads #2 by less
+               than 10 %)
 """
 import json
-from math import comb
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -38,6 +41,19 @@ from afg.tracks import Flights, Resampled
 from flyloc import geo
 
 CURVE_HALF = 60.0                       # s of trace either side of the hold-out compared with the model
+SHIFTS = np.random.default_rng(7).uniform(120, 900, 20) * np.random.default_rng(8).choice([-1, 1], 20)
+
+
+def curve_ok(R, owner, row, te, r, h):
+    """Does this plane's real curve at candidate r run along hold-out h's traced ridge?"""
+    obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
+    best = (np.inf, 0.0)
+    for f in [f for f, (rw, a, b) in owner.items() if rw == row and a - 30 <= te <= b + 30]:
+        a, b = R.flight_slice(f, te - CURVE_HALF - 90, te + CURVE_HALF + 90)
+        if b - a >= 10:
+            t_rx, ratio, _ = doppler_from_track(R.t[a:b], R.ecef[a:b], R.vel[a:b], obs, 1.0, C)
+            best = min(best, curve_fits(t_rx, ratio, r["rec_start_utc"], h))
+    return best[0] <= max(4 * h["rms"], h["rms"] + 1.0)
 
 
 def load_holdouts():
@@ -93,6 +109,7 @@ def main():
 
     # pass 1: timing matches, and traffic near each spot around the recording
     timing = []                                        # (candidate i, hold-out j, cache row, utc heard, range m)
+    null = []                                          # (i, j, shift q, row, utc, range) at deliberately wrong times
     for i, r in enumerate(hyps):
         o = geo.ecef(r["lat"], r["lon"], r["elev"] - 30.0 + 2.0)
         idx = np.asarray(tree.query_ball_point(o, HOLD_R), np.int64)
@@ -111,14 +128,18 @@ def main():
                 for j, h in enumerate(hol):
                     if abs(heard - h["t"]) <= HOLD_TOL:
                         timing.append((i, j, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
+                    if h["trace"] is not None:                 # luck check: the same hold-out at wrong times
+                        for q, sh in enumerate(SHIFTS):
+                            if abs(heard - h["t"] - sh) <= HOLD_TOL:
+                                null.append((i, j, q, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
         r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
 
     # pass 2: does the timed plane's real curve run along the hold-out's ridge?
     win = {}
-    for i, j, row, te, _ in timing:
+    for row, te in [(x[2], x[3]) for x in timing] + [(x[3], x[4]) for x in null]:
         a, b = win.get(row, (np.inf, -np.inf))
         win[row] = (min(a, te - 400), max(b, te + 400))
-    conf = {}
+    conf, null_conf = {}, set()
     if win:
         owner = afg_tracks(z, cls, win, WORK / "tracks_holdout.npz")
         fl = Flights(WORK / "tracks_holdout.npz")
@@ -141,54 +162,76 @@ def main():
                 best = min(best, fit)
             ok = best[0] <= max(4 * h["rms"], h["rms"] + 1.0)
             conf.setdefault((i, j), []).append((label, rng, best[0], ok))
+        for i, j, q, row, te, rng in null:
+            r, h = hyps[i], hol[j]
+            hs = dict(h, trace=(h["trace"][0] + SHIFTS[q], h["trace"][1]))
+            if curve_ok(R, owner, row, te, r, hs):
+                null_conf.add((i, j, q))
 
     print(f"hold-outs at {[round(h['t'], 1) for h in hol]} s ({sum(h['trace'] is not None for h in hol)} with traces); "
           f"a match needs a plane heard within +-{HOLD_TOL:.0f} s, within {HOLD_R / 1000:.0f} km, whose curve fits:")
+    nh = len(hol)
+    cmat = np.zeros((len(hyps), nh), bool)             # confirmed hold-outs per finalist
+    notes_all = []
     for i, r in enumerate(hyps):
-        got, notes = 0, []
+        notes = []
         for j, h in enumerate(hol):
             c = conf.get((i, j), [])
             good = [x for x in c if x[3]]
             if good:
-                got += 1
+                cmat[i, j] = True
                 x = min(good, key=lambda x: x[2] if x[2] is not None else 0)
                 notes.append(f"H{j + 1} {x[0]} {x[1] / 1000:.1f} km" + (f" {x[2]:.2f} Hz" if x[2] is not None else " timing"))
             elif c:
                 x = min(c, key=lambda x: x[2] if x[2] is not None else 0)
                 notes.append(f"H{j + 1} {x[0]} curve off {x[2]:.1f} Hz" if x[2] is not None and np.isfinite(x[2])
                              else f"H{j + 1} {x[0]} no track")
-        r["holdout_confirmed"] = got
-        print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: {got}/{len(hol)} confirmed"
-              f"{' (' + '; '.join(notes) + ')' if notes else ''} (timing chance each {r['holdout_chance_each']:.0%})")
+        notes_all.append(notes)
 
-    m = np.array([r["holdout_confirmed"] for r in hyps])
+    # luck per hold-out, measured at wrong times; untraced hold-outs fall back to the timing chance
+    per = len(hyps) * len(SHIFTS)
+    q = np.array([(sum(1 for (i, jj, k) in null_conf if jj == j) + 1) / (per + 1) if h["trace"] is not None
+                  else float(np.mean([r["holdout_chance_each"] for r in hyps])) for j, h in enumerate(hol)])
+    w = np.log(1.0 / np.clip(q, 1e-9, 1.0))            # evidence of one confirmation: how rare it is by luck
+    ev = cmat.astype(float) @ w if nh else np.zeros(len(hyps))
+    print(f"luck check: each hold-out repeated at {len(SHIFTS)} wrong times at all {len(hyps)} finalists; "
+          f"chance a random plane confirms it: " + ", ".join(f"H{j + 1} {q[j]:.4f}" for j in range(nh)))
+    for i, r in enumerate(hyps):
+        r["holdout_confirmed"], r["holdout_evidence"] = int(cmat[i].sum()), float(ev[i])
+        print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: {int(cmat[i].sum())}/{nh} confirmed, "
+              f"evidence {ev[i]:.1f}{' (' + '; '.join(notes_all[i]) + ')' if notes_all[i] else ''}")
+
     margin = (hyps[0]["total"] - hyps[1]["total"]) / hyps[0]["total"] if len(hyps) > 1 else 1.0
-    mx = int(m.max()) if m.size else 0
-    fin = [i for i in range(len(hyps)) if m[i] == mx] if mx > 0 else []
-    nh = len(hol)
-
-    def p_atleast(p, n, k):
-        return sum(comb(n, q) * p ** q * (1 - p) ** (n - q) for q in range(k, n + 1))
-    others = sum(p_atleast(r["holdout_chance_each"], nh, max(mx, 1)) for i, r in enumerate(hyps) if i not in fin[:1])
+    best_e = float(ev.max()) if nh else 0.0
+    fin = [i for i in range(len(hyps)) if nh and ev[i] >= best_e - 1e-9 and best_e > 0]
+    # chance that luck alone gives one other finalist at least best_e: every subset of hold-outs, exactly
+    p_null = 0.0
+    if nh and best_e > 0:
+        for mask in range(1, 2 ** nh):
+            sel = np.array([(mask >> j) & 1 for j in range(nh)], bool)
+            if w[sel].sum() >= best_e - 1e-9:
+                p_null += float(np.prod(np.where(sel, q, 1 - q)))
+    others = (len(hyps) - 1) * p_null
     if not hol:
         verdict = "located (audio only)" if margin >= 0.10 else "not located: no hold-out and audio margin < 10 %"
         fin = [0] if margin >= 0.10 else []
-    elif mx == 0:
+    elif best_e == 0:
         verdict = "not located: no candidate confirms a hold-out"
     elif len(fin) == 1 and others < 0.5:
         verdict = "located"
     elif len(fin) == 1:
-        verdict = f"ambiguous: the only match could be luck ({others:.2f} expected among the others by timing)"
+        verdict = f"ambiguous: the evidence could be luck ({others:.2f} other finalists expected to reach it)"
     else:
-        verdict = f"ambiguous: {len(fin)} candidates confirm {mx} hold-out(s)"
-    print(f"\naudio margin #1 over #2: {margin * 100:.1f} %; others expected to reach {max(mx, 1)} by timing "
-          f"chance: {others:.2f}")
+        verdict = f"ambiguous: {len(fin)} candidates have the same hold-out evidence"
+    print(f"\naudio margin #1 over #2: {margin * 100:.1f} %; best hold-out evidence {best_e:.1f}; other finalists "
+          f"expected to reach it by luck: {others:.3f}")
     print(f"VERDICT: {verdict}")
     for i in fin:
         r = hyps[i]
         print(f"  finalist (audio #{i + 1}): {r['lat']:.5f}, {r['lon']:.5f}, recording start "
               f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}")
     json.dump({"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+               "luck": {"shifts": len(SHIFTS), "per_holdout": q.tolist(), "evidence_weight": w.tolist()},
                "candidates": hyps}, open(WORK / "holdout.json", "w"), indent=1, default=float)
     key = truth()
     if key is None:
