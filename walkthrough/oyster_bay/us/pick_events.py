@@ -27,7 +27,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 CLI = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts/afg_cli.py"
-MAX_TRY = 10
+MAX_TRY = 25                     # every falling detection up to this many: faint real passes rank low
 
 
 def afg(*args):
