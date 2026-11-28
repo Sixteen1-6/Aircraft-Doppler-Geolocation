@@ -26,6 +26,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
+import by_hand
 import common
 import trace_report as tr
 from common import CFG, REC, REPO, WORK
@@ -247,10 +248,44 @@ def kml(path, ans, finals, R, label):
 
 # ---------------------------------------------------------------- the deck
 
-def S(title, figure=None, text=(), eqs=(), nums=(), reads=(), writes=(), code=(), note=None, stack=False):
-    """One slide. stack=True puts a wide figure above the text instead of beside it."""
+def S(title, figure=None, text=(), eqs=(), nums=(), reads=(), writes=(), code=(), note=None, stack=False,
+      hand=False):
+    """One slide. stack=True puts a wide figure above the text instead of beside it; hand=True marks a slide that
+    works one step through with this run's numbers."""
     return dict(title=title, figure=figure, text=[t for t in text if t], eqs=list(eqs), nums=list(nums),
-                reads=list(reads), writes=list(writes), code=list(code), note=note, stack=stack)
+                reads=list(reads), writes=list(writes), code=list(code), note=note, stack=stack, hand=hand)
+
+
+def H_(title, worked, reads=(), code=()):
+    """A "by hand" slide from one of by_hand's results: full width, no figure (the slide before it has one)."""
+    return S(title, None, worked["text"], worked["eqs"], worked["rows"], reads=reads, code=code, hand=True)
+
+
+def quiet_by_hand(cross, ans, evs):
+    """The recording's clock from the crossing, the quiet stretches on it, and this pair's count of planes that
+    should have been heard."""
+    t0 = cross["t0"]
+    quiet = common.quiet_intervals(evs)
+    rows = [(f"quiet {a:.0f}-{b:.0f} s", f"UTC {by_hand.clock(t0 + a)} to {by_hand.clock(t0 + b)}") for a, b in quiet]
+    checked = WORK / "pairs_checked.npz"
+    if checked.exists():
+        Z = np.load(checked)
+        near = ((np.abs(Z["t_a"] - ans["t1_cpa"]) < 30) & (np.abs(Z["t_b"] - ans["t2_cpa"]) < 30)
+                & (common.dist_m(Z["lat"], Z["lon"], ans["lat"], ans["lon"]) < 3000))
+        if near.any():
+            j = int(np.flatnonzero(near)[0])
+            off = common.dist_m(Z["lat"][j], Z["lon"][j], ans["lat"], ans["lon"])
+            rows.append(("this pair in step 3", f"{int(Z['quiet_violations'][j])} planes inside 3 km while quiet "
+                                                f"(its step-2 spot is {off:.0f} m from the answer)"))
+    eqs = [by_hand.T(r"T_0=t_A+\frac{d_A}{c}-t_\mathrm{E1}=\text{«t0» UTC},"
+                     r"\qquad t_\mathrm{UTC}=T_0+t_\mathrm{rec}", t0=by_hand.clock(t0)),
+           r"\text{out if, for any other propeller plane, } \lVert\mathbf p(t)-\mathbf m\rVert\le 3\ \mathrm{km}"
+           r"\text{ at a } t_\mathrm{UTC} \text{ inside a quiet stretch}"]
+    text = ["The pair fixes the clock: plane A's closest approach is heard at E1's moment, so the recording started "
+            "at T0. Each quiet stretch of the recording is then a window of real time, and every other propeller "
+            "plane's position in that window is checked against the spot."]
+    return S("7 · The quiet check on this pair's clock", None, text, eqs, rows, reads=[D(checked)],
+             code=[tr.func_src(US / "common.py", "quiet_intervals")], hand=True)
 
 
 def render(title, subtitle, slides):
@@ -279,7 +314,9 @@ def render(title, subtitle, slides):
                         "</details>")
             trace = f'<footer><div class="io">{" · ".join(io_)}</div>{code}</footer>'
         cls = "body" + ("" if s["figure"] else " solo") + (" stack" if s["stack"] else "")
-        out.append(f'<section class="slide" id="s{i + 1}"><header><h2>{html.escape(s["title"])}</h2>'
+        tag = '<span class="hand">by hand</span>' if s["hand"] else ""
+        out.append(f'<section class="slide{" worked" if s["hand"] else ""}" id="s{i + 1}"><header>'
+                   f'<h2>{tag}{html.escape(s["title"])}</h2>'
                    f'<span class="no">{i + 1} / {len(slides)}</span></header>'
                    f'<div class="{cls}">{fig}<div class="side">{side}</div></div>{trace}</section>')
         idx.append(f'<option value="{i}">{i + 1}. {html.escape(s["title"])}</option>')
@@ -319,6 +356,7 @@ def main():
     ans = finals[fin_idx[0]] if fin_idx else finals[0]
     ans_name = "answer" if located else "best by audio (not confirmed)"
     R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
+    score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
     utc = lambda s: str(np.datetime64(int(round(s)), "s")).replace("T", " ") + " UTC"
     g_km = (lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000) if key else None
@@ -416,6 +454,8 @@ def main():
          ("length", f"{float(spec['duration']):.0f} s")],
         reads=["the audio file"], writes=[Rp(REPO / CFG["spec"])],
         code=[tr.func_src(AFG / "audio.py", n) for n in ("stft_power", "whiten", "remove_steady")], stack=True))
+    deck.append(H_("1 · The picture's grid and one pixel", by_hand.spectrogram(spec, ev_full[0][0]["fit"]),
+                   reads=[Rp(REPO / CFG["spec"])], code=[tr.func_src(US / "by_hand.py", "spectrogram")]))
 
     # ---- 2 detections and picks
     fig_detections(view, boxes, verdicts, [e for e, _ in ev_full], common.HOLDOUT_S, F("detections.png"))
@@ -447,6 +487,9 @@ def main():
             reads=[Rp(REPO / CFG["spec"])], writes=[Rp(REC / CFG["events"][k - 1])],
             code=[tr.func_src(AFG / "audio.py", "track_ridge"), tr.func_src(AFG / "physics.py", "fit_linear"),
                   tr.func_src(AFG / "physics.py", "search_constraints")]))
+        deck.append(H_(f"3 · E{k}: speed, pitch and distance", by_hand.fit(e, trc),
+                       reads=[Rp(REC / CFG["events"][k - 1]), Rp(REC / e["trace_csv"])],
+                       code=[tr.func_src(US / "by_hand.py", "fit"), tr.func_src(AFG / "physics.py", "doppler_linear")]))
 
     # ---- 4 every flight over the US
     if us is not None:
@@ -488,6 +531,9 @@ def main():
          ("heard gap Δt", f"{evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s")],
         reads=rec_files[:1] + [adsb_cache], writes=[D(WORK / "pairs.npz")],
         code=[tr.block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"if not ok.any\(\)", 70)]))
+    cross = by_hand.crossing(R, ans, evs)
+    deck.append(H_(f"5 · Where the {ans_name}'s two abeam lines cross", cross,
+                   reads=[D(WORK / "tracks_pairs.npz")], code=[tr.func_src(US / "by_hand.py", "crossing")]))
 
     # ---- 6 all pairs on the map
     map_fig(F("pairs.png"), f"step 2: {len(P['lat']):,} flight pairs that could make E1 and E2", CONUS_BOX,
@@ -524,6 +570,7 @@ def main():
               tr.block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
                            r"keep = viol == 0")],
         note='<img class="strip" src="fig/quiet.png" alt="timeline of the quiet stretches">'))
+    deck.append(quiet_by_hand(cross, ans, evs))
 
     # ---- 8 scoring
     order = Cz["order"][:common.TOP_PAIRS]
@@ -573,6 +620,12 @@ def main():
              ("brightness under the curve", f"{ans['events'][k]:.2f} dB"),
              ("miss from the traced ridge", f"{tc[k].get('rms_hz', float('nan')):.2f} Hz")],
             reads=[D(WORK / "ranked.json"), D(WORK / "tracks_pairs.npz")]))
+        deck.append(H_(f"10 · E{k + 1}'s predicted curve, read off the picture",
+                       by_hand.curve(R, score_spec, ans, evs, k),
+                       reads=[D(WORK / "tracks_pairs.npz"), Rp(REPO / CFG["spec"])],
+                       code=[tr.func_src(US / "by_hand.py", "curve"),
+                             tr.func_src(AFG / "physics.py", "doppler_from_track"),
+                             tr.func_src(AFG / "scoring.py", "_event_scores")]))
 
     # ---- 11 hold-out check
     q = H.get("luck", {}).get("per_holdout", [])
@@ -594,6 +647,8 @@ def main():
         reads=[D(WORK / "ranked.json"), Rp(REC / "config.json") + " (hold-outs)"], writes=[D(WORK / "holdout.json")],
         code=[tr.func_src(US / "step5_holdout.py", "curve_fits"),
               tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"if not hol:", 40)]))
+    deck.append(H_("11 · Luck rates, evidence and the verdict", by_hand.luck(H, finals),
+                   reads=[D(WORK / "holdout.json")], code=[tr.func_src(US / "by_hand.py", "luck")]))
     for name, _, hit in hits:
         j = hit["holdout"]
         deck.append(S(f"12 · Hold-out H{j + 1} confirms the {ans_name}", name, [
@@ -655,6 +710,10 @@ def main():
             + ([("true pair's audio rank", f"{cr.group(1)} of {cr.group(2)}")] if cr else [])
             + [(f"#{i + 1} {short(r)}", f"{g_km(r):.2f} km from the truth") for i, r in enumerate(finals)],
             reads=["answer key"]))
+        if show_truth:
+            hv = by_hand.haversine(ans["lat"], ans["lon"], key["lat"], key["lon"])
+            deck.append(H_("Grading: the distance to the truth", hv,
+                           code=[tr.func_src(US / "by_hand.py", "haversine")]))
 
     subtitle = f"{CFG['name']} · {CFG['date']} · {H['verdict']}"
     (out / "index.html").write_text(render(f"{CFG['name']} run deck", subtitle, deck))
@@ -708,6 +767,9 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font); margin
 .slide header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
   border-bottom: 2px solid var(--accent); }
 .slide h2 { margin: 0 0 .35em; font-size: clamp(14px, 2.2vw, 28px); font-weight: 600; text-wrap: balance; }
+.hand { display: inline-block; margin-right: .6em; padding: .1em .5em; border-radius: 4px; font-size: .5em;
+  vertical-align: .35em; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--slide);
+  background: var(--accent); }
 .no { color: var(--muted); font-family: var(--mono); font-size: clamp(10px, 1vw, 13px); white-space: nowrap; }
 .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.5fr 1fr; gap: 2.4%; padding-top: 1.2%; }
 .body.solo { grid-template-columns: 1fr; }
@@ -717,6 +779,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font); margin
 .fig img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; background: #fff; }
 .side { min-width: 0; min-height: 0; overflow: auto; font-size: clamp(10px, 1.25vw, 16px); line-height: 1.45; }
 .side p { margin: 0 0 .55em; } .side .big { font-size: 1.6em; color: var(--accent); }
+.slide.worked .side { font-size: clamp(10px, 1.15vw, 15px); }
 .side table { border-collapse: collapse; font-size: .86em; margin: .3em 0 .5em; width: 100%; }
 .side td, .side th { padding: .22em .7em .22em 0; border-bottom: 1px solid var(--rule); text-align: left;
   vertical-align: top; }

@@ -47,4 +47,4 @@ known-first-party = ["afg", "afg_cli", "flyloc"]
 section-order = ["future", "standard-library", "third-party", "walkthrough-setup", "first-party", "local-folder"]
 
 [lint.isort.sections]
-walkthrough-setup = ["common", "trace_report"]
+walkthrough-setup = ["by_hand", "common", "trace_report"]

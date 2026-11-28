@@ -86,6 +86,8 @@ def main():
             a, b = win.get(r, (np.inf, -np.inf))
             win[r] = (min(a, t - 400.0), max(b, t + 400.0))
     owner = afg_tracks(z, cls, win, WORK / "tracks_pairs.npz")
+    icao = z["icao"]
+    del z, cls                    # the whole day's positions (GBs) are not needed again; free them before forking
     fl = Flights(WORK / "tracks_pairs.npz")
     R = Resampled(fl, dt=1.0)
     print(f"{len(win)} aircraft, {len(owner)} afg track pieces, {R.n} samples at 1 s ({time.time() - t0:.0f} s)")
@@ -179,7 +181,7 @@ def main():
     if pair:                                             # where did the true pair get lost? (v2)
         def has(path):
             Q = np.load(path)
-            return np.flatnonzero((z["icao"][Q["row_a"]] == pair[0]) & (z["icao"][Q["row_b"]] == pair[1]))
+            return np.flatnonzero((icao[Q["row_a"]] == pair[0]) & (icao[Q["row_b"]] == pair[1]))
         in2, in3 = has(WORK / "pairs.npz"), has(WORK / "pairs_quiet.npz")
         print(f"  true pair {key.get('names', pair)}: step 2 {'kept' if in2.size else 'DROPPED (pairing)'}, "
               f"step 3 {'kept' if in3.size else ('DROPPED (quiet check)' if in2.size else '-')}")
