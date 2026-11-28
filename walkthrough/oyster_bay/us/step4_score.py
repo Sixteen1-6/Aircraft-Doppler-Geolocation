@@ -1,0 +1,145 @@
+"""Step 4: score every surviving pair against the real spectrogram, with afg's own scorer.
+
+For each pair, a 9 x 9 grid of microphone spots (400 m apart) is laid around its crossing point,
+on the real ground. At each spot afg models, from the two planes' real ADS-B paths, the exact
+curves the microphone would hear (emission-time Doppler, every turn and climb included) and
+measures how bright the spectrogram is under them, with one shared clock for both events
+(afg.scoring.score_point). The pitch of each tone may move by +-8 % (straight-line fits miss it
+by up to ~6 %) and the clock by afg's few seconds.
+
+1. Coarse pass on every spot of every pair (4 processes).
+2. The best TOP_PAIRS pairs go through afg's score_candidates: fine pass and hill-climb to 25 m.
+3. afg's trace_check: does the winner's model curve actually follow the traced ridge points?
+
+Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
+"""
+import json
+import time
+from multiprocessing import Pool
+
+import numpy as np
+
+from common import (C, F_REL, NODE_HALF, NODE_STEP, SPEC, TOP_PAIRS, WORK, Terrain, afg_tracks, events, grade,
+                    load_cache, TRUTH)
+
+from afg import audio
+from afg.geo import geodetic_to_ecef, offset_latlon
+from afg.scoring import (CurveModel, effective_delta_max, make_cfg, rank_consistent, score_candidates, score_point,
+                         trace_check)
+from afg.search import CAND_DTYPE
+from afg.tracks import Flights, Resampled
+
+G = {}
+
+
+def _coarse(chunk):
+    model, spec, evs, cfg, cand = G["model"], G["spec"], G["evs"], G["cfg"], G["cand"]
+    out = np.full(len(chunk), -np.inf)
+    for j, i in enumerate(chunk):
+        cd = cand[i]
+        obs = geodetic_to_ecef(cd["lat"], cd["lon"], cd["elev"] + 2.0)
+        r = score_point(model, spec, evs, obs, [cd["fid1"], cd["fid2"]], [cd["t1_cpa"], cd["t2_cpa"]], cfg)
+        if r is not None:
+            out[j] = r["total"]
+    return out
+
+
+def _fine(group):
+    sub = G["cand"][np.isin(G["pi"], group)]
+    ranked, _, _ = score_candidates(sub, G["R"], G["spec"], G["evs"], G["ter"], C, 2.0, len(group), 4, 100.0, 1, None,
+                                    (1, 2), "joint", 60.0, 4.0, F_REL)
+    return ranked
+
+
+def main():
+    evs, traces, fits = events()
+    P = dict(np.load(WORK / "pairs_quiet.npz"))
+    n = len(P["lat"])
+    print(f"{n} pairs to score against {SPEC.name}")
+    t0 = time.time()
+    z, cls = load_cache()
+    win = {}
+    for ra, rb, ta, tb in zip(P["row_a"], P["row_b"], P["t_a"], P["t_b"]):
+        for r, t in ((int(ra), ta), (int(rb), tb)):
+            a, b = win.get(r, (np.inf, -np.inf))
+            win[r] = (min(a, t - 400.0), max(b, t + 400.0))
+    owner = afg_tracks(z, cls, win, WORK / "tracks_pairs.npz")
+    fl = Flights(WORK / "tracks_pairs.npz")
+    R = Resampled(fl, dt=1.0)
+    print(f"{len(win)} aircraft, {len(owner)} afg track pieces, {R.n} samples at 1 s ({time.time() - t0:.0f} s)")
+
+    by_row = {}
+    for f, (r, a, b) in owner.items():
+        by_row.setdefault(r, []).append((f, a, b))
+    fid_a = np.array([next((f for f, a, b in by_row.get(int(r), []) if a - 5 <= t <= b + 5), -1)
+                      for r, t in zip(P["row_a"], P["t_a"])])
+    fid_b = np.array([next((f for f, a, b in by_row.get(int(r), []) if a - 5 <= t <= b + 5), -1)
+                      for r, t in zip(P["row_b"], P["t_b"])])
+    ok = (fid_a >= 0) & (fid_b >= 0)
+    print(f"{ok.sum()} of {n} pairs have afg tracks around both passes")
+
+    # 9 x 9 spots around every crossing point, on the ground
+    ter = Terrain()
+    k = np.arange(-NODE_HALF, NODE_HALF + 1) * NODE_STEP
+    de, dn = [a.ravel() for a in np.meshgrid(k, k)]
+    pi = np.repeat(np.flatnonzero(ok), de.size)
+    lat, lon = offset_latlon(P["lat"][pi], P["lon"][pi], np.tile(de, ok.sum()), np.tile(dn, ok.sum()))
+    ter.prefetch(lat, lon)
+    cand = np.zeros(pi.size, CAND_DTYPE)
+    cand["node_id"] = np.arange(pi.size)
+    cand["lat"], cand["lon"], cand["elev"] = lat, lon, ter.sample(lat, lon)
+    cand["fid1"], cand["t1_cpa"], cand["fid2"], cand["t2_cpa"] = fid_a[pi], P["t_a"][pi], fid_b[pi], P["t_b"][pi]
+    cand["d1"], cand["d2"] = P["d_a"][pi], P["d_b"][pi]
+    spec = audio.load_spec(SPEC)
+    dmax = effective_delta_max(evs, 4.0)
+    G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
+    t0 = time.time()
+    chunks = np.array_split(np.arange(len(cand)), max(1, len(cand) // 500))
+    with Pool(4) as pool:
+        cs = np.concatenate(pool.map(_coarse, chunks))
+    print(f"coarse pass: {len(cand)} spots in {time.time() - t0:.0f} s")
+    pbest = np.full(n, -np.inf)
+    np.maximum.at(pbest, pi, cs)
+    order = np.argsort(-pbest)
+    np.savez(WORK / "coarse.npz", pair_score=pbest, order=order, lat=cand["lat"], lon=cand["lon"], score=cs, pair=pi)
+
+    # fine pass on the best pairs (afg's own score_candidates: re-scores their spots, refines to 25 m)
+    top = order[:TOP_PAIRS]
+    groups = [g for g in np.array_split(top, 4) if g.size]        # 4 processes, afg's score_candidates in each
+    G.update(R=R, ter=ter, pi=pi)
+    t0 = time.time()
+    with Pool(len(groups)) as pool:
+        ranked = sorted((r for part in pool.map(_fine, groups) for r in part), key=lambda r: -r["total"])
+    trace_check(R, ranked, evs, traces, fits, C, 2.0, 60.0, F_REL)
+    ranked = rank_consistent(ranked, 2)
+    print(f"fine pass: {len(ranked)} hypotheses from {len(top)} pairs in {time.time() - t0:.0f} s")
+    for r in ranked:
+        r["flight1"], r["flight2"] = fl.label(r["fid1"]), fl.label(r["fid2"])
+        r["hex1"], r["hex2"] = str(fl.hex[r["fid1"]]), str(fl.hex[r["fid2"]])
+    json.dump(ranked, open(WORK / "ranked.json", "w"), indent=1, default=float)
+
+    cons = [r for r in ranked if r["trace_check"]["consistent"] is not False]
+    print(f"\n{len(cons)} of {len(ranked)} hypotheses reproduce the traced curves; best 10:")
+    for i, r in enumerate(cons[:10]):
+        print(f"  {i + 1:2d}. score {r['total']:6.2f}  {r['lat']:.4f}, {r['lon']:.4f}  {r['flight1']} + {r['flight2']}  "
+              f"start {time.strftime('%H:%M:%S', time.gmtime(r['rec_start_utc']))} UTC  pitch x{r['scales']}")
+    if len(cons) > 1:
+        print(f"margin over the next distinct pair: "
+              f"{(cons[0]['total'] - next(r['total'] for r in cons if (r['fid1'], r['fid2']) != (cons[0]['fid1'], cons[0]['fid2']))) / cons[0]['total'] * 100:.0f} %")
+
+    # ---- answer key: grading only ----
+    print("\nanswer key (grading only):")
+    tp = [i for i in range(n) if str(z["icao"][P["row_a"][i]]) == TRUTH["pair"][0]
+          and str(z["icao"][P["row_b"][i]]) == TRUTH["pair"][1]]
+    if tp:
+        rank = int(np.flatnonzero(order == tp[0])[0]) + 1
+        print(f"  true pair {TRUTH['names']}: coarse rank {rank} of {n}")
+    else:
+        print("  true pair did not reach scoring")
+    for i, r in enumerate(cons[:3]):
+        print(f"  #{i + 1}: {grade(r['lat'], r['lon']) / 1000:.2f} km from the answer, "
+              f"clock {r['rec_start_utc'] - TRUTH['rec_start_utc']:+.1f} s, pair {r['hex1']}+{r['hex2']}")
+
+
+if __name__ == "__main__":
+    main()

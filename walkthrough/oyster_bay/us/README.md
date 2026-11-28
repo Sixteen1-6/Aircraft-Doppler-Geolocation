@@ -1,0 +1,88 @@
+# Oyster Bay: searching every flight in the US, from the real audio
+
+Given only the recording and its date (2026-09-08), find where it was made. The search covers every
+aircraft adsb.lol saw over the continental US that day; the answer key is read only at the end, to grade.
+
+**Result:** the pipeline's top answer is the true pair, N22NY (Pilatus PC-12) and N93CQ (King Air 350).
+- The spot is **110 m** from the true microphone position.
+- The recording start is **0.4 s** off.
+- It wins out of 3,190 flight pairs that could geometrically have made the two fly-overs.
+
+On the audio alone its lead is only 1 %. The held-out third fly-over is what separates it: of the top 15
+candidates, only the true spot has a plane there at that moment.
+
+## What is being measured, in plain words
+
+1. **The sound.** A propeller plane hums at a steady pitch. Flying towards you it sounds higher, flying
+   away lower, like a passing siren. On a spectrogram (a picture of sound: time left to right, pitch
+   bottom to top, brightness = loudness) one pass draws a falling curve.
+2. **What one curve tells us.**
+   - *When* the plane was closest: the middle of the fall.
+   - *How steep* the fall is: steepness = speed² ÷ distance, so close or fast planes fall sharply.
+   - The plane's own *pitch*.
+   - Its *speed*, in principle, from the gap between the high and low ends. Here those ends are too faint
+     to read, so timing and steepness carry the search.
+3. **Two curves fix a place.** Fly-over 1 is at 2155 s and fly-over 2 at 3074 s, 918.6 s apart. Somewhere,
+   one real plane passed a spot making curve 1, and 918.6 s later another passed the same spot making
+   curve 2. Almost nowhere in the country fits both.
+4. **The flight data.** Every airliner and most small planes broadcast their GPS position (ADS-B).
+   adsb.lol archives a whole day: 79,049 aircraft worldwide, 46,314 of them over the US on this day.
+
+## The steps
+
+| Step | Question it answers | Oyster Bay numbers | Time (4 cores) |
+|---|---|---|---|
+| 1 `step1_extract.py` | Where was every aircraft over the US that day? | 46,314 aircraft | 5 min |
+| 2 `step2_pairs.py` | Which two real planes could have made fly-overs 1 and 2, and where would the microphone be? A plane is closest when it is abeam you, so the microphone sits on the line through the plane at right angles to its heading. Two planes' lines cross at one spot; keep it if the timing (918.6 ± 12 s) and the steepness of both curves fit there. | 126,249 propeller flight pieces, 32 million sample pairs checked → **3,190 flight pairs** | 1 min |
+| 3 `step3_quiet.py` | Quiet check: while the recording hears nothing, did a propeller plane pass within 3 km (helicopter 2.5 km)? It would have been heard, so that spot is wrong. Jets are not counted: an airliner roars but makes no propeller tone. | **1,204 pairs** pass | 1 min |
+| 4 `step4_score.py` | The audio test: for 81 spots around each crossing, `afg` models the exact curves a microphone there would hear from the two planes' real paths, including turns, climbs and the sound's travel time. It measures how bright the spectrogram is along both curves on one shared clock, then refines the best 40 pairs to 25 m and checks the model follows the traced ridge. | 90,477 spots scored; true pair 4th after the coarse pass, **1st after the fine pass** | 3 min |
+| 5 `step5_holdout.py` | Hold-out: the recording has a faint third fly-over at ~1,409 s that steps 2–4 never used. At each top spot, on its own clock, does a real non-jet plane pass within 10 km at that moment? | **only #1 passes**: N7681Y (PA-30) 8.2 km away, heard at 1,406 s | 1 min |
+
+## The top of the ranking
+
+| # | Pair | Audio score | Held-out fly-over | Distance from the answer |
+|---|---|---|---|---|
+| 1 | N22NY PC-12 + N93CQ King Air 350 | 18.97 | N7681Y at 8.2 km, 1,406 s | **0.11 km** |
+| 2 | N811KV P180 + N969TM SR22 (Florida) | 18.76 | nothing | 1,692 km |
+| 3 | N526TW PC-12 + N69622 C310 (Long Island) | 18.33 | nothing | 102 km |
+| 4 | N946RB PC-12 + N779C SR22 (Texas) | 18.28 | nothing | 2,291 km |
+| 5 | N979CT BE20 + N970NA PC-12 (Colorado) | 18.25 | nothing | 2,674 km |
+
+Each of the 15 checked had a 0–5 % chance of passing the hold-out by luck (how many slow planes pass that
+spot in a day × 30 s ÷ 86,400 s). That adds up to about 0.25 lucky passes expected among them.
+
+## What to be careful about
+
+This is **not a blind test**. The settings were fixed before this nationwide run, but three of them were
+chosen after seeing earlier results on this same recording:
+- **Jets don't count in the quiet check.** A regional run with `afg`'s default (jets within 2.5 km count)
+  threw out the true spot: it sits under the LaGuardia approach, with 22 jets inside 3.5 km during the hour.
+  dopplertrack and doppler-locate both count only non-jets, but the change was made after seeing that.
+- **Pitch sweep ±8 %.** The straight-line fit of fly-over 2 says 132 Hz; the real, descending King Air
+  needs 125.6 Hz. `afg`'s default ±0.6 % could not reach that. doppler-locate uses ±8 % for the same reason.
+- **Hold-out rule.** Timing only, any non-jet within 10 km and ±15 s. It was set in an earlier session
+  after seeing the answer.
+
+Other limits:
+- The two fly-overs' boxes were traced by hand. The detector does rank them first and second, but it is
+  not yet automatic end to end.
+- The audio alone gives only a 1 % lead; without a third fly-over the honest verdict would be "ambiguous".
+- 87 of the 1,204 pairs could not be scored because their ADS-B has gaps around one of the passes.
+
+The real test is a new recording run with these settings frozen.
+
+## Run it
+
+Needs ~10 GB free in `WALK_DATA`, the two release assets of `adsblol/globe_history_2026` tag
+`v2026.09.08-planes-readsb-prod-0` in `$WALK_DATA/adsb/v2026.09.08-planes-readsb-prod-0/`, and
+the spectrogram from `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default
+settings). Network access to the AWS terrain tiles and the tar1090-db type table.
+
+```bash
+export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
+cd walkthrough/oyster_bay/us
+python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
+```
+
+The two fly-overs are in `inputs/`: `afg_cli.py trace --steady 20` on the default spectrogram, then `fit`.
+`results/holdout.json` holds the final top 15.

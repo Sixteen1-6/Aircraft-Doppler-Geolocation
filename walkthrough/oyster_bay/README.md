@@ -5,8 +5,9 @@ original challenge recording ([`audio/oyster_bay.webm`](../../audio/)), one stag
 checked against the answer, compared with three other open implementations, and fixed where it fails. The
 answer is known, so every change can be measured instead of judged by eye.
 
-Status (2026-11-28): steps 1–3 (spectrogram, detection, trace and fit) are done. Step 4 (search and score
-against all ADS-B flights) is next.
+Status (2026-11-28): steps 1–3 (spectrogram, detection, trace and fit) are below. Step 4, the search over
+every flight in the US, is in [`us/`](us/): the top answer is the true pair, 110 m from the answer with the
+clock 0.4 s off, confirmed by the held-out third fly-over. It is not a blind test; see that page.
 
 ## The recording and the answer
 
@@ -139,12 +140,13 @@ fixes the speed and halves the distance error. What is left is the King Air desc
 straight line cannot model. doppler-locate's notes say the same: "the fit says 134.4 Hz, the true-geometry
 model needs ~126 Hz". So the fits should only seed wide search gates; the score must use the real tracks.
 
-## Step 4 (next): search and score
+## Step 4: search and score every flight in the US
 
-1. Make the detector shape-aware (step 2), so the boxes are the fly-overs.
-2. Search the continental US with E1 + E2, score with and without `--steady 20`, and hold E3 out as the check.
-   Last time the true pair ranked 97 of 7,825 on brightness, and the top 20 were all wrong; see the project
-   notes.
+See [`us/README.md`](us/README.md). In short:
+- 3,190 flight pairs fit the two fly-overs' geometry; 1,204 pass the quiet check.
+- `afg`'s scorer, run on 90,477 spots, puts the true pair first (110 m, clock +0.4 s), but only 1 % ahead of
+  a pair in Florida.
+- Of the top 15, only the true spot has a plane at the held-out third fly-over.
 
 ## Reproduce
 
