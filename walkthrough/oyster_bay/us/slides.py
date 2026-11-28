@@ -14,6 +14,7 @@ is never drawn on a map. Decks belong in the data folder, not the repository: a 
 volunteer's recording is their location.
 """
 import argparse
+import base64
 import html
 import io
 import math
@@ -363,6 +364,19 @@ def enf_slides(F, utc):
         out.append(H_("0 · The hum's start time, by hand", by_hand.enf(E, Cv, pair), reads=[D(WORK / "enf")],
                       code=[tr.func_src(US / "by_hand.py", "enf")]))
     return out
+
+
+def standalone(page, out):
+    """The deck as one file to download and double-click: every figure inlined as a data URI and MathJax inlined,
+    so it needs no folder beside it and no network (only the web fonts fall back)."""
+    def inline(m):
+        return 'src="data:image/png;base64,' + base64.b64encode((out / m.group(1)).read_bytes()).decode() + '"'
+    page = re.sub(r'src="(fig/[^"]+\.png)"', inline, page)
+    mj = out / "mathjax.js"
+    if mj.exists():
+        page = page.replace('<script src="mathjax.js"></script>',
+                            "<script>" + mj.read_text().replace("</script", "<\\/script") + "</script>")
+    return page
 
 
 def render(title, subtitle, slides):
@@ -810,6 +824,9 @@ def main():
     page = render(f"{CFG['name']} run deck", subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
     (out / "index.html").write_text(page)
     print(out / "index.html", f"({len(deck)} slides)")
+    single = out / f"{CFG['name']}-slides.html"
+    single.write_text(standalone(page, out))
+    print(single, f"({single.stat().st_size / 1e6:.1f} MB, one file)")
     if a.pdf:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
