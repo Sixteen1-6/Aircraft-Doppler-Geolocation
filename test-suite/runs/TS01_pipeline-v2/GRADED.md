@@ -22,7 +22,7 @@ the hold-out check, so the verdict was "not located". The top finalist sent to t
 ## Step by step
 
 The true pair survived every cut. Two things went wrong: it scored only 9th on audio, and the hold-out check
-vetoed it because the H1 trace was wrong on one side.
+vetoed it because N80254 changed engine power in the middle of its pass.
 
 | Step | Output | True pair (N72MZ + N5083J) | Verdict on the step |
 | --- | --- | --- | --- |
@@ -39,11 +39,14 @@ true pair was 2 s from the corrected start.
 
 ## Root causes
 
-1. **The H1 trace followed the wrong line before closest approach (decisive).** I replayed the check for
-   N80254 at finalist #9. The receding half of the trace fits the true plane to 0.96 Hz, but the approaching
-   half is 9.6 Hz off, so the whole trace scores 12.3 Hz against a 4.7 Hz limit. The approach sits at
-   ~181 Hz, where the true plane's curve predicts ~155 Hz. The fit also implied 82 m/s, but ADS-B gives
-   N80254 52 m/s; a C172 can't fly at 82 m/s. Had H1 counted, finalist #9 would have been the only confirmed
+1. **N80254's pilot cut power during the pass (decisive).** The trace is right: it is N80254's
+   propeller tone (about 91 Hz approaching, with harmonics near 182 and 272 Hz). But its pitch falls 1.61x
+   across the pass, and Doppler at the plane's 52 m/s allows at most 1.37x. ADS-B shows N80254 starting a
+   descent at about 1920 s (-2.4 to -3.4 m/s), so the extra ~15 % drop is the engine slowing from roughly
+   2,300 to 1,950 rpm (the two-step drop at 1920 s and 1930 s shows it). The check assumes one engine pitch
+   for the whole pass. Each half fits on its own (receding half 0.96 Hz), but the whole trace scores 12.3 Hz
+   against a 4.7 Hz limit. No fainter line follows N80254's constant-pitch curve on both halves either.
+   Had H1 counted, finalist #9 would have been the only confirmed
    one, with 0.09 others expected by luck: verdict **located, 110 m**.
 2. **H2 could not confirm anything.** Its fit is 13.4 km away, beyond the 10 km match radius, and the key has
    no heard pass at 747 s. The nearest pass, BE36 N818LA at 732.8 s and 5.9 km, is marked not heard and is
@@ -61,10 +64,10 @@ truth, and the abstain logic stopped a confident wrong answer.
 
 Any of these is a new version, so it needs a fresh blind clip. TS01 now counts as dev data.
 
-- [ ] Hold-out check: score the approach and recede halves separately, and accept a match when one half fits
-      and the other has no confident ridge, rather than one robust rms over both.
-- [ ] Picker: drop or flag fly-overs whose fitted speed is implausible for any propeller plane at that pitch
-      drop, and check that the ridge is continuous through closest approach.
+- [ ] Hold-out check: allow the engine pitch to change once during a pass (separate pitch before and after
+      closest approach, step bounded at about 25 %), instead of one pitch for the whole curve.
+- [ ] Picker: read a pitch drop too big for a propeller plane's speed as a possible power change, not a fast
+      plane (H1 fitted 82 m/s; the plane flew 52 m/s).
 - [ ] Picker: refuse hold-outs whose fitted distance is beyond the 10 km match radius (H2 here).
 - [ ] Picker: when two boxes overlap within ~15 s (c1/c2 here), trace both instead of dropping one.
 - [ ] Scoring: widen the fine-pass cut beyond 40 pairs, or keep the best pair per region (truth was rank 37).
@@ -76,4 +79,6 @@ Any of these is a new version, so it needs a fresh blind clip. TS01 now counts a
   from git (sparse checkout still hides the folder); it reads the site from the clip's Zenodo record.
 - The true pair was tracked through `pairs.npz`, `pairs_quiet.npz`, `coarse.npz`, `ranked.json` and
   `holdout.json` in `$WALK_DATA/us/TS01/`.
-- The H1 replay used step 5's own `curve_fits` and `doppler_from_track`, on the full trace and on each half.
+- The H1 replay used step 5's own `curve_fits` and `doppler_from_track`, on the full trace and on each half,
+  plus a sweep of every pitch (60-240 Hz) along N80254's predicted curve: every strong match covered only one
+  half of the pass. N80254's height and climb rate come from its ADS-B track.
