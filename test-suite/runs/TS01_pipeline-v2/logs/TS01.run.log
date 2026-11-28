@@ -1,0 +1,24 @@
+===== pick 18:21:22
+  c1 box 2092-2152 s, z 129: heard closest 2146.8 s, 84 m/s, 2084 m, f0 245.9 Hz, residual 1.63 Hz -> KEEP
+  c3 box 1072-1135 s, z 127: heard closest 1095.4 s, 62 m/s, 762 m, f0 232.6 Hz, residual 1.49 Hz -> KEEP
+  c4 box 1885-1950 s, z 124: heard closest 1925.3 s, 82 m/s, 884 m, f0 138.2 Hz, residual 1.19 Hz -> KEEP
+  c5 box 680-863 s, z 103: heard closest 747.4 s, 113 m/s, 13395 m, f0 221.1 Hz, residual 1.84 Hz -> KEEP
+search events: [1095.4, 2146.8] s; hold-outs: [1925.3, 747.4] s
+===== extract 18:22:56
+===== pairs 18:27:21
+282460686 nearby sample pairs checked, 9503 flight pairs survive (292 s)
+  of which 3754 near-parallel pairs searched as strips
+===== quiet 18:32:39
+quiet check: 5770 of 9503 pairs pass (46 s)
+===== score 18:33:25
+54 of 90 hypotheses reproduce the traced curves; best 10:
+   1. score  14.33  32.4276, -111.1527  a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416  start 17:07:31 UTC  pitch x[1.0066666666666666, 1.0]
+   2. score  14.03  35.7377, -86.6743  a5de1a/P28R/N47742#11439 + a68078/S22T/N518PM#15454  start 16:00:34 UTC  pitch x[1.0, 1.0]
+   3. score  14.03  27.9799, -82.4951  a56464/C182/N4468N#13428 + a393bd/BE36/N33CW#30479  start 16:06:34 UTC  pitch x[1.0066666666666666, 1.0066666666666666]
+===== holdout 18:37:03
+VERDICT: not located: no candidate confirms a hold-out
+===== trace 18:37:29
+===== slides 18:38:04
+===== done 18:39:06
+slides: /root/walk-data/us/TS01/report/slides/index.html
+trace:  /root/walk-data/us/TS01/report/trace/index.html

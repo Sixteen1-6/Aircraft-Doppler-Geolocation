@@ -1,0 +1,22 @@
+hold-outs at [1925.3, 747.4] s (2 with traces); a match needs a plane heard within +-15 s, within 10 km, whose curve fits:
+luck check: each hold-out repeated at 20 wrong times at all 15 finalists; chance a random plane confirms it: H1 0.0066, H2 0.0631
+   1. a98d5f/C182/N71405#8021 + a346f0/C310/N310BF#20416  score 14.33: 0/2 confirmed, evidence 0.0 (H1 N8837N P28A curve off 25.1 Hz)
+   2. a5de1a/P28R/N47742#11439 + a68078/S22T/N518PM#15454  score 14.03: 0/2 confirmed, evidence 0.0
+   3. a56464/C182/N4468N#13428 + a393bd/BE36/N33CW#30479  score 14.03: 0/2 confirmed, evidence 0.0
+   4. a5ac8a/DA40/N465DS#14467 + acae6f/BE35/N916RC#19639  score 13.80: 0/2 confirmed, evidence 0.0 (H2 N1560V C172 curve off 12.6 Hz)
+   5. a3040e/C177/N29379#24221 + a2645a/GLAS/N253TP#31562  score 13.78: 0/2 confirmed, evidence 0.0
+   6. a17c6a/AC11/N195TC#13742 + a9a215/C208/N72KA#6217  score 13.36: 0/2 confirmed, evidence 0.0
+   7. ad69c8/C72R/N9631B#12530 + a75960/M20P/N57280#20104  score 13.35: 0/2 confirmed, evidence 0.0 (H1 N88259 PA11 curve off 26.1 Hz)
+   8. a32de9/P28B/N3038B#15 + a0dc46/BE35/N1546S#23244  score 13.31: 0/2 confirmed, evidence 0.0
+   9. a9a25e/DA40/N72MZ#25476 + a65a72/C310/N5083J#13437  score 13.29: 0/2 confirmed, evidence 0.0 (H1 N80254 C172 curve off 12.3 Hz)
+  10. a51331/DV20/N426PC#17761 + ad62fb/BE35/N9615Y#21223  score 13.29: 0/2 confirmed, evidence 0.0
+  11. acf00f/M20P/N9324V#22740 + a1b9a8/C210/N210BN#29288  score 13.21: 0/2 confirmed, evidence 0.0
+  12. aa75ca/C172/N773SP#18274 + aad1a8/BE35/N7967M#29085  score 13.19: 0/2 confirmed, evidence 0.0
+  13. ab3c72/C172/N823EP#13479 + a6fd56/SR22/N55CT#30381  score 13.09: 0/2 confirmed, evidence 0.0
+  14. a51e69/VELO/N429PX#8152 + a2645a/GLAS/N253TP#31563  score 13.07: 0/2 confirmed, evidence 0.0 (H1 N9886K P28A curve off 33.2 Hz)
+  15. ad2a91/C182/N94772#19474 + a7cc4d/AEST/N601PT#29814  score 13.03: 0/2 confirmed, evidence 0.0
+
+audio margin #1 over #2: 2.1 %; best hold-out evidence 0.0; other finalists expected to reach it by luck: 0.000
+VERDICT: not located: no candidate confirms a hold-out
+
+no answer key (blind): not graded

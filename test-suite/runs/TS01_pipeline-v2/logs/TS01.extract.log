@@ -1,0 +1,12 @@
+  GitHub API unavailable (HTTP Error 403: Forbidden); using the release's download URLs
+  v2024.04.06-planes-readsb-prod-0.tar: 1.78 GB (resuming at 0.00)
+    22%
+    47%
+    72%
+    86%
+archive for 2024-04-06: /root/walk-data/adsb/v2024.04.06-planes-readsb-prod-0
+  scanning v2024.04.06-planes-readsb-prod-0 for region (24.0, -125.0, 50.0, -66.0) with 3 workers
+    20000 aircraft scanned, 10626 in region, 13s
+    40000 aircraft scanned, 23610 in region, 28s
+  51263 aircraft scanned, 33310 with points in region -> region_8a1c860900.npz (119s)
+cached US positions in /root/walk-data/adsb/v2024.04.06-planes-readsb-prod-0/region_8a1c860900.npz (265 s)
