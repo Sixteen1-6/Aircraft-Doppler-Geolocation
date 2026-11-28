@@ -176,3 +176,24 @@ Notes:
    - flyloc's `cli.py` docstring contains this clip's event values (the evaluator says it measured independently).
    - The walkthrough evaluator knew the answer key while it hand-anchored ev2.
    - dopplertrack's best run reuses its README's hand-chosen windows.
+
+---
+
+## 7. Second batch: six more tools, whole continental US from the date only (in progress)
+
+The test is stricter than for the first batch:
+- No search box and no region hint, only the date 2026-09-08.
+- Every tool reads the same unmodified traces of the 48,496 aircraft seen over the continental US that day.
+- A regional-box run is allowed only afterwards, labelled as secondary.
+- Heavy steps were limited to two at a time, because this laptop had only 1-2 GB of RAM free.
+
+| Tool | What it is | Status | Result on Oyster Bay | Report |
+|---|---|---|---|---|
+| **echolocate** (codyps, Rust/Wasm) | Grid search with a "coherent" ridge tracker | done | **Failed US-wide.** It needs 94.9 M grid cells against a 100k cap; tiling covered 0.14 % of the US in 70 min, and the truth tile was never reached. Projected ~450 CPU-days. The repo ships this clip's flight data. | [echolocate.md](echolocate.md) |
+| **DOPPLERGEIST** (1337isnot1337, Python, source-available) | Automatic discovery, then a national tiled search | done | **No location in any run.** Automatic US-wide stopped before searching (both true fly-overs failed its event check). Hand-assisted US-wide covered 22.5 % in 57 min. The regional box reached ~31 % in 57 min. Busy areas alone would take ~58 h. The repo was developed on this clip. | [dopplergeist.md](dopplergeist.md) |
+| **flyover-scrub** (lizTheDeveloper, Python, MIT) | Countermeasure that removes Doppler tones, plus an attack scorer | done | **Attack:** the US-wide wrapper missed (~1,100 km; its coarse gate dropped the true pair), and the corrected run got no slot. Given the answer, the scorer fits the true pair at 112 m. **Defence:** scrubbing removes the evidence (119 ridges become 1), at about -9.4 dB in 60-500 Hz. **Codecs:** AAC 64k, Opus 32k and MP3 128k leave the curves traceable. | [flyover-scrub.md](flyover-scrub.md) |
+| **hermes plugin** (mojomast, Python, MIT) | Agent plugin: tone detector, then a regional locate with an evaluation harness | running (US-wide tiles) | Its test set does not include Oyster Bay, so this is a blind test. The draft so far says whole-US tiling does not fit the time budget. Numbers pending. | [hermes-doppler.md](hermes-doppler.md) (draft) |
+| **dopplerprint** (Hexay, Rust, MIT, optional CUDA) | Fits each fly-over's Doppler curve, looks up the ADS-B flights at that time, and searches the ground for the point that heard all of them; outputs a likelihood heat map. Its README says it works when the start time is known within minutes and the area within a few km, US only. Best performer in the AircraftWitness study (4 of 24 new places within 1 km; 8 % within 1 km on GPS-timed clips). | running (US-wide locate, CPU only: no NVIDIA GPU here) | Built from source (38.5 min); fly-over discovery on the real clip done. Result pending. | pending |
+| **AircraftWitness** (nyu-kr) | Benchmark dataset (11,647 labelled recordings in v1), scorer, and a reference locator built on an older dopplerprint | running (US-wide cell search) | Front end kept 49 candidate passes (spectrogram 7 s, re-trace 77 s). Result and benchmark assessment pending. | pending |
+
+**Pattern so far:** every grid- or tile-based tool breaks down at whole-US scale, from cell caps, CPU-days of search, or event checks that reject real fly-overs. The only approach that has located this clip from the whole US is flight-pair-first (the walkthrough pipeline). Automatic tracking of fly-over 2's faint tail remains the common weak point.
