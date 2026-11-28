@@ -100,7 +100,7 @@ def cmd_spectrogram(a):
     x, fs, nch = audio.load_audio(a.audio, fs=a.fs, channel=a.channel)
     log(f"audio: {len(x) / fs:.1f} s @ {fs} Hz ({nch} ch)")
     try:
-        spec = audio.compute_spectrogram(x, fs, a.win, a.hop, a.fmin, a.fmax, a.bg)
+        spec = audio.compute_spectrogram(x, fs, a.win, a.hop, a.fmin, a.fmax, a.bg, local_hz=a.local_hz)
     except ValueError as e:
         log(f"error: {e}: {len(x) / fs:.2f} s of audio, --win is {a.win:g} s; nothing to analyse")
         return 2
@@ -112,7 +112,7 @@ def cmd_spectrogram(a):
 
 
 def cmd_plot(a):
-    spec = audio.load_spec(a.spec)
+    spec = audio.steady_view(audio.load_spec(a.spec), a.steady)
     ov = []
     for p in a.overlay or []:
         t, f = _read_trace(p)
@@ -122,7 +122,7 @@ def cmd_plot(a):
 
 
 def cmd_detect(a):
-    spec = audio.load_spec(a.spec)
+    spec = audio.steady_view(audio.load_spec(a.spec), a.steady)
     ev, info = audio.detect_events(spec, a.fmin, a.fmax, a.harmonics, a.thr, a.min_dur, win_s=a.window,
                                    step_s=a.step, null_db=a.null_db, return_info=True)
     ev.sort(key=lambda e: e["t0"])
@@ -142,7 +142,7 @@ def cmd_detect(a):
 
 
 def cmd_trace(a):
-    spec = audio.load_spec(a.spec)
+    spec = audio.steady_view(audio.load_spec(a.spec), a.steady)
     anchors = None
     if a.anchors:
         anchors = [tuple(float(v) for v in p.split(":")) for p in a.anchors.split(",")]
@@ -298,7 +298,7 @@ def cmd_score(a):
     tmin = np.nanmin(cand["t1_cpa"]) - 1800
     tmax = np.nanmax(np.r_[cand["t1_cpa"], np.nan_to_num(cand["t2_cpa"], nan=0)]) + 1800
     fl, R = _resampled(a.tracks, tmin, tmax, a.dt)
-    spec = audio.load_spec(a.spec)
+    spec = audio.steady_view(audio.load_spec(a.spec), a.steady)
     dem = _dem(a)
     c = _c(a)
     harm = [float(h) for h in a.harmonics.split(",")]
@@ -732,6 +732,9 @@ def main(argv=None):
     s.add_argument("--fmin", type=float, default=20.0)
     s.add_argument("--fmax", type=float, default=600.0)
     s.add_argument("--bg", type=float, default=120.0, help="background median window s")
+    s.add_argument("--local-hz", type=float, default=0.0,
+                   help="per-frame noise floor from the median over +-this many Hz (try 20) instead of the whole "
+                        "band: removes the stripes broadband bursts leave; 0 = off")
     s.add_argument("--t0", type=float)
     s.add_argument("--t1", type=float)
     s.set_defaults(fn=cmd_spectrogram)
@@ -742,6 +745,10 @@ def main(argv=None):
     for k in ("t0", "t1", "fmin", "fmax", "vmax"):
         s.add_argument("--" + k, type=float)
     s.add_argument("--overlay", nargs="*")
+    s.add_argument("--steady", type=float, default=0.0,
+                   help="remove tones holding one frequency bin for more than about half this many seconds "
+                        "(boats, generators, pumps; try 20) before plotting; 0 = off. Also removes the flat ends of "
+                        "close passes")
     s.set_defaults(fn=cmd_plot)
 
     s = sub.add_parser("detect", help="find candidate fly-over boxes (sustained narrow-band tones)")
@@ -757,6 +764,10 @@ def main(argv=None):
     s.add_argument("--min-dur", type=float, default=15.0)
     s.add_argument("--window", type=float, default=60.0, help="detection window (s)")
     s.add_argument("--step", type=float, default=10.0, help="detection window step (s)")
+    s.add_argument("--steady", type=float, default=0.0,
+                   help="remove tones holding one frequency bin for more than about half this many seconds "
+                        "(boats, generators, pumps; try 20) before detection; 0 = off. Also removes the flat ends of "
+                        "close passes")
     s.set_defaults(fn=cmd_detect)
 
     s = sub.add_parser("trace", help="trace one Doppler curve inside a time/frequency box -> CSV")
@@ -770,6 +781,10 @@ def main(argv=None):
     s.add_argument("--min-snr", type=float, default=3.0)
     s.add_argument("--penalty", type=float, default=0.3)
     s.add_argument("--no-monotone", action="store_true", help="allow rising frequency (manoeuvring aircraft)")
+    s.add_argument("--steady", type=float, default=0.0,
+                   help="remove tones holding one frequency bin for more than about half this many seconds "
+                        "(boats, generators, pumps; try 20) before tracing; 0 = off. Also removes the flat ends of "
+                        "close passes")
     s.set_defaults(fn=cmd_trace)
 
     s = sub.add_parser("fit", help="fit Doppler model to a trace -> event JSON (v, d, CPA time, f0, search windows)")
@@ -855,6 +870,10 @@ def main(argv=None):
     s.add_argument("--out", required=True)
     phys(s)
     demargs(s)
+    s.add_argument("--steady", type=float, default=0.0,
+                   help="remove tones holding one frequency bin for more than about half this many seconds "
+                        "(boats, generators, pumps; try 20) before scoring; 0 = off. Also removes the flat ends of "
+                        "close passes")
     s.set_defaults(fn=cmd_score)
 
     s = sub.add_parser("thunder", help="thunder-envelope geolocation from lightning strike CSV (time,lat,lon)")

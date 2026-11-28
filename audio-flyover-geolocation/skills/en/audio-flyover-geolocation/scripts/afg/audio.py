@@ -93,10 +93,50 @@ def stft_power(x, fs, win_s=1.0, hop_s=0.2, fmax=600.0, pad=4, chunk=1024):
     return f, t, P
 
 
-def whiten(P, t, bg_window_s=120.0, flatten=True):
+def running_median(A, size, axis=-1, step=1, chunk_elems=1 << 24):
+    """Median of A over a sliding window of `size` samples along `axis` (edges
+    padded with the nearest value, like scipy's median_filter mode='nearest').
+    The median is evaluated every `step` samples and linearly interpolated in
+    between: exact for step=1, and for a smooth background (a spectral floor,
+    a steady tone's level) a step of a few samples changes little while
+    cutting the work by that factor. Returns float32, same shape as A."""
+    A = np.moveaxis(np.asarray(A, np.float32), axis, -1)
+    n = A.shape[-1]
+    size = int(min(max(1, size), 2 * n - 1)) | 1
+    h = size // 2
+    pad = np.concatenate([np.repeat(A[..., :1], h, -1), A, np.repeat(A[..., -1:], h, -1)], axis=-1)
+    view = np.lib.stride_tricks.sliding_window_view(pad, size, axis=-1)
+    centers = np.unique(np.r_[np.arange(0, n, max(1, int(step))), n - 1])
+    rows = int(np.prod(A.shape[:-1])) or 1
+    per = max(1, chunk_elems // (rows * size))
+    med = np.empty(A.shape[:-1] + (centers.size,), np.float32)
+    for s in range(0, centers.size, per):
+        c = centers[s:s + per]
+        med[..., s:s + per] = np.median(view[..., c, :], axis=-1)
+    if centers.size == n:
+        out = med
+    else:
+        x = np.arange(n)
+        j = np.clip(np.searchsorted(centers, x, side="right") - 1, 0, centers.size - 2)
+        w = ((x - centers[j]) / (centers[j + 1] - centers[j])).astype(np.float32)
+        out = med[..., j] * (1 - w) + med[..., j + 1] * w
+    return np.moveaxis(out, -1, axis)
+
+
+def whiten(P, t, bg_window_s=120.0, flatten=True, f=None, local_hz=None, steady_s=None):
     """dB spectrogram minus a slowly varying per-bin background (block medians,
-    interpolated) -> removes hum, HVAC lines, mic colouration. Optionally also
-    subtract the per-frame median across frequency (broadband level changes).
+    interpolated) -> removes hum, HVAC lines, mic colouration. Then, per frame:
+
+    local_hz (needs f) - subtract the running median over +-local_hz across
+        frequency: the noise floor right around each bin. A broadband burst
+        (wind, a car, a door) is as loud beside a tone as on it and drops out,
+        while the frequency slope of the background is followed, so a burst no
+        longer leaves a light or dark stripe across the whole band.
+    flatten - otherwise subtract the median across the whole band (the
+        behaviour of earlier versions).
+    steady_s - also remove steady tones (see remove_steady). Off by default:
+        compute_spectrogram keeps them and steady_view() removes them on demand.
+
     Result is 'dB above local background' (0 = background)."""
     Pdb = 10 * np.log10(P + 1e-30)
     dur = t[-1] - t[0] if len(t) > 1 else 0
@@ -119,9 +159,58 @@ def whiten(P, t, bg_window_s=120.0, flatten=True):
         W = np.empty_like(Pdb)
         for i in range(Pdb.shape[0]):
             W[i] = Pdb[i] - np.interp(fr, centers, meds[i])
-    if flatten:
+    W = W.astype(np.float32)
+    if local_hz and f is not None and len(f) > 1:
+        df = float(f[1] - f[0])
+        k = int(round(2 * local_hz / df))
+        W -= running_median(W, k, axis=0, step=max(1, int(round(1.0 / df))))      # floor sampled every ~1 Hz
+    elif flatten:
         W -= np.median(W, axis=0, keepdims=True)
-    return W.astype(np.float32)
+    if steady_s and len(t) > 1:
+        W = remove_steady(W, hop, steady_s)
+    return W
+
+
+def remove_steady(W, hop, steady_s):
+    """W minus the positive part of each bin's running median over steady_s
+    seconds. A tone that holds one frequency bin for more than about
+    steady_s / 2 disappears: boat and generator engines, pumps, hum the
+    background missed, the plateaus of stepped engine tones. A Doppler sweep
+    crosses a bin in a few seconds and is untouched; the tail of a distant
+    pass stays while it drifts by more than a bin per steady_s / 2.
+
+    The flat approach and departure of a close pass are steady tones too and
+    go with them, so this is a view for matching curves (detection, scoring,
+    tracing among steady tones), not for measuring speed from the asymptotes."""
+    m = int(round(steady_s / hop))
+    if m < 5:
+        return W
+    return (W - np.maximum(running_median(W, m, axis=1, step=max(1, int(round(1.0 / hop)))), 0.0)).astype(np.float32)
+
+
+def steady_view(spec, steady_s):
+    """spec with steady tones removed from W (remove_steady), for matching
+    curves; spec itself when steady_s is 0/None or W already had them removed.
+    Recorded in the result as spec['steady_s'], so detect's noise model is
+    whitened the same way. About 20 s per hour of audio.
+
+    On the Oyster Bay recording (60 min, boat engines with stepped tones, a
+    pump cycling between 65 and 75 Hz), curves modelled from the true
+    aircraft's ADS-B tracks at the true spot stood out against the same curve
+    placed at 300 random wrong times and fundamentals at z = 36 / 9 / 7 for
+    the three passes, against 26 / 8 / 3 without it; without it a wrong
+    placement on a steady tone outscored the true curve of passes 2 and 3.
+    detect found 51 boxes instead of 61 (37 with spectrogram --local-hz 20
+    as well), the two real fly-overs first and the boat's staircase on E2's
+    approach no longer a box of its own; E2's straight-line fit moved from
+    92 m/s / 2.15 km to 104 m/s / 3.00 km (true: 104 m/s / 3.63 km,
+    descending)."""
+    if not steady_s or spec.get("steady_s"):
+        return spec
+    out = dict(spec)
+    out["W"] = remove_steady(spec["W"], float(spec["t"][1] - spec["t"][0]), float(steady_s))
+    out["steady_s"] = float(steady_s)
+    return out
 
 
 def gate_transients(W, occ_db=6.0, k_mad=6.0, dilate=2):
@@ -139,23 +228,36 @@ def gate_transients(W, occ_db=6.0, k_mad=6.0, dilate=2):
     return Wg, bad
 
 
-def compute_spectrogram(x, fs, win_s=1.0, hop_s=0.2, fmin=20.0, fmax=600.0, bg_window_s=120.0, gate=True):
+def compute_spectrogram(x, fs, win_s=1.0, hop_s=0.2, fmin=20.0, fmax=600.0, bg_window_s=120.0, gate=True,
+                        local_hz=0.0, steady_s=0.0):
+    """Whitened narrow-band spectrogram. local_hz / steady_s: see whiten();
+    both off by default (whole-band median per frame, steady tones kept).
+
+    local_hz (try 20) removes the full-height stripes a broadband burst
+    leaves, and stops such frames from being gated. It is off by default
+    because it did not earn its place alone: on the Oyster Bay recording it
+    barely moved the contrast of the true curves (z 25.7 / 7.6 / 3.1 to
+    25.2 / 7.5 / 3.0), and in the self-test it moved single-event errors both
+    ways and put seed 11's +-30 s event-2 truth outside the reported strip.
+    Steady tones are better removed per use with steady_view()."""
     f, t, P = stft_power(x, fs, win_s, hop_s, fmax)
     keep = f >= max(0.0, fmin - 2.0)
     f, P = f[keep], P[keep]
-    W = whiten(P, t, bg_window_s)
+    W = whiten(P, t, bg_window_s, f=f, local_hz=local_hz, steady_s=steady_s)
     mask = np.zeros(t.size, bool)
     if gate:
         W, mask = gate_transients(W)
     return {"f": f, "t": t, "W": W, "Pdb": (10 * np.log10(P + 1e-30)).astype(np.float32), "gated": mask,
-            "win_s": win_s, "hop_s": hop_s, "fs": fs, "duration": len(x) / fs}
+            "win_s": win_s, "hop_s": hop_s, "fs": fs, "duration": len(x) / fs,
+            "local_hz": float(local_hz or 0.0), "steady_s": float(steady_s or 0.0)}
 
 
 def save_spec(spec, path, source=""):
     np.savez_compressed(path, f=spec["f"], t=spec["t"], W=spec["W"], Pdb=spec["Pdb"],
                         gated=spec.get("gated", np.zeros(spec["t"].size, bool)),
                         win_s=spec["win_s"], hop_s=spec["hop_s"], fs=spec["fs"],
-                        duration=spec["duration"], source=str(source))
+                        duration=spec["duration"], source=str(source),
+                        local_hz=float(spec.get("local_hz", 0.0)), steady_s=float(spec.get("steady_s", 0.0)))
 
 
 def load_spec(path):
@@ -345,7 +447,8 @@ def noise_ridge_level(spec, fmin, fmax, n_harm, n_frames, n_draw=4, seed=0, smoo
     lv, sm = [], []
     for _ in range(n_draw):
         noise = compute_spectrogram(rng.normal(size=n), fs, win_s, hop_s, spec["f"][0] + 2.0, spec["f"][-1] - df,
-                                    gate=False)
+                                    gate=False, local_hz=spec.get("local_hz", 0.0),
+                                    steady_s=spec.get("steady_s", 0.0))  # whitened as the recording was
         fg, _, H = harmonic_sum(noise, fmin, fmax, n_harm=n_harm, df=max(df, 0.5))
         mj = max(1, int(np.ceil(10.0 * hop_s / (fg[1] - fg[0]))))
         p = track_ridge(H, max_jump=mj, penalty=0.3, monotone=True)
