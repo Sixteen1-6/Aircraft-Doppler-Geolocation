@@ -68,6 +68,29 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
+### Step 4 speed (same scores)
+
+Step 4 runs afg's scorer compiled with Numba (`fastscore.py`) on 4 threads in one process. Before, it ran in 4
+worker processes, which failed on Windows (the workers started empty: `KeyError: 'model'`) and would each have
+copied the 290 MB spectrogram. `check_fastscore.py` compares the two scorers on real spots.
+
+Measured on Oyster Bay (2,801 pairs, 180,329 spots, the real-audio spectrogram), on a Core Ultra 7 155H laptop.
+The old 4-process version could not run there, so its column is the 1-core time divided by 4, a best case:
+
+| | afg's scorer, 1 core (`STEP4_MODE=reference`, measured) | old 4 processes (estimate) | compiled, 4 threads (default, measured) |
+|---|---|---|---|
+| coarse pass | 517 s | ~130 s | 20 s |
+| fine pass (100 pairs) | 2,315 s | ~580 s | 46 s |
+| whole step (including 35-45 s loading tracks) | 2,892 s | ~750 s | 128 s |
+
+Against the 4-process estimate that is about 6x faster; on one core the compiled scorer alone is about 4x faster
+per coarse spot and 9x per fine spot.
+
+Both runs give the same ranking: identical pair order over all 2,801 pairs, the same 212 hypotheses (pairs,
+positions, clock shifts, pitch, trace check) in the same order, and totals within 2e-6. `STEP4_PRUNE=500` (off by
+default) scores the middle spots first and the full grid only for the best 500 pairs. It saves about 15 s more,
+but 10 of the 100 pairs sent to the fine pass change, so it is not used.
+
 ## The top of the ranking (v2)
 
 | # | Pair | Audio score | Held-out fly-over | Distance from the answer |
