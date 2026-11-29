@@ -217,16 +217,20 @@ verdict come in PR-5c. A `config.json` with a v3.1 `clock` cannot be combined wi
 
 **Mode K (PR-5b: seeds and scoring; its hold-out evidence, decoys and verdict come in PR-5c).** A known start removes
 the clock, so one fly-over is a search on its own and the picker's "needs two" stop does not apply: when the picker
-stops, mode A ends there and K runs anyway (`modes.py kbase` writes K's own base config; step 1 runs). Every usable
-fit seeds a search: the picker's kept fits, and every other traced, falling detection in `work/NAME.candidates.json`
-with n_eff >= 8 that is not a junk fit (v >= 0.5 c, d at afg's fit bound, < 25 points) or the same pass as one already
-taken, whatever its residual (`kt_fits.py`). `kt_seed.py` lays, beside every propeller/unknown plane airborne at the
-heard time with a speed and height the fit allows, two patches left and right of its track (across: the fit's slant
-window at the plane's own speed and height; along: +-v (tau + 3 sigma_t)), in step 2's style. `kt_score.py` scores
-each seed's patches with afg's scorer, one event and the given clock, coarse then fine (the best 100 planes per seed
-and window), then afg's trace check; every trace-consistent hypothesis inside the clock is a finalist, written to
-`$WALK_DATA/us/NAME/K-<hash>/ranked_k.json` (with `seeds_k.json`, `patches_k.npz`). Detections heard within 30 s of
-each other form one hold-out group (`kt_fits.group_holdouts`), for PR-5c. One curve is reproduced by many wrong
+stops ("the search needs two"; any other picker failure still ends `run.sh`), mode A ends there and K runs anyway
+(`modes.py kbase` writes K's own base config; step 1 runs). Every usable fit seeds a search: the picker's kept fits,
+and every other traced, falling detection in `work/NAME.candidates.json` (not a part a merged box replaced), each with
+n_eff >= 8, not a junk fit (v >= 0.5 c, d at afg's fit bound, < 25 points) and not the same pass as one already
+taken, whatever its residual (`kt_fits.py`; a stale candidates.json, older than `boxes.json`, is refused).
+`kt_seed.py` lays, beside every propeller/unknown plane airborne at the heard time with a speed and height the fit
+allows, two patches left and right of its track (across: the fit's slant window at the plane's own speed and height;
+along: each across row centred where a microphone at that slant is abeam the plane, +-v (tau + t_tol), t_tol afg's
+max(3 sigma_t, 4 s)), in step 2's style; inputs.json's region only flags spots and finalists (`in_region`).
+`kt_score.py` scores each seed's patches with afg's scorer, one event and the given clock, coarse then fine (batches
+of 100 planes by coarse rank, per seed and window, until a batch gives no finalist), then afg's trace check; every
+trace-consistent hypothesis is a finalist, written to `$WALK_DATA/us/NAME/K-<hash>/ranked_k.json` (with
+`seeds_k.json`, `patches_k.npz`). Detections heard within 30 s of each other form one hold-out group
+(`kt_fits.group_holdouts`; each finalist names its seed's group), for PR-5c. One curve is reproduced by many wrong
 planes, so K's finalists are proposals, not a location: there is no K verdict yet.
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of

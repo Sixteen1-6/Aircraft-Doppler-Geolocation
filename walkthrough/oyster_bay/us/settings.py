@@ -121,10 +121,10 @@ K_GROUP_GAP = 2 * HOLD_TOL               # s, hold-outs heard closer together th
                                          # +-HOLD_TOL windows overlap): one test, scored as the best of the group, its
                                          # null one shared shift (PLAN_v3.2 §1.2 step 2; PR-5's "grouping window
                                          # 2 x HOLD_TOL = 30 s")
-K_TOP_PLANES = TOP_PAIRS                 # planes per seed (and window) given afg's fine pass: step 4's TOP_PAIRS cut,
-                                         # reused (the coarse pass already scored every spot of every patch). The
-                                         # finalists after the fine pass are not cut (no N_CHECK top-25)
-K_NSIG_T = 3.0                           # a patch spans +-v (tau + 3 sigma_t) along the track: 3 sigma is afg
-                                         # search_constraints' nsig default (PLAN_v3.2 §1: "3 sigma of the fit's
-                                         # closest-approach time")
+K_TOP_PLANES = TOP_PAIRS                 # planes per fine-pass batch, per seed and window: step 4's TOP_PAIRS cut,
+                                         # reused as a batch size; the next batch (by coarse rank) runs while the last
+                                         # gave a finalist, so no trace-consistent plane is lost to the cut. The
+                                         # finalists are not cut either (no N_CHECK top-25). A patch spans
+                                         # +-v (tau + t_tol) along the track: afg search_constraints' t_tol =
+                                         # max(3 sigma_t, 4 s), its own window floor, no K setting
 K_TRACK_PAD = 400.0                      # s, afg tracks are written +-400 s around each pass (step 4's inline window)

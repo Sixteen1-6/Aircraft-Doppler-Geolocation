@@ -53,7 +53,6 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     K_GROUP_GAP,
     K_MAX_TOL,
     K_MIN_NEFF,
-    K_NSIG_T,
     K_TOP_PLANES,
     K_TRACK_PAD,
     K_V_MAX_C,

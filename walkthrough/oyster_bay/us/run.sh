@@ -14,9 +14,10 @@
 #   files (<hash>: salted by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the
 #   caller's folder. Until PR-5c a K/C verdict is printed as unchecked (no decoys, offset scan or comparison with A).
 #   Without INPUTS this script runs mode A exactly as before. Mode K (PR-5b) runs kt_seed.py and kt_score.py, and
-#   also when the picker stops short of two fly-overs (mode A then ends at the picker; K writes its own base config,
-#   modes.py kbase, and runs step 1). K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json; no K verdict
-#   until PR-5c
+#   also when the picker stops short of two fly-overs ("the search needs two" in its log; any other picker failure
+#   ends run.sh, exit 1): mode A then ends at the picker, K writes its own base config (modes.py kbase) and runs step 1.
+#   A K folder made from a stopped pick is refused once config.json exists, and the other way round (delete it).
+#   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json; no K verdict until PR-5c
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -64,8 +65,9 @@ A_STOP=""                                   # v3.2 mode K (PR-5b): set when the 
 if [ ! -f "$RECORDING/config.json" ] && grep -q '^RUN K ' <<< "${KC_RUNS:-}"; then   # mode A ends there, K goes on
     echo "===== pick $(date -u +%H:%M:%S)"
     "${PYTHON:-python3}" -u pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
-        ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1 ||
-        { tail -3 "$L.pick.log"; A_STOP=1; echo "===== mode A stopped at the picker; mode K runs without it"; }
+        ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1 || {
+        grep -q "the search needs two" "$L.pick.log" || { tail -8 "$L.pick.log"; exit 1; }   # any other failure: as run()
+        tail -3 "$L.pick.log"; A_STOP=1; echo "===== mode A stopped at the picker; mode K runs without it"; }
 fi
 if [ -z "$A_STOP" ]; then                   # v3.2: mode A's steps, exactly as before (not indented, so unchanged)
 [ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
@@ -107,6 +109,13 @@ while read -r _ MODE TAG NWIN; do
     if [ "$MODE" = K ]; then                # v3.2 PR-5b: seeds and scoring (kt_seed.py, kt_score.py), no steps 2-5
         echo "===== mode K ($TAG, $NWIN clock window(s)): $W/$TAG/"
         export INPUTS=$KC INPUTS_MODE=K
+        if [ -f "$RECORDING/config.json" ] && [ -f "$W/$TAG/k_base.json" ] ||
+           { [ ! -f "$RECORDING/config.json" ] && [ -f "$W/$TAG/seeds_k.json" ] && [ ! -f "$W/$TAG/k_base.json" ]; }; then
+            echo "run.sh: $W/$TAG/ was made $([ -f "$W/$TAG/k_base.json" ] && echo "when the picker stopped" ||
+                  echo "from a config.json") and the recording has changed since: delete that folder to run mode K" \
+                 "again" >&2
+            exit 1
+        fi
         if [ ! -f "$RECORDING/config.json" ]; then     # the picker stopped: K's base config, and step 1 (A never ran it)
             [ -f "$W/$TAG/k_base.json" ] || "${PYTHON:-python3}" modes.py kbase "$KC" --name "$NAME" --date "$DATE" \
                 --spec "$REPO_DIR/work/$NAME.spec.npz" --boxes "$REPO_DIR/work/$NAME.boxes.json" --repo "$REPO_DIR" ||

@@ -1,5 +1,7 @@
 """A synthetic world for mode K's tests (v3.2 PR-5b): a fake ADS-B day, a spectrogram that hears one plane, and the
-picker's files for a recording on which it kept one fly-over (so it stopped: "the search needs two").
+picker's files for a recording on which it kept one fly-over (so it stopped: "the search needs two"). With
+config=True (PR-5b review), a second heard plane, a config.json whose one event is the kept fly-over, the second pass
+as a dropped (admitted) row, a merged box's replaced part, and a second clock window (an alternative 600 s earlier).
 
 Nothing here is real: the site, the planes and the times are made up (2024-01-01, the mode tests' synthetic day).
 build(root) writes everything under root and returns a dict of paths and truths; kt_e2e.py runs mode K on it in a
@@ -17,6 +19,8 @@ REC_LEN = 600.0
 GEOID_N = -30.0                          # settings.GEOID_N: heights in the cache are ellipsoidal
 C = 343.0
 TRUE = {"t_rec": 300.0, "v": 60.0, "trk": 90.0, "r_side": 1500.0, "h": 400.0, "f0": 100.0}   # r_side > 0: left
+SECOND = {"t_rec": 450.0, "v": 55.0, "trk": 200.0, "r_side": -1800.0, "h": 500.0, "f0": 140.0}   # config=True only
+ALT_OFFSET = -600.0                      # s, config=True: the alternative window's offset
 
 
 def straight(t_heard, v, trk_deg, r_side, h, dt=2.0, t_span=500.0):
@@ -68,17 +72,19 @@ def heard_curve(track, t_rec):
     return np.interp(t_rec + REC0, t_rx, ratio, left=np.nan, right=np.nan)
 
 
-def spectrogram(track, f0, path, hop=0.5, df=0.5, seed=5):
-    """A whitened spectrogram (afg's npz keys t, f, W, duration) with noise and the plane's tone and 2nd harmonic."""
+def spectrogram(tones, path, hop=0.5, df=0.5, seed=5):
+    """A whitened spectrogram (afg's npz keys t, f, W, duration) with noise and each plane's tone and 2nd harmonic.
+    tones: [(track, f0), ...]."""
     rng = np.random.default_rng(seed)
     t = np.arange(0.0, REC_LEN, hop)
     f = np.arange(20.0, 400.0, df)
     W = rng.normal(0.0, 1.5, (f.size, t.size))
-    r = heard_curve(track, t)
-    for h in (1, 2):
-        fc = h * f0 * r
-        ok = np.isfinite(fc)
-        W[:, ok] += 15.0 * np.exp(-0.5 * ((f[:, None] - fc[None, ok]) / 0.8) ** 2)
+    for track, f0 in tones:
+        r = heard_curve(track, t)
+        for h in (1, 2):
+            fc = h * f0 * r
+            ok = np.isfinite(fc)
+            W[:, ok] += 15.0 * np.exp(-0.5 * ((f[:, None] - fc[None, ok]) / 0.8) ** 2)
     np.savez(path, t=t, f=f, W=W.astype(np.float32), duration=np.float64(REC_LEN))
 
 
@@ -105,10 +111,12 @@ def fit_files(track, f0, t_rec, work, name, tag, half=70.0, noise=0.15, scale=1.
     return js, int(tt.size)
 
 
-def build(root, n_traffic=24, seed=9):
+def build(root, n_traffic=24, seed=9, config=False):
     """The world under root: walk/ (WALK_DATA), recs/syn/ (a recording folder with no config.json), work/ (the
     picker's: spectrogram, boxes, candidates.json, the kept box c1 and a junk box c2), inputs.json (the start 2 s
-    off, tol 3 s) and world.npz (the cache). Returns paths and truths."""
+    off, tol 3 s) and world.npz (the cache). config=True: also the second plane (heard, box c4, a dropped row K
+    admits), a replaced part c5, recs/syn/config.json with E1 (c1) as its one event (candidates.json at the picked
+    stage, c1 marked kept as E1), and an alternative at ALT_OFFSET. Returns paths and truths."""
     root = Path(root)
     for d in ("walk", "recs/syn", "work"):
         (root / d).mkdir(parents=True, exist_ok=True)
@@ -126,20 +134,45 @@ def build(root, n_traffic=24, seed=9):
         from flyloc import geo
         la, lo = geo.offset(la, lo, np.full(la.size, de), np.full(la.size, dn))
         planes.append((f"t{k + 1:02d}", (t, la, lo, hh, gs, trk)))
+    tones = [(true, tr["f0"])]
+    if config:
+        s2 = SECOND
+        second = straight(s2["t_rec"], s2["v"], s2["trk"], s2["r_side"], s2["h"])
+        planes.append(("t50", second))
+        tones.append((second, s2["f0"]))
     z, cls = cache(planes)
     np.savez(root / "world.npz", cls=cls, **z)
     work = root / "work"
-    spectrogram(true, tr["f0"], work / "syn.spec.npz")
-    (work / "syn.boxes.json").write_text(json.dumps([{"core_t0": 260.0, "core_t1": 330.0, "trend": "descending",
-                                                      "score_z": 12.0}]))
+    spectrogram(tones, work / "syn.spec.npz")
+    boxes = [{"core_t0": 260.0, "core_t1": 330.0, "trend": "descending", "score_z": 12.0}]
+    if config:
+        boxes.append({"core_t0": 410.0, "core_t1": 490.0, "trend": "descending", "score_z": 10.0})
+    (work / "syn.boxes.json").write_text(json.dumps(boxes))
     kept, n1 = fit_files(true, tr["f0"], tr["t_rec"], work, "syn", "c1")
     rows = [{"tag": "c1", "status": "kept", "drop": [], "fit": kept["fit"], "points": n1},
             {"tag": "c2", "status": "dropped", "drop": ["implausible", "residual 9.0 %"],
              "fit": dict(kept["fit"], v=0.7 * C, n_eff=3.0, d=60000.0, t_cpa_rx=500.0), "points": 12},
             {"tag": "c3", "status": "failed", "error": "afg trace failed"}]
-    (work / "syn.candidates.json").write_text(json.dumps({"name": "syn", "stage": "measured", "kept": 1,
+    inputs = {"start_utc": REC0 + 2.0, "tol_s": 3.0}
+    if config:
+        rows[0]["name"] = "E1"
+        sec, n4 = fit_files(second, SECOND["f0"], SECOND["t_rec"], work, "syn", "c4", seed=7)
+        rows.append({"tag": "c4", "status": "dropped", "drop": ["residual 1.2 %"], "fit": sec["fit"], "points": n4})
+        rows.append({"tag": "c5", "status": "replaced", "replaced_by": "c1+c5", "drop": [],
+                     "fit": dict(kept["fit"], t_cpa_rx=kept["fit"]["t_cpa_rx"] + 9.0), "points": n1})
+        rec = root / "recs" / "syn"
+        e1 = dict(kept, name="E1", trace_csv="E1.csv")
+        (rec / "E1.csv").write_text(Path(kept["trace_csv"]).read_text())
+        (rec / "E1.json").write_text(json.dumps(e1, indent=1))
+        (rec / "config.json").write_text(json.dumps({
+            "name": "syn", "date": "2024-01-01", "rec_len": REC_LEN, "spec": "work/syn.spec.npz",
+            "events": ["E1.json"], "holdouts": [], "holdout_s": [],
+            "detections": [[b["core_t0"], b["core_t1"]] for b in boxes], "note": "kt_world: synthetic"}, indent=1))
+        inputs["alternatives"] = [{"offset_s": ALT_OFFSET, "why": "synthetic second window"}]
+    (work / "syn.candidates.json").write_text(json.dumps({"name": "syn", "stage": "picked" if config else "measured",
+                                                          "falling": len(boxes), "max_try": 25, "kept": 1,
                                                           "candidates": rows}, indent=1))
-    (root / "inputs.json").write_text(json.dumps({"start_utc": REC0 + 2.0, "tol_s": 3.0}))
+    (root / "inputs.json").write_text(json.dumps(inputs))
     return {"root": root, "walk": root / "walk", "rec": root / "recs" / "syn", "work": work,
             "inputs": root / "inputs.json", "world": root / "world.npz", "fit": kept}
 

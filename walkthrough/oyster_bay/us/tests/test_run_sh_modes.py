@@ -18,6 +18,7 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*" >> "$FAKE_LOG"
 [ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2; printf '%s\\n' "$FAKE_PLAN"; }
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_FAIL:-}" ] && { echo "only 1 usable fly-over(s): the search needs two"
                                                                 exit 1; }
+[ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_CRASH:-}" ] && { echo "RuntimeError: afg spectrogram failed"; exit 1; }
 exit 0
 """
 
@@ -157,3 +158,34 @@ def test_a_stopped_picker_still_stops_mode_a_without_k(tmp_path, setup):
         assert r.returncode == 1 and _step(calls[-1]) == "pick_events.py", r.stdout
         assert "the search needs two" in r.stdout
         (tmp_path / "calls.log").unlink()
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_picker_crash_is_not_a_stop(tmp_path, setup):
+    """PR-5b review: only "the search needs two" lets mode K go on without mode A; any other picker failure ends
+    run.sh with exit 1 (K would read an earlier pick's files)."""
+    py, rec, inputs = setup
+    (rec / "config.json").unlink()
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_CRASH": "1", "FAKE_PLAN": "RUN K K-abc 1"})
+    assert r.returncode == 1 and [_step(c) for c in calls] == ["modes.py", "pick_events.py"], r.stdout
+    assert "afg spectrogram failed" in r.stdout and "mode A stopped" not in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_k_folder_from_another_state_of_the_recording_is_refused(tmp_path, setup):
+    """PR-5b review: run.sh skips finished K steps, so a K folder made while the picker had stopped (k_base.json) is
+    refused once config.json exists, and one seeded from a config.json is refused once it has gone."""
+    py, rec, inputs = setup
+    k = tmp_path / "walk" / "us" / "R" / "K-abc"
+    k.mkdir(parents=True)
+    (k / "k_base.json").write_text("{}")
+    (k / "seeds_k.json").write_text("{}")
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PLAN": "RUN K K-abc 1"})
+    assert r.returncode == 1 and "when the picker stopped" in r.stderr and "delete that folder" in r.stderr
+    assert "kt_seed.py" not in [_step(c) for c in calls] and "slides.py" in [_step(c) for c in calls]   # A ran
+    (tmp_path / "calls.log").unlink()
+    (k / "k_base.json").unlink()
+    (rec / "config.json").unlink()
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1", "FAKE_PLAN": "RUN K K-abc 1"})
+    assert r.returncode == 1 and "from a config.json" in r.stderr
+    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py"]
