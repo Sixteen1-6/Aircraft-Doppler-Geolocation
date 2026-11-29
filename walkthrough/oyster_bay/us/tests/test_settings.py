@@ -42,7 +42,7 @@ def test_values_are_v31s():
     assert (settings.MAX_TRY, settings.PARTNER_GAP, settings.MERGE_GAP, settings.SAME_DT, settings.SAME_DV,
             settings.MAX_SEARCHES, settings.MIN_FLY_MULTI) == (25, 1200.0, 5.0, 8.0, 0.25, 6, 5)
     assert settings.D_MAX == settings.HOLD_R == 10000.0 and settings.HOLD_TOL == 15.0
-    assert settings.HOLD_V[0] == 15.0 and settings.UNKNOWN_JET_GS == 150.0 * 1.24   # HOLD_V[1]: v3.1.1, below
+    assert settings.HOLD_V[0] == 15.0 and settings.UNKNOWN_JET_GS == 150.0 * 1.24   # HOLD_V[1]: test_step5_holdv
     assert (settings.KEEP_REL_RMS, settings.V_MIN, settings.D_MIN, settings.MIN_POINTS) == (0.01, 30.0, 150.0, 25)
     assert settings.CONUS == (24.0, -125.0, 50.0, -66.0) and settings.C == 343.0 and settings.GEOID_N == -30.0
     assert (settings.GAP_TOL, settings.R_MAX, settings.MIN_CROSS_DEG, settings.ALIGN_TOL) == (12.0, 9500.0, 15.0, 400.0)

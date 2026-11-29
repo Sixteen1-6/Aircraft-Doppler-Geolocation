@@ -82,7 +82,9 @@ numbers above are from v2 and have not been re-run for this page.
 - **5, fast hold-outs can confirm (4b).** Step 5 matched only planes flying 15-120 m/s, but the picker keeps fits up
   to 150 m/s, so a hold-out at turboprop speed could never confirm. The top is now 186 m/s: 150 m/s × 1.24, where
   1.24 is the narrowest speed window afg's own search gives a fit (20 % + 4 %). The luck check uses the same window,
-  so the luck rates rise with it. The bottom stays 15 m/s, for helicopters.
+  so the luck rates rise with it, both the traced ones and the timing-only chance (`holdout_chance_each`, from
+  `n_hour`). `holdout_diag.json`'s minima (the speed column) and `tracks_holdout.npz` follow the same window. The
+  bottom stays 15 m/s, for helicopters.
 
 ## The top of the ranking (v2)
 

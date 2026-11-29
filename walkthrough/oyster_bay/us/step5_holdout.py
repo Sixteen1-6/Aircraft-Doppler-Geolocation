@@ -91,9 +91,11 @@ v3.1.1 (PLAN_v3.2 4b: step 5's speed window; found by reading the code, the pick
 - A pass is matched when the plane's ADS-B ground speed is within HOLD_V = 15 to V_MAX x V_WINDOW = 186 m/s (v3.1:
   15 to 120). The picker keeps fits up to V_MAX = 150 m/s (afg's plausibility cut), so a hold-out fitted above
   120 m/s could never confirm. 1.24 is the narrowest relative top of afg's own search window (search_constraints:
-  20 % + 4 %), so step 5 matches whatever afg's search would match to a fit at V_MAX. The bottom stays 15 m/s, for
-  helicopters. The luck null and n_hour (and holdout_diag's minima) use the same window, so each hold-out's q
-  counts the faster planes too.
+  20 % + 4 %), so step 5 matches whatever afg's narrowest search window for a fit at V_MAX would match (its window
+  is wider when 3 sigma_v > 20 % of v). HOLD_V compares ADS-B ground speed, while V_MAX bounds afg's fitted speed,
+  which is relative to the air: a 150 m/s fit with a tailwind of more than 36 m/s would still be refused. The bottom
+  stays 15 m/s, for helicopters. The luck null and n_hour (and holdout_diag's minima) use the same window, so each
+  hold-out's q counts the faster planes too.
 """
 
 

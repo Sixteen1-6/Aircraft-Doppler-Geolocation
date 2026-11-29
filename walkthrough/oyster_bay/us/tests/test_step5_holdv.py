@@ -65,15 +65,24 @@ def test_holdv_is_defined_from_v_max_not_a_literal():
     assert isinstance(lo, ast.Constant) and lo.value == 15.0
     assert isinstance(hi, ast.BinOp) and {n.id for n in ast.walk(hi) if isinstance(n, ast.Name)} == {"V_MAX",
                                                                                                          "V_WINDOW"}
+    assert "V_MAX = 150.0" in src                                 # the anchor the replace below needs
     ns = {}
     exec(compile(src.replace("V_MAX = 150.0", "V_MAX = 100.0", 1), "settings.py", "exec"), ns)
     assert ns["HOLD_V"] == (15.0, 100.0 * 1.24)
 
 
 def test_heard_mode_and_step5_share_the_bound():
-    """PLAN_v3.2 PR-1b's guard for "unknown" jets reuses 4b's bound: one number, not two."""
+    """PLAN_v3.2 PR-1b's guard for "unknown" jets reuses 4b's bound: one number, not two. Both are written as
+    V_MAX x V_WINDOW in settings.py (AST), so neither can drift from the other."""
     assert settings.HOLD_V[1] == settings.UNKNOWN_JET_GS
-    assert common.UNKNOWN_JET_GS == settings.V_MAX * 1.24                   # unchanged by 4b (same value as PR-1b)
+    tree = ast.parse((common.HERE / "settings.py").read_text())
+    exprs = {}
+    for n in tree.body:
+        if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id in ("HOLD_V",
+                                                                                                  "UNKNOWN_JET_GS"):
+            exprs[n.targets[0].id] = ast.dump(n.value.elts[1] if n.targets[0].id == "HOLD_V" else n.value)
+    want = ast.dump(ast.parse("V_MAX * V_WINDOW", mode="eval").body)
+    assert exprs == {"HOLD_V": want, "UNKNOWN_JET_GS": want}
 
 
 # ---- pass 1 with the window ------------------------------------------------------------------------------------

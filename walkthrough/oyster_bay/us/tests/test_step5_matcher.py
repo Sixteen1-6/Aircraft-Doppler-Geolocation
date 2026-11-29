@@ -219,7 +219,7 @@ def _random_day(seed, n=30):
                         cy=g.uniform(-6000.0, 6000.0), radius=g.uniform(600.0, 3000.0), v=g.uniform(30.0, 80.0))
         else:
             t = np.arange(t1 - g.uniform(100.0, 900.0), t1 + g.uniform(100.0, 900.0), DT)
-            v = g.uniform(20.0, 220.0)
+            v = g.uniform(20.0, 220.0)                           # v3.1.1 4b (4a: 20-140, for v3.1's 120 m/s top)
             p = _track(f, 100 + f, t, v * (t - t1), np.full(t.size, g.uniform(-9000.0, 9000.0)),
                        g.uniform(150.0, 1500.0), v)
         pieces.append(p)
