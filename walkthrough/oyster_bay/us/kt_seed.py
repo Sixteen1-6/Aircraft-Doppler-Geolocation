@@ -38,6 +38,7 @@ import step2_pairs
 
 from common import (
     CFG,
+    DATA,
     K_GROUP_GAP,
     NAME,
     NODE_STEP,
@@ -56,7 +57,7 @@ from common import (
 
 from flyloc import geo
 
-from kt_fits import group_holdouts, in_region, load_fits, untried_falling
+from kt_fits import group_holdouts, in_region, load_fits, measure_dir, read_measured, seed_reasons, untried_falling
 from modes import describe, heard_in_windows
 
 PICK_WORK = REPO / "work"                        # the picker's folder: NAME.candidates.json and each box's fit/trace
@@ -148,8 +149,15 @@ def main():
     wins = searched_windows(RUN)
     region = RUN["inputs"].get("region")
     base = "config.json" if (REC / "config.json").exists() else "k_base.json"
-    fits, dropped = load_fits(CFG, REC, PICK_WORK, NAME)
+    mdir = measure_dir(DATA, NAME, RUN["tag"])     # v3.2 PR-5d: kt_measure.py's list, when it ran (the tag folder's)
+    measured = read_measured(mdir, PICK_WORK / f"{NAME}.boxes.json")
+    fits, dropped = load_fits(CFG, REC, PICK_WORK, NAME, measured=measured)
+    for f in fits:                               # PR-5d: the picker's speed and distance cuts, sigma-aware, for seeds
+        f["seed_why"] = seed_reasons(f["fit"])
+        f["seed"] = not f["seed_why"]
     untried = untried_falling(PICK_WORK, NAME)
+    print(("measurement: kt_measure.py's list (plain re-trace, physical merge), " if measured else
+           "measurement: the picker's (candidates.json; kt_measure.py has not run), ") + f"{mdir}")
     print(f"mode K: {len(fits)} usable fly-over fit(s) "
           f"({sum(f['source'] == 'kept' for f in fits)} kept by the picker, "
           f"{sum(f['source'] == 'admitted' for f in fits)} admitted by K's rule), {len(dropped)} detection(s) not "
@@ -158,7 +166,8 @@ def main():
         fi = f["fit"]
         print(f"  {f['name']} ({f['source']}): heard closest {fi['t_cpa_rx']:.1f} s, {fi['v']:.0f} m/s, "
               f"{fi['d']:.0f} m, residual {fi['rms_hz'] / fi['f0'] * 100:.2f} %, "
-              f"n_eff {fi.get('n_eff', float('nan')):.1f}")
+              f"n_eff {fi.get('n_eff', float('nan')):.1f}"
+              + ("" if f["seed"] else f"; hold-out only, no seed ({', '.join(f['seed_why'])})"))
     for d in dropped:
         print(f"  {d['tag']}{' (kept by the picker)' if d.get('source') == 'kept' else ''}: not used "
               f"({', '.join(d['why'])})")
@@ -172,6 +181,7 @@ def main():
     print(f"hold-out groups (heard within {K_GROUP_GAP:g} s of each other: one test): "
           + "; ".join("+".join(fits[i]["name"] for i in g) for g in groups))
     out = {"run": describe(RUN), "region": region, "base": base, "falling_boxes": untried,
+           "measured": str(mdir / "measure_k.json") if measured else None,
            "fits": fits, "dropped": dropped,
            "groups": [[fits[i]["name"] for i in g] for g in groups], "seeds": []}
     arrays = {k: [] for k in ("seed", "win", "patch", "row", "fid", "side", "lat", "lon", "t_cpa", "d", "along",
@@ -184,12 +194,15 @@ def main():
         print(f"{len(S['src'])} propeller/unknown flight pieces, {len(S['t'])} samples at 4 s "
               f"({time.time() - t0:.0f} s)")
         need = np.zeros(S["t"].shape, bool)
-        for f in fits:                           # one fit at a time: a day of samples x every fit would not fit
+        for f in (f for f in fits if f["seed"]):   # one fit at a time: a day of samples x every fit would not fit
             need |= step2_pairs.needs_terrain(S, step2_pairs.prefilter(S, f["constraints"]))
         hagl, n_ter, n_tiles, dt = step2_pairs.heights_above_ground(S, need)
         print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
         n_patch = 0
         for s, f in enumerate(fits):
+            if not f["seed"]:                    # PR-5d: a hold-out only (seed_reasons), no patches of its own
+                print(f"seed {f['name']}: not a seed ({', '.join(f['seed_why'])})")
+                continue
             e = f["constraints"]
             idx, th = step2_pairs.pick(S, e, hagl, step2_pairs.prefilter(S, e))
             for w, ((start, tau), lab) in enumerate(zip(WINDOWS, wins, strict=True)):

@@ -18,7 +18,12 @@ Mode A uses the picker's kept fits only, and needs two of them. Mode K uses ever
 candidates.json must belong to the pick that made the folder's state: with no config.json it must be the stopped
 pick's ("measured"), and never older than the picker's boxes.json (a pick that failed before writing it leaves an
 earlier one behind); otherwise K refuses (read_candidates).
-Every admitted fit is both a seed (kt_seed.py: a search of its own) and a hold-out of the others. Hold-outs whose
+PR-5d (the picker in K only): when kt_measure.py has run (WORK's tag folder measure/measure_k.json, read_measured),
+its list stands in for candidates.json's rows: every box the picker tried, traced again with afg trace's second pass
+on the plain spectrogram, and boxes split across closest approach merged by a physical check instead of MERGE_GAP
+(load_fits, measured=). Mode C never reads it.
+Every admitted fit is a hold-out of the others, and a seed (kt_seed.py: a search of its own) unless seed_reasons
+refuses it (PR-5d: the picker's V_MAX and D_MIN cuts, sigma-aware). Hold-outs whose
 +-HOLD_TOL windows overlap (heard closer than K_GROUP_GAP = 2 HOLD_TOL) form one group (group_holdouts): one test,
 scored as the best of the group, whose luck null shifts the whole group by one shared shift (shift_group). The
 evidence itself is PR-5c's (kt_evidence.py).
@@ -33,7 +38,21 @@ from pathlib import Path
 
 import numpy as np
 
-from settings import FIT_BOUND_REL, FIT_D_BOUNDS, K_GROUP_GAP, K_MIN_NEFF, K_V_MAX_C, MIN_POINTS, C
+from settings import (
+    D_MIN,
+    FIT_BOUND_REL,
+    FIT_D_BOUNDS,
+    K_GROUP_GAP,
+    K_MIN_NEFF,
+    K_SEED_NSIG,
+    K_V_MAX_C,
+    MIN_POINTS,
+    V_MAX,
+    C,
+)
+
+MEASURE_DIR = "measure"                          # kt_measure.py's folder in the K run's tag folder
+MEASURE_FILE = "measure_k.json"                  # ... and its list of measured boxes
 
 
 def admit_reasons(fit, points, c=C):
@@ -55,6 +74,45 @@ def admit_reasons(fit, points, c=C):
     if points is None or points < MIN_POINTS:
         why.append(f"{points} points")
     return why
+
+
+def seed_reasons(fit, nsig=K_SEED_NSIG):
+    """Why an admitted fit does not seed a search of its own (PLAN_v3.2 PR-5d; an empty list seeds). The picker's
+    speed and distance cuts, sigma-aware: refused only when even v - nsig sigma_v is faster than V_MAX, or even
+    d + nsig sigma_d is nearer than D_MIN (nsig = 3, afg search_constraints'; a missing sigma takes that function's own
+    fallbacks, 10 % of v and 30 % of d). A fit that seeds nothing is still a hold-out of the other seeds."""
+    s = fit.get("sigma") or {}
+
+    def sig(k, rel):
+        x = s.get(k)
+        return float(x) if isinstance(x, (int, float)) and math.isfinite(x) else rel * float(fit[k])
+
+    why = []
+    if fit["v"] - nsig * sig("v", 0.1) > V_MAX:
+        why.append(f"speed {fit['v']:.0f} m/s: v - {nsig:g} sigma > {V_MAX:g}")
+    if fit["d"] + nsig * sig("d", 0.3) < D_MIN:
+        why.append(f"distance {fit['d']:.0f} m: d + {nsig:g} sigma < {D_MIN:g}")
+    return why
+
+
+def measure_dir(data, name, tag):
+    """kt_measure.py's folder: the K run's tag folder's measure/ (WALK_DATA/us/<recording>/K-<hash>/measure/), shared
+    by the given run and every decoy run (the measurement does not depend on the clock)."""
+    return Path(data) / "us" / Path(name).parts[0] / tag / MEASURE_DIR
+
+
+def read_measured(folder, boxes=None):
+    """kt_measure.py's list (measure_k.json in folder), or None when there is none or it holds no rows (kt_measure
+    found no boxes.json: K then reads the picker's candidates.json, as PR-5b). Refuses (SystemExit) a list older than
+    the picker's boxes.json (a later pick's boxes were never measured)."""
+    p = Path(folder) / MEASURE_FILE
+    if not p.exists():
+        return None
+    if boxes is not None and Path(boxes).exists() and p.stat().st_mtime_ns < Path(boxes).stat().st_mtime_ns:
+        raise SystemExit(f"mode K: {p} is older than {Path(boxes).name}: the boxes were picked again; delete "
+                         f"{Path(folder)} and run kt_measure.py again")
+    doc = json.loads(p.read_text())
+    return doc if doc.get("rows") is not None else None
 
 
 def _count_points(csv):
@@ -120,7 +178,7 @@ def _fit_entry(name, source, fit_json, trace_csv, points=None, tag=None):
             "fit": e["fit"]}
 
 
-def load_fits(cfg, rec, pick_work, name, same_pass=None):
+def load_fits(cfg, rec, pick_work, name, same_pass=None, measured=None):
     """The fits mode K uses, in order: (fits, dropped). cfg/rec: the recording's config and folder (config.json's
     events and its hold-outs with a fit file are the picker's kept fits; a hold-out with a time only has no fit and
     is skipped); pick_work: the picker's work folder (REPO/work), which holds NAME.candidates.json and each tried
@@ -128,7 +186,12 @@ def load_fits(cfg, rec, pick_work, name, same_pass=None):
     modes.k_base: the picker stopped), the rows candidates.json marks "kept" are the kept fits; with a config.json
     they are tried like the other rows. Every fit passes admit_reasons, kept ones too. same_pass: the picker's rule
     (pick_events.same_pass, the default). dropped: [{"tag", "source", "why"}] for every kept fit and candidates.json
-    row not taken (source "kept" or "candidate")."""
+    row not taken (source "kept" or "candidate").
+    measured (PR-5d, mode K only): kt_measure.py's list (read_measured), which then stands in for candidates.json's
+    rows: every box the picker tried, traced again with the plain re-trace and merged by K's physical rule. Its rows
+    that stand for a picker's kept fit (their boxes meet the kept fit's) come first, under the kept fit's name; then
+    the config's kept fits no row stands for (a hand-written config's events); then the other rows. Each passes
+    admit_reasons and same_pass, as above; failed and replaced rows are dropped."""
     if same_pass is None:
         from pick_events import same_pass
     rec, pick_work = Path(rec), Path(pick_work)
@@ -156,6 +219,9 @@ def load_fits(cfg, rec, pick_work, name, same_pass=None):
         e = json.loads((rec / path).read_text())
         kept_cfg.append((e.get("name", Path(path).stem), rec / path, (rec / path).parent / e["trace_csv"]))
     from_config = bool(kept_cfg)
+    if measured is not None:
+        _take_measured(measured, kept_cfg, take, dropped, fits)
+        return fits, dropped
     rows = read_candidates(pick_work, name, from_config)
     for n, fj, fc in kept_cfg:                      # the picker's kept fits first
         take(n, "kept", fj, fc)
@@ -177,6 +243,42 @@ def load_fits(cfg, rec, pick_work, name, same_pass=None):
         take(tag, "admitted", pick_work / f"{name}.{tag}.json", pick_work / f"{name}.{tag}.csv", r.get("points"), tag,
              r["fit"])
     return fits, dropped
+
+
+def _take_measured(measured, kept_cfg, take, dropped, fits):
+    """load_fits with kt_measure's list: the rows standing for a kept fit first (under its name), then the config's
+    kept fits no row stands for, then the other rows."""
+    rows = measured["rows"]
+    usable = [i for i, r in enumerate(rows) if r.get("status") in ("measured", "merged") and r.get("fit")]
+    stands, owner = {}, {}
+    for i in usable:
+        for n in rows[i].get("picker_kept") or []:
+            if n not in owner:
+                owner[n] = i
+                stands.setdefault(i, []).append(n)
+    for r in rows:
+        if r.get("status") == "failed" or (r.get("status") == "measured" and not r.get("fit")):
+            dropped.append({"tag": r.get("tag"), "source": "candidate", "why": ["no fit" + (
+                f" ({r['error'][:120]})" if r.get("error") else "")]})
+        elif r.get("status") == "replaced":
+            dropped.append({"tag": r.get("tag"), "source": "candidate", "why": [f"replaced by {r.get('replaced_by')}"]})
+
+    def take_row(i, label, source):
+        r = rows[i]
+        n = len(fits)
+        take(label, source, r["fit_json"], r["trace_csv"], r.get("points"), r["tag"], r["fit"])
+        if len(fits) > n:                           # where the fit comes from: kt_measure's row (its boxes)
+            fits[-1]["measured"] = {"tag": r["tag"], "parts": r.get("parts"), "status": r["status"]}
+
+    for i in usable:
+        if i in stands:
+            take_row(i, "+".join(stands[i]), "kept")
+    for n, fj, fc in kept_cfg:
+        if n not in owner:
+            take(n, "kept", fj, fc)
+    for i in usable:
+        if i not in stands:
+            take_row(i, rows[i]["tag"], "admitted")
 
 
 def group_holdouts(fits, gap=K_GROUP_GAP):

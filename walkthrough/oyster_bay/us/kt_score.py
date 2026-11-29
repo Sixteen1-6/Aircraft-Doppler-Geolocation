@@ -248,6 +248,11 @@ def main():
               + (f" with steady tones over {score_steady:g} s removed" if score_steady else ""))
         G.update(model=CurveModel(R, C), spec=spec, cand=cand, cwin=P["win"], R=R, ter=ter)
         for s, f in enumerate(fits):
+            if not f.get("seed", True):          # v3.2 PR-5d: a hold-out only (kt_fits.seed_reasons), no search
+                out["seeds"].append({"seed": f["name"], "group": f.get("group"), "seed_refused": f.get("seed_why"),
+                                     "spots": 0, "finalists": 0})
+                print(f"seed {f['name']}: not a seed ({', '.join(f.get('seed_why') or [])}): hold-out only")
+                continue
             spots = np.flatnonzero((P["seed"] == s) & ok)
             fin, st = score_seed(s, f, spots, WINDOWS, label)
             for r in fin:

@@ -15,7 +15,8 @@
 #   caller's folder. Each K/C run then rates its finalists (kt_evidence.py), reruns its whole procedure at every decoy
 #   start (KC_DECOY=k: $WALK_DATA/us/NAME/<mode>-<hash>/D<kk>/) and gives its verdict with mode A alongside
 #   (kt_verdict.py: "VERDICT (K|C): ...", <mode>-<hash>/result_k.json; v3.2 PR-5c).
-#   Without INPUTS this script runs mode A exactly as before. Mode K (PR-5b) runs kt_seed.py and kt_score.py, and
+#   Without INPUTS this script runs mode A exactly as before. Mode K (PR-5b) runs kt_seed.py and kt_score.py (PR-5d:
+#   after kt_measure.py, K's own measurement of the picker's boxes, in $WALK_DATA/us/NAME/K-<hash>/measure/), and
 #   also when the picker stops short of two fly-overs ("the search needs two" in its log; any other picker failure
 #   ends run.sh, exit 1): mode A then ends at the picker, K writes its own base config (modes.py kbase) and runs step 1.
 #   A K folder made from a stopped pick is refused once config.json exists, and the other way round (delete it).
@@ -155,6 +156,9 @@ while read -r _ MODE TAG NWIN; do
                 exit 1
             run "$TAG.extract" step1_extract.py
         fi
+        # v3.2 PR-5d: K's own measurement of the picker's boxes (plain re-trace, physical merge), shared by the decoys
+        [ -f "$W/$TAG/measure/measure_k.json" ] || run "$TAG.measure" kt_measure.py
+        grep -E "^kt_measure|^  join|^  merged" "$L.$TAG.measure.log" | cut -c1-200
         [ -f "$W/$TAG/seeds_k.json" ] || run "$TAG.seed" kt_seed.py
         grep -E "^mode K|^seed " "$L.$TAG.seed.log" | cut -c1-160
         [ -f "$W/$TAG/ranked_k.json" ] || run "$TAG.kscore" kt_score.py

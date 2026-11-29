@@ -231,6 +231,19 @@ trace-consistent hypothesis is a finalist, written to `$WALK_DATA/us/NAME/K-<has
 (`kt_fits.group_holdouts`; each finalist names its seed's group). One curve is reproduced by many wrong planes, so
 K's finalists are proposals, not a location, until the rest of the recording confirms one.
 
+**The picker in K only (PR-5d).** Mode A keeps v3.1's picker. Before seeding, `kt_measure.py` measures the picker's
+boxes again for K (the same MAX_TRY falling boxes and tags, into `K-<hash>/measure/`, never the picker's files):
+`afg trace --steady 20 --plain-corridor` (afg's second, model-guided pass on the plain spectrogram, which keeps the
+flat approach and departure the steady view removes), afg fit, and, in place of `MERGE_GAP`, a physical merge of
+consecutive pieces in time order: the later one starts below the earlier one's end within afg detect's rise
+tolerance max(3 Hz, 3 %), the jump is at most 10 Hz/s x gap + 2 Hz, the gap lies where the joint curve's
+|u| = |v (t - t_cpa) / d| <= 1 (where window smear or a transient gate cuts a pass), and the chain falls by at most
+2v/(c+v) at the top of afg's speed window; a chain replaces its pieces when its fit is admitted. `kt_seed.py` then
+reads that list (`measure_k.json`) instead of candidates.json (rows standing for a picker's kept fit keep its name),
+in the given run and in every decoy. A fit seeds a search unless even v - 3 sigma_v > 150 m/s or d + 3 sigma_d < 150 m
+(the picker's cuts, sigma-aware); such a fit is still a hold-out. No residual or "implausible" cut, no new sigma
+inflation.
+
 **Evidence, decoys and the K/C verdict (PR-5c, PLAN_v3.2 §1.2 steps 4-6, §1.4).** `kt_evidence.py` (K and C) tests
 each finalist on every hold-out group but its own search's: step 5's matcher and curve check, and a luck null that
 moves the whole group to 52 wrong times (a 30 s grid over 120-900 s either way); q per group is the larger of the

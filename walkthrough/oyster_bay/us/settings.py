@@ -155,3 +155,27 @@ KC_DP_RES = 1e-12                        # nats: p_luck's dynamic program merges
 KC_DP_MAX_STATES = 2 ** 16               # ... and, past this many distinct sums, snaps them to a coarser grid (x10 at a
                                          # time) so a run with many hold-outs stays fast (choice: 2^16 keeps every
                                          # n <= 16 exact; the grid is then at most sum(w) / 2^16 nats)
+
+# ---- v3.2 mode K, the picker in K only (kt_measure.py, kt_fits.seed_reasons; PLAN_v3.2 PR-5 "Picker, in K only",
+# PR-5d). Mode A keeps v3.1's picker (pick_events.py) and MERGE_GAP --------------------------------------------
+K_SEED_NSIG = 3.0                        # a K seed is refused only when v - 3 sigma_v > V_MAX or d + 3 sigma_d < D_MIN:
+                                         # afg physics.search_constraints' nsig default (its windows are +-3 sigma, a
+                                         # test reads it), with its own fallbacks for a missing sigma (10 % of v, 30 %
+                                         # of d). V_MAX and D_MIN are the picker's cuts, reused
+K_TRACE_STEADY = 20.0                    # s, kt_measure traces with afg trace --steady 20, the picker's own view
+                                         # (pick_events.measure, inline there), plus --plain-corridor: the second,
+                                         # model-guided pass runs on the plain spectrogram, which keeps the flat
+                                         # approach and departure the steady view removes (afg remove_steady)
+K_MERGE_U = 1.0                          # a gap between two pieces of one pass must lie where |u| <= 1, u = v (t -
+                                         # t_cpa) / d of the joint curve: the steep middle, where a 1 s window smears
+                                         # the fast sweep and a transient gate cuts most (choice, PLAN_v3.2 PR-5)
+K_MERGE_RISE_HZ, K_MERGE_RISE_REL = 3.0, 0.03   # the later piece starts at most max(3 Hz, 3 %) above the earlier
+                                         # one's end: afg detect_events' own rise tolerance (its turning-point split,
+                                         # _swings / _ridge_trend: "one fly-over only falls")
+K_MERGE_JUMP_HZ_S = 10.0                 # Hz/s: across the gap the pitch moves at most 10 Hz/s x gap ...: afg trace's
+                                         # and detect's ridge jump limit (max_jump_hz = 10 x hop per frame)
+K_MERGE_JUMP_HZ = 2.0                    # ... + 2 Hz (choice, PLAN_v3.2 PR-5d: the pieces' end points are a frame and
+                                         # a refined bin each off the curve)
+K_MERGE_SMOOTH_S = 5.0                   # s, a chain's total fall is read from the median pitch of its first and last
+                                         # 5 s: afg detect_events' 5 s ridge smoothing (its support and _ridge_trend
+                                         # median filters), so one end point's noise cannot refuse a join

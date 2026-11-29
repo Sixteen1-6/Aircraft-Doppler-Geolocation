@@ -64,7 +64,7 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     steps = [_step(c) for c in calls]
     a_steps = ["step1_extract.py", "step2_pairs.py", "step3_quiet.py", "step4_score.py", "-c", "step2_pairs.py",
                "step3_quiet.py", "step4_score.py", "step5_holdout.py", "trace_report.py", "slides.py"]
-    k_steps = ["kt_seed.py", "kt_score.py", "kt_evidence.py"]
+    k_steps = ["kt_measure.py", "kt_seed.py", "kt_score.py", "kt_evidence.py"]   # PR-5d: kt_measure first, once
     c_steps = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "step2_pairs.py", "step3_quiet.py",
                "step4_score.py", "step5_holdout.py"]
     verdict = ["kt_verdict.py", "kt_seed.py", "kt_score.py", "kt_evidence.py", "kt_verdict.py"]   # --decoys, 1 decoy
@@ -74,11 +74,11 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     assert calls[0][3] == f"modes.py plan {inputs} --date 2024-01-01" and calls[0][1:3] == ["", ""]
     n = 1 + len(a_steps)
     assert all(c[1:3] == ["", ""] for c in calls[1:n])             # mode A never sees INPUTS (nor INPUTS_MODE=K)
-    assert all(c[1:3] == [str(inputs), "K"] for c in calls[n:n + 8])   # the K run: INPUTS and K, at the recording
-    assert [c[0] for c in calls[n:n + 8]] == [str(rec)] * 8
-    assert [c[4] for c in calls[n:n + 8]] == [""] * 4 + ["1"] * 3 + [""]   # its decoy run: KC_DECOY=1
-    assert calls[n + 3][3] == "kt_verdict.py --decoys"
-    n += 8
+    assert all(c[1:3] == [str(inputs), "K"] for c in calls[n:n + 9])   # the K run: INPUTS and K, at the recording
+    assert [c[0] for c in calls[n:n + 9]] == [str(rec)] * 9
+    assert [c[4] for c in calls[n:n + 9]] == [""] * 5 + ["1"] * 3 + [""]   # its decoy run: KC_DECOY=1 (no measure)
+    assert calls[n + 4][3] == "kt_verdict.py --decoys"
+    n += 9
     assert all(c[1:3] == [str(inputs), "C"] for c in calls[n:])    # the C run: INPUTS and its mode
     one = [str(rec)] * 3 + [str(rec / "S2")] * 3 + [str(rec)] * 2              # steps 2-4, S2's, step 5, evidence
     assert [c[0] for c in calls[n:]] == one + [str(rec)] + one + [str(rec)]   # ... --decoys, decoy 1, the verdict
@@ -86,7 +86,7 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     assert "===== mode K (K-abc, 1 clock window(s))" in r.stdout and "===== mode K done" in r.stdout
     assert sorted(p.name for p in (tmp_path / "walk").glob("R.K-abc.*.log")) == [
         "R.K-abc.D01.evidence.log", "R.K-abc.D01.kscore.log", "R.K-abc.D01.seed.log", "R.K-abc.evidence.log",
-        "R.K-abc.kscore.log", "R.K-abc.seed.log", "R.K-abc.verdict.log"]
+        "R.K-abc.kscore.log", "R.K-abc.measure.log", "R.K-abc.seed.log", "R.K-abc.verdict.log"]
     assert "===== mode C (C-abc, 2 clock window(s))" in r.stdout
     assert "[mode C, v3.1.1's rule, unchecked] VERDICT: unchecked (stand-in)" in r.stdout   # labelled, never bare
     logs = sorted(p.name for p in (tmp_path / "walk").glob("R.C-abc.*.log"))
@@ -148,8 +148,9 @@ def test_mode_k_runs_when_the_picker_stops(tmp_path, setup):
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1",
                                    "FAKE_PLAN": "RUN K K-abc 1\nRUN C C-abc 1"})
     assert r.returncode == 0, r.stdout + r.stderr
-    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "step1_extract.py", "kt_seed.py",
-                                         "kt_score.py", "kt_evidence.py", "kt_verdict.py", "kt_verdict.py"]
+    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "step1_extract.py",
+                                         "kt_measure.py", "kt_seed.py", "kt_score.py", "kt_evidence.py",
+                                         "kt_verdict.py", "kt_verdict.py"]
     assert calls[1][1:3] == ["", ""]                               # the pick is mode A's: no INPUTS
     kb = calls[2][3].split()
     assert kb[:3] == ["modes.py", "kbase", str(inputs)] and kb[kb.index("--name") + 1] == "R"
