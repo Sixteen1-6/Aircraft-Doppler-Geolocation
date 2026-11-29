@@ -11,7 +11,8 @@ not narrow anything.
 Status: v0.1. The constants below are uncalibrated defaults. They were set while developing on one recording
 (Oyster Bay, whose true place is public) and were frozen before any test case was run. The test run on 14
 real recordings is in "Results" at the end: the cue names a part of the country, not a place, and the regions
-are wider than they claim.
+are wider than they claim. Problems found after the run, left unfixed in the frozen v0.1, are in "Known issues
+in v0.1".
 
 There is a second, optional range source, `--range gbif`: eBird checklist frequencies fetched from GBIF instead of
 the range model. The default is unchanged by it. It is described in "Second range source" below.
@@ -22,13 +23,21 @@ hypothesis with an error bar, not proof.
 
 ## Install
 
-Python 3.11 or newer (tested on 3.13), and `ffmpeg` on `PATH` for `fetch-case`.
+Python 3.11 or newer (tested on 3.13.14), and `ffmpeg` on `PATH` for `fetch-case` (the runs used 8.1.1).
 
 ```
 cd bird-locate
-python -m venv .venv                      # or any virtual environment outside the repository
-pip install -r requirements.txt           # requirements-dev.txt adds pytest and ruff
+python -m venv .venv                      # git-ignored; any other virtual environment works too
+source .venv/bin/activate                 # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt # requirements-dev.txt adds pytest and ruff
 ```
+
+Every later `python -m birdloc` and `python -m pytest` uses the activated interpreter. `requirements.txt` pins
+`birdnet` and `onnxruntime` and gives lower bounds for NumPy, soundfile and matplotlib. `requirements-lock.txt` is
+the full list of versions in the environment the published runs were made in; with Python 3.12 or newer,
+`python -m pip install -r requirements.txt -c requirements-lock.txt` reproduces it. ffmpeg makes the WAV the
+identifier hears; with another ffmpeg version the WAV can differ, which shows as a different `audio_sha256` in
+`result.json`.
 
 Data never goes in the repository. Everything is under `$FLYOVER_DATA` (default `~/flyover-data`), the same
 folder the rest of the repository uses:
@@ -40,9 +49,13 @@ folder the rest of the repository uses:
 | `$FLYOVER_DATA/audio/birdloc/` | test recordings |
 | `$FLYOVER_DATA/work/birdloc/` | run outputs and gradings |
 
-The models are downloaded by the `birdnet` package the first time, and only when you allow it:
-`python -m birdloc identify AUDIO --out DIR --allow-download`. Without that flag every command runs offline and
-stops with an error if a model file is missing.
+The two models (the identifier and the range model, 394 MB) are downloaded by the `birdnet` package only when you
+allow it. One command fetches both:
+`python -m birdloc locate AUDIO --date YYYY-MM-DD --allow-download` (any recording and date; without
+`--detections` it loads, and so downloads, both models). `identify AUDIO --out DIR --allow-download` fetches only
+the identifier. Without the flag every command runs offline and stops with an error if a model file is missing;
+`run-cases` checks for both model folders before the first case and stops with one message naming the command
+above.
 
 ## Commands
 
@@ -70,7 +83,10 @@ python -m birdloc config
   `config_modified: true`; `run-cases` has no such option.
 - `run-cases` starts one `locate` process per case and passes it the WAV and the date (or `--no-date`), nothing
   else. A failing case gets a `result.json` with `status: "failed"` and the exact error text; the loop goes on and
-  the command exits 1 at the end.
+  the command exits 1 at the end. It never downloads a model.
+- `fetch-case` reports a case that cannot be fetched or checked as "not obtained", with the reason, and goes on
+  with the next one. A download whose connection breaks or stalls is asked for again (4 tries, with backoff); a
+  half-written file is never left behind.
 - `grade` and `grade-cases` are separate commands and the only readers of a true place.
 - Exit codes: 0 done, 1 something failed, 2 wrong usage.
 
@@ -80,7 +96,9 @@ known, `range_used.npy`. `result.json` records the tool version, the code commit
 SHA-256, the model versions and file names, the input (file name, SHA-256, duration, date, week, mode), the grid,
 every detected class with its status and reason, the verdict, the best cell, both regions (km² and share of
 CONUS), the week and month distribution in date-unknown mode, and the time per step. It holds no true place, no
-error distance and no machine path.
+error distance and no machine path: in the error text of a failed run the data folder is written `$FLYOVER_DATA`,
+the home folder `~`, and the audio file's folder is left out (the full traceback stays in `error.txt`, which is
+not copied into the repository).
 
 ## Method
 
@@ -102,9 +120,11 @@ into every result; for v0.1 it is `29e77938847fedf39f28fb3697976b8fed0f6f6f6da34
 - Only bird classes are scored (taxon group `Aves` in the model's label table). Insects, frogs, mammals and
   non-animal classes are listed as `not_scored`.
 - A bird class is matched to the range model by its exact label, else by its scientific name when exactly one
-  range class has it. No match: `no_range_data`, ignored.
+  range class has it. No match: `no_range_data`, ignored. (The two label tables spell some names differently, so
+  a few classes that do have a range column are missed this way: "Known issues in v0.1", item 1.)
 - `rbar` = area-weighted mean of the raw range score over the search area (and over the 48 weeks when the date is
-  unknown). `rbar < 1e-4`: `not_expected_in_search_area`, ignored as a likely misidentification.
+  unknown). `rbar < 1e-4`: `not_expected_in_search_area`, ignored as a likely misidentification. (A mean lets a
+  class with a faint score everywhere through: "Known issues in v0.1", item 2.)
 - `E_ctrl` = the largest `E` among the "not expected" bird classes of this recording. `E0 = max(1, E_ctrl)`.
 - Trust `q = 0.95 * E / (E + E0)`.
 - A class is `used` if and only if `E >= 0.5 * E0` (the same as `q >= 0.317`); otherwise `rejected`.
@@ -172,7 +192,8 @@ into every result; for v0.1 it is `29e77938847fedf39f28fb3697976b8fed0f6f6f6da34
 - Site clusters: single linkage at 200 km on the true places.
 - Calibration: one case per cluster (the first in manifest order). `k50`, `k90` with Clopper-Pearson 95 %
   intervals. "Over-confident" if `P(Bin(n, 0.9) <= k90) < 0.05`; "too wide" if `P(Bin(n, 0.5) >= k50) < 0.05`;
-  otherwise "not shown to be miscalibrated (n = ...)".
+  otherwise "not shown to be miscalibrated (n = ...)". (A region taken whole can hold more than its level:
+  "Known issues in v0.1", item 3.)
 - Skill test (the one pre-registered test): `M[c, c']` = mean area rank of the true places of cluster `c'` in the
   maps of cluster `c`; `T` = mean of the diagonal; `p` = share of cluster permutations with a mean no larger
   than `T`. Exact enumeration up to 8 clusters, otherwise 9,999 random permutations with seed 20261128 and +1 in
@@ -229,7 +250,7 @@ Review 2 (engineering):
 | 9 | Windows paths, encodings, line endings | adopted |
 | 10 | onnxruntime threads and memory, cache | adopted; the 48-week cache is one `.npy` per class |
 | 11 | Census outline, coastal-cell rule | adopted, with the 5 x 5 lattice of review 1 instead of 3 x 3 |
-| 12 | conflicts with the repository's rules | followed: no file named `GRADED.md` or `answer_key.json`, gradings are written under `$FLYOVER_DATA/work/birdloc/`, results carry the code commit, no machine paths, no `work` or `dist` folder. Committing gradings and adding `bird-locate/` to `REPO_MAP.md` are left to the repository owner |
+| 12 | conflicts with the repository's rules | followed: no file named `GRADED.md` or `answer_key.json`, results carry the code commit, no machine paths, no `work` or `dist` folder. `grade-cases` writes under `$FLYOVER_DATA/work/birdloc/`; the gradings of each test run were then committed under `results/<version>/grading/` (with `summary.json`), in a commit after the verdict commit, as the brief asked. These files, the summary tables and the figures contain the 14 true places. That is acceptable here because the true places are public at their sources and `cases/truth.json` is committed by design; no locator module reads any of them (`tests/test_repo_guards.py::test_only_the_grader_reads_the_truth`). It also means BL01 to BL14 cannot serve as a blind test for a later version developed in this tree |
 
 ## Second range source: eBird checklist frequency through GBIF (`--range gbif`)
 
@@ -238,8 +259,21 @@ plateaus. This source answers "on what share of birders' checklists is this spec
 month". It is an option; nothing in the default path, its configuration or its SHA-256 changed. Code:
 `birdloc/gbif.py` (requests, cache, counts), `score_frequency` in `birdloc/score.py` (formulas), `GbifConfig` in
 `birdloc/config.py` (constants, SHA-256 `94189c72ae9b9488d6c1dd166e1e6b54fc8765f3bb93e1135478bc5dd4a8af84`).
-The constants were committed before any test case was run with this source. They come from the research notes
-written before the build, not from a calibration, and v0.1's test results were not used to choose any of them.
+
+This source was written after v0.1 had been graded on the same 14 test cases: v0.1's grading and its per-case
+analysis were committed at `f651d37`, and work on this source began about ten minutes later (the brief made it a
+stretch goal, to be done after everything else). Its code and constants were committed (`d31f026`) before it was
+run on any test case, and its verdicts (`066d2e4`) before they were graded, so freeze, verdicts, grading holds
+for its run. But whoever wrote it had seen the true places and v0.1's errors case by case, so its test run is a
+second use of a test set already seen, not a blind test, and the comparison of the two sources needs fresh cases
+to count as one. What can be checked: `a = 20`, the 30-checklist floor and `tau = 0.5` are in the research notes
+written before any test audio existed; `fbar_min`, `in_range_freq` and the two 100-record floors are not (they
+were set after v0.1 was graded, before this source's test run; see "Where this departs from the research
+notes"); and of the 145 requests to GBIF made before the freeze, every one that names a month names September
+(the development recording's month), and the rest are record counts for the development recording's species,
+two spellings of Cooper's Hawk and the dataset's own record (`$FLYOVER_DATA/birdloc/cache/gbif/requests.tsv`),
+so no test case's GBIF answer had been seen. Nothing shows that v0.1's results were used to choose a constant, but
+that cannot be shown either way.
 
 ### Data
 
@@ -303,7 +337,12 @@ SHA-256, the month, and for each candidate how its name was found and its record
 | quarter-month windows, unknown date, geohash-4 refinement, range-model fallback | not built | out of scope for an optional source |
 
 `fbar_min = 1e-5`, `in_range_freq = 0.003` (the frequency the next range model's documentation ties to its score
-0.1) and the two 100-record floors are not in the notes' formula; they were set before the test run.
+0.1) and the two 100-record floors are not in the notes' formula; they were set before this source's test run,
+but after v0.1 had been graded on the same cases. `fbar_min` is the counterpart of the default's existing rule
+`rbar < 1e-4` (`not_expected_in_search_area`). In the test run it set aside two classes that v0.1's summary had
+named as likely wrong identifications: Goldcrest in BL12 (on 0 of that month's checklists in the search area; any
+positive threshold sets it aside) and Grey-cheeked Thrush in BL06 (6.6e-07). Two others named there were still
+used: Willow Flycatcher in BL10 (4.9e-05, five times the threshold) and Connecticut Warbler in BL04 (1.3e-03).
 
 ### The no-audio baseline
 
@@ -379,7 +418,9 @@ was used to develop the method, so these numbers are not a test result.
 - 29 of the 33 used species are in range (`rt >= 0.5`) at the true cell. The four that are not have low trust:
   Black-bellied Whistling Duck (q 0.61), Great Kiskadee (0.41), Couch's Kingbird (0.39), Limpkin (0.35).
 - Three bird classes were set aside as not expected anywhere in CONUS that week: Yellow-legged Gull, Black
-  Woodpecker (one window at 0.88) and Swainson's Flycatcher. Winter Wren has no range column under its label.
+  Woodpecker (one window at 0.88) and Swainson's Flycatcher. Winter Wren (E 3.03) is listed as `no_range_data`:
+  the range model does have a column for it, under `Troglodytes hiemalis_Winter Wren`, which the join by label
+  and scientific name does not find ("Known issues in v0.1", item 1).
   Fall Field Cricket (88 windows) is not a bird class and is not scored.
 - Without the date the week posterior is broad: the 90 % week set has 39 weeks, September holds 10.8 % of the
   mass, and no best week is given.
@@ -394,8 +435,9 @@ was used to develop the method, so these numbers are not a test result.
 
 ```
 cd bird-locate
-python -m pytest                    # 87 tests, offline, no model needed, about half a minute
-python -m pytest -m model           # 5 tests that run the real models (about 30 s); skipped if files are missing
+python -m pytest                    # 107 tests, offline, no model needed, about half a minute
+python -m pytest -m model           # 6 tests that run the real models; skipped if files are missing. Five take
+                                    # about 30 s; one re-runs the identifier on the whole hour (4 min here)
 python -m pytest -m network         # 1 test, one HEAD request to the outline's source
 ```
 
@@ -403,13 +445,22 @@ The default tests run on real tables frozen from the Oyster Bay recording (`test
 rebuilt by `tests/data/make_frozen.py`): the window detections of the whole hour and of a 3-minute excerpt, the
 match of every detected class to the range model, range scores for week 34 on a 1 degree grid and for all 48
 weeks on a 3 degree grid. There is no synthetic audio and no invented detection or range value. Hand-written
-numbers appear only where a test checks the arithmetic of a formula or a piece of geometry.
+numbers appear only where a test checks the arithmetic of a formula or a piece of geometry. `locate` itself is
+tested end to end without the models (`tests/test_pipeline.py`): with `--detections` and the frozen range tables
+in place of the range model, with and without the date.
 
 The tests of the second range source (`tests/test_gbif.py`) run on GBIF's real answers for the same recording,
 frozen on 2026-11-29 (`tests/data/PROVENANCE_GBIF.md`, rebuilt by `tests/data/make_frozen_gbif.py`): how the
 dataset holds each of the 43 candidate names, checklists and records of 15 species per geohash cell in
-September, and two whole tiles whose decoded sum equals the count the search API gives (9,621). The request code
-is exercised against a server on this machine that replays those answers.
+September, two whole tiles whose decoded sum equals the count the search API gives (9,621), and some answers
+byte for byte (`gbif_replies.csv`): GBIF's species-match reply for each name looked up by key, and both
+September tiles of Glaucous-winged Gull, one of them answered HTTP 204. The request code is exercised against a
+server on this machine that replays those answers. The one hand-made answer is the text of an HTTP 400 "missing
+layer" reply, served under a name that is not a species: GBIF did answer 400 twice in the test run, but the
+client does not keep the body.
+
+The download code is tested against a server on this machine that serves committed files and can break an
+answer on purpose: cut off, stalled, or a shorter range than asked for.
 
 ## Limits
 
@@ -427,19 +478,114 @@ is exercised against a server on this machine that replays those answers.
   small island or offshore can lie outside every cell; the grader then uses the nearest cell and records the
   distance.
 - Species identification is the identifier's. It was trained largely on xeno-canto and similar archives, so
-  identification on test clips from those archives is probably optimistic. That does not leak the place.
+  identification on test clips from those archives is probably optimistic. That does not leak the place. One
+  more case is close to the identifier's own data: BL03 comes from a soundscape collection by two of the
+  identifier's authors that was used as test data in the BirdCLEF 2019 to 2021 competitions (whether the V3.0
+  weights were trained on it is not known).
+- The default range model is trained on GBIF occurrence records, which include xeno-canto and iNaturalist species
+  records. For BL02 (a focal-species xeno-canto record) and BL08 (an iNaturalist observation) the recording's own
+  record, at the true place, may be in its training data. One record cannot move a continental range and both
+  cases abstained, so this is negligible, but it is a path from a true place into the method.
+- BL01 to BL14 are spent as a blind set: v0.1 was graded on them, the second range source was written after that,
+  and their gradings are committed in this tree. A later version needs fresh cases to be tested.
 - Only birds are scored. Insect, frog and mammal classes have thinner range data and are ignored in v0.1.
 - Time of year without the date is weak: resident birds say nothing about the week.
 - The second range source has its own limits, listed in its section.
+
+## Known issues in v0.1
+
+A review after the test run found four problems in the identification, scoring and grading code. v0.1 is frozen,
+so none of them is fixed in its code, and its published results stay as they were recorded. Each is listed with
+its likely effect and the fix proposed for v0.2. Numbers marked "re-scored" were computed by the review from the
+saved run folders (detections, range scores, posteriors) with one change applied; they are not published results.
+Wrong digits and sentences in the summaries themselves were corrected in place and are listed under
+"Corrections" in each results folder's `RUN.md`.
+
+1. **The join to the range model misses some classes that have a range column.** The acoustic and range label
+   tables spell some scientific names differently, and the join (exact label, else scientific name) finds no
+   column for 271 of the 9,788 bird classes. 44 of those do have a column under the same eBird species code.
+   Five are US birds: Winter Wren (`Nannus hiemalis` against `Troglodytes hiemalis`), Pacific Wren (`Nannus
+   pacificus` against `Troglodytes pacificus`), Bullock's Oriole (`Icterus bullockiorum` against `Icterus
+   bullockii`), Yellow-billed Magpie (`Pica nuttallii` against `Pica nuttalli`), and American Barn Owl (`Tyto
+   furcata`, whose code's column is labelled `Tyto alba_Western Barn Owl`). They are listed as `no_range_data`
+   with the reason "the range model has no column for this class", which is not true for them.
+   Effect: in the 28 published runs this touches two classes. BL01's Pacific Wren has E = 0.45, below the
+   acceptance floor, so nothing changes. BL06's Winter Wren (E = 0.86) would have been used, with q = 0.44.
+   Re-scored with it: date known, 18 species used instead of 17, 50 % region 674,090 km² instead of 776,856,
+   90 % region 1,650,299 km² instead of 1,718,220, best cell 83.5 km from the published one, best cell to true
+   place 168 km instead of 184 and log score +2.48 bits instead of +2.35; date unknown, best cell to true place
+   285 km instead of 292 and +2.37 bits instead of +2.22. The verdict, the region membership of the true place
+   and the best week do not change, and no other case changes. The development recording also loses Winter Wren
+   (E = 3.03). The `--range gbif` run of BL06 does use Winter Wren (found by GBIF's species key), so in BL06 the
+   two sources score different species sets.
+   Fix for v0.2: a third join step on the eBird species code (the `ebird_code` column of the acoustic label table
+   against the first column of the range label table), after exact label and scientific name, never as the first
+   key (72 classes that join correctly now sit on a range column with a different code, e.g. `wilpta` against
+   `wilpta2`), only when exactly one range row has the code and no other acoustic class already uses that
+   column, and recorded as `how = ebird_code`. That adds 42 joins, 4 of them US birds. American Barn Owl and one
+   other case collide with a column already taken and need a decision by hand. The reason text becomes "no range
+   column matched this class by label, scientific name or eBird code".
+
+2. **A class with a faint range score everywhere can be counted as used evidence.** A class is set aside as
+   `not_expected_in_search_area` when the area-weighted mean of its range score is below 1e-4. A score that is
+   close to zero but spread over the whole country passes that test. In BL12 (date known) a Goldcrest, a
+   European bird, has a mean of 1.9e-4 but a highest score of 0.0048 in any cell, so it is in range nowhere; it was
+   used with q = 0.33, counted as one of the 5 species used, counted out of range at every place in the conflict
+   check, and added 0.35 to `S_q`. The same class in the same recording is set aside without the date (its mean
+   over 48 weeks is 6.6e-5) and by `--range gbif`. Grey-cheeked Thrush in BL06 (date known) is the only other used
+   species that is in range (`rt >= 0.5`) in no cell; it is a real North American migrant with a weak July score.
+   Effect, re-scored with Goldcrest set aside: BL12's `alpha` 0.953 instead of 0.923, 90 % region 48.4 % of
+   CONUS instead of 49.4 % (the abstention line is 50 %), 50 % region 10.4 % instead of 11.2 %, best cell 48 km
+   away; verdict unchanged. With the thrush also set aside in BL06: 16 species used, 50 % region 934,086 km²
+   instead of 776,856, best cell 21 km away; verdict unchanged. No published verdict changes.
+   Fix for v0.2: also set a class aside when its score is far below the in-range level in every cell (and every
+   week, in date-unknown mode, so that the two modes cannot disagree on the same class), with its own status
+   (for example `in_range_nowhere`), out of the used species, `S_q` and the conflict count, and without making it
+   a control for `E0`: a genuinely present bird with a weak score would otherwise raise `E0` and cut every other
+   species' trust. If such classes are to be controls, the bar has to be much lower than `in_range`, for example
+   a highest score below 0.01 to 0.05, which catches Goldcrest (0.0048) and not the thrush (0.11).
+
+3. **Calibration is tested as if every 50 % region held exactly 50 %.** Regions take tied cells whole, so a
+   region can hold more than its level. With one case per site cluster, the default source's 50 % regions hold
+   50.0 % to 50.1 % of the mass in ten cases but 79 % in BL05 and 98 % in BL08. The grader computes the chance
+   that all 12 true places fall inside as `0.5^12`, p = 0.0002; for a map whose regions are right about their
+   actual mass it is the product of those masses, about 0.0008 with the date and 0.0005 without. The verdict "too
+   wide" stands (10 of 10 without BL05 and BL08 gives p = 0.001). For the same reason a uniform map is one tie
+   group: its 50 % and 90 % regions are all of CONUS and always contain the true place, and a failed run, which is
+   graded as the uniform map, counts as inside both. The "50 %" and "90 %" given as the no-information values in
+   `results/v0.1/summary.md` are what a map whose regions hold exactly their level would get, not what the grader
+   gives a uniform map; that table now says so.
+   Fix for v0.2: compare `k50` and `k90` with a Poisson-binomial distribution on the regions' actual masses, on
+   both sides (too wide and over-confident). Checked on the published runs, this leaves the `--range gbif`
+   verdict and the no-audio baseline's "not shown to be miscalibrated" (P(K >= 5) = 0.807 against 0.806, and
+   0.625 against 0.613). Count a failed run as outside both regions, or report it apart.
+
+4. **Some printed numbers are rounded twice.** `grade.py` stores the log score at 3 decimals and the region
+   shares are stored at 4 decimals; the tables then print them at 2 and 1 decimals, which moves ten published
+   values by one unit in the last digit (for example `--range gbif` BL09's 90 % region, 0.8495 % of CONUS, was
+   printed 0.9 %). The cells are corrected in the two summaries (see each `RUN.md`, "Corrections"); the
+   grader's own `grading/*.grade_summary.md` tables are its output and keep the old digits, and
+   `make_summary.py` would print them again. No aggregate, count or verdict is affected. Separately, the summary
+   called one soft-mask value a range score (Greater Prairie Chicken in BL14: score 0.05, soft mask 0.10); also
+   corrected.
+   Fix for v0.2: print the tables from unrounded values (from `posterior.npy`), or store one more decimal in new
+   runs only; the frozen v0.1 result files are left as they are.
 
 ## Data sources and licences
 
 - `birdnet` Python package 1.6.0: MIT. https://github.com/birdnet-team/birdnet
 - BirdNET+ V3.0 acoustic model weights: Apache 2.0 (Zenodo record 24362980, DOI 10.5281/zenodo.24362980).
   BirdNET+ Geomodel V3.0.4 weights and labels: Apache 2.0 (https://github.com/birdnet-team/geomodel, release
-  v3.0.4). Requested citation: Kahl, Wood, Eibl, Klinck (2021), Ecological Informatics 61, 101236.
+  v3.0.4). Requested citations: for the `birdnet` package and the acoustic model, Kahl, Wood, Eibl, Klinck
+  (2021), "BirdNET: A deep learning solution for avian diversity monitoring", Ecological Informatics 61, 101236;
+  for the range model, the one its repository asks for: Kahl, Mauermann, Lasseck, Wood, Klinck (2026),
+  "Spatiotemporal species occurrence prediction for post-filtering BirdNET acoustic detections",
+  https://github.com/birdnet-team/geomodel.
 - Both models come with an Acceptable Use Policy (shipped with the weights in the Zenodo record and in the
-  geomodel repository). It names covert surveillance of people among the unacceptable uses, including combining
+  geomodel repository): for the range model
+  https://github.com/birdnet-team/geomodel/blob/v3.0.4/ACCEPTABLE_USE.md, and for the acoustic model, as linked
+  from the `birdnet` package, https://github.com/birdnet-team/model-converter/blob/main/ACCEPTABLE_USE.md. It
+  names covert surveillance of people among the unacceptable uses, including combining
   the geomodel with other systems for that purpose, asks users to respect privacy when occurrence predictions
   are combined with recordings or precise locations, and asks derivative tools not to use the BirdNET name in a
   way that implies endorsement. This tool is therefore not named after it, and the responsible-use line at the
@@ -476,17 +622,20 @@ cell ranks at 10.0 % of CONUS area on average (median 4.3 %) against 48.6 % when
 against the other cases' places; the pre-registered permutation test gives p = 0.0001. The best cell is 481 km
 from the true place in the median (uniform map: 1,333 km) and within 250 km in 3 of 14 cases. The true place
 is inside the 50 % region in 13 of 14 cases and inside the 90 % region in all 14, and the median 90 % region
-is 37 % of CONUS: the regions are wider than they claim to be. So the cue says which part of the country, not
-which place, and v0.1's regions are not calibrated. Without the date the place result is about the same; the
-month is the most probable one in 3 of 14 cases. These are 14 cases; no success rate should be read from
-them.
+is 37 % of CONUS: the regions are wider than they claim to be. (Two of those 50 % regions, BL05's and BL08's,
+hold 79 % and 98 % of their map's mass, because tied cells are taken whole; "Known issues in v0.1", item 3.)
+So the cue says which part of the country, not which place, and v0.1's regions are not calibrated. Without the
+date the place result is about the same; the month is the most probable one in 3 of 14 cases. These are 14
+cases; no success rate should be read from them.
 
 ### Second range source (`--range gbif`), same 14 recordings, audio and date
 
 Run on 2026-11-29 with the source frozen at commit `d31f026` and the verdicts committed (`066d2e4`) before
-grading. Everything is under `results/v0.1-gbif/`: `summary.md` (tables and findings), `RUN.md` (problems first,
-commits, requests, times), `summary.json`, `grading/`, `date_known/` (the tool's `result.json` per case),
-`checklist_baseline/` (the no-audio map's record per case) and `figures/`.
+grading. The source itself was written after v0.1 had been graded on the same 14 cases (commit `f651d37`), so
+this is a second use of a test set already seen, not a blind test ("Second range source", above). Everything
+is under `results/v0.1-gbif/`: `summary.md` (tables and findings), `RUN.md` (problems first, commits, requests,
+times), `summary.json`, `grading/`, `date_known/` (the tool's `result.json` per case), `checklist_baseline/`
+(the no-audio map's record per case) and `figures/`.
 
 | 14 cases, audio and date | `--range gbif` | default (v0.1) | no audio (checklist density) |
 |---|---|---|---|
@@ -500,11 +649,17 @@ commits, requests, times), `summary.json`, `grading/`, `date_known/` (the tool's
 | Permutation test by site cluster | p = 0.0001 | p = 0.0001 | p = 0.82 |
 | Calibration, one case per cluster (12) | 5 in 50 %, 12 in 90 %: not shown to be miscalibrated | 12 and 12: too wide | 6 and 10: not shown to be miscalibrated |
 
-In short: with checklist frequencies the regions are about half the size and no longer wider than they claim,
-and the log score is higher in 12 of 14 cases; the rank of the true cell is better in 8 cases, equal in 1 and
-worse in 5, so the two sources order places about equally well. Both are far better than the map that uses no
-audio, which has no place skill of its own but still ranks the true cell better than `--range gbif` in 3 of 14
-cases (two eastern winter recordings and the one-species case), because these recordings were made where
+In short: with checklist frequencies the regions are about half the size and, on one case per site (12), are
+not shown to be too wide or too narrow: 5 of 12 true places inside the 50 % region (95 % interval 15 % to 72 %)
+and 12 of 12 inside the 90 % region. The log score is higher in 12 of 14 cases; the rank of the true cell is
+better in 8 cases, equal in 1 and worse in 5, so the two sources order places about equally well. Against the
+map that uses no audio, both sources show place skill that map lacks (permutation test p = 0.0001 against 0.82)
+and put the best cell much closer, by 768 km (default) and 918 km (`--range gbif`) on average, closer in 12 of
+14 cases each. The gain in the rank of the true cell over that map is suggestive only: the rank is better in 10
+(default) and 11 (`--range gbif`) of 14 cases, and an exact paired sign-flip test gives p = 0.10 and 0.074
+two-sided (0.050 and 0.037 one-sided; with one case per site, 0.15 and 0.21 two-sided). The no-audio map ranks
+the true cell better than `--range gbif` in 3 of 14 cases (two eastern winter recordings and the one-species
+case) and better than the default in 4 (BL02, BL03, BL05, BL08), because these recordings were made where
 birders go. It is still a region, not a place. All 98 candidate names were found in the dataset or shown not to
 be US birds, and no request failed. Fourteen cases; the difference between the two sources could be reversed by
 another fourteen.

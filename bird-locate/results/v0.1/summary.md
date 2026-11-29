@@ -41,10 +41,10 @@ is about the same, and the time of year is mostly not recovered.
 | Within 250 km | 3 of 14 (null: 3.4 % of pairs) | 3 of 14 (null: 3.9 %) | |
 | Within 500 km | 7 of 14 (null: 8.4 %) | 7 of 14 (null: 8.4 %) | |
 | No other case's place closer to the best cell | 5 of 14 | 7 of 14 | |
-| True place inside the 50 % region | 13 of 14 (null: 23.6 %) | 13 of 14 (null: 23.6 %) | 50 % |
-| True place inside the 90 % region | 14 of 14 (null: 44.9 %) | 14 of 14 (null: 48.3 %) | 90 % |
-| Median size of the 50 % region | 13.5 % of CONUS (1.06 million km²) | 14.2 % | 50 % |
-| Median size of the 90 % region | 37.1 % of CONUS (2.90 million km²) | 39.0 % | 90 % |
+| True place inside the 50 % region | 13 of 14 (null: 23.6 %) | 13 of 14 (null: 23.6 %) | 50 % (note) |
+| True place inside the 90 % region | 14 of 14 (null: 44.9 %) | 14 of 14 (null: 48.3 %) | 90 % (note) |
+| Median size of the 50 % region | 13.5 % of CONUS (1.06 million km²) | 14.2 % | 50 % (note) |
+| Median size of the 90 % region | 37.1 % of CONUS (2.90 million km²) | 39.0 % | 90 % (note) |
 | Rank of the true cell, mean (median) | 10.0 % (4.3 %) | 12.6 % (4.3 %) | 50 % |
 | Rank of the other cases' places (null), mean | 48.6 % | 47.7 % | |
 | No other case's place ranked as well as the true one | 6 of 14 | 7 of 14 | |
@@ -56,6 +56,14 @@ The permutation test is the one written into the README before the run: it shuff
 each cluster's maps are graded against, 9,999 times with a fixed seed. p = 0.0001 is the smallest value it can
 give: no shuffle did as well as the true pairing.
 
+Note (added after the review, see `RUN.md`, "Corrections"). The "No information" values for region membership and
+size are those of a map whose regions hold exactly 50 % and 90 % of its mass. The grader takes tied cells whole,
+so a uniform map is one tie group: its regions are all of CONUS and always contain the true place (a failed run
+is graded that way; there were none). For the same reason two of the 13 "inside the 50 % region" are regions
+that hold far more than half of their map's mass: BL05's 79 %, BL08's 98 %. The coverage p = 0.0002 is the
+grader's, against `Bin(12, 0.5)`; against the actual masses of the twelve 50 % regions it is about 0.0008 with the
+date and 0.0005 without. "Too wide" stands (README, "Known issues in v0.1", item 3).
+
 ## Per case: audio and date (main mode)
 
 | case | place (for the reader) | date | verdict | species used | best cell to true place, km | uniform map, km | other places (null), km | other places closer | in 50 % | in 90 % | 50 % region, share of CONUS | 90 % region, share of CONUS | rank of true cell, % | other places ranked as well | bits |
@@ -66,13 +74,13 @@ give: no shuffle did as well as the true pairing.
 | BL04 | Rector PA | 2018-05-08 | region | 18 | 455 | 1691 | 1108 | 1 of 13 | yes | yes | 7.6 % | 24.9 % | 2.63 | 0 of 13 | +2.77 |
 | BL05 | Savannah GA | 2018-01-04 | region | 11 | 747 | 1812 | 961 | 2 of 13 | yes | yes | 26.5 % | 31.9 % | 13.25 | 4 of 13 | +1.57 |
 | BL06 | Lowell MI | 2019-07-11 | region | 17 | 184 | 1210 | 1147 | 0 of 13 | yes | yes | 9.9 % | 21.9 % | 2.08 | 1 of 13 | +2.35 |
-| BL07 | Quivira KS | 2022-06-19 | region | 11 | 696 | 181 | 1231 | 4 of 13 | yes | yes | 14.6 % | 37.0 % | 5.44 | 2 of 13 | +1.80 |
+| BL07 | Quivira KS | 2022-06-19 | region | 11 | 696 | 181 | 1231 | 4 of 13 | yes | yes | 14.6 % | 37.0 % | 5.44 | 2 of 13 | +1.81 |
 | BL08 | Topeka KS | 2025-01-29 | no usable bird cue | 1 | 301 | 301 | 1336 | 1 of 13 | yes | yes | 98.0 % | 98.0 % | 48.99 | 11 of 13 | +0.00 |
 | BL09 | Tucson AZ | 2026-01-03 | region | 11 | 373 | 1336 | 1836 | 0 of 13 | yes | yes | 8.8 % | 37.2 % | 0.15 | 0 of 13 | +4.18 |
-| BL10 | Jackson Co. CO | 2016-04-21 | region | 10 | 507 | 594 | 1438 | 0 of 13 | yes | yes | 12.4 % | 29.8 % | 10.59 | 0 of 13 | +2.01 |
+| BL10 | Jackson Co. CO | 2016-04-21 | region | 10 | 507 | 594 | 1438 | 0 of 13 | yes | yes | 12.4 % | 29.9 % | 10.59 | 0 of 13 | +2.01 |
 | BL11 | Moraga CA | 2020-10-03 | region | 13 | 116 | 2001 | 2183 | 0 of 13 | yes | yes | 1.7 % | 6.4 % | 0.36 | 0 of 13 | +4.93 |
 | BL12 | Anderson Lake WA | 2026-01-17 | region | 5 | 816 | 2105 | 1963 | 1 of 12 | yes | yes | 11.2 % | 49.4 % | 0.76 | 0 of 12 | +2.85 |
-| BL13 | Hoh Rainforest WA | 2015-02-19 | no usable bird cue | 4 | 1953 | 2183 | 1392 | 10 of 12 | yes | yes | 30.5 % | 77.2 % | 1.14 | 0 of 12 | +1.39 |
+| BL13 | Hoh Rainforest WA | 2015-02-19 | no usable bird cue | 4 | 1953 | 2183 | 1392 | 10 of 12 | yes | yes | 30.5 % | 77.3 % | 1.14 | 0 of 12 | +1.39 |
 | BL14 | Tallgrass Prairie OK | 2013-05-11 | region | 9 | 250 | 405 | 1463 | 2 of 13 | yes | yes | 5.7 % | 29.8 % | 4.63 | 2 of 13 | +2.33 |
 
 ## Per case: audio only, date not given (extra mode)
@@ -80,12 +88,12 @@ give: no shuffle did as well as the true pairing.
 | case | place (for the reader) | date | verdict | species used | best cell to true place, km | uniform map, km | other places (null), km | other places closer | in 50 % | in 90 % | 50 % region, share of CONUS | 90 % region, share of CONUS | rank of true cell, % | other places ranked as well | bits | best month | true month | P(true month) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | BL01 | Nashville TN | 2024-10-26 | region | 19 | 79 | 1152 | 1062 | 0 of 12 | yes | yes | 16.1 % | 37.7 % | 9.76 | 2 of 12 | +1.52 | Dec (0.12) | Oct | 0.11 |
-| BL02 | Blythe Ferry TN | 2011-01-16 | no usable bird cue | 6 | 1601 | 1330 | 1574 | 6 of 12 | no | yes | 34.7 % | 77.2 % | 72.05 | 10 of 12 | -0.42 | Nov (0.10) | Jan | 0.09 |
+| BL02 | Blythe Ferry TN | 2011-01-16 | no usable bird cue | 6 | 1601 | 1330 | 1574 | 6 of 12 | no | yes | 34.7 % | 77.2 % | 72.05 | 10 of 12 | -0.43 | Nov (0.10) | Jan | 0.09 |
 | BL03 | Ithaca NY | 2017-02-25 | region | 9 | 1044 | 1922 | 869 | 8 of 13 | yes | yes | 19.8 % | 39.8 % | 1.76 | 0 of 13 | +1.43 | Nov (0.10) | Feb | 0.09 |
-| BL04 | Rector PA | 2018-05-08 | region | 18 | 271 | 1691 | 1273 | 0 of 13 | yes | yes | 7.1 % | 26.4 % | 1.22 | 0 of 13 | +3.15 | May (0.29) | May | 0.29 |
+| BL04 | Rector PA | 2018-05-08 | region | 18 | 271 | 1691 | 1273 | 0 of 13 | yes | yes | 7.2 % | 26.4 % | 1.22 | 0 of 13 | +3.15 | May (0.29) | May | 0.29 |
 | BL05 | Savannah GA | 2018-01-04 | region | 11 | 702 | 1812 | 1031 | 2 of 13 | yes | yes | 15.5 % | 32.0 % | 12.93 | 3 of 13 | +1.57 | Dec (0.12) | Jan | 0.12 |
 | BL06 | Lowell MI | 2019-07-11 | region | 17 | 292 | 1210 | 1108 | 0 of 13 | yes | yes | 11.0 % | 28.0 % | 4.14 | 1 of 13 | +2.22 | May (0.22) | Jul | 0.14 |
-| BL07 | Quivira KS | 2022-06-19 | region | 11 | 669 | 181 | 1150 | 5 of 13 | yes | yes | 17.9 % | 46.5 % | 4.39 | 2 of 13 | +1.52 | May (0.17) | Jun | 0.16 |
+| BL07 | Quivira KS | 2022-06-19 | region | 11 | 669 | 181 | 1150 | 5 of 13 | yes | yes | 18.0 % | 46.5 % | 4.39 | 2 of 13 | +1.52 | May (0.17) | Jun | 0.16 |
 | BL08 | Topeka KS | 2025-01-29 | no usable bird cue | 1 | 301 | 301 | 1336 | 1 of 13 | yes | yes | 97.5 % | 97.5 % | 48.77 | 11 of 13 | +0.00 | Apr (0.08) | Jan | 0.08 |
 | BL09 | Tucson AZ | 2026-01-03 | region | 11 | 365 | 1336 | 1822 | 0 of 13 | yes | yes | 9.2 % | 38.1 % | 0.19 | 0 of 13 | +4.26 | Jan (0.11) | Jan | 0.11 |
 | BL10 | Jackson Co. CO | 2016-04-21 | region | 10 | 507 | 594 | 1438 | 0 of 13 | yes | yes | 13.0 % | 29.7 % | 10.37 | 0 of 13 | +1.91 | Aug (0.09) | Apr | 0.07 |
@@ -164,8 +172,14 @@ have no list at the source.
   places closer to the best cell than the true one; BL12 (Washington, January) 816 km; BL05 (Georgia, January)
   747 km; BL07 (Kansas, June) 696 km, farther than the uniform map's 181 km because the true place happens to
   lie near the middle of the country. In each the true place is inside the 50 % region.
-- **Winter is weaker**: the seven winter cases include all three abstentions and three of the four far-off
-  best cells above.
+- **The winter cases did worse, and on 14 cases that cannot be put down to the season.** The seven winter
+  cases include all three abstentions and three of the four far-off best cells above (3 of 7 abstentions against
+  0 of 7: Fisher p = 0.19 two-sided). They are also the shorter clips (median 133 s against 349 s) with fewer
+  species used (1 to 11 against 9 to 19), and two of the three abstentions are a one-species phone clip (BL08)
+  and a four-species clip (BL13). Fewer birds call in winter, so fewer species may be the season's own effect,
+  but clip length and recording type are confounded with it. The median rank of the true cell is 5.7 % in
+  winter against 4.0 % otherwise; the larger gap in the means (15.7 % against 4.2 %) comes from BL02 and
+  BL08.
 
 Two causes explain most of this:
 
@@ -175,7 +189,8 @@ Two causes explain most of this:
    3,354 (BL05, a quarter of the country) or 13,270 (BL08) of the 13,566 cells. The best cell is the middle of
    that plateau. This is why a map can be right about the region and 1,000 km off with its point.
 2. **The regions are wider than they need to be.** With one case per site cluster, 12 of 12 true places are
-   inside the 50 % region where about 6 are expected (p = 0.0002). The constants that set the width (the trust
+   inside the 50 % region where about 6 are expected (p = 0.0002 against `Bin(12, 0.5)`; about 0.0008 against
+   the regions' actual masses, two of which hold 79 % and 98 %). The constants that set the width (the trust
    curve, the correlation discount alpha) are uncalibrated defaults. They were not touched after seeing this:
    it is a finding of v0.1, not something fixed in it.
 
@@ -184,8 +199,8 @@ Washington (BL12, where the source lists Golden-crowned Kinglet), a Connecticut 
 chorus (BL04), a Grey-cheeked Thrush in Michigan in July (BL06), a Willow Flycatcher in Colorado in April
 (BL10). All four had low trust and are out of range at the true place; none pushed the true place out of the
 50 % region. One high-trust species is out of range at the true place according to the range model: Greater
-Prairie Chicken in BL14 (trust 0.92, range score 0.10). Whether the bird is in the recording was not checked
-by ear, so this may be a gap in the range model and not a misidentification.
+Prairie Chicken in BL14 (trust 0.92, range score 0.05, soft mask 0.10). Whether the bird is in the recording
+was not checked by ear, so this may be a gap in the range model and not a misidentification.
 
 ### Without the date
 
@@ -217,9 +232,13 @@ It does not show:
   other cases' places, which are spread across the whole country, so beating it shows "which part of the
   country", not "which county".
 - **Independence from the identifier's training data.** Nine cases are from xeno-canto, which the acoustic
-  model was largely trained on. The five others (BL03, BL04, BL08, BL13, BL14) have a mean rank of 12.6 %
-  against 8.5 % for the nine, and 3 of 5 "region" verdicts against 8 of 9. That is too few to say whether the
-  difference is real.
+  model was largely trained on. BL03 is close to it too: it comes from a soundscape collection by two of the
+  identifier's authors that was test data in the BirdCLEF 2019 to 2021 competitions (whether the V3.0 weights
+  were trained on it is not known). Those ten have a mean rank of 8.3 % and 9 of 10 "region" verdicts; the four
+  others (BL04, BL08, BL13, BL14) 14.3 % and 2 of 4. That is too few to say whether the difference is real.
+  (Corrected: this was first written with BL03 among the independent cases; see `RUN.md`.) Separately, the
+  range model is trained on GBIF occurrence records, which include xeno-canto and iNaturalist records: for BL02
+  and BL08 the recording's own record may be among them (negligible; both abstained).
 - **Anything about recordings without birds, night recordings, or places outside CONUS.**
 - **That the identified species are right.** Nothing was listened to. The comparison with the sources' lists
   is for information only.

@@ -1,6 +1,7 @@
 # bird-locate, second range source (`--range gbif`): run record of the 14 test cases
 
-Run on 2026-11-29 (UTC) on one Windows 11 laptop, CPU only, Python 3.13, birdnet 1.6.0, onnxruntime 1.32.0.
+Run on 2026-11-29 (UTC) on one Windows 11 laptop, CPU only, Python 3.13.14, birdnet 1.6.0, onnxruntime 1.32.0,
+NumPy 2.5.5, soundfile 0.14.0, matplotlib 3.11.2, ffmpeg 8.1.1 (the full list: `../../requirements-lock.txt`).
 Results and findings: `summary.md`. Numbers: `summary.json`. This file says what was run and what went wrong.
 
 ## Blockers and problems, first
@@ -14,11 +15,20 @@ or shown not to be a US bird. Three things to know:
    from the clean tree into a scratch folder: `posterior.npy`, `species.csv` and `detections.csv` are identical
    byte for byte, and `result.json` differs only in `tool.code_dirty`, the request counts, the times and the
    timestamp. The first run is the one kept and graded.
-2. **The interpolation between cells was chosen on the development recording**, after a first run on it
-   without interpolation (true place outside the 90 % region, 10 km from a cell edge). That was before the
-   freeze and before any test case; it is listed with the other departures from the research notes in the
-   README. No constant was changed after the freeze, and v0.1's results on the test cases were not used to
-   choose anything.
+2. **This source was written after v0.1 had been graded on the same 14 cases.** v0.1's grading and per-case
+   analysis were committed at `f651d37` (00:46 local time); the first work on this source is about ten minutes
+   later, the freeze `d31f026` at 01:12, the verdicts `066d2e4` at 01:23. That is the order the brief set (the
+   second source after everything else). Freeze, verdicts, grading holds for this run, but whoever wrote the
+   source had seen the true places and v0.1's errors case by case, so this run is a second use of a seen test
+   set, not a blind test. What can be checked: `a = 20`, the 30-checklist floor and `tau = 0.5` are in the
+   research notes written before any test audio existed; `fbar_min`, `in_range_freq` and the two 100-record
+   floors are not, and were set after v0.1's grading; of the 145 requests to GBIF before the freeze, every one
+   that names a month names September and the rest are for the development recording's species, the dataset's
+   record and two spellings of Cooper's Hawk, so no test case's GBIF answer was seen. The interpolation between
+   cells was chosen on the development recording, after a first run on it without interpolation (true place
+   outside the 90 % region, 10 km from a cell edge), before the freeze. No constant was changed after the
+   freeze. (This item first said only that v0.1's results "were not used to choose anything", which cannot be
+   checked; see "Corrections".)
 3. **GBIF's answers for empty tiles came in both forms**: 13 times HTTP 204 and twice HTTP 400 with "Tile is
    missing the expected layer: occurrence" during the test run. Both are read as zero, as intended.
 
@@ -90,6 +100,31 @@ Runs are under `$FLYOVER_DATA/work/birdloc/runs/v0.1-gbif/{date_known,checklist_
 The identify step is the same code and settings in both; it ran faster here for reasons not looked for (v0.1's
 own record notes the same spread between its two runs). The range step is network time: one request per second.
 A second run of the same cases needs no request and its range step takes under a second per case.
+
+## Corrections
+
+Text of `summary.md` (and of this file) corrected after the review, so that it matches the saved data. No result
+file, grading file or figure was changed; `grading/*.grade_summary.md` are the grader's own output and keep the
+old digits.
+
+- Values off by one unit in the last digit, because stored values (log score at 3 decimals, region shares and
+  area ranks at 4) were rounded a second time for printing. Recomputed from `posterior.npy`: `--range gbif` BL01
+  90 % region 17.251 % of CONUS (printed 17.2, now 17.3), BL03 log score +0.8554 bits (+0.85, now +0.86), BL09
+  90 % region 66,511 km², 0.8495 % (0.9, now 0.8, in both tables and in finding 5); no-audio baseline BL02 log
+  score -0.3053 (-0.30, now -0.31), BL08 area rank 15.846 % (finding 3 said 15.9, now 15.8); the default
+  source's columns BL07 +1.8053 (+1.80, now +1.81), BL10 29.851 % (29.8, now 29.9), BL13 77.252 % (77.2, now
+  77.3).
+- Finding 7 said the range model "has no column" for Winter Wren. It has one, under `Troglodytes hiemalis`; the
+  default's join by label and scientific name does not find it (README, "Known issues in v0.1", item 1).
+- Finding 2's heading said the regions are "no longer too wide". On 12 sites they are not shown to be too wide
+  or too narrow (5 of 12 inside the 50 % region, 95 % interval 15 % to 72 %; 12 of 12 inside the 90 % region);
+  the heading now says that.
+- Finding 3 and "What this does not show" said the comparison with the no-audio baseline is clear. The place
+  skill (permutation test) and the closer best cell are; the gain in the rank of the true cell over the
+  baseline is not established on 14 cases (paired sign-flip p = 0.074 and 0.10 two-sided). Added the four cases
+  where the baseline ranks the true cell better than the default source.
+- Added to "What this does not show", the summary's first paragraph and item 2 above: the test set had already
+  been seen when this source was written.
 
 ## Files in this folder
 

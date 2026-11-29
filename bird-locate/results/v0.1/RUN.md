@@ -1,6 +1,7 @@
 # bird-locate v0.1: run record of the 14 test cases
 
-Run on 2026-11-29 (UTC) on one Windows 11 laptop, CPU only, Python 3.13, birdnet 1.6.0, onnxruntime 1.32.0.
+Run on 2026-11-29 (UTC) on one Windows 11 laptop, CPU only, Python 3.13.14, birdnet 1.6.0, onnxruntime 1.32.0,
+NumPy 2.5.5, soundfile 0.14.0, matplotlib 3.11.2, ffmpeg 8.1.1 (the full list: `../../requirements-lock.txt`).
 Results and findings: `summary.md`. Numbers: `summary.json`. This file says what was run and what went wrong.
 
 ## Blockers and problems, first
@@ -125,6 +126,49 @@ Extra mode (audio only; the range model is asked for all 48 weeks):
 
 The "score" time is longest where the map is flattest (BL08: 18.3 s), because the best cell is then searched
 over a very large region.
+
+## Changes after the run (no score changed)
+
+After a review of the published results, these were changed in the code. None touches identification,
+scoring, the grid, the grading or the configuration (SHA-256 unchanged, `29e77938...e0b4`), and no case was run
+again. By the README's rule a run made with this code is labelled v0.1.1 in its run record; its `result.json`
+still says version 0.1, because the version string is part of the frozen configuration.
+
+- `net.py`: an answer whose body breaks, stalls or ends early while it is read is asked for again (same backoff,
+  same 4 tries) and is then "not obtained", instead of ending `fetch-case all` with a traceback; a range answer
+  shorter than asked for is refused; a half-written `.part` file is removed.
+- `cases.py`: `fetch-case` reports any other error of one case as "not obtained" and goes on; `run-cases` checks
+  that both model folders hold a model before the first case and stops with one message naming the command
+  that downloads them, instead of recording every case as failed.
+- `paths.py`, `pipeline.py`, `cases.py`: the error text written into a failed run's `result.json` no longer
+  carries the machine's folders (data folder written `$FLYOVER_DATA`, home `~`, the audio's folder left out).
+- Tests for all of the above, and for paths the review found untested; `requirements-lock.txt`; README.
+
+Problems the review found in identification, scoring and grading are not fixed in v0.1. They are listed with
+their likely effect under "Known issues in v0.1" in the README.
+
+## Corrections
+
+Text of `summary.md` corrected after the review, so that it matches the saved data. No result file, grading
+file or figure was changed; `grading/*.grade_summary.md` are the grader's own output and keep the old digits.
+
+- Six table cells were off by one unit in the last digit, because the stored values (log score at 3 decimals,
+  region shares at 4) were rounded a second time for printing. Recomputed from `posterior.npy`: date known,
+  BL07 log score +1.8053 bits (printed +1.80, now +1.81), BL10 90 % region 29.851 % of CONUS (29.8, now 29.9),
+  BL13 77.252 % (77.2, now 77.3); date unknown, BL02 log score -0.4251 (-0.42, now -0.43), BL04 50 % region
+  7.151 % (7.1, now 7.2), BL07 50 % region 17.953 % (17.9, now 18.0).
+- Greater Prairie Chicken in BL14 was given "range score 0.10". 0.10 is the soft mask `min(1, 2r)`; the range
+  score at the true cell is 0.051. Now "range score 0.05, soft mask 0.10".
+- "Independence from the identifier's training data" counted BL03 among the cases independent of the
+  identifier's data. BL03 is from a collection by two of the identifier's authors that was BirdCLEF test data.
+  The split is now 10 cases (8.3 % mean rank, 9 of 10 "region") against 4 (14.3 %, 2 of 4), instead of 9
+  (8.5 %, 8 of 9) against 5 (12.6 %, 3 of 5).
+- "Winter is weaker" was a finding from 7 cases against 7 that is confounded with clip length and species
+  count; it now says so, with the numbers.
+- Added: a note that the "No information" values of region membership and size are not what the grader gives
+  a uniform map (whose regions are all of CONUS under the tie rule), that BL05's and BL08's 50 % regions hold
+  79 % and 98 % of the mass, and that the coverage p = 0.0002 is against `Bin(12, 0.5)` (about 0.0008 against
+  the regions' actual masses, 0.0005 without the date); also where p = 0.0002 is quoted in the findings.
 
 ## Files in this folder
 
