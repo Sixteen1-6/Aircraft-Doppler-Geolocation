@@ -91,7 +91,7 @@ def cmd_grade(a):
                                                     "share_of_conus": area / grid.total_area_km2}
             report.plot_map(out / "map_graded.png", grid, p, regions, result["best"],
                             f"{result['input']['audio_file']}: error {g['error_km']:.0f} km, true place at area "
-                            f"rank {g['percentile']:.1f} %", truth=(a.lat, a.lon))
+                            f"rank {g['percentile']:.2f} %", truth=(a.lat, a.lon))
     return 0 if g["status"] == "ok" else 1
 
 

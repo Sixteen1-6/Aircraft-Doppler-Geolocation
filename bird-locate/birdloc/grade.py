@@ -291,7 +291,7 @@ def grade_cases(runs_dir, truth_file, out_dir, dates=None, paired_runs_dir=None,
                                                     "share_of_conus": area / grid.total_area_km2}
             report.plot_map(out_dir / f"{i}_graded.png", grid, p, regions, result["best"],
                             f"{i}: {result['verdict'].replace('_', ' ')}, error {g['error_km']:.0f} km, "
-                            f"true place at area rank {g['percentile']:.1f} %",
+                            f"true place at area rank {g['percentile']:.2f} %",
                             truth=(truth[i]["lat"], truth[i]["lon"]))
 
     lats = [truth[i]["lat"] for i in ids]

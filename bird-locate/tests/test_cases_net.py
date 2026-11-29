@@ -175,6 +175,36 @@ def test_a_case_without_audio_is_recorded_as_failed(tmp_path, monkeypatch):
     assert undated["input"]["date"] is None and undated["input"]["mode"] == "date_unknown"
 
 
+@pytest.mark.devdata
+def test_fetch_case_makes_a_wav_without_metadata(server, need_devdata, tmp_path, monkeypatch):
+    """A real excerpt of the development recording, served from this machine with tags that name a species and
+    a place: fetch-case must check it and hand the locator a 48 kHz mono WAV that carries none of them."""
+    import subprocess
+
+    import soundfile
+
+    base, _ = server
+    tagged = tmp_path / "served" / "tagged.flac"
+    subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", "600", "-t", "12",
+                    "-i", str(need_devdata), "-ac", "2", "-ar", "44100", "-metadata", "title=Osprey at Oyster Bay",
+                    "-metadata", "comment=Long Island, New York", str(tagged)], check=True)
+    data = tagged.read_bytes()
+    assert b"Osprey at Oyster Bay" in data
+    monkeypatch.setenv("FLYOVER_DATA", str(tmp_path / "data"))
+    case = cases.load_cases(_manifest(tmp_path, source={"kind": "url", "url": f"{base}/tagged.flac"},
+                                      bytes=len(data), sha256=_sha(data), ext=".flac"))[0]
+    assert cases.fetch_case(case) == "downloaded"
+    wav = cases.wav_file(case)
+    info = soundfile.info(str(wav))
+    assert (info.samplerate, info.channels, info.subtype) == (48000, 1, "PCM_16")
+    assert info.frames == pytest.approx(12 * 48000, abs=4800)
+    raw = wav.read_bytes()
+    for word in (b"Osprey", b"Oyster", b"Long Island", b"Lavf"):
+        assert word not in raw, word
+    assert sorted(f.name for f in wav.parent.iterdir()) == ["BL01.flac", "BL01_48k_mono.wav"]
+    assert cases.fetch_case(case) == "reused"
+
+
 @pytest.mark.network
 def test_outline_source_is_still_where_the_readme_says():
     url = "https://www2.census.gov/geo/tiger/GENZ2023/kml/cb_2023_us_nation_20m.zip"
