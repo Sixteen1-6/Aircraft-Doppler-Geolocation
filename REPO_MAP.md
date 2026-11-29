@@ -38,6 +38,7 @@ here is merged to `main`, and publishing this branch does not authorize a merge.
 | `experiments/harmonic_sequence/grade_shared.py` | Separate post-ranking pair-identity grading for the development case |
 | `experiments/harmonic_sequence/test_*.py` | 41 focused harmonic, assignment, clock, pitch, cache, worker, and v3.1-reranker tests |
 | `test-suite/runs/TS02_pipeline-v3.1-shared-rerank/RUN.md` | TS02 no-clock dev run: v3.1's verdict and the rerank's verdict, committed before grading, with SHA-256 commitments to the full outputs kept outside the repo (no coordinates, absolute times or aircraft codes) |
+| `test-suite/runs/TS02_pipeline-v3.1-shared-rerank_SUMMARY.md` | Redacted graded summary of that run: v3.1 abstained correctly; the rerank said "located" 2,740 km off, because the right pair was cut at the coarse audio score (rank 594) |
 | `walkthrough/oyster_bay/us/recordings/TS02_v31/` | Picker outputs (three fitted flyovers and the config) of that TS02 run |
 | `walkthrough/oyster_bay/us/common.py` | Optional validated memory-mapped cache loading and thread-safe terrain-tile loading |
 | `walkthrough/oyster_bay/us/step1_extract.py` | Guarded entry point for Windows process spawning |
@@ -55,7 +56,8 @@ harmonic spectrogram prototype. It is a late ranking experiment, not a new
 production confidence verdict. The v3.1 rerank's verdict is a luck screen
 modelled on v3.1's, not a calibrated confidence. TS02 was run once with no clock
 as development data; its answer had already been used by `main`'s known-start
-run. No blind comparison has been run. TS03–TS06 also have known-start dev runs;
+run. On TS02 the rerank gave a confident wrong answer where v3.1 abstained, so
+its "located" is unvalidated. No blind comparison has been run. TS03–TS06 also have known-start dev runs;
 TS07–TS10 are only procedurally blind, since their answers are in history; and
 TS11–TS20 have no answers in git.
 

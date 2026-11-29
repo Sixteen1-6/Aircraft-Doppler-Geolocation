@@ -13,6 +13,19 @@ without merging with `main`. Main now contains v3.1 through merge #8 at
 [V3_REVIEW.md](V3_REVIEW.md) for the historical code audit and
 [REPO_MAP.md](../../REPO_MAP.md) for branch context.
 
+## TS02 check, 2026-11-29: the rerank gave a confident wrong answer
+
+TS02 was the first clip the rerank was not designed on, run with no clock and the settings frozen at `5a11c32`.
+Both verdicts were committed before grading (`test-suite/runs/TS02_pipeline-v3.1-shared-rerank/RUN.md`), and
+the graded summary is in `test-suite/runs/TS02_pipeline-v3.1-shared-rerank_SUMMARY.md`.
+- **v3.1 alone:** ambiguous, a correct abstention.
+- **The rerank:** "located", 2,740 km from the site, a confident wrong answer.
+- **Cause:** the right pair never reached the 25 finalists. Its best spot was 78 m from the site, but it ranked
+  594th of 20,673 at the coarse audio score, and only the top 100 go on.
+- **What it shows:** the luck screen passed the best of 25 wrong answers. It asks whether other answers would
+  match by luck, not whether the pool holds the right one.
+- **Status:** treat the rerank's "located" as unvalidated. The TS01 result below is development evidence only.
+
 ## V3.1 integration on TS01 (2026-11-29)
 
 **Result on this one development recording:** v3.1 alone ends in a four-way tie
