@@ -1031,10 +1031,14 @@ def main():
         m = re.search(r"true pair .*?: (step 2 .*?)\n", L["score"])
         cr = re.search(r"coarse rank (\d+) of (\d+)", L["score"])
         deck.append(S("Grading (only after the verdict)", None, [
-            "The answer key is opened only now. Where was the true pair at each step, and how far is each finalist?"],
-            nums=([("true pair", m.group(1))] if m else [])
+            "The answer key is opened only now. How far is step 6's answer, where was the true pair at each step, "
+            "and how far is each of the hold-out check's best finalists?"],
+            nums=([(f"step 6's {'answer' if T.get('answers') else 'best candidate (not claimed)'}: {verdict.split(':')[0]}",
+                    f"{g_km(final):.2f} km from the truth")] if T is not None and tb is not None else [])
+            + ([("true pair", m.group(1))] if m else [])
             + ([("true pair's audio rank", f"{cr.group(1)} of {cr.group(2)}")] if cr else [])
-            + [(f"#{i + 1} {short(r)}", f"{g_km(r):.2f} km from the truth") for i, r in enumerate(finals)],
+            + [(f"#{i + 1} {short(r)}", f"{g_km(r):.2f} km from the truth") for i, r in enumerate(finals[:12])]
+            + ([(f"and {len(finals) - 12} more finalists", "")] if len(finals) > 12 else []),
             reads=["answer key"]))
         if show_truth:
             hv = by_hand.haversine(ans["lat"], ans["lon"], key["lat"], key["lon"])
