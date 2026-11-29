@@ -102,6 +102,7 @@ Rules:
 | Test-suite clips and metadata | `test-suite/clips/`, `test-suite/clips.json` |
 | Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`) |
 | Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
+| Redacted summaries of graded dev runs | `test-suite/runs/<clips>_<pipeline-version>_SUMMARY.md` (no aircraft identifiers, coordinates or absolute times) |
 | Test-suite answers, build tools, gradings | not in the tree: git history (listed in `test-suite/sealed/MANIFEST.tsv`) and the grader's own copy |
 | Evaluations of outside tools | `evaluations/` |
 | Research | `research/*` branches until merged; `seismic-enf/` once merged |
@@ -149,7 +150,10 @@ history (see "History decision"). An encrypted bundle (age) was considered and d
   a listed blob, and (unless `--allow-known-history`) any ref that reaches a listed blob or a commit touching an
   answer path.
 - `.gitignore` keeps `test-suite/answers/`, `GRADED.md` and `*.tar` out of commits.
-- Gradings are written outside the repo by the grader. They are not committed.
+- Gradings are written outside the repo by the grader. They are not committed. Exception (2026-11-29): once clips
+  are dev data, a redacted summary of their gradings may be committed as `test-suite/runs/<clips>_<version>_SUMMARY.md`,
+  with no aircraft identifiers, site coordinates or absolute recording times (with the clip date, those locate the
+  sites through public ADS-B).
 
 **What this protects against:** answers landing back in the tree, and a blind run starting in a clone or session
 that holds them in its files. **What it does not:** anyone with repo access can still read the TS01-TS10 answers in
