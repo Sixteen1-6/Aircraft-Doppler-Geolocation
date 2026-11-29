@@ -5,24 +5,84 @@ propeller tone (Oyster Bay itself is under the LaGuardia approach, with 22 jets 
 
 Each pair fixes the recording clock (E1's plane is heard closest at E1's recording time), so
 "while it was quiet" is a fixed UTC window per pair. Output: $WALK_DATA/us/<name>/pairs_checked.npz and pairs_quiet.npz.
+
+Two modes (QUIET_MODE, see QUIET.md):
+  v2     (default, the frozen baseline) quiet = between the two fly-overs, minus hold-outs and every
+         detection box; any 4 s sample of a non-jet inside the radius then rejects the pair.
+  heard  quiet = the whole recording minus the two fly-overs' spans; each aircraft inside the radius is
+         asked whether its own Doppler curve is in the spectrogram (quiet_heard.py). Heard aircraft
+         are excused, untestable ones do not count, and only an aircraft that should show and does
+         not rejects the pair.
 """
+import multiprocessing as mp
 import time
+from collections import Counter
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import QUIET_R, WORK, C, Terrain, events, load_cache, quiet_intervals, resample
+import quiet_heard as qh
+from common import (
+    EVENT_EXEMPT_S,
+    GUARD,
+    HEARD_INJECT_DB,
+    HEARD_MIN_S,
+    HEARD_SITE_OFFSETS,
+    HEARD_STEADY_S,
+    HEARD_TONE,
+    HEARD_Z,
+    QUIET_KEEP_V2,
+    QUIET_MIN_ELEV_DEG,
+    QUIET_MIN_UNHEARD,
+    QUIET_MODE,
+    QUIET_R,
+    QUIET_WORKERS,
+    REC_LEN,
+    SPEC,
+    WORK,
+    C,
+    Terrain,
+    events,
+    load_cache,
+    quiet_intervals,
+    resample,
+)
 
-from flyloc import geo
+from afg.audio import remove_steady
+from flyloc import adsb, geo
+
+BALL_MARGIN = 100.0        # m beyond the radius in the sample search: a pass can dip inside between two 4 s samples
+G = {}                     # read-only state the worker processes inherit when they fork
 
 
 def main():
+    if QUIET_MODE == "heard":
+        main_heard()
+    elif QUIET_MODE == "v2":
+        main_v2()
+    else:
+        raise SystemExit(f"QUIET_MODE={QUIET_MODE!r}: use v2 or heard")
+
+
+def main_v2():
     evs, _, _ = events()
     quiet = quiet_intervals(evs)
     print("quiet stretches (recording s):", [(round(a), round(b)) for a, b in quiet])
     P = dict(np.load(WORK / "pairs.npz"))
     n = len(P["lat"])
     t0 = time.time()
+    elev, rec0, viol, first = v2_violations(P, evs, quiet, t0)
+    keep = viol == 0
+    print(f"quiet check: {keep.sum()} of {n} pairs pass ({time.time() - t0:.0f} s)")
+    P.update(elev=elev, rec0=rec0, quiet_violations=viol, first_violator=np.array(first))
+    np.savez(WORK / "pairs_checked.npz", **P)
+    np.savez(WORK / "pairs_quiet.npz", **{k: v[keep] for k, v in P.items()})
+
+
+def v2_violations(P, evs, quiet, t0, say=print):
+    """The v2 rule for every pair: how many non-jet aircraft were inside the radius while `quiet` (recording s)
+    says nothing was heard, and the closest one. Heard mode calls it too, so it never passes a pair v2 rejects."""
+    n = len(P["lat"])
     z, cls = load_cache()
     S = resample(z, cls, tuple(QUIET_R))
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
@@ -31,7 +91,7 @@ def main():
     X = geo.ecef(S["lat"], S["lon"], S["h"])
     tree = cKDTree(X)
     rcls = cls[S["src"]]
-    print(f"{len(S['src'])} non-jet pieces, {len(X)} samples below 7 km ({time.time() - t0:.0f} s)")
+    say(f"{len(S['src'])} non-jet pieces, {len(X)} samples below 7 km ({time.time() - t0:.0f} s)")
     ter = Terrain()
     ter.prefetch(P["lat"], P["lon"])
     elev = ter.sample(P["lat"], P["lon"])
@@ -56,9 +116,132 @@ def main():
             viol[i] = np.unique(S["fid"][idx[bad]]).size
             row = S["src"][S["fid"][j]]
             first[i] = f"{z['reg'][row] or z['icao'][row]} {z['type'][row]} {rcls[S['fid'][j]]}"
-    keep = viol == 0
+    return elev, rec0, viol, first
+
+
+# ---- heard mode ---------------------------------------------------------------------------------------
+
+def heard_settings():
+    """common.py's settings as quiet_heard.Settings."""
+    rings = [tuple(float(x) for x in ring.split(":")) for ring in HEARD_SITE_OFFSETS.split(",")]
+    return qh.Settings(z=HEARD_Z, inject_db=HEARD_INJECT_DB, min_s=HEARD_MIN_S, exempt_s=EVENT_EXEMPT_S,
+                       tone=HEARD_TONE, min_elev_deg=QUIET_MIN_ELEV_DEG,
+                       offsets=tuple(map(tuple, qh.ring_offsets(rings))))
+
+
+def load_tracks():
+    """Non-jet flights below 7 km as quiet_heard.Tracks, the KD-tree over their samples, and per-piece labels.
+    Gliders, balloons, drones and ground vehicles are taken out first: they make no propeller tone."""
+    z, cls = load_cache()
+    table = adsb.type_table()
+    silent = np.array([qh.makes_no_tone(t, c, table.get(str(t), "")) for t, c in zip(z["type"], z["cat"])])
+    counted = np.isin(cls, tuple(QUIET_R))
+    cls = np.where(silent, "silent", cls)
+    S = resample(z, cls, tuple(QUIET_R))
+    low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
+    for k in ("t", "lat", "lon", "h", "gs", "trk", "fid"):
+        S[k] = S[k][low]
+    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    rcls = cls[S["src"]]
+    label = np.array([f"{z['reg'][r] or z['icao'][r]} {z['type'][r]} {c}" for r, c in zip(S["src"], rcls)])
+    tr = qh.Tracks(t=S["t"], X=X, gs=S["gs"], trk=S["trk"], h=S["h"], fid=S["fid"], src=S["src"],
+                   radius=np.array([QUIET_R[c] for c in rcls]))
+    print(f"{len(S['src'])} non-jet pieces, {len(X)} samples below 7 km; "
+          f"{int((silent & counted).sum())} gliders, balloons, drones and vehicles left out")
+    return tr, cKDTree(X), label
+
+
+def load_map(**kw):
+    """The heard map of the recording's spectrogram: afg's whitened W in the view its detector and tracer use
+    (steady tones over HEARD_STEADY_S removed), so engines, pumps and hum do not pose as flat Doppler curves."""
+    with np.load(SPEC, allow_pickle=False) as z:
+        W, t = z["W"], z["t"]
+        steady_s = kw.pop("steady_s", HEARD_STEADY_S)
+        if steady_s:
+            W = remove_steady(W, float(t[1] - t[0]), steady_s)
+        return qh.build_map(W, z["f"], t, z["gated"] if "gated" in z.files else None, steady_s, **kw)
+
+
+def _check(i):
+    """One pair in a worker: (index, check_spot's list)."""
+    idx = G["tree"].query_ball_point(G["mic"][i], G["r_max"] + BALL_MARGIN)
+    ev = G["evs"]
+    exempt = {}
+    for row, e in ((int(G["row_a"][i]), ev[0]), (int(G["row_b"][i]), ev[1])):
+        exempt.setdefault(row, []).append((e["t_rec"], G["st"].exempt_s))
+    return i, qh.check_spot(G["tr"], idx, G["mic"][i], G["axes"][i], G["rec0"][i], REC_LEN, G["hm"], G["quiet"],
+                            G["null_ok"], G["st"], exempt, QUIET_MIN_UNHEARD)
+
+
+def describe(c, label):
+    """One aircraft of a pair's list as short text: who, how close, the verdict."""
+    z = f" z{c['z']:.1f}" if np.isfinite(c["z"]) else ""
+    return f"{label} {c['r'] / 1000:.1f}km {c['verdict'] or 'not tested'}{z}"
+
+
+def main_heard():
+    evs, _, _ = events()
+    st = heard_settings()
+    quiet = quiet_intervals(evs)
+    print("quiet stretches (recording s):", [(round(a), round(b)) for a, b in quiet])
+    P = dict(np.load(WORK / "pairs.npz"))
+    n = len(P["lat"])
+    t0 = time.time()
+    v2_viol = np.zeros(n, int)
+    if QUIET_KEEP_V2:                                              # first, and freed before the tracks load
+        q2 = quiet_intervals(evs, mode="v2")
+        _, _, v2_viol, _ = v2_violations(P, evs, q2, t0, say=lambda *a: None)
+        print(f"v2 rule first (quiet {[(round(a), round(b)) for a, b in q2]}): it rejects "
+              f"{int((v2_viol > 0).sum())} of {n} pairs; heard mode keeps every one of those rejections")
+    tr, tree, label = load_tracks()
+    print(f"flights ready ({time.time() - t0:.0f} s)")
+    ter = Terrain()
+    ter.prefetch(P["lat"], P["lon"])
+    elev = ter.sample(P["lat"], P["lon"])
+    mic = geo.ecef(P["lat"], P["lon"], elev - 30.0 + 2.0)          # sea level -> ellipsoid, plus microphone
+    rec0 = P["t_a"] + P["d_a"] / C - evs[0]["t_rec"]               # UTC of recording t = 0, per pair
+    hm = load_map()
+    tc = hm.t0 + hm.dt * np.arange(len(hm.ok))
+    null_ok = ~qh.inside(tc, qh.event_spans(evs, GUARD)) & (tc >= 0) & (tc <= REC_LEN)
+    print(f"heard map {hm.raw.shape[0]} s x {hm.raw.shape[1]} pitches from {SPEC.name}; {len(st.offsets)} site "
+          f"offsets, {QUIET_WORKERS} workers ({time.time() - t0:.0f} s)")
+    G.update(tr=tr, tree=tree, hm=hm, st=st, quiet=quiet, null_ok=null_ok, mic=mic, rec0=rec0, evs=evs,
+             axes=[qh.enu_axes(a, b) for a, b in zip(P["lat"], P["lon"])], row_a=P["row_a"], row_b=P["row_b"],
+             r_max=max(QUIET_R.values()))
+    order = np.argsort(P["lat"] * 1000 + P["lon"])                 # neighbours together: they share tree pages
+    if QUIET_WORKERS > 1:
+        with mp.get_context("fork").Pool(QUIET_WORKERS) as pool:
+            res = dict(pool.imap_unordered(_check, order, chunksize=16))
+    else:
+        res = dict(map(_check, order))
+    counts = {k: np.zeros(n, int) for k in ("n_near", "n_heard", "n_masked", "n_skipped", "n_unheard")}
+    first, detail = [""] * n, [""] * n
+    why = Counter()
+    for i, lst in res.items():
+        nv, _ = qh.pair_verdict([c["verdict"] for c in lst])
+        why.update((c["verdict"], c["why"]) for c in lst if c["why"])
+        counts["n_near"][i] = len(lst)
+        for v in (qh.HEARD, qh.MASKED, qh.SKIPPED, qh.UNHEARD):
+            counts[f"n_{v}"][i] = nv[v]
+        first[i] = next((label[c["piece"]] for c in lst if c["verdict"] == qh.UNHEARD), "")
+        detail[i] = "; ".join(describe(c, label[c["piece"]]) for c in lst)[:400]
+    keep_heard = counts["n_unheard"] < QUIET_MIN_UNHEARD
+    keep = keep_heard & (v2_viol == 0)
+    tested = counts["n_heard"] + counts["n_masked"] + counts["n_skipped"] + counts["n_unheard"]
+    print(f"heard check: {n} pairs in, {int((counts['n_near'] > 0).sum())} with an aircraft in range in quiet time, "
+          f"{int(tested.sum())} aircraft tested")
+    print(f"  heard {int(counts['n_heard'].sum())}, masked {int(counts['n_masked'].sum())}, "
+          f"skipped {int(counts['n_skipped'].sum())}, unheard {int(counts['n_unheard'].sum())} "
+          f"(z >= {st.z:g}, test tone {st.inject_db:g} dB on {st.tone}, steady tones over {HEARD_STEADY_S:g} s "
+          f"removed, reject at {QUIET_MIN_UNHEARD} unheard)")
+    for (v, reason), k in why.most_common():
+        print(f"  {v} {k}: {reason}")
+    if QUIET_KEEP_V2:
+        print(f"  heard test alone would pass {int(keep_heard.sum())}; the v2 rule removes "
+              f"{int((keep_heard & (v2_viol > 0)).sum())} more")
     print(f"quiet check: {keep.sum()} of {n} pairs pass ({time.time() - t0:.0f} s)")
-    P.update(elev=elev, rec0=rec0, quiet_violations=viol, first_violator=np.array(first))
+    P.update(elev=elev, rec0=rec0, quiet_violations=counts["n_unheard"], first_violator=np.array(first),
+             quiet_detail=np.array(detail), quiet_mode=np.full(n, "heard"), v2_violations=v2_viol, **counts)
     np.savez(WORK / "pairs_checked.npz", **P)
     np.savez(WORK / "pairs_quiet.npz", **{k: v[keep] for k, v in P.items()})
 

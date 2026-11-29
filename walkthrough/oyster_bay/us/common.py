@@ -68,6 +68,31 @@ MIN_CROSS_DEG = 15.0                     # tracks crossing at less than this giv
 ALIGN_TOL = 400.0                        # m, near-parallel pairs: B within this of abeam on A's line (4 s samples)
 QUIET_R = {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}   # afg's thresholds; jets make no
 GUARD = 25.0                             # prop tone and are not counted (as in dopplertrack and doppler-locate)
+
+
+def _env(name, default):
+    """A setting that an experiment may override from the environment. Frozen during a test, like the rest."""
+    v = os.environ.get(name)
+    if v is None:
+        return default
+    return v.strip().lower() in ("1", "true", "yes", "on") if isinstance(default, bool) else type(default)(v)
+
+
+# The quiet check has two modes (QUIET.md). "v2" is the frozen baseline: time masks only. "heard" asks each
+# nearby aircraft whether its own tone is in the recording, so quiet time can be the whole recording again.
+QUIET_MODE = _env("QUIET_MODE", "v2")
+HEARD_Z = _env("HEARD_Z", 5.0)                  # "heard" = this many null sigmas above the wrong-time median
+HEARD_INJECT_DB = _env("HEARD_INJECT_DB", 8.0)  # dB of the test tone: the faintest firm heard passes were 6-9 dB
+HEARD_TONE = _env("HEARD_TONE", "whole")        # test tone over the whole pass; "halves" is stricter, "whole-z" looser
+HEARD_MIN_S = _env("HEARD_MIN_S", 20.0)         # s of usable curve needed: less is a glimpse, not a pass
+HEARD_STEADY_S = _env("HEARD_STEADY_S", 20.0)   # s, steady tones removed first (afg's curve-matching view); 0 = keep
+HEARD_SITE_OFFSETS = _env("HEARD_SITE_OFFSETS", "0:1,500:8,1000:8")   # radius_m:points; a pair's spot is 0.4-1.6 km off
+HEARD_MASK_BOXES = _env("HEARD_MASK_BOXES", False)   # True also masks hold-outs and boxes as v2 does (comparison only)
+EVENT_EXEMPT_S = _env("EVENT_EXEMPT_S", 180.0)  # an event aircraft is excused only this near its event: a return counts
+QUIET_KEEP_V2 = _env("QUIET_KEEP_V2", True)     # heard mode also applies the v2 rule: it never passes a pair v2 rejects
+QUIET_MIN_UNHEARD = _env("QUIET_MIN_UNHEARD", 1)        # unheard airframes that reject a spot (1 = v2's hard veto)
+QUIET_MIN_ELEV_DEG = _env("QUIET_MIN_ELEV_DEG", 0.0)    # skip aircraft this low above the horizon (0 = off: unproven)
+QUIET_WORKERS = _env("QUIET_WORKERS", min(8, os.cpu_count() or 1))   # processes; they share one small heard map
 NODE_STEP = 400.0                        # m, scoring grid around each pair's crossing point
 NODE_HALF = 4                            # +-4 steps = +-1.6 km (9 x 9 nodes)
 F_REL = 0.08                             # pitch sweep: straight-line fits miss f0 by up to ~6 % (doppler-locate)
@@ -106,17 +131,22 @@ HOLD_HALF = 100.0                        # s, audible half-span assumed around a
 DET_PAD = 30.0                           # s, around every detection box: something tonal was heard there
 
 
-def quiet_intervals(evs):
+def quiet_intervals(evs, mode=None):
     """When the recording is known to hear no plane (v2, the video's rule): only the time BETWEEN the two
     search fly-overs (from the end of the first's traced span to the start of the second's), minus
     +-(HOLD_HALF + GUARD) around every hold-out fly-over and +-DET_PAD around every detection box,
     kept or dropped by the picker. v1 used the whole recording and only the search events; in busy
-    airspace the picker misses or misfits real passes, and those vetoed the true spot (blind test 1)."""
+    airspace the picker misses or misfits real passes, and those vetoed the true spot (blind test 1).
+
+    In "heard" mode the per-aircraft heard test takes over from the masks, and quiet time is the whole
+    recording minus the two search fly-overs' spans (HEARD_MASK_BOXES puts v2's masks back)."""
+    if (mode or QUIET_MODE) == "heard":
+        from quiet_heard import quiet_time
+        return quiet_time(evs, REC_LEN, GUARD, v2_masks() if HEARD_MASK_BOXES else ())
     e1, e2 = sorted(evs, key=lambda e: e["t_rec"])[:2]
     lo = e1["t_rec"] + GUARD + e1["half_span_s"]
     hi = e2["t_rec"] - GUARD - e2["half_span_s"]
-    busy = [(t - GUARD - HOLD_HALF, t + GUARD + HOLD_HALF) for t in HOLDOUT_S]
-    busy += [(a - DET_PAD, b + DET_PAD) for a, b in DETECTIONS]
+    busy = v2_masks()
     out, a = [], lo
     for b0, b1 in sorted(busy):
         if b1 <= a or b0 >= hi:
@@ -127,6 +157,12 @@ def quiet_intervals(evs):
     if a < hi:
         out.append((a, hi))
     return out
+
+
+def v2_masks():
+    """v2's busy spans: +-(GUARD + HOLD_HALF) around every hold-out and +-DET_PAD around every detection box."""
+    busy = [(t - GUARD - HOLD_HALF, t + GUARD + HOLD_HALF) for t in HOLDOUT_S]
+    return busy + [(a - DET_PAD, b + DET_PAD) for a, b in DETECTIONS]
 
 
 # ---- flights ------------------------------------------------------------------------------------------
