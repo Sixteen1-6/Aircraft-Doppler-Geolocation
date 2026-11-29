@@ -138,7 +138,8 @@ run it again.
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run
 on a fresh clone: `python dev/prepare.py TS02` (or `--config recordings/NAME/config.json --audio FILE`) rebuilds them
-with the picker's own afg commands and checks the boxes against the config's detection list.
+with the picker's own afg commands and checks the boxes against the config's detection list. It reuses a spectrogram
+already in `work/` and prints each one's content hash; `--rebuild` makes them again.
 
 ## Dev harness (v3.2 plan, PR-1)
 
@@ -147,31 +148,60 @@ TS01-TS06) with no start time and with the start given to τ = 3, 15 and 60 s, t
 
 ```bash
 DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=/outside/the/repo/truth.json] \
-    python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--list] [--force] [--grade-only]
+    python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--list] [--force] [--rebuild] [--grade-only]
 ```
 
 - **Blind by construction.** Each run is `run.sh` on a copy of the recording in `DEV_OUT/runs/<clip>/<mode>/`,
   without `answer_key.json`, with `ANSWER_KEY` pointing at a file that does not exist and without `DEV_TRUTH`,
   `ANSWER_KEY_FILE` or any clock or spectrogram override in its environment. A clock mode adds
-  `"clock": {rec_start_utc, tol_s}` to the copy's `config.json` and every `S<k>/config.json`. TS01 and TS04 have no
-  committed v3.1 pick and are re-picked once into `DEV_OUT/picks/` (`REC_ROOT`, outside the tree).
+  `"clock": {rec_start_utc, tol_s}` to the copy's `config.json` and every `S<k>/config.json`: τ = 3 s gives the
+  true start, τ = 15 s gives it 10 s late, τ = 60 s floors it to the minute (`run.json` records the offset in
+  seconds). TS01 and TS04 have no committed v3.1 pick and are re-picked once into `DEV_OUT/picks/` (`REC_ROOT`,
+  outside the tree; `--force` re-picks). A failed run is run again on the next invocation; a done or stopped one only
+  with `--force`.
 - **`DEV_TRUTH`** is a JSON file outside the repository, `{clip id: {"lat", "lon", "rec_start_utc", "pair": [hex1,
   hex2], "heard": [{"t", "type", "v", "d"}, ...]}}`, made by the grader. `regress.py` refuses it inside the
   repository or with a clip id outside the dev set, and `test-suite/tools/blind_check.sh` fails while it is set.
   Without it the harness runs mode A only and reports verdicts; clock modes need its start times (Oyster Bay's
   entries can be made from the public `recordings/oyster_bay/answer_key.json`).
-- **Output** (all in `DEV_OUT`, never committed): `metrics.json` per run (verdict, finalist count, E[others],
-  error km and clock error of the answer, picker recall = heard passes with a kept fit within 15 s and precision,
-  and how far the true pair got: step 2, step 3, coarse rank, fine rank, finalist), `summary.txt` (the same,
-  redacted: no sites, aircraft or times, fit for a PR) and `golden.json`.
+- **Output** (all in `DEV_OUT`): `metrics.json` per run (verdict, finalist count, E[others], error km and clock
+  error of the answer, picker recall = heard passes with a kept fit within 15 s and precision, and how far the true
+  pair got: step 2, step 3, coarse rank, fine rank, finalist), `summary.txt` (that table without sites or aircraft;
+  it stays in `DEV_OUT`, since a clock error next to a logged finalist start gives the true start back),
+  `summary_pr.txt` (only verdict, finalist count, E[others] and error km per run: the one table that may go into a
+  PR) and `golden.json`. A step 5 that finds no finalist is the verdict "not located", not a failure.
 - **Golden hashes.** `dev/golden.py` hashes every output by content (npz per array: name, dtype, shape, bytes; JSON
   with sorted keys and run paths stripped) plus the verdict lines, and records the environment (versions, BLAS,
   `PYTHONHASHSEED`, SHA-256 of the type table, the region npz, the audio and the spectrograms). A change that should
-  not move results must leave `python dev/golden.py compare before/golden.json after/golden.json` silent. To check
-  determinism, run the matrix twice with `PYTHONHASHSEED=1` and `=2` into two `DEV_OUT`s sharing one `DEV_CACHE`
-  (terrain tiles), and compare. `golden.py record --name NAME --walk WALK_DATA --rec recordings/NAME --out FILE`
-  hashes a plain `run.sh` run.
+  not move results must leave `python dev/golden.py compare before/golden.json after/golden.json` silent.
+  `DEV_OUT=/x/det WALK_DATA=... dev/determinism.sh [--clips TS02 --modes none]` checks determinism: the matrix twice,
+  with `PYTHONHASHSEED=1` and `=2`, into `/x/det/a` and `/x/det/b` sharing one `DEV_CACHE`, then `compare`. The
+  aircraft type table is fetched before the first run if missing, and its SHA-256 printed and recorded.
+- **Proving a PR against its base when the base has no harness** (PR-1 itself: the base `run.sh` ignores `REC_ROOT`
+  and calls `python`, not `${PYTHON:-python3}`). Hash a plain in-tree `run.sh` run on each side, with one copy of
+  `golden.py` and two empty `WALK_DATA`s that link to one ADS-B folder:
+
+  ```bash
+  git worktree add /x/h dev/harness; G=/x/h/walkthrough/oyster_bay/us/dev/golden.py   # one golden.py for both
+  python dev/prepare.py oyster_bay                       # from us/ on dev/harness: spectrograms in work/ (gitignored)
+  for side in chore/v3.2-cleanup dev/harness; do         # base first, then the PR
+      git checkout "$side"; w=/x/walk-${side//\//_}; mkdir -p "$w"; ln -s /path/with/adsb/adsb "$w/adsb"
+      WALK_DATA=$w FLYLOC_DATA=/path/with/adsb ./run.sh oyster_bay ../../../audio/oyster_bay.webm 2026-09-08
+      FLYLOC_DATA=/path/with/adsb python $G record --name oyster_bay --walk "$w" --rec recordings/oyster_bay \
+          --out "/x/${side//\//_}.json"
+  done
+  python $G compare /x/chore_v3.2-cleanup.json /x/dev_harness.json   # attach the output to the PR
+  ```
+
+  Only the picker's files of `recordings/NAME/` are hashed (not `answer_key.json` or `results/`), and absolute
+  paths are stripped, so the in-tree run and a dev copy hash alike. If an output differs, check first whether
+  `python` and `python3` are different interpreters here (the base's `run.sh` calls `python`, the PR's
+  `${PYTHON:-python3}`): `PYTHON=python ./run.sh ...` on the PR side settles it.
 - **Tests:** `python -m pytest walkthrough/oyster_bay/us/tests` (synthetic data only; no ADS-B, no network).
+  `python dev/sim_e2e.py` runs the picker on afg's `simulate` output and prints its recall and precision
+  (report-only in CI).
+- **Deviations from the plan:** CI checks only that flyloc's CLI imports and parses: `flyloc selftest` needs a
+  cached ADS-B day and terrain tiles, which CI does not have.
 
 ## See what a run did
 

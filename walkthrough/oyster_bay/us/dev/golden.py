@@ -4,11 +4,13 @@ Every output of a run is hashed by its content, not its bytes, so the same numbe
 wrote the file and wherever it sits:
   .npz    per array: its name, dtype.str, shape and C-order bytes; arrays sorted by name (zip time stamps, member
           order and compression do not count)
-  .json   json.loads, then dumps(sort_keys=True); strings that are paths into this run (they contain DEV_OUT, or
-          contain a path separator and the run's NAME) become "<path>", so a run in another folder hashes the same
+  .json   json.loads, then dumps(sort_keys=True); absolute paths (and strings holding the run's own folder) become
+          "<path>", so a run in another folder hashes the same; relative paths such as "work/NAME.spec.npz" or a
+          search's "NAME/S2" are values and are kept
   other   the file's bytes (the picker's trace CSVs)
-plus the verdict lines of step 5's log (VERDICT and finalist lines). Figures, reports, logs (they hold timings) and
-the terrain tiles are not hashed.
+Hashed: every npz/json of the run's work folder, and the picker's files of its recording folder (config.json,
+E*/H* .json/.csv, S*/config.json; not answer_key.json or results/), plus the verdict lines of step 5's log (VERDICT
+and finalist lines). Figures, reports, logs (they hold timings) and the terrain tiles are not hashed.
 
 'record' also writes the environment a run depends on: interpreter, numpy/scipy/matplotlib/pillow versions, the
 BLAS build and thread variables, PYTHONHASHSEED, the git commit, and SHA-256 of the aircraft type table, of the
@@ -19,11 +21,8 @@ can differ for that reason alone; 'compare' prints both.
     python dev/golden.py record --name NAME --walk WALK_DATA --rec RECORDINGS/NAME --out FILE   one run.sh run
     python dev/golden.py compare A.json B.json                 exit 1 if any output differs
 
-Determinism: run the same matrix twice into two DEV_OUTs with different hash seeds and the same DEV_CACHE (so the
-terrain tiles are the same files), then compare:
-    PYTHONHASHSEED=1 DEV_OUT=/x/a python dev/regress.py ...
-    PYTHONHASHSEED=2 DEV_OUT=/x/b python dev/regress.py ...
-    python dev/golden.py compare /x/a/golden.json /x/b/golden.json
+Determinism: dev/determinism.sh runs the same matrix twice into two DEV_OUTs with different hash seeds and the
+same DEV_CACHE (so the terrain tiles are the same files), then compares the two records.
 The record holds verdict text and hashes of run outputs: keep it in DEV_OUT, outside git.
 """
 from __future__ import annotations
@@ -76,53 +75,55 @@ def _array_hash(name, a):
 
 def canon_npz(path):
     """{'sha256': hash of the whole file's arrays, 'arrays': {name: hash}}: content only, sorted by array name."""
+    def read(pickle):
+        with np.load(path, allow_pickle=pickle) as z:
+            return {k: _array_hash(k, z[k]) for k in sorted(z.files)}
     try:
-        z = np.load(path, allow_pickle=False)
-        names = sorted(z.files)
-        arrays = {k: _array_hash(k, z[k]) for k in names}
+        arrays = read(False)
     except ValueError:                                  # an object array (the pipeline writes none today)
-        z = np.load(path, allow_pickle=True)
-        names = sorted(z.files)
-        arrays = {k: _array_hash(k, z[k]) for k in names}
+        arrays = read(True)
+    names = sorted(arrays)
     h = _h()
     for k in names:
         h.update(f"{k}\0{arrays[k]}\n".encode())
     return {"sha256": h.hexdigest(), "arrays": arrays}
 
 
-def strip_paths(obj, name=None, roots=()):
-    """Replace every string that is a path into this run by "<path>" (see the module docstring)."""
+def is_abs_path(s):
+    """A POSIX absolute path, or a Windows one (C:\\... or C:/..., or \\\\server\\...)."""
+    return s.startswith(("/", "\\\\")) or (len(s) > 2 and s[0].isalpha() and s[1] == ":" and s[2] in "/\\")
+
+
+def strip_paths(obj, roots=()):
+    """Replace every absolute path, and every string holding one of the run's folders, by "<path>"."""
     if isinstance(obj, dict):
-        return {k: strip_paths(v, name, roots) for k, v in obj.items()}
+        return {k: strip_paths(v, roots) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [strip_paths(v, name, roots) for v in obj]
-    if isinstance(obj, str):
-        if any(r and r in obj for r in roots):
-            return "<path>"
-        if name and name in obj and ("/" in obj or "\\" in obj):
-            return "<path>"
+        return [strip_paths(v, roots) for v in obj]
+    if isinstance(obj, str) and (is_abs_path(obj) or any(r and r in obj for r in roots)):
+        return "<path>"
     return obj
 
 
-def canon_json_text(text, name=None, roots=()):
-    return json.dumps(strip_paths(json.loads(text), name, roots), sort_keys=True)
+def canon_json_text(text, roots=()):
+    return json.dumps(strip_paths(json.loads(text), roots), sort_keys=True)
 
 
-def canon_json(path, name=None, roots=()):
+def canon_json(path, roots=()):
     with open(path, encoding="utf-8") as f:
-        return _h_text(canon_json_text(f.read(), name, roots))
+        return _h_text(canon_json_text(f.read(), roots))
 
 
 def _h_text(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
 
-def file_hash(path, name=None, roots=()):
+def file_hash(path, roots=()):
     path = Path(path)
     if path.suffix == ".npz":
         return canon_npz(path)
     if path.suffix == ".json":
-        return {"sha256": canon_json(path, name, roots)}
+        return {"sha256": canon_json(path, roots)}
     return {"sha256": sha256_file(path)}
 
 
@@ -144,17 +145,27 @@ def verdict_lines(log):
         return [ln.rstrip("\n") for ln in f if ln.startswith(("VERDICT", "  finalist"))]
 
 
+def rec_files(rec):
+    """The picker's files of a recording folder: config.json, E*/H* .json/.csv, S*/config.json (not the answer key,
+    old results or anything else a person left there, so an in-tree recording hashes like its copy)."""
+    rec = Path(rec)
+    out = [rec / "config.json"] if (rec / "config.json").is_file() else []
+    out += [p for p in rec.glob("[EH]*") if p.is_file() and p.suffix in (".json", ".csv")]
+    out += [p for p in rec.glob("S*/config.json") if p.is_file()]
+    return sorted(out)
+
+
 def run_hashes(name, work, rec, holdout_log, roots=()):
     """Hashes of one run: every npz/json under its work folder, the picker's files in its recording folder,
-    and the verdict lines."""
+    and the verdict lines. (name: the run's NAME, kept for the callers; paths are stripped by root.)"""
     roots = tuple(str(r) for r in roots if r)
     files = {}
     if Path(work).is_dir():
         for p in _files(work, ("*.npz", "*.json")):
-            files["work/" + p.relative_to(work).as_posix()] = file_hash(p, name, roots)
+            files["work/" + p.relative_to(work).as_posix()] = file_hash(p, roots)
     if Path(rec).is_dir():
-        for p in _files(rec, ("*.json", "*.csv")):
-            files["rec/" + p.relative_to(rec).as_posix()] = file_hash(p, name, roots)
+        for p in rec_files(rec):
+            files["rec/" + p.relative_to(rec).as_posix()] = file_hash(p, roots)
     lines = verdict_lines(holdout_log)
     return {"files": files, "verdict": next((ln for ln in lines if ln.startswith("VERDICT")), None),
             "verdict_lines_sha256": _h_text("\n".join(lines))}
@@ -180,13 +191,22 @@ def _blas():
         return {"error": f"{type(e).__name__}: {e}"}
 
 
-def _git():
+def _git(where=REPO):
+    """The commit of the checkout that holds `where` (this file's, or for one run.sh run, its recording's)."""
     try:
-        head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
+        head = subprocess.run(["git", "-C", str(where), "rev-parse", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no"],
+        dirty = subprocess.run(["git", "-C", str(where), "status", "--porcelain", "--untracked-files=no"],
                                capture_output=True, text=True, check=True).stdout.strip()
         return {"commit": head, "dirty": bool(dirty)}
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def _git_top(where):
+    try:
+        return subprocess.run(["git", "-C", str(where), "rev-parse", "--show-toplevel"], capture_output=True,
+                              text=True, check=True).stdout.strip() or None
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -210,11 +230,11 @@ def data_files(data, dates):
     return out
 
 
-def environment(data=None, dates=(), audio=(), specs=(), terrain=None):
+def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=REPO):
     env = {"python": sys.version, "executable": sys.executable, "platform": platform.platform(),
            "machine": platform.machine(), "cpus": os.cpu_count(),
            "versions": {m: _version(m) for m in ("numpy", "scipy", "matplotlib", "PIL")},
-           "blas": _blas(), "env": {k: os.environ.get(k) for k in (*BLAS_ENV, "PYTHONHASHSEED")}, "git": _git(),
+           "blas": _blas(), "env": {k: os.environ.get(k) for k in (*BLAS_ENV, "PYTHONHASHSEED")}, "git": _git(git_at),
            "inputs": data_files(data, dates)}
     for p in sorted(set(map(str, audio))):
         env["inputs"]["audio:" + Path(p).name] = _maybe_sha(p)
@@ -312,10 +332,10 @@ def main(argv=None):
             walk = Path(a.walk).resolve()
             rec = Path(a.rec).resolve()
             cfg = json.loads((rec / "config.json").read_text())
-            spec = REPO / cfg["spec"] if cfg.get("spec") else None
+            spec = Path(_git_top(rec) or REPO) / cfg["spec"] if cfg.get("spec") else None
             data = a.data or os.environ.get("FLYLOC_DATA") or str(walk)
-            res = {"env": environment(data, [cfg["date"]], [], [spec] if spec else [], walk / "us" / a.name /
-                                      "terrain"),
+            res = {"env": environment(data, [cfg["date"]], [], [spec] if spec else [],
+                                      walk / "us" / a.name / "terrain", git_at=rec),
                    "runs": {a.name: run_hashes(a.name, walk / "us" / a.name, rec, walk / f"{a.name}.holdout.log",
                                                roots=(walk,))}}
             out = Path(a.out)

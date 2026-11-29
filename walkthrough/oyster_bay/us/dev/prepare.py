@@ -8,8 +8,12 @@ recording's audio, then checks the result against the config: the audio length a
 against the config's detection list (a config the picker wrote lists every box, rounded to 0.1 s). A mismatch
 means a different audio decode or a different afg, and the run would not reproduce the committed one.
 
-    python dev/prepare.py TS02                         a clip of dev/clips.json
-    python dev/prepare.py --config recordings/NAME/config.json --audio AUDIO
+Like the picker, it reuses a spectrogram already in work/ (the boxes are always rebuilt). A stale one, from an older
+afg, passes the length check, so each spectrogram's content hash (dev/golden.py's, the one golden.json records) is
+printed with the result, and --rebuild deletes both spectrograms first.
+
+    python dev/prepare.py TS02 [--rebuild]             a clip of dev/clips.json
+    python dev/prepare.py --config recordings/NAME/config.json --audio AUDIO [--rebuild]
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 US = HERE.parent
 REPO = US.parents[2]
 sys.path.insert(0, str(US))
+sys.path.insert(0, str(HERE))
 
 
 def work_name(cfg):
@@ -59,17 +64,26 @@ def check(cfg, spec, boxes_path):
     return ok, lines
 
 
-def prepare(config, audio, work=None):
-    """Rebuild the three files for one committed config; returns (ok, report lines)."""
+def prepare(config, audio, work=None, rebuild=False):
+    """Build the three files for one committed config (the spectrograms only when missing, or always with
+    rebuild); returns (ok, report lines)."""
     import pick_events
+    from golden import canon_npz
     config = Path(config)
     cfg = json.loads(config.read_text())
     work = Path(work) if work else REPO / "work"
     work.mkdir(exist_ok=True)
     name = work_name(cfg)
-    spec, _, boxes = pick_events.spectrograms(str(audio), name, work)
+    old = {p.name for p in (work / f"{name}.spec.npz", work / f"{name}.local.spec.npz") if p.exists()}
+    if rebuild:
+        for p in (work / f"{name}.spec.npz", work / f"{name}.local.spec.npz"):
+            p.unlink(missing_ok=True)
+        old = set()
+    spec, loc, boxes = pick_events.spectrograms(str(audio), name, work)
     ok, lines = check(cfg, spec, boxes)
-    return ok, [f"{config.parent.name}: rebuilt {spec}, {spec.name.replace('.spec', '.local.spec')}, {boxes.name}"]\
+    made = [f"  {p.name}: {'reused' if p.name in old else 'built'}, content sha256 {canon_npz(p)['sha256'][:16]}"
+            for p in (spec, loc)]
+    return ok, [f"{config.parent.name}: {boxes.name} rebuilt in {spec.parent}"] + made \
         + ["  " + ln for ln in lines]
 
 
@@ -78,6 +92,7 @@ def main(argv=None):
     ap.add_argument("clip", nargs="?", help="a clip id of dev/clips.json with a committed recording")
     ap.add_argument("--config", help="recordings/<name>/config.json")
     ap.add_argument("--audio", help="the recording's audio file")
+    ap.add_argument("--rebuild", action="store_true", help="delete and rebuild the spectrograms in work/ too")
     a = ap.parse_args(argv)
     if a.clip:
         clips = json.loads((HERE / "clips.json").read_text())["clips"]
@@ -91,7 +106,7 @@ def main(argv=None):
         config, audio = Path(a.config), Path(a.audio)
     else:
         ap.error("give a clip id, or --config and --audio")
-    ok, lines = prepare(config, audio)
+    ok, lines = prepare(config, audio, rebuild=a.rebuild)
     print("\n".join(lines))
     return 0 if ok else 1
 

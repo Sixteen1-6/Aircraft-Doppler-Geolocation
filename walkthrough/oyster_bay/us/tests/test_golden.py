@@ -42,15 +42,45 @@ def test_json_order_and_layout_do_not_count(tmp_path):
 
 def test_json_paths_into_the_run_are_stripped():
     t1 = json.dumps({"name": "TS02_v31ks", "spec": "work/TS02_v31ks.spec.npz", "log": "/out/a/runs/x.log",
-                     "sub": "TS02_v31ks/S2", "note": "picked TS02_v31ks"})
-    t2 = json.dumps({"name": "TS02_v31ks", "spec": "work\\TS02_v31ks.spec.npz", "log": "/elsewhere/b/runs/x.log",
-                     "sub": "TS02_v31ks/S2", "note": "picked TS02_v31ks"})
-    c1 = golden.canon_json_text(t1, "TS02_v31ks", ("/out/a",))
-    c2 = golden.canon_json_text(t2, "TS02_v31ks", ("/elsewhere/b",))
+                     "rec": "/home/u/repo/walkthrough/oyster_bay/us/recordings/TS02_v31ks", "sub": "TS02_v31ks/S2",
+                     "win": "C:\\data\\x.npz", "msg": "wrote /out/a/runs/x.log", "note": "picked TS02_v31ks"})
+    t2 = json.dumps({"name": "TS02_v31ks", "spec": "work/TS02_v31ks.spec.npz", "log": "/elsewhere/b/runs/x.log",
+                     "rec": "/tmp/dev/runs/TS02/none/rec/TS02_v31ks", "sub": "TS02_v31ks/S2",
+                     "win": "D:/other/x.npz", "msg": "wrote /elsewhere/b/runs/x.log", "note": "picked TS02_v31ks"})
+    c1 = golden.canon_json_text(t1, ("/out/a",))
+    c2 = golden.canon_json_text(t2, ("/elsewhere/b",))
     assert c1 == c2
     d = json.loads(c1)
     assert d["name"] == "TS02_v31ks" and d["note"] == "picked TS02_v31ks"         # not paths: kept
-    assert d["spec"] == d["log"] == d["sub"] == "<path>"
+    assert d["spec"] == "work/TS02_v31ks.spec.npz" and d["sub"] == "TS02_v31ks/S2"  # relative paths are values
+    assert d["log"] == d["rec"] == d["win"] == d["msg"] == "<path>"
+
+
+def test_relative_paths_are_compared():
+    a = golden.canon_json_text(json.dumps({"spec": "work/R.spec.npz", "name": "R/S2"}))
+    assert a != golden.canon_json_text(json.dumps({"spec": "work/R2.spec.npz", "name": "R/S2"}))
+    assert a != golden.canon_json_text(json.dumps({"spec": "work/R.spec.npz", "name": "R/S3"}))
+
+
+def test_only_the_pickers_files_of_a_recording_are_hashed(tmp_path):
+    rec = tmp_path / "R"
+    (rec / "S2").mkdir(parents=True)
+    (rec / "results").mkdir()
+    for f in ("config.json", "E1.json", "E1.csv", "H1.json", "H1.csv", "answer_key.json", "notes.json",
+              "S2/config.json", "results/holdout.json"):
+        (rec / f).write_text("{}")
+    assert [p.relative_to(rec).as_posix() for p in golden.rec_files(rec)] == \
+        ["E1.csv", "E1.json", "H1.csv", "H1.json", "S2/config.json", "config.json"]
+
+
+def test_npz_handles_are_closed(tmp_path):
+    p = tmp_path / "a.npz"
+    np.savez(p, x=np.arange(3))
+    golden.canon_npz(p)
+    p.unlink()                                                # would fail on Windows with a handle still open
+    p2 = tmp_path / "o.npz"
+    np.savez(p2, x=np.array([{"a": 1}], dtype=object))       # the allow_pickle path
+    assert golden.canon_npz(p2)["arrays"]["x"]
 
 
 def _run(root, verdict="VERDICT: located", lat=40.0):

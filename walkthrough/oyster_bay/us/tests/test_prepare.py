@@ -66,3 +66,25 @@ def test_spectrograms_are_reused_and_detect_reruns(built):
     m0, b0 = spec.stat().st_mtime_ns, boxes.read_text()
     pick_events.spectrograms(str(wav), "syn", work)
     assert spec.stat().st_mtime_ns == m0 and boxes.read_text() == b0
+
+
+def test_prepare_reports_reuse_and_rebuild(built, tmp_path):
+    import shutil
+
+    import golden
+    wav, work0, spec0, _, _ = built
+    work = tmp_path / "work"
+    shutil.copytree(work0, work)
+    with np.load(spec0) as z:
+        dur = round(float(z["duration"]), 1)
+    cfg = tmp_path / "rec" / "config.json"
+    cfg.parent.mkdir()
+    cfg.write_text(json.dumps({"name": "syn", "spec": "work/syn.spec.npz", "rec_len": dur}))
+    sha = golden.canon_npz(work / "syn.spec.npz")["sha256"][:16]
+    ok, lines = prepare.prepare(cfg, wav, work)
+    assert ok and f"syn.spec.npz: reused, content sha256 {sha}" in "\n".join(lines)
+    m0 = (work / "syn.spec.npz").stat().st_mtime_ns
+    ok, lines = prepare.prepare(cfg, wav, work, rebuild=True)
+    assert ok and "syn.spec.npz: built" in "\n".join(lines) and "syn.local.spec.npz: built" in "\n".join(lines)
+    assert (work / "syn.spec.npz").stat().st_mtime_ns != m0
+    assert golden.canon_npz(work / "syn.spec.npz")["sha256"][:16] == sha     # same audio, same afg: same content

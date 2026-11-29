@@ -16,8 +16,11 @@
  },
  "modes": {
   "none": {"tol_s": null, "note": "mode A: no time given (v3.1 as committed)"},
-  "tau3": {"tol_s": 3, "note": "start given +-3 s, as in the TS02-TS06 known-start dev runs"},
-  "tau15": {"tol_s": 15, "note": "the K/C boundary of PLAN_v3.2.md"},
-  "tau60": {"tol_s": 60, "note": "a start floored to the minute; meaningful once v3.2's mode C exists"}
+  "tau3": {"tol_s": 3, "start": "exact",
+           "note": "the true start given +-3 s, as in the TS02-TS06 known-start dev runs"},
+  "tau15": {"tol_s": 15, "start": "offset", "offset_s": 10,
+            "note": "the K/C boundary of PLAN_v3.2.md; the start given is 10 s late, inside the tolerance"},
+  "tau60": {"tol_s": 60, "start": "floor_minute",
+            "note": "the start floored to the minute (0 to 59 s early); meaningful once v3.2's mode C exists"}
  }
 }

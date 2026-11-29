@@ -22,6 +22,8 @@ def test_clips_json_is_the_dev_set_and_truth_free():
     clips, modes = regress.load_clips()
     assert set(clips) == {"oyster_bay", "oyster_bay_auto", "TS01", "TS02", "TS03", "TS04", "TS05", "TS06"}
     assert {m["tol_s"] for m in modes.values()} == {None, 3, 15, 60}
+    assert {k: m.get("start") for k, m in modes.items()} == {"none": None, "tau3": "exact", "tau15": "offset",
+                                                              "tau60": "floor_minute"}
     for c in clips.values():
         assert re.fullmatch(r"\d{4}-\d\d-\d\d", c["date"])
         if c["recording"]:
@@ -112,6 +114,20 @@ def test_clock_goes_into_every_search_config(tmp_path):
         assert "clock" not in json.loads(p.read_text())
 
 
+def test_given_start_by_mode():
+    _, modes = regress.load_clips()
+    t = 946728047.4                                                     # 47.4 s past a minute
+    assert regress.given_start(t, modes["tau3"]) == (t, 0.0)
+    g, off = regress.given_start(t, modes["tau15"])
+    assert g == pytest.approx(t + 10) and off == pytest.approx(10.0)
+    g, off = regress.given_start(t, modes["tau60"])
+    assert g == 946728000.0 and g % 60 == 0 and off == pytest.approx(-47.4)
+    with pytest.raises(SystemExit, match="outside tol_s"):
+        regress.given_start(t, {"tol_s": 3, "start": "offset", "offset_s": 5})
+    with pytest.raises(SystemExit, match="not one of"):
+        regress.given_start(t, {"tol_s": 3, "start": "random"})
+
+
 def test_kept_fits_both_config_forms(tmp_path):
     assert regress.kept_fits(write_recording(tmp_path, "a", "v3")) == [("E1", 600.0), ("H1", 1000.0), ("E2", 1500.0)]
     assert regress.kept_fits(write_recording(tmp_path, "b", "v2")) == [("E1", 600.0), ("E2", 1500.0), ("H1", 1000.0)]
@@ -170,6 +186,12 @@ def test_pair_stage(tmp_path):
     assert s["step2"] is False and s["step3"] is False and s["coarse_rank"] is None and s["finalist"] is False
 
 
+def test_pair_stage_ignores_case(tmp_path):
+    work = _work(tmp_path)
+    s = regress.pair_stage(work, np.char.upper(ICAO), ["A1", "b2"])
+    assert s["step2"] is True and s["fine_rank"] == 2 and s["finalist"] is True
+
+
 def test_pair_stage_dropped_by_the_quiet_check(tmp_path):
     s = regress.pair_stage(_work(tmp_path, quiet=(1,), order=(0,)), ICAO, ["a1", "b2"])
     assert s["step2"] is True and s["step3"] is False and s["coarse_rank"] is None
@@ -204,6 +226,19 @@ def test_summary_is_redacted(tmp_path):
     assert "TS02" in text and "located" in text and "40.0" not in text and "a1" not in text
 
 
+def test_pr_summary_has_only_the_plans_columns(tmp_path):
+    _work(tmp_path)
+    write_recording(tmp_path / "rec", "R")
+    man = {"dir": str(tmp_path), "name": "R", "clip": "TS02", "mode": "tau3", "status": "done", "verdict": "located"}
+    m = regress.grade_run(man, {"lat": 40.0, "lon": -80.0, "rec_start_utc": 1000.5, "pair": ["a1", "b2"],
+                                "heard": [{"t": 610.0}]}, ICAO)
+    head, _, row = regress.summary_pr_lines([m])
+    assert head.split() == ["clip", "mode", "fin", "E[oth]", "err", "km", "verdict"]
+    assert row.split()[:5] == ["TS02", "tau3", "1", "0.200", f"{m['error_km']:.2f}"] and row.endswith("located")
+    full = regress.summary_lines([m])[0]
+    assert "clk" in full and "clk" not in head and "rec" not in head
+
+
 def test_list_without_truth_skips_clock_modes(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("DEV_OUT", str(tmp_path / "out"))
     monkeypatch.delenv("DEV_TRUTH", raising=False)
@@ -234,6 +269,7 @@ def test_run_one_runs_blind_on_a_copy(tmp_path, monkeypatch):
         seen["files"] = sorted(p.name for p in rec.iterdir())
         work = regress.Path(env["WALK_DATA"]) / "us" / "R"
         seen["terrain"] = (work / "terrain").resolve()
+        seen["vendor"] = (regress.Path(env["WALK_DATA"]) / "vendor").resolve()
         (work / "holdout.json").write_text(json.dumps({"verdict": "located", "finalists": [0], "candidates": [
             {"lat": 1.0, "lon": 2.0, "rec_start_utc": 3.0}], "expected_chance_others": 0.1}))
         stdout.write("===== extract\n")
@@ -243,7 +279,7 @@ def test_run_one_runs_blind_on_a_copy(tmp_path, monkeypatch):
     c = {"recording": "R", "audio": "test-suite/clips/TS02.flac", "date": "2024-04-06"}
     dev_out, cache = tmp_path / "out", tmp_path / "out" / "cache"
     man = regress.run_one("TS02", "tau3", c, 3, src, None, 946728000.5, dev_out, tmp_path / "data", cache,
-                          "/usr/bin/python3", False)
+                          "/usr/bin/python3", False, 0.5)
     env = seen["env"]
     assert "DEV_TRUTH" not in env and "SPEC" not in env
     assert env["ANSWER_KEY"].endswith("no-answer-key.json") and not regress.Path(env["ANSWER_KEY"]).exists()
@@ -252,6 +288,8 @@ def test_run_one_runs_blind_on_a_copy(tmp_path, monkeypatch):
     assert seen["cfg"]["clock"] == {"rec_start_utc": 946728000.5, "tol_s": 3.0}
     assert "answer_key.json" not in seen["files"]
     assert seen["terrain"] == (cache / "terrain").resolve()
+    assert seen["vendor"] == (cache / "vendor").resolve()
+    assert man["given_offset_s"] == 0.5
     assert man["status"] == "done" and man["verdict"] == "located" and man["reports_ok"] is False
     assert json.loads((dev_out / "runs" / "TS02" / "tau3" / "run.json").read_text())["status"] == "done"
     # a finished run is not repeated
@@ -282,6 +320,53 @@ def test_run_one_failed_step(tmp_path, monkeypatch):
     man = regress.run_one("TS02", "none", {"recording": "R", "audio": "a", "date": "2024-04-06"}, None, src, None,
                           None, tmp_path, tmp_path, tmp_path / "cache", "py", False)
     assert man["status"] == "failed" and man["verdict"] == "failed at pairs (exit 1)"
+    # a failed run is not "finished": the next invocation runs it again (a fetch may have failed in passing)
+    assert regress.finished(tmp_path, "TS02", "none") is None
+    calls = []
+    monkeypatch.setattr(regress.subprocess, "run", lambda cmd, **k: calls.append(cmd) or fake_run(cmd, **k))
+    regress.run_one("TS02", "none", {"recording": "R", "audio": "a", "date": "2024-04-06"}, None, src, None,
+                    None, tmp_path, tmp_path, tmp_path / "cache", "py", False)
+    assert len(calls) == 1
+
+
+def test_run_one_no_finalist_is_a_verdict(tmp_path, monkeypatch):
+    """Step 5 with no finalist prints its VERDICT and writes no holdout.json: done, not failed."""
+    def fake_run(cmd, cwd, env, stdout, stderr):
+        stdout.write("===== extract 10:00:00\n===== holdout 10:05:00\n===== trace 10:06:00\n===== done 10:07:00\n")
+        (regress.Path(env["WALK_DATA"]) / "R.holdout.log").write_text(
+            "  search 1 (E1 + E2): 0 finalists\n" + regress.NO_FINALIST + "\n")
+        return regress.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(regress.subprocess, "run", fake_run)
+    src = write_recording(tmp_path / "c", "R")
+    man = regress.run_one("TS02", "none", {"recording": "R", "audio": "a", "date": "2024-04-06"}, None, src, None,
+                          None, tmp_path, tmp_path, tmp_path / "cache", "py", False)
+    assert man["status"] == "done" and man["verdict"].startswith("not located: no candidate")
+    m = regress.grade_run(man, {"lat": 1.0, "lon": 2.0, "rec_start_utc": 3.0, "heard": []}, None)
+    assert m["n_finalists"] == 0 and "error_km" not in m
+    assert regress.summary_pr_lines([m])[2].split()[2] == "0"
+    # the same line followed by a crash is a failure
+    log = tmp_path / "x.log"
+    log.write_text(regress.NO_FINALIST + "\nTraceback (most recent call last):\n")
+    assert regress.outcome(tmp_path / "nowork", log) is None
+
+
+def test_force_repicks(tmp_path, monkeypatch):
+    rec = write_recording(tmp_path / "picks", "TS04_v31")
+    (rec / "stale.txt").write_text("old")
+    c = {"recording": None, "pick": "TS04_v31", "audio": "test-suite/clips/TS04.flac", "date": "2024-04-06"}
+    monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not re-pick"))
+    assert regress.repick("TS04", c, tmp_path, "py") == (rec, None)
+    calls = []
+
+    def fake_pick(cmd, cwd, env, stdout, stderr):
+        calls.append(cmd)
+        write_recording(regress.Path(env["REC_ROOT"]), "TS04_v31")
+        return regress.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(regress.subprocess, "run", fake_pick)
+    assert regress.repick("TS04", c, tmp_path, "py", force=True) == (rec, None)
+    assert len(calls) == 1 and not (rec / "stale.txt").exists()
 
 
 def test_main_end_to_end_with_run_sh_stood_in(tmp_path, monkeypatch):
@@ -320,3 +405,28 @@ def test_main_end_to_end_with_run_sh_stood_in(tmp_path, monkeypatch):
     assert g["runs"]["TS02/tau3"]["verdict"] == "VERDICT: located"
     s = (out / "summary.txt").read_text()
     assert "TS02" in s and "a1" not in s and "-80" not in s
+
+
+def test_without_truth_a_finished_clip_is_not_prepared_again(tmp_path, monkeypatch):
+    """Clock modes stay skipped without DEV_TRUTH: they count as finished, so prepare.py does not run again."""
+    real_run = regress.subprocess.run
+
+    def fake_run(cmd, cwd=None, env=None, stdout=None, stderr=None, **kw):
+        if cmd[0] != "bash":
+            return real_run(cmd, cwd=cwd, env=env, stdout=stdout, stderr=stderr, **kw)
+        (regress.Path(env["WALK_DATA"]) / "us" / cmd[2] / "holdout.json").write_text(json.dumps(
+            {"verdict": "located", "finalists": [0], "candidates": [{"lat": 1.0, "lon": 2.0, "rec_start_utc": 3}]}))
+        return regress.subprocess.CompletedProcess(cmd, 0)
+
+    preps = []
+    monkeypatch.setattr(regress, "prepare_clip", lambda *a: preps.append(a) or (True, tmp_path / "p.log"))
+    monkeypatch.setattr(regress.subprocess, "run", fake_run)
+    monkeypatch.setenv("DEV_OUT", str(tmp_path / "out"))
+    monkeypatch.delenv("DEV_TRUTH", raising=False)
+    monkeypatch.setenv("WALK_DATA", str(tmp_path / "data"))
+    monkeypatch.delenv("FLYLOC_DATA", raising=False)
+    for _ in range(2):
+        assert regress.main(["--clips", "TS02", "--modes", "none,tau3", "--no-golden"]) == 0
+    assert len(preps) == 1
+    assert "FLYLOC_DATA" not in regress.os.environ                    # the type-table check leaves it as it was
+    assert (tmp_path / "out" / "summary_pr.txt").read_text().splitlines()[2].split()[:3] == ["TS02", "none", "1"]

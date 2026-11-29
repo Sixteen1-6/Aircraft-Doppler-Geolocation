@@ -1,7 +1,9 @@
 # Repository CI: lint, the audio-flyover-geolocation (afg) checks, flyloc, the walkthrough's unit tests and the
-# blind-run guard. No Git LFS: the audio is never fetched, and nothing here needs an ADS-B day or the network
-# beyond pip. (audio-flyover-geolocation/.github/workflows/ci.yml is the standalone afg repository's own CI; it
-# does not run from here, so its checks are repeated below.)
+# blind-run guard. No Git LFS: the audio is never fetched, and nothing here needs an ADS-B day. (afg's selftest
+# tries to download the aircraft type table and falls back to a built-in one.) Deviation from PLAN_v3.2.md: the
+# plan lists "flyloc selftest", which needs a cached ADS-B day and terrain tiles; CI only checks that flyloc's CLI
+# imports and parses. (audio-flyover-geolocation/.github/workflows/ci.yml is the standalone afg repository's own
+# CI; it does not run from here, so its checks are repeated below.)
 name: ci
 
 on:
@@ -56,6 +58,12 @@ jobs:
         run: python -m flyloc --help && python -m flyloc selftest --help
       - name: walkthrough unit tests (synthetic data, no network)
         run: python -m pytest walkthrough/oyster_bay/us/tests -q
+      # PLAN_v3.2.md PR-1: an end-to-end run on afg simulate output, report-only. The walkthrough's picker picks
+      # afg's synthetic recording blind; the step prints its recall and precision against the simulated passes and
+      # never fails the build. (afg's own selftest above is one of the afg tests, and gates, as in afg's own CI.)
+      - name: walkthrough picker on afg simulate output (report-only)
+        continue-on-error: true
+        run: python walkthrough/oyster_bay/us/dev/sim_e2e.py --seed 7
 
   blind-check:
     runs-on: ubuntu-latest

@@ -3,12 +3,16 @@
 The clips and modes are in dev/clips.json (truth-free): Oyster Bay hand-picked (recordings/oyster_bay) and
 automatic (recordings/oyster_bay_auto), and TS01-TS06, each with no start time (mode A, "none") and with the start
 given to tau = 3, 15 and 60 s. 60 s only means something once v3.2's mode C exists; v3.1 just widens its clock
-filter. Every run is blind:
+filter. The start a clock mode gives is set by its "start" in clips.json, from DEV_TRUTH's start T: tau3 gives T
+(as the TS02-TS06 known-start dev runs did), tau15 gives T + 10 s (a fixed offset inside the tolerance), tau60 gives
+T floored to the minute (offset 0 to -59 s). run.json records the offset given (seconds, never the time). Every
+run is blind:
 - the pipeline (run.sh, unchanged) runs on a COPY of the recording under DEV_OUT, outside git, without its answer
   key, with ANSWER_KEY pointing at a file that does not exist, and with DEV_TRUTH, ANSWER_KEY_FILE and the clock
   and spectrogram overrides removed from its environment;
 - a clock mode adds "clock": {rec_start_utc, tol_s} to the copy's config.json and every S<k>/config.json, the same
   entry pick_events.py --start-utc writes (the start comes from DEV_TRUTH, so clock modes need it);
+- the reports' MathJax and map tiles, and the terrain tiles, come from one DEV_CACHE that every run shares;
 - TS01 and TS04 have no committed v3.1 pick: pick_events.py re-picks them from test-suite/clips/TS0x.flac into
   REC_ROOT = DEV_OUT/picks (outside the tree), once, with no clock (the clock does not change the picker's choice);
 - committed recordings get their spectrograms and boxes from dev/prepare.py (the picker's own afg commands).
@@ -23,16 +27,24 @@ t = closest approach in recording seconds). Per run, into DEV_OUT/metrics.json:
 - where the true pair got to: step 2 kept, step 3 kept, coarse rank, fine rank (traced-curve-consistent
   hypotheses), step 5 candidate, finalist;
 - verdict, finalist count, E[others], error (km) and clock error (s) of the reported answer.
+A step 5 that finds no finalist ("VERDICT: not located: no candidate reproduces the traced curves") writes no
+holdout.json; that is a verdict (status done, 0 finalists), not a failure.
+DEV_OUT/summary.txt is the full table (it stays in DEV_OUT: with a logged finalist start, its clock error gives the
+true start back); DEV_OUT/summary_pr.txt holds only what may be committed or pasted into a PR: verdict, finalist
+count, E[others] and error distance.
 Without DEV_TRUTH the harness still runs mode A and reports verdicts only. DEV_TRUTH and DEV_OUT are refused if they
 resolve inside the repository, and DEV_TRUTH is refused if it holds a clip id outside the dev set.
 dev/golden.py's hashes of every output are written to DEV_OUT/golden.json at the end.
 
     DEV_OUT=/outside/dev-out WALK_DATA=/path/with/adsb [DEV_TRUTH=/outside/truth.json] \\
-        python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--force] [--grade-only] [--list]
+        python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--force] [--rebuild] [--grade-only] [--list]
 
 WALK_DATA (or FLYLOC_DATA) is the folder that already holds the ADS-B day (adsb/...), the region cache and the type
 table; runs read it and write their own outputs to DEV_OUT/runs/<clip>/<mode>/. DEV_CACHE (default DEV_OUT/cache)
-holds the terrain and map tiles every run shares. A finished run is not repeated unless --force.
+holds the terrain tiles, map tiles and MathJax every run shares. A finished run (done or stopped) is not repeated
+unless --force, which also re-picks TS01/TS04; a failed one (perhaps a passing fetch failure) is run again on the
+next invocation. --rebuild makes dev/prepare.py rebuild the spectrograms instead of reusing work/'s.
+dev/determinism.sh runs the matrix twice (PYTHONHASHSEED 1 and 2) and compares the golden hashes.
 """
 from __future__ import annotations
 
@@ -190,6 +202,10 @@ def pair_stage(work, icao, pair):
     if len(pair) != 2:
         return out
 
+    icao = np.char.lower(np.asarray(icao).astype(str))       # ICAO addresses compared without case, everywhere
+    pair = [str(x).lower() for x in pair]
+    same = lambda r: [str(r["hex1"]).lower(), str(r["hex2"]).lower()] == list(pair)
+
     def rows(path, p):
         if not path.exists():
             return None
@@ -209,21 +225,33 @@ def pair_stage(work, icao, pair):
         out["coarse_rank"], out["n_scored"] = int(np.flatnonzero(order == in3[0])[0]) + 1, int(order.size)
     if (work / "ranked.json").exists():
         cons = _consistent(json.loads((work / "ranked.json").read_text()))
-        fin = [i for i, r in enumerate(cons) if [r["hex1"], r["hex2"]] == list(pair)]
+        fin = [i for i, r in enumerate(cons) if same(r)]
         out["fine_rank"] = fin[0] + 1 if fin else None
     if (work / "holdout.json").exists():
         H = json.loads((work / "holdout.json").read_text())
         cands = H.get("candidates", [])
-        idx = [i for i, r in enumerate(cands) if [r["hex1"], r["hex2"]] == list(pair)]
+        idx = [i for i, r in enumerate(cands) if same(r)]
         out["step5_candidate"] = bool(idx)
         out["finalist"] = any(i in H.get("finalists", []) for i in idx)
     return out
 
 
-def outcome(work):
-    """Verdict, finalists and E[others] from step 5's holdout.json (None when step 5 did not finish)."""
+NO_FINALIST = "VERDICT: not located: no candidate reproduces the traced curves"   # step5_holdout.py, early return
+
+
+def outcome(work, log=None):
+    """Verdict, finalists and E[others] from step 5's holdout.json (None when step 5 did not finish). Step 5 writes
+    no holdout.json when no search has a finalist: then its log's VERDICT line is the verdict, with 0 finalists."""
     p = work / "holdout.json"
     if not p.exists():
+        try:
+            text = Path(log).read_text(errors="replace") if log else ""
+        except OSError:
+            text = ""
+        lines = text.splitlines()
+        if NO_FINALIST in lines and "Traceback" not in text:
+            return {"verdict": NO_FINALIST[len("VERDICT: "):], "n_finalists": 0, "e_others": None,
+                    "best_p_luck": None, "finalists": [], "n_candidates": 0}
         return None
     H = json.loads(p.read_text())
     fin = [H["candidates"][i] for i in H.get("finalists", [])]
@@ -235,8 +263,9 @@ def grade_run(man, truth, icao):
     """metrics.json entry of one run. Never holds a site or an aircraft: distances, ranks and rates only."""
     rd = Path(man["dir"])
     work = rd / "walk" / "us" / man["name"]
-    m = {k: man.get(k) for k in ("clip", "mode", "tol_s", "status", "verdict", "seconds", "reports_ok")}
-    o = outcome(work) if man.get("status") == "done" else None
+    m = {k: man.get(k) for k in ("clip", "mode", "tol_s", "given_offset_s", "status", "verdict", "seconds",
+                                 "reports_ok")}
+    o = outcome(work, rd / "walk" / f"{man['name']}.holdout.log") if man.get("status") == "done" else None
     if o:
         m.update(n_finalists=o["n_finalists"], e_others=o["e_others"], best_p_luck=o["best_p_luck"],
                  n_candidates=o["n_candidates"])
@@ -272,8 +301,22 @@ def region_icao(data, date):
         return z["icao"]
 
 
+def summary_pr_lines(metrics):
+    """What may be committed or pasted into a PR (PLAN_v3.2.md, PR-1 "Effect"): per run, the verdict, the finalist
+    count, E[others] and the error distance. Nothing else: no clock error, ranks or picker scores."""
+    head = f"{'clip':16s} {'mode':6s} {'fin':>3s} {'E[oth]':>6s} {'err km':>8s} verdict"
+    out = [head, "-" * len(head)]
+    f = lambda x, fmt: (fmt % x) if isinstance(x, (int, float)) and x is not None else "-"
+    for m in metrics:
+        out.append(f"{m['clip']:16s} {m['mode']:6s} {f(m.get('n_finalists'), '%d'):>3s} "
+                   f"{f(m.get('e_others'), '%.3f'):>6s} {f(m.get('error_km'), '%.2f'):>8s} "
+                   f"{(m.get('verdict') or m.get('status') or '')[:70]}")
+    return out
+
+
 def summary_lines(metrics):
-    """A redacted table (no sites, aircraft or times): fit to paste into a PR."""
+    """The full table (no sites, aircraft or times, but clock errors and ranks): it stays in DEV_OUT. A clock error
+    next to a logged finalist start gives the true start back, so a PR gets summary_pr_lines instead."""
     head = f"{'clip':16s} {'mode':6s} {'fin':>3s} {'E[oth]':>6s} {'err km':>8s} {'clk s':>6s} {'rec':>4s} " \
            f"{'prec':>4s} {'true pair (s2 s3 coarse fine F)':32s} verdict"
     out = [head, "-" * len(head)]
@@ -301,20 +344,47 @@ def _link(target, link):
         link.symlink_to(target, target_is_directory=True)
 
 
-def prepare_clip(clip, c, dev_out, py):
-    """dev/prepare.py for a committed recording: its spectrograms and boxes in work/, checked against the config."""
+def prepare_clip(clip, c, dev_out, py, rebuild=False):
+    """dev/prepare.py for a committed recording: its spectrograms and boxes in work/, checked against the config
+    (rebuild: the spectrograms too, not only when missing). The log names each spectrogram's SHA-256."""
     log = dev_out / "prepare" / f"{clip}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w") as fh:
-        rc = subprocess.run([py, "-u", str(HERE / "prepare.py"), clip], cwd=US, env=clean_env({}), stdout=fh,
-                            stderr=subprocess.STDOUT).returncode
+        rc = subprocess.run([py, "-u", str(HERE / "prepare.py"), clip, *(["--rebuild"] if rebuild else [])], cwd=US,
+                            env=clean_env({}), stdout=fh, stderr=subprocess.STDOUT).returncode
     return rc == 0, log
 
 
-def repick(clip, c, dev_out, py):
-    """pick_events.py into DEV_OUT/picks (REC_ROOT), once per DEV_OUT. Returns (recording folder or None, reason)."""
+def pin_type_table(data):
+    """The aircraft type table in flyloc's data folder, fetched now if missing (not by the first run that needs it,
+    partway through the matrix), and its SHA-256 printed; golden.json records it too."""
+    p = Path(data) / "icao_aircraft_types2.json"
+    if not p.exists():
+        print(f"  type table missing in {data}: fetching it before the runs", flush=True)
+        old = os.environ.get("FLYLOC_DATA")
+        try:
+            os.environ["FLYLOC_DATA"] = str(data)
+            sys.path.insert(0, str(REPO / "flyover-locate"))
+            from flyloc import adsb
+            adsb.type_table()
+        except Exception as e:                          # the runs fetch it themselves (or fail and say so)
+            print(f"  could not fetch the type table ({type(e).__name__}: {e}); a run will try again", flush=True)
+            return None
+        finally:
+            os.environ.pop("FLYLOC_DATA") if old is None else os.environ.__setitem__("FLYLOC_DATA", old)
+    from golden import sha256_file
+    sha = sha256_file(p)
+    print(f"  type table {p.name}: sha256 {sha[:16]}", flush=True)
+    return sha
+
+
+def repick(clip, c, dev_out, py, force=False):
+    """pick_events.py into DEV_OUT/picks (REC_ROOT), once per DEV_OUT (again with force). Returns (recording folder
+    or None, reason)."""
     root = dev_out / "picks"
     rec = root / c["pick"]
+    if force and rec.exists():
+        shutil.rmtree(rec)
     if (rec / "config.json").exists():
         return rec, None
     root.mkdir(parents=True, exist_ok=True)
@@ -328,18 +398,38 @@ def repick(clip, c, dev_out, py):
     return None, last_line(log) or "the picker wrote no config"
 
 
-FINISHED = ("done", "failed", "stopped")       # a run with one of these is not repeated without --force
+FINISHED = ("done", "stopped")      # not repeated without --force; "failed" (maybe a passing fetch) is retried
 
 
-def finished(dev_out, clip, mode):
-    """The finished run's manifest, or None."""
+def finished(dev_out, clip, mode, also=()):
+    """The finished run's manifest (status in FINISHED or also), or None."""
     p = dev_out / "runs" / clip / mode / "run.json"
     man = json.loads(p.read_text()) if p.exists() else None
-    return man if man and man.get("status") in FINISHED else None
+    return man if man and man.get("status") in (*FINISHED, *also) else None
 
 
-def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, py, force):
-    """One blind run.sh run on a copy; returns its manifest (also written to its run.json)."""
+START_RULES = ("exact", "offset", "floor_minute")
+
+
+def given_start(true_start, mode):
+    """(start given to a clock mode, its offset from the truth in s) by the mode's "start" rule in clips.json."""
+    rule = mode.get("start", "exact")
+    if rule == "exact":
+        given = float(true_start)
+    elif rule == "offset":
+        given = float(true_start) + float(mode["offset_s"])
+    elif rule == "floor_minute":
+        given = math.floor(float(true_start) / 60.0) * 60.0
+    else:
+        raise SystemExit(f"regress: clips.json mode start rule {rule!r} is not one of {', '.join(START_RULES)}")
+    if abs(given - true_start) > float(mode["tol_s"]):
+        raise SystemExit(f"regress: a {rule} start is {given - true_start:+.1f} s off, outside tol_s {mode['tol_s']}")
+    return given, round(given - float(true_start), 3)
+
+
+def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, py, force, offset=None):
+    """One blind run.sh run on a copy; returns its manifest (also written to its run.json). start: the start the
+    clock mode gives (offset: how far that is from the truth, s)."""
     rd = dev_out / "runs" / clip / mode
     mpath = rd / "run.json"
     if not force and (man := finished(dev_out, clip, mode)):
@@ -350,11 +440,12 @@ def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, p
     name = c.get("recording") or c["pick"]
     man = {"clip": clip, "mode": mode, "tol_s": tol, "name": name, "dir": str(rd), "date": c["date"],
            "audio": str(REPO / c["audio"]), "data": str(data), "cache": str(cache), "python": py,
-           "spec": None, "status": None, "verdict": None, "seconds": None, "reports_ok": None}
-    if src is None:
-        man.update(status="stopped", verdict=f"picker stopped: {pick_reason}")
-    elif tol is not None and start is None:
+           "spec": None, "status": None, "verdict": None, "seconds": None, "reports_ok": None,
+           "given_offset_s": offset if tol is not None else None}
+    if tol is not None and start is None:
         man.update(status="skipped", verdict="skipped: a clock mode needs the start time from DEV_TRUTH")
+    elif src is None:
+        man.update(status="stopped", verdict=f"picker stopped: {pick_reason}")
     if man["status"]:
         mpath.write_text(json.dumps(man, indent=1))
         return man
@@ -366,6 +457,7 @@ def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, p
     for sub in ["", *[p.parent.name for p in configs(rec)[1:]]]:  # terrain tiles: one cache for every run
         _link(cache / "terrain", walk / "us" / name / sub / "terrain")
     _link(cache / "tiles", walk / "tiles")
+    _link(cache / "vendor", walk / "vendor")                     # the reports' MathJax: fetched once, not per run
     no_key = rd / "no-answer-key.json"                           # must not exist: steps 4-5 then stay blind
     env = clean_env({"WALK_DATA": walk, "FLYLOC_DATA": data, "REC_ROOT": rd / "rec", "ANSWER_KEY": no_key,
                      "PYTHON": py, "PYTHONUNBUFFERED": "1"})
@@ -376,7 +468,7 @@ def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, p
     if no_key.exists():
         raise SystemExit(f"regress: {no_key} appeared during the run: the run was not blind")
     man["seconds"] = round(time.time() - t0, 1)
-    o = outcome(walk / "us" / name)
+    o = outcome(walk / "us" / name, walk / f"{name}.holdout.log")
     if o:
         man.update(status="done", verdict=o["verdict"], reports_ok=rc == 0)
     else:
@@ -391,7 +483,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--clips", help="comma-separated clip ids (default: all of dev/clips.json)")
     ap.add_argument("--modes", help="comma-separated modes (default: all)")
-    ap.add_argument("--force", action="store_true", help="run again even when a run finished")
+    ap.add_argument("--force", action="store_true", help="run again even when a run finished, and re-pick")
+    ap.add_argument("--rebuild", action="store_true", help="dev/prepare.py rebuilds the spectrograms in work/")
     ap.add_argument("--grade-only", action="store_true", help="grade the runs already in DEV_OUT")
     ap.add_argument("--list", action="store_true", help="print the runs that would be made, and stop")
     ap.add_argument("--no-golden", action="store_true", help="do not write DEV_OUT/golden.json")
@@ -420,6 +513,8 @@ def main(argv=None):
     data = Path(data).expanduser().resolve()
     py = os.environ.get("PYTHON") or sys.executable
     dev_out.mkdir(parents=True, exist_ok=True)
+    if not a.grade_only:
+        pin_type_table(data)
     mans = []
     for clip in sel_c:
         c = clips[clip]
@@ -428,21 +523,24 @@ def main(argv=None):
                      if (dev_out / "runs" / clip / m / "run.json").exists()]
             continue
         src, reason = None, None
-        if not a.force and all(finished(dev_out, clip, m) for m in sel_m):
+        also = () if truth else ("skipped",)           # without DEV_TRUTH a clock mode stays skipped: finished
+        if not a.force and all(finished(dev_out, clip, m, also) for m in sel_m):
             pass                                        # every run of this clip is finished: nothing to prepare
         elif c.get("recording"):
             src = US / "recordings" / c["recording"]
-            ok, log = prepare_clip(clip, c, dev_out, py)
+            ok, log = prepare_clip(clip, c, dev_out, py, a.rebuild)
             if not ok:                                  # carry on: the run records what that changes
                 print(f"  {clip}: dev/prepare.py failed or found a difference from the committed config "
                       f"({last_line(log)[:120]}); see {log}", flush=True)
         else:
-            src, reason = repick(clip, c, dev_out, py)
+            src, reason = repick(clip, c, dev_out, py, a.force)
         for m in sel_m:
             tol = modes[m]["tol_s"]
-            start = truth[clip]["rec_start_utc"] if truth and clip in truth else None
+            start = offset = None
+            if tol is not None and truth and clip in truth:
+                start, offset = given_start(truth[clip]["rec_start_utc"], modes[m])
             print(f"===== {clip} {m} {time.strftime('%H:%M:%S')}", flush=True)
-            man = run_one(clip, m, c, tol, src, reason, start, dev_out, data, cache, py, a.force)
+            man = run_one(clip, m, c, tol, src, reason, start, dev_out, data, cache, py, a.force, offset)
             print(f"  {man['status']}: {man['verdict']}" + (f" ({man['seconds']:.0f} s)" if man["seconds"] else ""),
                   flush=True)
             mans.append(man)
@@ -458,7 +556,9 @@ def main(argv=None):
                                                       "runs": metrics}, indent=1))
     lines = summary_lines(metrics)
     (dev_out / "summary.txt").write_text("\n".join(lines) + "\n")
+    (dev_out / "summary_pr.txt").write_text("\n".join(summary_pr_lines(metrics)) + "\n")
     print("\n" + "\n".join(lines))
+    print(f"\nfor a PR: {dev_out / 'summary_pr.txt'} (summary.txt and metrics.json stay in DEV_OUT)")
     print(f"\nmetrics: {dev_out / 'metrics.json'}" + ("" if truth else " (no DEV_TRUTH: verdicts only)"))
     if not a.no_golden and not a.grade_only:
         from golden import record_dev_out
