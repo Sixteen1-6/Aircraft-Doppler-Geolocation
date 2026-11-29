@@ -844,8 +844,11 @@ def main():
             "curve rather than be loud on a piece of it.",
             "The same curve laid at every other time of the recording, more than 60 s from the predicted one, shows "
             "how bright it gets by luck: that turns S into a p-value. The two fly-overs that produced the candidate "
-            "are not new evidence: their ridges are blanked first, and a predicted pass whose stretch of audio "
-            "overlaps either of them is not counted, whatever the aircraft. A candidate's passes are combined into "
+            "are not new evidence: their ridges are blanked first, and "
+            + ("a predicted pass whose stretch of audio overlaps either of them is not counted, whatever the "
+               "aircraft." if tr.overlap_rule(T) else "the passes heard within 8 s of them are left out (the rule "
+               "of the older step 6 that wrote this run's traffic.json).")
+            + " A candidate's passes are combined into "
             "one number Z, the best within 4 s of its own clock; Z2, the same without its single best pass, tells "
             "whether the answer rests on one aircraft."],
             [r",\qquad ".join(q) for q in (eq1[:2], eq2[:2], eq2[2:])],         # H is defined in the text
@@ -931,8 +934,11 @@ def main():
             (f"{ans_v_name}: {final['lat']:.5f}, {final['lon']:.5f}; recording started "
              f"{utc_ms(final['rec_start_utc'])}; found by search {'+'.join(tb['search_events'])}."
              if tb is not None else "No candidate reached step 6."),
-            "Rule (v4): " + fam + "A candidate's Z counts only the predicted passes that do not overlap its own two "
-            "fly-overs. For a family, p = (1 + the blocks of clock shifts in which one of its candidates reaches the "
+            "Rule (v4): " + fam + ("A candidate's Z counts only the predicted passes that do not overlap its own "
+                                   "two fly-overs. " if tr.overlap_rule(T) else
+                                   "A candidate's Z leaves out the passes heard within 8 s of its own two fly-overs "
+                                   "(the older step 6 that wrote this run's traffic.json). ")
+            + "For a family, p =(1 + the blocks of clock shifts in which one of its candidates reaches the "
             "family's best Z at the candidates' own clocks) / (1 + blocks). Located only if "
             + (f"{nf} x the smaller p" if nf > 1 else "p") + " is at most 0.01, no other answer has a candidate "
             f"above the {lvl} % level of its own family's null (answers within 20 km of the best, on the same clock "

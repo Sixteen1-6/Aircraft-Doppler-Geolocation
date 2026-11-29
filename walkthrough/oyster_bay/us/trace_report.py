@@ -297,6 +297,17 @@ def traffic():
     return T, T["candidates"][T["answers"][0] if T["answers"] else T["best"]]
 
 
+def overlap_rule(T):
+    """True when this traffic.json comes from the step 6 that leaves out every pass overlapping the candidate's own
+    two fly-overs (it stores n_overlap_skipped). An older one left out only passes heard within SAME_DT (8 s) of
+    them."""
+    return any("n_overlap_skipped" in c for c in (T or {}).get("candidates", [])[:1])
+
+
+OLD_OVERLAP = ("This run's traffic.json was written by an older step 6, which left out only the passes heard within "
+               "8 s of the candidate's own two fly-overs.")
+
+
 def self_check(T):
     """Step 6's self-check of the null in words: (the counts with "passed" or "failed", a sentence on what that
     means, the counts in short), or None when traffic.json has none. Works on older traffic.json files (no
@@ -318,9 +329,9 @@ def self_check(T):
         say = "The null passes its self-check."
     else:
         say = ""
-    if sc.get("informative") is False:
-        say += (" There are too few other answers for this check to catch a rate twice as high as chance, so a "
-                "pass says little.")
+    if sc.get("informative") is False and not leak:
+        say += (" There are too few other answers for this check to catch a rate twice as high as chance, so "
+                "passing it says little.")
     short = f"{lucky} of {n} lucky" + (f" ({allowed} allowed)" if allowed is not None else "") + word
     return counts + word, say.strip(), short
 
@@ -734,6 +745,8 @@ def main():
             sc = self_check(T)
             if sc:
                 rows.append(("self-check of the null", sc[0]))
+            if not overlap_rule(T):
+                rows.append(("passes near the own fly-overs", OLD_OVERLAP))
             rows += [(f"{q['plane']} at {q['heard_s']:.0f} s",
                       f"{q['dist_m'] / 1000:.1f} km, pitch {q['f0']:.0f} Hz, p {q['p']:.1e}"
                       f"{' (found)' if q['confirmed'] else ''}") for q in tb["passes"]]
