@@ -68,6 +68,36 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
+### What pipeline v4 adds: the traffic check (step 6)
+
+v4 was written after the graded TS02-TS06 runs of v3.1 ([BLIND.md](BLIND.md)). Two things had gone wrong there.
+Where the true pair was found, one hold-out fly-over was too little evidence to name it. And in three of five
+clips the picker never offered the true pair at all.
+
+- **6, traffic check (`step6_traffic.py`), which now gives the verdict.** A candidate is a spot and a clock. The
+  flight archive then says which other propeller planes and helicopters passed within 10 km during the recording,
+  when, and what Doppler curve each would draw there. Step 6 looks for every one of those curves in the
+  spectrogram itself, with the engine pitch left free. It does not use the picker's traces, so a pass the picker
+  missed or mismeasured still counts.
+  - Each pass gets a p-value from the same curve laid at every other time of the recording.
+  - A candidate's passes are combined leaving out its single best one, so an answer never rests on one aircraft.
+  - Every candidate's whole set of passes is then moved together to every other time. "Located" needs the best
+    candidate at its own clock to beat the best of all candidates in at least 99 % of those shifts (family-wise
+    p ≤ 0.01), with no rival answer elsewhere. Between 1 % and 10 % the best candidate is reported as "ambiguous".
+  - The answer's spot and start time come from one last fit over its two search fly-overs and every clearly found
+    pass together, so the start time is set by every aircraft heard, not by two.
+- **0, picking fly-overs.** Fly-overs come in two grades. Grade A is the v3 rule. Grade B keeps what v3.1 dropped
+  but the graded runs showed to be real: residual up to 2 %, a fitted speed between 150 and 160 m/s, or two
+  touching boxes that only fit as one. Grade A always ranks first. A doubtful fly-over now costs search time, not
+  correctness, because step 6 checks every candidate it leads to.
+- **Three searches.** The primary pair, then the next two pairs of best-ranked fly-overs, at least 60 s apart. One
+  mismeasured or untracked fly-over among the best three still leaves a pair of real ones. All searches hand their
+  candidates (every spot step 4 kept for the best 100 pairs) to step 6.
+- **5, hold-out check.** Unchanged, and still run: its verdict is reported next to step 6's as a cross-check.
+- **2, pairing.** Same result, four processes (about 2 min instead of 5.5).
+
+What step 6 does not cover is listed at the top of `step6_traffic.py`. TS01-TS06 are development data for v4.
+
 ## The top of the ranking (v2)
 
 | # | Pair | Audio score | Held-out fly-over | Distance from the answer |
@@ -113,11 +143,11 @@ release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by o
 ```bash
 export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
 cd walkthrough/oyster_bay/us
-python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
+python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py && python step6_traffic.py
 ```
 
-Or run everything for one recording, ending with the reports below (v3.1: the picker, then steps 1-5, with steps
-2-4 once per search):
+Or run everything for one recording, ending with the reports below (the picker, then steps 1-6, with steps 2-4
+once per search; `REPORTS=0` stops after step 6):
 
 ```bash
 WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD [answer_key.json]
@@ -130,8 +160,8 @@ START_UTC=2024-01-01T12:00:00.0 CLOCK_TOL=3 WALK_DATA=/path/with/space ./run.sh 
 ```
 
 The picker writes it to `recordings/NAME/config.json` as `clock`. A recording whose config already exists keeps
-its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clock. Extra searches, when there are
-5 or more fly-overs, appear as `recordings/NAME/S2/`, `S3/`, ... and `$WALK_DATA/us/NAME/S2/`, ...; their logs are
+its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clock. Extra searches appear as
+`recordings/NAME/S2/`, `S3/` and `$WALK_DATA/us/NAME/S2/`, ...; their logs are
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
@@ -141,8 +171,9 @@ Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that
 
 - `slides/index.html`, the deck (`slides.py`). It starts with every aircraft over the US that day on a map and
   narrows down step by step: the fly-overs found in the spectrogram, every flight pair that fits them, the quiet
-  check, the audio score, the finalists, the hold-out check and the verdict. It ends on a regional map, a street
-  map and a satellite close-up of the answer. Each slide shows its equations, the numbers from this run, what it
+  check, the audio score, the finalists, the hold-out check, the other searches, the traffic check (the other
+  aircraft found at the answer, and the one test that decides) and the verdict. It ends on a regional map, a
+  street map and a satellite close-up of the answer. Each slide shows its equations, the numbers from this run, what it
   read and wrote, and (click **code**) the functions that did it. `run.kml` opens the answer, the finalists and
   both planes' 3-D paths in Google Earth. `--pdf` also prints the deck to `slides.pdf`.
 - `trace/index.html`, the trace (`trace_report.py`): every step with all its equations, code and numbers.

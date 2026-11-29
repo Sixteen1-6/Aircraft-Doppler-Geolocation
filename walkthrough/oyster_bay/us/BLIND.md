@@ -70,6 +70,29 @@ known. Measuring them needs clips that were not used to tune them.
 TS01 on v3.1 (dev): without a clock, ambiguous (the true pair is one of 4 tied finalists); with the true start
 time ±3 s, located 110 m from the site, clock +2.0 s (10 flight pairs instead of 9,503).
 
+## v4 (after TS02-TS06; dev, not blind)
+
+TS02-TS06 were run on v3.1 with their true start times and graded (0 located, 1 ambiguous, 4 not located; the
+redacted summary is in `test-suite/runs/`). v4 was written with those gradings and TS01's answer known, so
+**TS01-TS06 are development data for v4**. TS07-TS10 had not been run or graded by anyone when v4 was frozen.
+
+- **Step 6, the traffic check, gives the verdict** (`step6_traffic.py`; its header states the rule, its known
+  limits and where each setting came from). It was debugged on TS01, and TS01 decided between variants: the
+  brightness cap, the tail of the p-values, and leaving out a candidate's best pass.
+- **Picker rules written from the TS02-TS06 gradings:** grade B fly-overs (residual up to 2 %; the gradings showed
+  real passes dropped at 1.2-1.4 %), the 150-160 m/s band (a real pass fitted at 154 m/s had been called
+  implausible), unions of touching boxes whose parts were unusable (passes split across closest approach), and
+  three searches instead of one. The 60 s minimum gap between a search pair's fly-overs was added after the first
+  v4 picker run on TS01 paired two fly-overs 2 s apart.
+- **Unchanged:** steps 1, 3, 4 and 5 and every setting in `common.py`. Step 2 gives the same pairs in four
+  processes (checked array by array against the serial version on one search).
+
+The ten-clip run of v4 (audio and UTC date only, no start time) is recorded in
+`test-suite/runs/TS01-TS10_pipeline-v4_SUMMARY.md`, with TS01-TS06 (dev) and TS07-TS10 (first run) kept apart.
+The session that ran it held the answer key for grading TS01-TS06 and did not open the TS07-TS10 entries until
+their verdicts were committed; it had earlier read the suite's original README, which labels each clip's grid
+and difficulty. So TS07-TS10 are a first test of v4, sealed by procedure, not a fully blind one.
+
 When publishing results of a test clip, coordinates are not the only leak: the true pair's identifiers plus the
 absolute start time locate the site through public ADS-B, and graded distances next to logged finalist coordinates
 allow trilateration. Keep those out of committed files.
