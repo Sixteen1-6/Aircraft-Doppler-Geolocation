@@ -16,6 +16,8 @@ Output: $WALK_DATA/us/<name>/pairs.npz, one row per flight pair (its best crossi
 """
 import time
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
+from contextlib import nullcontext
 from multiprocessing import get_context
 
 import numpy as np
@@ -161,25 +163,30 @@ def main():
     G.update(S=S, X=X, hagl=hagl, e1=e1, e2=e2, gap=gap, ia=ia, ib=ib,
              tree=cKDTree(np.column_stack([X[ib], hb * tscale])), PA=np.column_stack([X[ia], (ha + gap) * tscale]),
              rad=np.hypot(2 * R_MAX, 2 * R_MAX))
-    best, n_near, t0 = {}, 0, time.time()
     # v4: in 4 processes (they read G as it is now), in tasks of CHUNK samples so that four fit in memory. The
     # tasks' results are merged block by block in the order the serial loop met its solutions (crossings of the
-    # whole block first, then each strip case), so the output is the serial loop's, row for row. A worker that
-    # dies (out of memory, say) stops the step with an error instead of leaving it waiting.
+    # whole block first, then each strip case), so the output is the serial loop's, row for row. If a worker dies
+    # (out of memory on a recording whose fly-overs fit nearly every plane), the step starts again one task at a
+    # time in this process, which needs no more memory than the serial loop did.
     per_block = BLOCK // CHUNK
-    with ProcessPoolExecutor(4, mp_context=get_context("fork")) as pool:
-        buf = []
-        starts = list(range(0, len(ia), CHUNK))
-        for k, (parts, n) in enumerate(pool.map(_chunk, starts)):
-            n_near += n
-            buf.append(parts)
-            if len(buf) == per_block or k == len(starts) - 1:
-                for g in range(5):
-                    for parts_ in buf:
-                        for key, v in parts_[g].items():
-                            if key not in best or v[0] < best[key][0]:
-                                best[key] = v
-                buf = []
+    starts = list(range(0, len(ia), CHUNK))
+    for workers in (4, 0):
+        best, n_near, t0, buf = {}, 0, time.time(), []
+        try:
+            with ProcessPoolExecutor(workers, mp_context=get_context("fork")) if workers else nullcontext() as pool:
+                for k, (parts, n) in enumerate(pool.map(_chunk, starts) if workers else map(_chunk, starts)):
+                    n_near += n
+                    buf.append(parts)
+                    if len(buf) == per_block or k == len(starts) - 1:
+                        for g in range(5):
+                            for parts_ in buf:
+                                for key, v in parts_[g].items():
+                                    if key not in best or v[0] < best[key][0]:
+                                        best[key] = v
+                        buf = []
+            break
+        except BrokenProcessPool:
+            print("a worker process died (out of memory?); starting step 2 again one task at a time")
     print(f"{n_near} nearby sample pairs checked, {len(best)} flight pairs survive ({time.time() - t0:.0f} s)")
     keys = np.array(list(best.keys()), np.int64).reshape(-1, 2)
     v = np.array(list(best.values())).reshape(-1, 11)
