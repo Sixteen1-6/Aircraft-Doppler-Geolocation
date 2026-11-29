@@ -423,7 +423,8 @@ def main():
     score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
     utc = lambda s: str(np.datetime64(int(round(s)), "s")).replace("T", " ") + " UTC"
-    g_km = (lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000) if key else None
+    # great-circle distance, as the grader measures it (common.dist_m is flat-earth: about 3 % short at 1,600 km)
+    g_km = (lambda r: by_hand.haversine(key["lat"], key["lon"], r["lat"], r["lon"])["d"] / 1000) if key else None
     short = lambda r: f"{r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}"
     n_pieces = tr.num(r"(\d+) propeller/unknown flight pieces", L["pairs"], int)
     fast = re.search(r"fast enough: (\d+) samples \((\d+) pieces\) for E1, (\d+) \((\d+)\) for E2", L["pairs"])

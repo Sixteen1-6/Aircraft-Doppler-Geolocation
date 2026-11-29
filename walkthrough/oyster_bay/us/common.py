@@ -314,6 +314,9 @@ def truth():
 
 
 def grade(lat, lon):
-    """Distance (m) from the answer. Only for reporting, after the ranking is final."""
+    """Great-circle distance (m) from the answer, as the grader measures it (dist_m is flat-earth, fine only under
+    about 50 km). Only for reporting, after the ranking is final."""
     t = truth()
-    return float(dist_m(t["lat"], t["lon"], lat, lon))
+    p1, p2 = np.radians(t["lat"]), np.radians(lat)
+    a = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(np.radians(lon - t["lon"]) / 2) ** 2
+    return float(2 * 6371008.8 * np.arcsin(np.sqrt(a)))
