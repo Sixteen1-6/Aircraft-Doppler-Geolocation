@@ -3,7 +3,7 @@
 # mode A first, then mode C beside it with an inputs.json; checks that A's files are untouched.
 #   dev_v32-a_run_c.sh US_DIR OUT_DIR
 set -u
-S=/tmp/claude-1000/-home-oaydas-Aircraft-Geolocation-Aircraft-Doppler-Geolocation/9931eeb5-c62c-43fc-a963-0e34022807db/scratchpad
+S=${SCRATCH:?set SCRATCH to a scratch folder outside the repo}
 PY=$S/venv/bin/python; US=$1; OUT=$2; GOLD=$US/dev/golden.py
 rm -rf $OUT; mkdir -p $OUT
 unset WALK_DATA FLYOVER_DATA RECORDING SPEC ANSWER_KEY REC_ROOT START_UTC INPUTS INPUTS_MODE
@@ -11,12 +11,12 @@ unset WALK_DATA FLYOVER_DATA RECORDING SPEC ANSWER_KEY REC_ROOT START_UTC INPUTS
 mv $OUT/run/step2.log $OUT/run/walk/synth.pairs.log; mv $OUT/run/step5.log $OUT/run/walk/synth.holdout.log
 $PY $GOLD record --name synth --walk $OUT/run/walk --rec $OUT/run/rec/synth --out $OUT/a1.golden.json >/dev/null
 (cd $OUT/run/walk/us/synth && find . -path ./C-\* -prune -o -type f -print0 | sort -z | xargs -0 sha256sum) > $OUT/a1.sha
-# the harness's synthetic start (2024-04-06T15:00:00 UTC, scratchpad only), tau 60 s, two alternatives
+# the harness's synthetic start (2024-01-01T12:00:00 UTC, scratchpad only), tau 60 s, two alternatives
 cat > $OUT/inputs.json <<JSON
-{"start_utc": "2024-04-06T15:00:00Z", "tol_s": 60, "source": "synthetic",
+{"start_utc": "2024-01-01T12:00:00Z", "tol_s": 60, "source": "synthetic",
  "alternatives": [{"offset_s": 3600, "why": "DST"}, {"offset_s": -2400, "why": "stamp is the end"}]}
 JSON
-(cd $US && WALK_DATA=$OUT/run/walk $PY modes.py plan $OUT/inputs.json --date 2024-04-06) > $OUT/plan.txt 2>&1
+(cd $US && WALK_DATA=$OUT/run/walk $PY modes.py plan $OUT/inputs.json --date 2024-01-01) > $OUT/plan.txt 2>&1
 TAG=$(awk '/^RUN C/{print $3}' $OUT/plan.txt)
 (cd $OUT && INPUTS=$OUT/inputs.json $PY $S/pr/dev_v311-heights_run_steps.py $US $OUT/run) > $OUT/c.out 2>&1 || echo "C failed"
 mv $OUT/run/step2.log $OUT/run/walk/synth.$TAG.pairs.log; mv $OUT/run/step5.log $OUT/run/walk/synth.$TAG.holdout.log
