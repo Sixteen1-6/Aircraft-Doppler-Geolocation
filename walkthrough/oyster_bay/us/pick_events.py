@@ -20,7 +20,7 @@
    strength; each holds out every other fly-over. Search k >= 2 gets its own config in recordings/<name>/S<k>/.
    Every detection box is listed in the config, for step 3's quiet check.
 
-Writes recordings/<name>/config.json and the event files.
+Writes recordings/<name>/config.json and the event files ($REC_ROOT/<name>/ when REC_ROOT is set).
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
 """
 import argparse
@@ -37,6 +37,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 CLI = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts/afg_cli.py"
+# Where recordings/<name>/ is written: REC_ROOT keeps re-picks out of the tree (dev/regress.py); default unchanged
+REC_ROOT = Path(os.environ["REC_ROOT"]).resolve() if os.environ.get("REC_ROOT") else HERE / "recordings"
 MAX_TRY = 25                     # every falling detection up to this many: faint real passes rank low
 PARTNER_GAP = 1200.0             # s, v2: the second search fly-over is the strongest within this of the first
 MERGE_GAP = 5.0                  # s, v3: touching boxes are also tried as one
@@ -88,6 +90,19 @@ def afg(*args):
     return out.getvalue()
 
 
+def spectrograms(audio_path, name, work):
+    """The picker's afg commands before tracing: the default spectrogram (tracing and scoring), the --local-hz 20
+    one (detection), and detect --steady 20 on the second. dev/prepare.py calls this for committed configs, so a
+    fresh clone rebuilds exactly what the picker made. Returns (spectrogram, local spectrogram, boxes file)."""
+    spec, loc = work / f"{name}.spec.npz", work / f"{name}.local.spec.npz"
+    if not spec.exists():
+        afg("spectrogram", audio_path, "--out", work / name)
+    if not loc.exists():
+        afg("spectrogram", audio_path, "--out", work / f"{name}.local", "--local-hz", 20)
+    afg("detect", loc, "--steady", 20, "--out", work / f"{name}.boxes.json")
+    return spec, loc, work / f"{name}.boxes.json"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("audio")
@@ -99,14 +114,9 @@ def main():
     a = ap.parse_args()
     work = REPO / "work"
     work.mkdir(exist_ok=True)
-    rec = HERE / "recordings" / a.name
+    rec = REC_ROOT / a.name
     rec.mkdir(parents=True, exist_ok=True)
-    spec, loc = work / f"{a.name}.spec.npz", work / f"{a.name}.local.spec.npz"
-    if not spec.exists():
-        afg("spectrogram", a.audio, "--out", work / a.name)
-    if not loc.exists():
-        afg("spectrogram", a.audio, "--out", work / f"{a.name}.local", "--local-hz", 20)
-    afg("detect", loc, "--steady", 20, "--out", work / f"{a.name}.boxes.json")
+    spec, _, _ = spectrograms(a.audio, a.name, work)
     with open(work / f"{a.name}.boxes.json") as fh:
         boxes = sorted(json.load(fh), key=lambda e: -e["score_z"])
     with open(work / f"{a.name}.boxes.diag.json") as fh:

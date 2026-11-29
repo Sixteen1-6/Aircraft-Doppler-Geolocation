@@ -337,7 +337,7 @@ def main():
     L = tr.logs(a.logs)
     if tr.no_holdout_page(out, L, "slide deck"):
         return
-    key = common.read_json(a.key) if a.key else None
+    key = tr.read_key(a.key)
     show_truth = key is not None and not key.get("private")
     spec = audio.load_spec(REPO / CFG["spec"])
     view = audio.steady_view(spec, 20.0)

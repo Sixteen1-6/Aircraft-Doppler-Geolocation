@@ -357,6 +357,17 @@ def page(meta, steps):
         .replace("{{VERDICT}}", meta["verdict"]).replace("{{NAV}}", nav).replace("{{BODY}}", "\n".join(body))
 
 
+def read_key(path):
+    """The answer key for grading, or None: no --key, or a key file that does not exist (dev/regress.py points
+    ANSWER_KEY at a missing file so every run stays blind; the report is then ungraded, not broken)."""
+    if not path:
+        return None
+    if not Path(path).is_file():
+        print(f"answer key {path} not found: the report is not graded")
+        return None
+    return common.read_json(path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--logs", required=True)
@@ -368,7 +379,7 @@ def main():
     L = logs(a.logs)
     if no_holdout_page(out, L, "trace report"):
         return
-    key = common.read_json(a.key) if a.key else None
+    key = read_key(a.key)
     spec = audio.load_spec(REPO / CFG["spec"])
     view = audio.steady_view(spec, 20.0)
     evs, _, _ = common.events()

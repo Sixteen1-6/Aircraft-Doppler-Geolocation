@@ -4,6 +4,8 @@
 #
 #   WALK_DATA=/folder/with/10GB ./run.sh NAME AUDIO DATE [ANSWER_KEY.json]
 #   v3.1 option, when the start time is known: START_UTC=2024-01-01T12:00:00.0 [CLOCK_TOL=3] ./run.sh ...
+#   PYTHON=/path/to/python picks the interpreter (default python3); REC_ROOT=/folder reads and writes
+#   /folder/NAME/ instead of recordings/NAME/ (dev/regress.py runs on copies outside the tree)
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -17,7 +19,11 @@ set -u
 NAME=${1:?usage: run.sh NAME AUDIO DATE [ANSWER_KEY]}; AUDIO=${2:?audio file}; DATE=${3:?UTC date}; KEY=${4:-}
 : "${WALK_DATA:?set WALK_DATA to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
-export WALK_DATA RECORDING=$U/recordings/$NAME
+# REC_ROOT (optional): the folder that holds recordings/NAME/, e.g. outside the tree for dev/regress.py's copies
+RECS=${REC_ROOT:-$U/recordings}
+case $RECS in /*) ;; *) RECS=$PWD/$RECS ;; esac
+[ -n "${REC_ROOT:-}" ] && export REC_ROOT=$RECS
+export WALK_DATA RECORDING=$RECS/$NAME
 [ -n "$KEY" ] && export ANSWER_KEY=$(realpath "$KEY")
 W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
@@ -26,7 +32,7 @@ cd "$U" || exit 9
 run() {
     local step=$1; shift
     echo "===== $step $(date -u +%H:%M:%S)"
-    python -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
+    "${PYTHON:-python3}" -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
 [ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
@@ -43,7 +49,7 @@ grep -A3 "reproduce the traced" "$L.score.log" | cut -c1-160
 for SUB in "$RECORDING"/S*/; do
     [ -f "$SUB/config.json" ] || continue
     k=$(basename "$SUB"); MAIN_REC=$RECORDING; export RECORDING=${SUB%/}
-    echo "----- search $k: $(python -c "import json,sys; print(' + '.join(json.load(open(sys.argv[1]))['events']))" "$SUB/config.json")"
+    echo "----- search $k: $("${PYTHON:-python3}" -c "import json,sys; print(' + '.join(json.load(open(sys.argv[1]))['events']))" "$SUB/config.json")"
     [ -f "$W/$k/pairs.npz" ] || run "$k.pairs" step2_pairs.py
     grep -E "survive" "$L.$k.pairs.log"
     [ -f "$W/$k/pairs_quiet.npz" ] || run "$k.quiet" step3_quiet.py

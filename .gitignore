@@ -15,6 +15,8 @@ viz_out/
 
 # Walkthrough run outputs
 work/
+# Local scratch recordings (a re-pick or a copy for a dev run); dev/regress.py keeps its copies outside the tree
+walkthrough/oyster_bay/us/recordings/_*/
 
 # Test-suite answers and gradings stay outside the repo (REPO_MAP.md, "How the answers are kept")
 test-suite/answers/
