@@ -681,14 +681,16 @@ def events_of(names):
 
 
 def step3_selection(searches):
-    """Per search, how much step 3's quiet check can favour shift 0 (known limits, in the header): the share of
-    the recording that step 3 took as quiet, and the bound 1 / (1 - that share). Step 3 ran each search with that
-    search's own config (its own hold-outs), so common.quiet_intervals is asked with the same config here."""
+    """Per search, step 3's quiet stretches (recording s) and the share of the recording they cover. Step 3 ran
+    each search with that search's own config (its own hold-outs), so common.quiet_intervals is asked with the
+    same config here. Returns (the per-search report, {search index: quiet intervals}); the intervals are what
+    step 3's veto is re-applied with (tile_veto). "bound", 1 / (1 - quiet share), is the old, too small bound on
+    step 3's selection, kept for the readers of older runs; the per-candidate bound is added by main()."""
     import common
     keep = common.HOLDOUT_S, common.DETECTIONS
-    out = []
+    out, intervals = [], {}
     try:
-        for s in searches:
+        for si, s in enumerate(searches):
             path = REC / s["dir"] / "config.json" if s["dir"] else REC / "config.json"
             if not path.exists():
                 continue
@@ -696,14 +698,16 @@ def step3_selection(searches):
             common.HOLDOUT_S = [float(h["t"]) for h in
                                 cfg.get("holdouts") or [{"t": x} for x in cfg.get("holdout_s", [])]]
             common.DETECTIONS = [tuple(map(float, d)) for d in cfg.get("detections", [])]
-            quiet = sum(max(0.0, min(b, REC_LEN) - max(a, 0.0)) for a, b in
-                        common.quiet_intervals(events_of(s["events"])[0]))
+            iv = [(float(a), float(b)) for a, b in common.quiet_intervals(events_of(s["events"])[0])]
+            intervals[si] = iv
+            quiet = sum(max(0.0, min(b, REC_LEN) - max(a, 0.0)) for a, b in iv)
             share = quiet / REC_LEN
             out.append({"search": "+".join(s["events"]), "quiet_share": float(share),
-                        "bound": float(1.0 / max(1.0 - share, 1e-9))})
+                        "bound": float(1.0 / max(1.0 - share, 1e-9)),
+                        "quiet_s": [[round(a, 1), round(b, 1)] for a, b in iv]})
     finally:
         common.HOLDOUT_S, common.DETECTIONS = keep
-    return out
+    return out, intervals
 
 
 def _quick(job):
@@ -739,7 +743,8 @@ def deep_candidates(z, searches, fine):
     refined quickly at its best coarse spot and kept if its curves follow the traced ridges. That takes in the
     pairs below the fine pass, and also a pair of the fine pass whose every refined spot failed the ridge check
     there: it is refitted here on a coarser grid and kept if this fit passes. The ground height is the one step 3
-    sampled at the pair's nominal point, not at the spot (coarse.npz does not keep the spot's own).
+    sampled at the pair's nominal point, not at the spot (coarse.npz does not keep the spot's own). Each keeps
+    "pair", its row in the search's pairs_quiet.npz, for step 3's veto (tile_veto).
     fine: {search index: {(hex1, hex2): [(t1_cpa, t2_cpa) of each candidate already in]}}."""
     out = []
     score_steady = float(CFG.get("score_steady", 0.0))
@@ -776,7 +781,7 @@ def deep_candidates(z, searches, fine):
             j = best_spot[i]                               # same two aircraft at other times are another pair)
             jobs.append((float(Cz["lat"][j]), float(Cz["lon"][j]), float(Q["elev"][i]), [fa, fb],
                          [float(Q["t_a"][i]), float(Q["t_b"][i])]))
-            meta.append((rank, fa, fb, float(Cz["pair_score"][i])))
+            meta.append((rank, fa, fb, float(Cz["pair_score"][i]), int(i)))
         if not jobs:
             continue
         evs, traces, fits = events_of(s["events"])
@@ -788,10 +793,10 @@ def deep_candidates(z, searches, fine):
         with get_context("fork").Pool(4) as pool:
             got = pool.map(_quick, jobs, chunksize=8)
         hyps = []
-        for r, job, (rank, fa, fb, cs) in zip(got, jobs, meta):
+        for r, job, (rank, fa, fb, cs, qi) in zip(got, jobs, meta):
             if r is None:
                 continue
-            r.update(fid1=int(fa), fid2=int(fb), t1_cpa=job[4][0], t2_cpa=job[4][1], coarse=cs,
+            r.update(fid1=int(fa), fid2=int(fb), t1_cpa=job[4][0], t2_cpa=job[4][1], coarse=cs, pair=qi,
                      flight1=fl.label(fa), flight2=fl.label(fb), hex1=str(fl.hex[fa]), hex2=str(fl.hex[fb]))
             hyps.append((r, rank))
         trace_check(R, [h[0] for h in hyps], evs, traces, fits, C, 2.0, 60.0, F_REL)
@@ -811,6 +816,146 @@ def deep_candidates(z, searches, fine):
         del R, fl
     D.clear()
     return out
+
+
+def tile_layout(nr, hop):
+    """The circle of nr clock shifts cut into K = nr // W tiles of W = 2w + 1 shifts, w = CLOCK_TOL / hop, laid
+    edge to edge. Tile k0 is shifts -w..+w, the candidate's own clock window; the nr - K W shifts left over sit
+    opposite it, in no tile. cols[k] are tile k's columns of Z (shift mod nr), centres[k] its centre shift's
+    column, and gk = GUARD_S / (W hop) tiles is the suppression reach (GUARD_S again, no new constant)."""
+    w = int(round(CLOCK_TOL / hop))
+    W = 2 * w + 1
+    K = nr // W
+    ks = np.arange(-(K // 2), K - K // 2)
+    return {"w": w, "W": W, "K": K, "k0": K // 2, "gk": int(round(GUARD_S / (W * hop))),
+            "cols": (ks[:, None] * W + np.arange(-w, w + 1)[None, :]) % nr, "centres": (ks * W) % nr}
+
+
+def suppress(Mt, gk):
+    """A tile keeps its maximum only if it is the highest within +-gk tiles round the circle, else 0. The rule is
+    the same at every tile, the observed one included, so it does not single out tile k0: under a random clock
+    tile k0 is one more of the K tiles. A ridge many shifts wide then counts once, wherever it lies."""
+    K = Mt.size
+    near = (np.arange(K)[:, None] + np.arange(-gk, gk + 1)[None, :]) % K
+    return np.where(Mt >= Mt[near].max(axis=1) - 1e-9, Mt, 0.0)
+
+
+def tile_p(Ms, keep):
+    """p of every tile k as if k were the observed one, ranked among the kept tiles (keep[k], step 3's veto at the
+    tile's centre; all True for no veto): (1 + kept tiles j != k with Ms[j] >= Ms[k]) / (kept tiles), 1.0 where
+    Ms[k] = 0. Also returns, per tile, whether it is the strict top of the kept tiles (its p is at the floor), and
+    the number of kept tiles. The observed tile's p is p[k0]; for a kept tile the formula does not depend on
+    which tile is the observed one, so the share of kept tiles with p <= x is the exact chance of p[k0] <= x under
+    a random clock (ties and suppression included)."""
+    srt = np.sort(Ms[keep])
+    n = srt.size
+    ge = n - np.searchsorted(srt, Ms - 1e-9, side="left")    # kept tiles at least as high, k itself if kept
+    p = np.where(Ms > 0, ge / max(n, 1), 1.0)
+    top = keep & (Ms > 0) & (ge == 1)
+    return p, top, n
+
+
+def match_pairs(Q, hyps, si):
+    """The pairs_quiet.npz row (Q) of each step 4 candidate of search si: the rows whose (t_a, t_b) equal its
+    (t1_cpa, t2_cpa) within 1e-3 s, the nearest nominal point when there are several (both sides of a track,
+    points along a strip). Returns {candidate index: row}, the number that needed the nearest choice and the
+    number that found no row. ranked.json keeps no pair index; step 4 should write one."""
+    got, nearest, missing = {}, 0, 0
+    for i, r in enumerate(hyps):
+        if r["search"] != si or r.get("source", "fine") != "fine":
+            continue
+        m = np.flatnonzero((np.abs(Q["t_a"] - r["t1_cpa"]) <= 1e-3) & (np.abs(Q["t_b"] - r["t2_cpa"]) <= 1e-3))
+        if m.size == 0:
+            missing += 1
+            continue
+        if m.size > 1:
+            nearest += 1
+            m = m[np.argsort([dist_m(r["lat"], r["lon"], Q["lat"][k], Q["lon"][k]) for k in m], kind="stable")]
+        got[i] = int(m[0])
+    return got, nearest, missing
+
+
+def tile_veto(mic, rec0, rows, quiet, S, X, tree, thr, centres, hop, L):
+    """Step 3's quiet check (step3_quiet.py) at every tile's centre: is a non-jet sample, not of the pair's own two
+    aircraft (rows), within QUIET_R of its class of the pair's nominal point (mic) and heard in a quiet stretch,
+    with the clock moved by that tile's centre shift? Step 3's own samples, point, clock (rec0) and intervals, so
+    at shift 0 this is the event that kept the pair, and must be False. The shifts go round the circle of the
+    recording's own L = nr x hop seconds as the passes do in check(): samples heard outside [0, L) are dropped
+    (outside the circular world), and a shifted time is taken mod L. Returns a boolean per tile."""
+    veto = np.zeros(centres.size, bool)
+    idx = np.asarray(tree.query_ball_point(mic, max(QUIET_R.values())), np.int64)
+    if idx.size == 0 or not quiet:
+        return veto
+    src = S["src"][S["fid"][idx]]
+    idx = idx[(src != rows[0]) & (src != rows[1])]           # the event planes themselves
+    if idx.size == 0:
+        return veto
+    r = np.linalg.norm(X[idx] - mic, axis=1)
+    near = r <= thr[S["fid"][idx]]
+    heard = S["t"][idx][near] + r[near] / C - rec0           # step 3's arithmetic, so shift 0 matches it exactly
+    hs = np.sort(heard[(heard >= 0.0) & (heard < L)])
+    if hs.size == 0:
+        return veto
+    cen_t = centres * hop
+    for a, b in quiet:
+        a, b = max(a, 0.0), min(b, np.nextafter(L, 0.0))     # the part of the stretch inside the circular world
+        if a > b:
+            continue
+        lo, hi = np.mod(a - cen_t, L), np.mod(b - cen_t, L)  # a sample at h is in [a, b] after the shift iff h is
+        n = np.where(lo <= hi,                               # in [lo, hi] round the circle
+                     np.searchsorted(hs, hi, "right") - np.searchsorted(hs, lo, "left"),
+                     np.searchsorted(hs, hi, "right") + hs.size - np.searchsorted(hs, lo, "left"))
+        veto |= n > 0
+    return veto
+
+
+def step3_veto(hyps, searches, quiet, S, X, tree, cls, lay, nr, hop):
+    """Step 3's veto at every tile's centre for every candidate (tile_veto), from step 3's own samples at its
+    pair's nominal point and clock (the pairs_quiet.npz of the candidate's search). Returns per candidate a
+    boolean array of the K tiles that survive the veto (None: no veto applied, every tile kept) and the counts
+    of how the candidates were matched to their pairs. A candidate vetoed at its own shift 0 was matched to the
+    wrong pair (step 3 kept it): it is counted, warned about and left unvetoed."""
+    keep = [None] * len(hyps)
+    info = {"fine_matched": 0, "fine_nearest": 0, "fine_unmatched": 0, "coarse_matched": 0, "coarse_unmatched": 0,
+            "no_pairs_file": 0, "vetoed_at_shift_0": 0}
+    if lay["K"] < 2:
+        return keep, info
+    pc = cls[np.asarray(S["src"])]                           # each piece's class, as step 3 reads it
+    thr = np.zeros(pc.size)
+    for c, v in QUIET_R.items():
+        thr[pc == c] = v
+    L = nr * hop
+    for si, s in enumerate(searches):
+        mine = [i for i, r in enumerate(hyps) if r["search"] == si]
+        path = (WORK / s["dir"] if s["dir"] else WORK) / "pairs_quiet.npz"
+        if not mine:
+            continue
+        if not path.exists() or si not in quiet:
+            info["no_pairs_file"] += len(mine)
+            continue
+        with np.load(path) as f:
+            Q = {k: f[k] for k in ("lat", "lon", "elev", "rec0", "row_a", "row_b", "t_a", "t_b")}
+        pair, nearest, missing = match_pairs(Q, hyps, si)
+        info["fine_matched"] += len(pair)
+        info["fine_nearest"] += nearest
+        info["fine_unmatched"] += missing
+        for i in mine:
+            if hyps[i].get("source", "fine") == "coarse":
+                if hyps[i].get("pair") is None:
+                    info["coarse_unmatched"] += 1
+                else:
+                    pair[i] = int(hyps[i]["pair"])
+                    info["coarse_matched"] += 1
+        mic = geo.ecef(Q["lat"], Q["lon"], Q["elev"] - 30.0 + 2.0)       # as step 3: sea level -> ellipsoid, + mic
+        for i, k in pair.items():
+            hyps[i]["pair"] = k
+            v = tile_veto(mic[k], float(Q["rec0"][k]), (int(Q["row_a"][k]), int(Q["row_b"][k])), quiet[si], S, X,
+                          tree, thr, lay["centres"], hop, L)
+            if v[lay["k0"]]:
+                info["vetoed_at_shift_0"] += 1               # step 3 kept this pair: the match is wrong
+                continue
+            keep[i] = ~v
+    return keep, info
 
 
 def code_version():
@@ -837,7 +982,7 @@ def main():
           f"saturates at {L['sat']:.1f} dB")
     z, cls = load_cache()
     searches = CFG.get("searches") or [{"dir": "", "events": [p.rsplit(".", 1)[0] for p in CFG["events"]]}]
-    selection = step3_selection(searches)                  # read now, reported with the verdict
+    selection, quiet_iv = step3_selection(searches)        # read now: step 3's veto (below), and the report
     fine = {}
     for r in hyps:
         fine.setdefault(r["search"], {}).setdefault((r["hex1"], r["hex2"]), []).append((r["t1_cpa"], r["t2_cpa"]))
@@ -919,6 +1064,20 @@ def main():
           f"({time.time() - t_start:.0f} s); {sum(n_overlap)} of them overlap one of the candidate's own two search "
           f"stretches and are tested on their clear part")
     print(f"{sum(n_own_plane)} passes of the candidates' own two planes were not tested (those two fly-overs too)")
+    # step 3's veto at the centre of every tile of clock shifts (B1 in the header), while its samples are here
+    nr = nt - L["pad"]                                       # the shifts go round the recording's own columns
+    lay = tile_layout(nr, hop)
+    t_v = time.time()
+    keep_tiles, veto_info = step3_veto(hyps, searches, quiet_iv, S, X, tree, cls, lay, nr, hop)
+    vi = veto_info
+    print(f"step 3's veto at the centre of each of {lay['K']} tiles of clock shifts ({time.time() - t_v:.0f} s): "
+          f"{vi['fine_matched']} of step 4's candidates matched to their pair ({vi['fine_nearest']} by the nearest "
+          f"nominal point), {vi['fine_unmatched']} with no matching pair; {vi['coarse_matched']} of the second "
+          f"set ({vi['coarse_unmatched']} without a pair); {vi['no_pairs_file']} in searches without "
+          f"pairs_quiet.npz or quiet stretches. Candidates with no match get no veto (every tile kept)")
+    if vi["vetoed_at_shift_0"]:
+        print(f"WARNING: {vi['vetoed_at_shift_0']} candidates are vetoed at their own shift 0, which step 3 did not "
+              f"do: their pair match is wrong, and they are treated as unvetoed (every tile kept)")
     owner = afg_tracks(z, cls, win, WORK / "tracks_traffic.npz")
     R = Resampled(Flights(WORK / "tracks_traffic.npz"), dt=1.0)
     by_row = {}
@@ -939,26 +1098,34 @@ def main():
     print(f"traffic check done ({time.time() - t_start:.0f} s)")
 
     # ---- one scale for every candidate, then one test for the whole run
-    w = int(round(CLOCK_TOL / hop))
-    g = int(round(GUARD_S / hop))
-    nr = nt - L["pad"]                                       # the shifts go round the recording's own columns
-    nb = (nr - 2 * g) // (2 * w + 1)
+    # The circle of clock shifts is cut into K tiles of 2w + 1 shifts, edge to edge, and tile k0 is the candidate's
+    # own window (-w..+w). A tile keeps its maximum only if it is the highest within +-gk tiles (suppress), the
+    # same rule at every tile. A p ranks tile k0 among the other tiles by the same formula at every tile (tile_p).
+    K, k0, gk, cols = lay["K"], lay["k0"], lay["gk"], lay["cols"]
+    nb = K - 1                                               # null tiles: every tile but the candidate's own
     if nb < 1:
         verdict = "not located: the recording is too short for the traffic check"
         print(f"VERDICT: {verdict}")
         write_json(WORK / "traffic.json", {"verdict": verdict, "answers": [], "candidates": [], "code": code_version()})
         return
-    win = np.r_[np.arange(0, w + 1), np.arange(nr - w, nr)]
     Zobs, Z1obs = np.zeros(len(hyps)), np.zeros(len(hyps))    # all passes (the verdict's) and without the best one
-    Zblk, Z1blk = np.zeros((len(hyps), nb)), np.zeros((len(hyps), nb))
+    Zt, Z1t = np.zeros((len(hyps), K)), np.zeros((len(hyps), K))     # raw tile maxima
+    every = np.ones(K, bool)
     for i, x in enumerate(res):
+        x["veto_applied"] = keep_tiles[i] is not None
         if x["T"] is None:
             continue
-        for Z, obs_, blk_ in ((x.pop("Zs"), Zobs, Zblk), (x.pop("Z2s"), Z1obs, Z1blk)):     # per shift, each with
-            Z = Z.astype(float)                                                            # its own n (check())
-            obs_[i] = Z[win].max()
-            blk_[i] = Z[g: g + nb * (2 * w + 1)].reshape(nb, 2 * w + 1).max(axis=1)
-        x["p_own_shifts"] = float((1 + (Zblk[i] >= Zobs[i] - 1e-9).sum()) / (nb + 1.0)) if Zobs[i] > 0 else 1.0
+        for Z, obs_, til_ in ((x.pop("Zs"), Zobs, Zt), (x.pop("Z2s"), Z1obs, Z1t)):      # per shift, each with
+            til_[i] = Z.astype(float)[cols].max(axis=1)                                   # its own n (check())
+            obs_[i] = til_[i][k0]                            # = the best Z within +-CLOCK_TOL: the candidate's value
+        # own-shift p: suppressed over all tiles, then tile k0 ranked among the tiles that survive step 3's veto
+        # at their centre (B1); and, for the self-check, the exact chance of p <= 0.05 and of p at its floor under
+        # a random clock: the share of kept tiles that would give it if they were the observed one
+        kp = every if keep_tiles[i] is None else keep_tiles[i]
+        p, top, n = tile_p(suppress(Zt[i], gk), kp)
+        x.update({"p_own_shifts": float(p[k0]), "p_own_at_floor": bool(top[k0]), "tiles_kept": int(n),
+                  "chance_p_own_le_0.05": float((p[kp] <= 0.05).sum() / n),
+                  "chance_p_own_at_floor": float(top.sum() / n)})
     # candidates that agree (within MERGE_KM and MERGE_S) are one answer: connected groups
     group = list(range(len(hyps)))
 
@@ -987,15 +1154,20 @@ def main():
     alpha_t = ALPHA / len(tiers)
     stat = {}
     for t in tiers:
+        # the family's tile maxima (the best of its candidates' raw tile maxima), suppressed the same way, and tile
+        # k0 ranked among all K tiles. Step 3's veto is not applied here (B2 in the header is not done)
         m = np.flatnonzero(tier_of == t)
-        blk, blk1 = Zblk[m].max(axis=0), Z1blk[m].max(axis=0)
+        Ms, Ms1 = suppress(Zt[m].max(axis=0), gk), suppress(Z1t[m].max(axis=0), gk)
+        blk = np.delete(Ms, k0)                              # the null: the other K - 1 tiles
         ms, ms1 = float(Zobs[m].max()), float(Z1obs[m].max())
         stat[t] = {"name": TIERS[t], "candidates": int(m.size), "Z_best": ms, "blk": blk,
-                   "p": float((1 + (blk >= ms - 1e-9).sum()) / (nb + 1.0)) if ms > 0 else 1.0,
+                   "p": float(tile_p(Ms, every)[0][k0]),
+                   # the family's best tile k0 is not the highest within +-gk tiles: p = 1
+                   "observed_suppressed": bool(ms > 0 and Ms[k0] <= 0),
                    "theta": float(np.quantile(blk, 1 - alpha_t)), "best": int(m[np.argmax(Zobs[m])]),
                    # the same without each candidate's best pass (Z2)
                    "Z2_best": ms1, "best_by_Z2": int(m[np.argmax(Z1obs[m])]),
-                   "p_without_best_pass": float((1 + (blk1 >= ms1 - 1e-9).sum()) / (nb + 1.0)) if ms1 > 0 else 1.0}
+                   "p_without_best_pass": float(tile_p(Ms1, every)[0][k0])}
     t_best = min(tiers, key=lambda t: (stat[t]["p"], -stat[t]["Z_best"], t))
     b = stat[t_best]["best"]                                 # the candidate the test was about, not a neighbour of
     Mblk, m_star = stat[t_best]["blk"], stat[t_best]["Z_best"]            # the other family in the same answer
@@ -1034,6 +1206,12 @@ def main():
         if r.get("delta") is not None:
             x["delta"] = float(r["delta"])                   # step 4's clock shift for this candidate
         x.setdefault("p_own_shifts", 1.0)
+        x.setdefault("p_own_at_floor", False)
+        x.setdefault("tiles_kept", int(K if keep_tiles[i] is None else keep_tiles[i].sum()))
+        x.setdefault("chance_p_own_le_0.05", 0.0)              # no predicted pass: Z = 0 at every shift, p = 1
+        x.setdefault("chance_p_own_at_floor", 0.0)
+        if r.get("pair") is not None:
+            x["pair"] = int(r["pair"])                       # its row in the search's pairs_quiet.npz (step 3)
     for rank, q in enumerate(order[:12]):
         i = best_of[q]
         x, r = res[i], hyps[i]
@@ -1054,53 +1232,81 @@ def main():
     away = [first_of[q] for q in groups
             if q != group[b] and not echo(first_of[q]) and res[first_of[q]]["n_clusters"] > 0]
     lucky = sum(1 for i in away if res[i]["p_own_shifts"] <= 0.05)
+    at_floor = sum(1 for i in away if res[i]["p_own_at_floor"])
     print(f"\n{len(hyps)} candidates form {len(groups)} distinct answers; {tested} have a predicted pass to test")
     for t in tiers:
         st = stat[t]
         print(f"{st['name']}: {st['candidates']} candidates, best Z {st['Z_best']:.1f}; null (best Z of any of them "
-              f"in {nb} other blocks of shifts) median {np.median(st['blk']):.1f}, {100 * (1 - alpha_t):.1f} % "
-              f"{st['theta']:.1f}, max {st['blk'].max():.1f}; p {st['p']:.4f}")
+              f"in each of the {nb} other tiles of {lay['W']} shifts, kept if the highest within +-{gk} tiles, else "
+              f"0; {int((st['blk'] > 0).sum())} kept) {100 * (1 - alpha_t):.1f} % {st['theta']:.1f}, max "
+              f"{st['blk'].max():.1f}; p {st['p']:.4f}"
+              + (" (its own tile is not the highest near it)" if st["observed_suppressed"] else ""))
     print(f"observed best Z {m_star:.1f} ({TIERS[t_best]}); family-wise p {p_fw:.4f} (over {len(tiers)} "
           f"families); rivals above their family's null: {len(rivals)}")
     print(f"without each candidate's best pass: best Z2 {m1_star:.1f}, family-wise p {p_fw1:.4f}")
-    # the exact chance of an own-shift p <= 0.05 for a wrong answer with B null blocks: p only takes the values
-    # (1 + k) / (B + 1), so it is floor(0.05 (B + 1)) / (B + 1). Every answer has B = nb blocks now; the expected
-    # count is the sum of each answer's own rate, and the binomial bound is taken at their mean (conservative: a
-    # sum of unequal chances spreads less than a binomial at the mean)
-    def rate_of(B):
-        return int(0.05 * (B + 1)) / (B + 1.0)
+    # Two counts, each against its exact expectation under a random clock (ties, suppression and step 3's veto
+    # included): own-shift p <= 0.05, and own-shift p at its floor (tile k0 the strict top of the kept tiles; the
+    # verdict acts in the far tail). Each answer's own chances (check loop above) are summed; the binomial bound
+    # is taken at their mean (conservative: a sum of unequal chances spreads less than a binomial at the mean).
+    # The two counts share the 1 % (Bonferroni): each is bounded at 99.5 % pooled, and at 1 - 0.005 / S in each
+    # of the S searches with an answer counted.
+    def allowed_at(level, n, expected):
+        return int(binom.ppf(level, n, min(1.0, expected / n))) if n else 0
 
-    blocks = dict.fromkeys(away, nb)                         # each counted answer's number of null blocks
-    expected = float(sum(rate_of(blocks[i]) for i in away))
-    rate = expected / len(away) if away else rate_of(nb)
-    lucky_max = int(binom.ppf(0.99, len(away), rate)) if away else 0
+    LEVEL = 1.0 - 0.005
+    expected = float(sum(res[i]["chance_p_own_le_0.05"] for i in away))
+    floor_expected = float(sum(res[i]["chance_p_own_at_floor"] for i in away))
+    rate = expected / len(away) if away else 0.0
+    lucky_max = allowed_at(LEVEL, len(away), expected)
+    floor_max = allowed_at(LEVEL, len(away), floor_expected)
     leak_pooled = lucky > lucky_max
+    leak_floor = at_floor > floor_max
     # would the pooled alarm catch twice that rate at least half the time? (binomial: answers taken as independent)
     informative = bool(away) and bool(binom.sf(lucky_max, len(away), min(1.0, 2 * rate)) >= 0.5)
-    # the same count for each search, with its own alarm: a leak that hangs on one search's geometry can be
-    # cancelled in the pooled count by a deficit in another. S searches share the 1 % (Bonferroni)
+    # the same counts for each search, with their own alarms: a leak that hangs on one search's geometry can be
+    # cancelled in the pooled count by a deficit in another
     by_search = sorted({hyps[i]["search"] for i in away})
-    level = 1.0 - 0.01 / max(len(by_search), 1)
+    level = 1.0 - 0.005 / max(len(by_search), 1)
     per_search = []
     for si in by_search:
         sub = [i for i in away if hyps[i]["search"] == si]
-        exp_s = float(sum(rate_of(blocks[i]) for i in sub))
+        exp_s = float(sum(res[i]["chance_p_own_le_0.05"] for i in sub))
+        fexp_s = float(sum(res[i]["chance_p_own_at_floor"] for i in sub))
         lucky_s = sum(1 for i in sub if res[i]["p_own_shifts"] <= 0.05)
-        allowed_s = int(binom.ppf(level, len(sub), exp_s / len(sub)))
+        floor_s = sum(1 for i in sub if res[i]["p_own_at_floor"])
+        allowed_s, fallowed_s = allowed_at(level, len(sub), exp_s), allowed_at(level, len(sub), fexp_s)
         per_search.append({"search": "+".join(hyps[sub[0]]["search_events"]), "n": len(sub), "lucky": lucky_s,
-                           "expected": exp_s, "allowed": allowed_s, "leak": bool(lucky_s > allowed_s)})
-    leak = leak_pooled or any(s["leak"] for s in per_search)
+                           "expected": exp_s, "allowed": allowed_s, "floor_count": floor_s,
+                           "floor_expected": fexp_s, "floor_allowed": fallowed_s,
+                           "leak": bool(lucky_s > allowed_s or floor_s > fallowed_s)})
+    leak = leak_pooled or leak_floor or any(s["leak"] for s in per_search)
     print(f"self-check: answers away from the best whose own-shift p is <= 0.05: {lucky} of {len(away)} "
-          f"(chance {100 * rate:.2f} % each: {expected:.1f} expected, {lucky_max} allowed)"
-          f"{' -> the null is leaking' if leak_pooled else ''}"
+          f"(their exact chances add up to {expected:.1f}, {100 * rate:.2f} % each on average; {lucky_max} allowed "
+          f"at {100 * LEVEL:.1f} %){' -> the null is leaking' if leak_pooled else ''}"
           + ("" if informative else "; too few other answers for this check to catch a rate twice as high"))
+    print(f"  at the floor (own tile the strict top of its kept tiles): {at_floor} of {len(away)} ({floor_expected:.1f} "
+          f"expected, {floor_max} allowed at {100 * LEVEL:.1f} %){' -> the null is leaking' if leak_floor else ''}")
     if per_search:
-        print(f"  by search (first candidate of each answer; bound at {100 * level:.2f} % each): "
-              + "; ".join(f"{s['search']} {s['lucky']} of {s['n']} ({s['allowed']} allowed)"
+        print(f"  by search (first candidate of each answer; bounds at {100 * level:.2f} % each): "
+              + "; ".join(f"{s['search']} {s['lucky']} of {s['n']} ({s['allowed']} allowed), at the floor "
+                          f"{s['floor_count']} ({s['floor_allowed']} allowed)"
                           + (" -> leaking" if s["leak"] else "") for s in per_search))
-    print("step 3's quiet check can favour shift 0, for each pass it tested, by at most: "
-          + "; ".join(f"{s['search']} x {s['bound']:.2f} (quiet {100 * s['quiet_share']:.0f} % of the recording)"
-                      for s in selection))
+    # step 3's selection: per candidate, the share v of the tiles its veto removes. The own-shift p and the
+    # self-check are conditioned on it; the family test is not (B2), and for it 1 / (1 - v) bounds how much the
+    # selection can raise a wrong candidate's chance of a match at shift 0, per pass step 3 tested
+    for q in selection:
+        v = np.array([1.0 - res[i]["tiles_kept"] / K for i in range(len(hyps))
+                      if res[i]["veto_applied"] and "+".join(hyps[i]["search_events"]) == q["search"]])
+        if v.size:
+            q["veto_share"] = {"candidates": int(v.size), "median": float(np.median(v)),
+                               "p90": float(np.quantile(v, 0.9)), "max": float(v.max())}
+            q["bound_per_candidate"] = {k: float(1.0 / max(1.0 - q["veto_share"][k], 1e-9))
+                                        for k in ("median", "p90", "max")}
+    print("step 3's veto removes, per candidate, a share v of the tiles (median, 90 %, max by search; the own-shift "
+          "p is conditioned on it, the family test is not and can be favoured by up to 1 / (1 - v) per tested pass): "
+          + "; ".join(f"{q['search']} {q['veto_share']['median']:.2f}, {q['veto_share']['p90']:.2f}, "
+                      f"{q['veto_share']['max']:.2f} (quiet {100 * q['quiet_share']:.0f} % of the recording)"
+                      if "veto_share" in q else f"{q['search']} not applied" for q in selection))
     if not tested or m_star <= 0:
         verdict, fin = "not located: no candidate has a predicted pass in the recording", []
     elif p_fw > ALPHA_WEAK:
@@ -1110,7 +1316,7 @@ def main():
             f"located (region: echoes of the answer up to {spread:.1f} km away)"
         fin = [b]
     elif p_fw <= ALPHA and not rivals:
-        why = "the null fails its self-check" if leak else f"only {nb} null blocks"
+        why = "the null fails its self-check" if leak else f"only {nb} null tiles"
         verdict, fin = f"ambiguous: the best answer stands out (family-wise p {p_fw:.4f}) but {why}", [b]
     elif p_fw <= ALPHA and rivals:
         verdict, fin = f"ambiguous: {len(rivals) + 1} different answers stand out from luck", [b] + rivals
@@ -1141,15 +1347,21 @@ def main():
                 "p_family_without_best_pass": p_fw1, "Z2_best": m1_star, "n_answers": len(groups),
                 "rests_on_one_aircraft": bool(Z1obs[b] <= 0),
                 "code": code_version(), "clock_given": bool(CLOCK),
-                "null": {"blocks": int(nb), "median": float(np.median(Mblk)), "q_weak": theta_weak, "q_alpha": theta,
-                         "max": float(Mblk.max()), "values": [round(float(v), 2) for v in Mblk]},
+                # the best family's null: its suppressed maximum in each of the K - 1 tiles other than its own (0
+                # where a tile is not the highest within +-gk tiles); "blocks" is their number (K - 1), the name
+                # older readers know; "tiles", "tile_shifts" and "suppress_tiles" mark this tiled null
+                "null": {"blocks": int(nb), "tiles": int(K), "tile_shifts": int(lay["W"]), "suppress_tiles": int(gk),
+                         "kept": int((Mblk > 0).sum()), "median": float(np.median(Mblk)), "q_weak": theta_weak,
+                         "q_alpha": theta, "max": float(Mblk.max()), "values": [round(float(v), 2) for v in Mblk]},
                 "families": [{k: v for k, v in stat[t].items() if k != "blk"} for t in tiers],
                 "family_of_best": TIERS[t_best],
                 "self_check": {"answers_away_from_best": len(away), "with_own_shift_p_le_0.05": lucky,
                                "allowed": lucky_max, "leak": bool(leak), "leak_pooled": bool(leak_pooled),
-                               "rate": rate, "expected": expected, "informative": informative,
+                               "rate": rate, "expected": expected, "informative": informative, "level": LEVEL,
+                               "floor": {"count": at_floor, "expected": floor_expected, "allowed": floor_max,
+                                         "leak": bool(leak_floor)},
                                "per_search_level": level, "per_search": per_search},
-                "step3_selection": selection,
+                "step3_selection": selection, "step3_veto": veto_info,
                 "settings": {"TR_R": TR_R, "HALF": HALF, "F0_BAND": F0_BAND, "LOG_STEP": LOG_STEP, "HOP": hop,
                              "GUARD_S": GUARD_S, "CLOCK_TOL": CLOCK_TOL, "SAME_DT": SAME_DT, "TRUNC": TRUNC,
                              "TR_V": TR_V, "SAT_Q": SAT_Q, "MAX_PASSES": MAX_PASSES, "N_PER_SEARCH": N_PER_SEARCH,
