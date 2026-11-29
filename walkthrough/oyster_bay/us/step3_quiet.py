@@ -15,6 +15,8 @@ from common import QUIET_R, WORK, C, Terrain, events, load_cache, quiet_interval
 
 from flyloc import geo
 
+BLOCK = 2000                   # pairs per tree query
+
 
 def main():
     evs, _, _ = events()
@@ -40,7 +42,10 @@ def main():
     thr = np.array([QUIET_R[c] for c in rcls])
     viol = np.zeros(n, int)
     first = [""] * n
-    for i, idx in enumerate(tree.query_ball_point(mic, max(QUIET_R.values()))):
+    # the tree is asked for a block of pairs at a time: the lists for a hundred thousand pairs at once do not
+    # fit in memory (each holds every sample within reach, as Python integers)
+    for i, idx in ((a + k, ix) for a in range(0, n, BLOCK)
+                   for k, ix in enumerate(tree.query_ball_point(mic[a:a + BLOCK], max(QUIET_R.values())))):
         if not idx:
             continue
         idx = np.asarray(idx)
