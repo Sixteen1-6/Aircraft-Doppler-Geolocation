@@ -12,6 +12,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -270,7 +271,17 @@ class Terrain:
             p = WORK / "terrain" / f"{self.ZOOM}_{key[0]}_{key[1]}.png"
             if not p.exists():
                 url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
-                p.write_bytes(urllib.request.urlopen(url, timeout=60).read())
+                for attempt in range(4):                       # a dropped connection should not end a run
+                    try:
+                        data = urllib.request.urlopen(url, timeout=60).read()
+                        break
+                    except OSError:
+                        if attempt == 3:
+                            raise
+                        time.sleep(2 * (attempt + 1))
+                tmp = p.with_suffix(".part")
+                tmp.write_bytes(data)
+                tmp.replace(p)                                 # never leave a half-written tile in the cache
             import matplotlib.image as mi
             a = np.round(mi.imread(p)[..., :3] * 255.0)
             self.cache[key] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
