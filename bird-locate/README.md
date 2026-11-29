@@ -481,6 +481,34 @@ which place, and v0.1's regions are not calibrated. Without the date the place r
 month is the most probable one in 3 of 14 cases. These are 14 cases; no success rate should be read from
 them.
 
+### Second range source (`--range gbif`), same 14 recordings, audio and date
+
+Run on 2026-11-29 with the source frozen at commit `d31f026` and the verdicts committed (`066d2e4`) before
+grading. Everything is under `results/v0.1-gbif/`: `summary.md` (tables and findings), `RUN.md` (problems first,
+commits, requests, times), `summary.json`, `grading/`, `date_known/` (the tool's `result.json` per case),
+`checklist_baseline/` (the no-audio map's record per case) and `figures/`.
+
+| 14 cases, audio and date | `--range gbif` | default (v0.1) | no audio (checklist density) |
+|---|---|---|---|
+| Verdicts | 11 region, 3 no usable bird cue | 11 region, 3 no usable bird cue | none |
+| Median distance, best cell to true place | 402 km | 481 km | 953 km |
+| Best cell within 250 km / 500 km | 5 / 10 | 3 / 7 | 0 / 1 |
+| True place inside the 50 % region / the 90 % region, of 14 | 7 / 14 | 13 / 14 | 6 / 11 |
+| Median 90 % region, share of CONUS | 17.6 % | 37.1 % | 39.5 % |
+| Mean (median) area rank of the true cell | 7.8 % (2.0 %) | 10.0 % (4.3 %) | 22.8 % (15.6 %) |
+| Mean log score against the uniform map | +3.35 bits | +2.12 bits | +0.71 bits |
+| Permutation test by site cluster | p = 0.0001 | p = 0.0001 | p = 0.82 |
+| Calibration, one case per cluster (12) | 5 in 50 %, 12 in 90 %: not shown to be miscalibrated | 12 and 12: too wide | 6 and 10: not shown to be miscalibrated |
+
+In short: with checklist frequencies the regions are about half the size and no longer wider than they claim,
+and the log score is higher in 12 of 14 cases; the rank of the true cell is better in 8 cases, equal in 1 and
+worse in 5, so the two sources order places about equally well. Both are far better than the map that uses no
+audio, which has no place skill of its own but still ranks the true cell better than `--range gbif` in 3 of 14
+cases (two eastern winter recordings and the one-species case), because these recordings were made where
+birders go. It is still a region, not a place. All 98 candidate names were found in the dataset or shown not to
+be US birds, and no request failed. Fourteen cases; the difference between the two sources could be reversed by
+another fourteen.
+
 Order of a test run: commit the code and configuration; run
 `bash test-suite/tools/blind_check.sh --allow-known-history` from the repository root (it must report 0
 failures); `fetch-case all`; `run-cases` and `run-cases --no-date`; commit the verdicts; only then `grade-cases`.
