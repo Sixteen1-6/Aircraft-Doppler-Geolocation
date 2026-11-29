@@ -92,3 +92,50 @@ class Config:
 
 
 DEFAULT = Config()
+
+
+@dataclasses.dataclass(frozen=True)
+class GbifConfig:
+    """Constants of the second range source (`--range gbif`): eBird checklist frequency through GBIF.
+
+    Kept apart from `Config` so that the default source's configuration and its SHA-256 stay what they were.
+    Identification, trust, the grid, the regions and the verdict rules still come from `Config`. These values
+    were fixed from the research notes before any test case was run with this source (README.md, "Second range
+    source"); they are uncalibrated.
+    """
+    version: str = "0.1-gbif"
+
+    # where the counts come from
+    api: str = "https://api.gbif.org"
+    dataset_key: str = "4fa7b334-ce0d-4e88-aaae-2e0c138d049e"   # EOD, the eBird Observation Dataset
+    dataset_doi: str = "10.15468/aomfnb"
+    country: str = "US"
+    year_from: int = 2015            # records and checklists of these years only, both ends included
+    year_to: int = 2025
+    zoom: int = 1                    # EPSG:4326 tiles 1/0/0 and 1/1/0 cover longitude -180..0, latitude 0..90
+    square_px: int = 64              # of 4096 per 90 degree tile: one geohash-3 cell
+    cell_deg: float = 1.40625        # geohash-3 cell, both ways
+    period: str = "month"            # the month of the recording date
+
+    # which names count as found
+    min_us_records: int = 100        # fewer US records than this under a name: the name is not taken as found
+    min_world_records: int = 100     # ... and fewer than this anywhere: the dataset does not know the name
+
+    # counts -> frequency
+    prior_checklists: float = 20.0   # a in f = (k + a * fbar) / (n + a)
+    min_checklists: int = 30         # a cell with fewer checklists takes the mean of its neighbours
+    fbar_min: float = 1e-5           # fbar below this: "not expected anywhere in the search area" that month
+    in_range_freq: float = 0.003     # f at or above this counts as "in range" (conflict check, q bands)
+
+    # posterior
+    tau: float = 0.5                 # exponent on the summed log likelihood
+
+    def as_dict(self):
+        return dataclasses.asdict(self)
+
+    def sha256(self):
+        text = json.dumps(self.as_dict(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+GBIF_DEFAULT = GbifConfig()

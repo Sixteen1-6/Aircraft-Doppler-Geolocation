@@ -45,7 +45,7 @@ def test_frozen_tables_are_small_text_with_provenance():
         assert f.stat().st_size <= 400_000, f.name
         assert f.suffix in (".csv", ".md", ".py"), f.name
         assert b"\r\n" not in f.read_bytes() or f.suffix != ".csv", f.name
-    provenance = (data / "PROVENANCE.md").read_text(encoding="utf-8")
+    provenance = "".join(f.read_text(encoding="utf-8") for f in sorted(data.glob("PROVENANCE*.md")))
     for f in files:
         if f.suffix == ".csv":
             assert f.name in provenance, f.name
@@ -76,7 +76,8 @@ def test_only_two_modules_touch_the_models_and_only_lazily():
         assert "pandas" not in anywhere and "scipy" not in anywhere, path.name
         if path.name not in ("identify.py", "rangemodel.py"):
             assert not heavy & anywhere, f"{path.name} must not import the model packages"
-    for name in ("grid.py", "score.py", "grade.py", "cases.py", "cli.py", "config.py", "paths.py", "net.py"):
+    for name in ("grid.py", "score.py", "grade.py", "cases.py", "cli.py", "config.py", "paths.py", "net.py",
+                 "gbif.py"):
         _, anywhere = _imports(PACKAGE_DIR / name)
         assert not {"matplotlib", "soundfile"} & anywhere, name
 
@@ -84,7 +85,7 @@ def test_only_two_modules_touch_the_models_and_only_lazily():
 def test_only_the_grader_reads_the_truth():
     """The locator's side of the code never names the truth file or the grading module."""
     locator_side = ["identify.py", "rangemodel.py", "score.py", "pipeline.py", "report.py", "grid.py", "net.py",
-                    "config.py", "__init__.py", "__main__.py"]
+                    "gbif.py", "config.py", "__init__.py", "__main__.py"]
     for name in locator_side:
         text = (PACKAGE_DIR / name).read_text(encoding="utf-8")
         for token in ("TRUTH_FILE", "truth.json", "read_truth", "birdloc.grade", "birdloc.cases"):

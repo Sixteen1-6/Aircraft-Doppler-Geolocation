@@ -13,6 +13,9 @@ Status: v0.1. The constants below are uncalibrated defaults. They were set while
 real recordings is in "Results" at the end: the cue names a part of the country, not a place, and the regions
 are wider than they claim.
 
+There is a second, optional range source, `--range gbif`: eBird checklist frequencies fetched from GBIF instead of
+the range model. The default is unchanged by it. It is described in "Second range source" below.
+
 Responsible use: this is for research, teaching how sound leaks location, verifying public footage, and checking
 your own media before you post it. Do not use it to locate or follow people without their consent. A result is a
 hypothesis with an error bar, not proof.
@@ -33,7 +36,7 @@ folder the rest of the repository uses:
 | Folder | Holds |
 |---|---|
 | `$FLYOVER_DATA/birdloc/models/` | the identifier and range model files (394 MB), fetched once |
-| `$FLYOVER_DATA/birdloc/cache/` | range scores for all 48 weeks, one small file per class |
+| `$FLYOVER_DATA/birdloc/cache/` | range scores for all 48 weeks, one small file per class; under `gbif/`, every answer GBIF gave |
 | `$FLYOVER_DATA/audio/birdloc/` | test recordings |
 | `$FLYOVER_DATA/work/birdloc/` | run outputs and gradings |
 
@@ -49,12 +52,17 @@ Run from the `bird-locate/` folder.
 python -m birdloc identify AUDIO --out DIR
 python -m birdloc locate AUDIO --date YYYY-MM-DD [--out DIR]       # main mode: audio and date only
 python -m birdloc locate AUDIO --no-date [--out DIR]               # date unknown: place and week together
+python -m birdloc locate AUDIO --date YYYY-MM-DD --range gbif      # second range source; needs the network once
 python -m birdloc grade RUN_DIR --lat LAT --lon LON [--date YYYY-MM-DD] [--out DIR]
 python -m birdloc fetch-case ID... | all
-python -m birdloc run-cases [ID...] [--no-date]
+python -m birdloc run-cases [ID...] [--no-date] [--range gbif]
+python -m birdloc baseline-cases [ID...]                           # the no-audio map of each case's month
 python -m birdloc grade-cases RUNS_DIR [--truth FILE] --out DIR [--paired RUNS_DIR] [--maps]
 python -m birdloc config
 ```
+
+- `--range geomodel` (the default) uses the range model and runs offline. `--range gbif` asks GBIF for checklist
+  counts the first time a species and month are needed, then reads them from the cache; it needs `--date`.
 
 - `locate` must be told `--date` or `--no-date`. It takes no place, no truth and no case metadata, and no code on
   its side opens the truth file. `--detections CSV` reuses a saved `detections.csv` instead of running the
@@ -223,6 +231,128 @@ Review 2 (engineering):
 | 11 | Census outline, coastal-cell rule | adopted, with the 5 x 5 lattice of review 1 instead of 3 x 3 |
 | 12 | conflicts with the repository's rules | followed: no file named `GRADED.md` or `answer_key.json`, gradings are written under `$FLYOVER_DATA/work/birdloc/`, results carry the code commit, no machine paths, no `work` or `dist` folder. Committing gradings and adding `bird-locate/` to `REPO_MAP.md` are left to the repository owner |
 
+## Second range source: eBird checklist frequency through GBIF (`--range gbif`)
+
+The default range model answers "has this species ever been recorded here"; its score saturates, so maps are
+plateaus. This source answers "on what share of birders' checklists is this species reported here, in this
+month". It is an option; nothing in the default path, its configuration or its SHA-256 changed. Code:
+`birdloc/gbif.py` (requests, cache, counts), `score_frequency` in `birdloc/score.py` (formulas), `GbifConfig` in
+`birdloc/config.py` (constants, SHA-256 `94189c72ae9b9488d6c1dd166e1e6b54fc8765f3bb93e1135478bc5dd4a8af84`).
+The constants were committed before any test case was run with this source. They come from the research notes
+written before the build, not from a calibration, and v0.1's test results were not used to choose any of them.
+
+### Data
+
+- Dataset: EOD, the eBird Observation Dataset, as published on GBIF (DOI 10.15468/aomfnb, CC BY 4.0, records to
+  2025-12-31). No account and no key.
+- Per species and month, two requests to GBIF's ad-hoc occurrence tiles (`/v2/map/occurrence/adhoc/1/{0,1}/0.mvt`,
+  `srs=EPSG:4326`, `bin=square`, `squareSize=64`) give `k`, the species' records per geohash-3 cell (1.40625
+  degrees both ways, about 120 x 156 km at 40 N). Two requests per month to the experimental event tiles
+  (`/v2/map/experimental/event/adhoc/...`) give `n`, the checklists per cell. Filters on all of them: the
+  dataset, `country=US`, `year=2015,2025`, the month of the recording date.
+- A tile with no matching record is answered by GBIF either with HTTP 204 or with HTTP 400 and the text "Tile is
+  missing the expected layer: occurrence". Both are read as zero. Any other refusal is an error.
+- Names. The identifier's own scientific name is sent as `verbatimScientificName`; its label table follows the
+  eBird taxonomy, which is what the dataset stores. If that finds fewer than 100 US records, GBIF's species key
+  for the name is tried (`/v1/species/match`, strict, birds only). If neither finds 100, the whole dataset is
+  asked: 100 records or more anywhere means the bird is known but is not a US bird (`not_expected_in_search_area`);
+  fewer means the dataset does not know the name (`no_range_data`, listed, ignored). A zero is never taken
+  silently. The eBird API is not used.
+- Requests go out one at a time, at least 1 s apart, with a generic client name, and wait and retry on HTTP 429
+  and 5xx. Every answer is cached under `$FLYOVER_DATA/birdloc/cache/gbif/` (a file per request, and
+  `requests.tsv` listing them) and is never asked for twice. A species new to the cache costs 3 requests, a new
+  month 2.
+
+### Method
+
+Identification, the trust formula, the acceptance rule, the grid, the regions, the best cell and the verdict
+rules are the default's. What differs:
+
+- Candidates: every bird class with `E >= 0.5`.
+- `fbar = sum k / sum n` over the 484 geohash cells that hold part of the search grid.
+- Smoothed frequency per geohash cell: `f = (k + 20 * fbar) / (n + 20)`, at most 1. A cell with fewer than 30
+  checklists takes the mean `f` of those of its 8 neighbours that have 30 or more, or `fbar` if none has.
+- On the 0.25 degree grid, `f(x)` is interpolated bilinearly between the centres of the four nearest geohash cells.
+- `fbar < 1e-5` (the species is on fewer than 1 in 100,000 of that month's checklists in the search area, or is
+  not a US bird): `not_expected_in_search_area`. As in the default, the largest `E` among these classes is
+  `E_ctrl`, `E0 = max(1, E_ctrl)`, `q = 0.95 * E / (E + E0)`, and a class is used if and only if `E >= 0.5 * E0`.
+- `b` = area-weighted mean of `f(x)` over the search area. Likelihood `L(x) = (1 - q) + q * f(x) / b`, that is
+  `(q * f + (1 - q) * b) / b`: a wrong identification says nothing about the place. Its mean over the search
+  area is 1 for any `q`, and a species absent from a place costs at most a factor `1 - q`.
+- `log P(x) = log area(x) + 0.5 * sum_s log L_s(x)`, normalised. The exponent is fixed at 0.5; the default's
+  `alpha` rule is not used.
+- Conflict check as in the default, with "out of range" meaning `f(x) < 0.003` (0.3 % of checklists).
+- Month only: every date in a month gives the same map. Date-unknown mode is not built for this source;
+  `--range gbif --no-date` is refused.
+
+A result made with this source has a `range_source` block (dataset, DOI, licence, the constants and their
+SHA-256, the month, and for each candidate how its name was found and its record counts). `trust.alpha` is 0.5,
+`trust.S_q` is null, `rbar` in the species table is `b`, and `range_used.npy` holds `f` for the used species.
+
+### Where this departs from the research notes
+
+| Notes | Here | Why |
+|---|---|---|
+| name -> `species/match` -> `taxonKey`, exact matches only | name as `verbatimScientificName` first, key second, and a check against the whole dataset | the check of the notes found that the key rule returns zero for common US birds whose genus changed |
+| trust from the best confidence, noisy-OR over three windows | the default's `q` from `E` and `E0` | the two sources then differ only in the range step |
+| `b` = grid-and-year mean of `f` | grid mean in the recording's month | one month is fetched when the date is known |
+| each cell optionally blended with its neighbours, weight 0.5 | bilinear interpolation between cell centres | no free constant. Chosen on the development recording, whose true place is 10 km from a cell edge: without it the true place fell outside the 90 % region |
+| `tau` fitted on a calibration split | `tau = 0.5`, the notes' trial value | there is no calibration split |
+| verdict "narrow / broad / no information" at 10 % and 60 % | the default's verdict rules | results stay comparable |
+| `year=2015,2025` "to consider" | used | recent ranges; the same window on records and checklists |
+| quarter-month windows, unknown date, geohash-4 refinement, range-model fallback | not built | out of scope for an optional source |
+
+`fbar_min = 1e-5`, `in_range_freq = 0.003` (the frequency the next range model's documentation ties to its score
+0.1) and the two 100-record floors are not in the notes' formula; they were set before the test run.
+
+### The no-audio baseline
+
+`python -m birdloc baseline-cases` writes, for each case, the map that uses no audio at all: the probability of a
+grid cell is its land area times the checklists of its geohash cell in the case's month, divided by that geohash
+cell's land area. So a geohash cell's share of the map is its share of that month's checklists (a cell with none
+counts as one). It is "where the birders are". The folders it writes are graded by `grade-cases` like any run.
+The check of the research notes found that this map alone ranked the true cell of the notes' one trial as well
+as the method did, so every result of this source is reported next to it.
+
+### Development recording with this source
+
+Oyster Bay, date given (September), same detections as the default run in the next section, code and constants as frozen.
+
+| | `--range gbif` | default |
+|---|---|---|
+| Species used | 34 | 33 |
+| Best cell to the true place | 133 km | 349 km |
+| 50 % region | 17,889 km² (0.2 % of CONUS) | 202,213 km² (2.6 %) |
+| 90 % region | 65,778 km² (0.8 % of CONUS) | 1,715,611 km² (21.9 %) |
+| True place inside the 50 % / 90 % region | no / yes | yes / yes |
+| Cells denser than the true cell (of 13,566) | 53 | 2 |
+| Area rank of the true cell | 0.24 % | 0.01 % |
+| Log score against the uniform map | +7.22 bits | +5.53 bits |
+| Time for the range step | 138 s the first time (136 requests), 3 s from the cache | 1.6 s |
+
+- 39 of the 43 candidate names were found under the identifier's own name and one (Winter Wren) under GBIF's key.
+  The other three are not US birds for the dataset; they are the same three the range model sets aside. None was
+  unknown to the dataset.
+- 27 of the 34 used species are on at least 0.3 % of September checklists at the true place. The seven that are
+  not have trust 0.35 to 0.69.
+- `u = 0.52`: the true place is outside the 50 % region and inside the 90 % region. The 90 % region is 26 times
+  smaller than the default's. One recording says nothing about calibration.
+- This recording was used to develop the source (the interpolation was chosen on it), so this is not a test result.
+
+### Limits of this source
+
+- It needs the network the first time, and it depends on an endpoint GBIF labels experimental and on filters
+  (`month` on event tiles) that the endpoint's documentation does not list. If GBIF changes them, this source
+  stops with an error and the default still works.
+- A checklist frequency is how often birders report a species, not how often a microphone hears it. Owls, rails
+  and other birds that are heard more than seen are on few checklists even where they are common.
+- Cells are 1.4 degrees. A cell with few checklists has a noisy frequency: one record on 30 checklists is 2 %.
+- An event of the dataset is one checklist. Shared checklists may be counted once per observer, and incomplete
+  checklists are included; neither was checked.
+- eBird records are densest where people live. Dividing by checklists corrects for effort in the frequency, but a
+  place with almost no checklists still has almost no information.
+- The exponent 0.5 is a trial value. With many species the regions may be too narrow.
+
 ## Development recording: Oyster Bay
 
 One hour, recorded 2026-09-08 at 40.876466, -73.524951 (public: `audio/clips.json`). Run on 2026-11-28 with the
@@ -264,7 +394,7 @@ was used to develop the method, so these numbers are not a test result.
 
 ```
 cd bird-locate
-python -m pytest                    # 68 tests, offline, no model needed, a few seconds
+python -m pytest                    # 87 tests, offline, no model needed, about half a minute
 python -m pytest -m model           # 5 tests that run the real models (about 30 s); skipped if files are missing
 python -m pytest -m network         # 1 test, one HEAD request to the outline's source
 ```
@@ -274,6 +404,12 @@ rebuilt by `tests/data/make_frozen.py`): the window detections of the whole hour
 match of every detected class to the range model, range scores for week 34 on a 1 degree grid and for all 48
 weeks on a 3 degree grid. There is no synthetic audio and no invented detection or range value. Hand-written
 numbers appear only where a test checks the arithmetic of a formula or a piece of geometry.
+
+The tests of the second range source (`tests/test_gbif.py`) run on GBIF's real answers for the same recording,
+frozen on 2026-11-29 (`tests/data/PROVENANCE_GBIF.md`, rebuilt by `tests/data/make_frozen_gbif.py`): how the
+dataset holds each of the 43 candidate names, checklists and records of 15 species per geohash cell in
+September, and two whole tiles whose decoded sum equals the count the search API gives (9,621). The request code
+is exercised against a server on this machine that replays those answers.
 
 ## Limits
 
@@ -294,8 +430,7 @@ numbers appear only where a test checks the arithmetic of a formula or a piece o
   identification on test clips from those archives is probably optimistic. That does not leak the place.
 - Only birds are scored. Insect, frog and mammal classes have thinner range data and are ignored in v0.1.
 - Time of year without the date is weak: resident birds say nothing about the week.
-- A second range source (eBird checklist frequency through GBIF) was planned as a stretch and is not part of
-  this version.
+- The second range source has its own limits, listed in its section.
 
 ## Data sources and licences
 
@@ -311,6 +446,14 @@ numbers appear only where a test checks the arithmetic of a formula or a piece o
   top of this page applies.
 - CONUS outline: US Census Bureau cartographic boundary file `cb_2023_us_nation_20m`, public domain. Provenance
   and checksums: `birdloc/data/README.md`.
+- eBird checklist counts (`--range gbif`, and the frozen tables `tests/data/gbif_*.csv`): EOD, the eBird
+  Observation Dataset, read through GBIF's API. Licence CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/legalcode). The frozen tables and any count this tool writes into a
+  result are derived from it and carry the same licence and this citation (GBIF's own, with the access date):
+  > Imani J, Audette C, Auer T, Barker S, Barry J, Charnoky M, Crowley C, Curtis J, Davies I, Davis C, Diaz R, Feinberg S, Fink D, Ganger J, Garrett J, Hanks C, Hayes M, Hochachka W, Iliff M, Jordan A, Ligocki S, Long T, Morris W, Morrow S, Oldham L, Padilla Obregon F, Robinson O, Rodewald A, Schloss M, Sims B, Smith A, Smith J, Smith M, Stillman A, Stokowski M, Strimas-Mackey M, Sullivan B, Tedeschi A, Weber D, Wolf H, Wood C (2026). EOD – eBird Observation Dataset. Cornell Lab of Ornithology. Sampling event dataset https://doi.org/10.15468/aomfnb accessed via GBIF.org on 2026-11-29.
+  GBIF asks clients to identify themselves with a URL or an email address; this tool sends a generic client name
+  instead, so that nothing about the person running it leaves the machine. GBIF does not promise any request
+  rate; a heavy user should use GBIF's download service, not this code.
 - Development recording: Oyster Bay, see `audio/README.md` and `audio/clips.json`.
 - Test recordings belong to their recordists. Each case in `cases/cases.json` carries its own credit and
   licence. The audio is downloaded at test time and never redistributed. xeno-canto's terms on automated

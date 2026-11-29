@@ -1,12 +1,13 @@
 """Command line: python -m birdloc <command> ...   (run from the bird-locate/ folder)
 
   identify    AUDIO --out DIR                    list the classes heard, window by window (detections.csv)
-  locate      AUDIO (--date YYYY-MM-DD | --no-date) [--detections CSV] [--out DIR]
+  locate      AUDIO (--date YYYY-MM-DD | --no-date) [--range geomodel|gbif] [--detections CSV] [--out DIR]
                                                  where in CONUS the recording fits; takes no place and no truth
   grade       RESULT --lat LAT --lon LON [--date YYYY-MM-DD] [--out DIR]
                                                  grade one finished run against a known place
   fetch-case  ID... | all                        download and checksum test recordings from cases/cases.json
-  run-cases   [ID...] [--no-date]                run locate on every case, with the audio and the date only
+  run-cases   [ID...] [--no-date] [--range gbif] run locate on every case, with the audio and the date only
+  baseline-cases [ID...]                         per case, the map that uses no audio: that month's checklists
   grade-cases RUNS_DIR [--truth FILE] --out DIR  grade all runs (separate process; the only reader of the truth)
   config                                         print the frozen configuration and its SHA-256
 
@@ -23,6 +24,8 @@ from pathlib import Path
 
 from birdloc import paths
 from birdloc.config import DEFAULT
+
+RANGE_SOURCES = ("geomodel", "gbif")      # the same tuple as pipeline.RANGE_SOURCES (not imported: keep --help light)
 
 
 def _date(text):
@@ -66,7 +69,7 @@ def cmd_locate(a):
                                      f"{Path(a.audio).stem}_{'nodate' if a.no_date else date}_"
                                      f"{time.strftime('%Y%m%d-%H%M%S')}")
     result = pipeline.locate(a.audio, date, out, cfg, detections=a.detections, allow_download=a.allow_download,
-                             make_map=not a.no_map, config_modified=modified)
+                             make_map=not a.no_map, config_modified=modified, range_source=a.range)
     print(f"written to {paths.shown(out)}")
     return 0 if result["status"] == "ok" else 1
 
@@ -102,7 +105,12 @@ def cmd_fetch_case(a):
 
 def cmd_run_cases(a):
     from birdloc import cases
-    return cases.run_cases(a.ids, no_date=a.no_date, runs_dir=a.runs_dir)
+    return cases.run_cases(a.ids, no_date=a.no_date, runs_dir=a.runs_dir, range_source=a.range)
+
+
+def cmd_baseline_cases(a):
+    from birdloc import cases
+    return cases.baseline_cases(a.ids, runs_dir=a.runs_dir)
 
 
 def cmd_grade_cases(a):
@@ -133,6 +141,9 @@ def build_parser():
     when = p.add_mutually_exclusive_group(required=True)
     when.add_argument("--date", type=_date, help="recording date, YYYY-MM-DD")
     when.add_argument("--no-date", action="store_true", help="date unknown: search place and week together")
+    p.add_argument("--range", choices=RANGE_SOURCES, default=RANGE_SOURCES[0],
+                   help="range source: the range model (default), or eBird checklist frequencies from GBIF "
+                        "(needs --date and, the first time, the network)")
     p.add_argument("--detections", help="reuse a detections.csv instead of running the identifier")
     p.add_argument("--out", help="output folder (default: a new folder under $FLYOVER_DATA/work/birdloc/locate)")
     p.add_argument("--no-map", action="store_true", help="skip the map PNG")
@@ -156,8 +167,15 @@ def build_parser():
     p = sub.add_parser("run-cases", help="run locate on test cases with the audio and the date only")
     p.add_argument("ids", nargs="*", help="case ids (default: all)")
     p.add_argument("--no-date", action="store_true", help="date-unknown mode: the date is not passed on")
+    p.add_argument("--range", choices=RANGE_SOURCES, default=RANGE_SOURCES[0],
+                   help="range source handed to locate (default: the range model)")
     p.add_argument("--runs-dir", help="where run folders go (default under $FLYOVER_DATA/work/birdloc/runs)")
     p.set_defaults(fn=cmd_run_cases)
+
+    p = sub.add_parser("baseline-cases", help="per case, the no-audio map of that month's eBird checklists")
+    p.add_argument("ids", nargs="*", help="case ids (default: all)")
+    p.add_argument("--runs-dir", help="where the folders go (default under $FLYOVER_DATA/work/birdloc/runs)")
+    p.set_defaults(fn=cmd_baseline_cases)
 
     p = sub.add_parser("grade-cases", help="grade all runs in a folder against the truth file")
     p.add_argument("runs_dir")

@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from birdloc import paths, report
-from birdloc.config import DEFAULT
+from birdloc.config import DEFAULT, GBIF_DEFAULT
 
 CASES_SCHEMA = "birdloc.cases/1"
 ID_RE = re.compile(r"[A-Za-z0-9]{1,16}")
@@ -113,11 +113,12 @@ def fetch_cases(ids):
     return 1 if failed else 0
 
 
-def default_runs_dir(no_date, cfg=DEFAULT):
-    return paths.work_dir() / "runs" / f"v{cfg.version}" / ("date_unknown" if no_date else "date_known")
+def default_runs_dir(no_date, cfg=DEFAULT, range_source="geomodel"):
+    version = f"v{cfg.version}" if range_source == "geomodel" else f"v{cfg.version}-{range_source}"
+    return paths.work_dir() / "runs" / version / ("date_unknown" if no_date else "date_known")
 
 
-def run_case(case, out_dir, no_date, cfg=DEFAULT):
+def run_case(case, out_dir, no_date, cfg=DEFAULT, range_source="geomodel"):
     """One locate process for one case: the WAV path and (unless no_date) the date are all it is given."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -131,6 +132,8 @@ def run_case(case, out_dir, no_date, cfg=DEFAULT):
     else:
         cmd = [sys.executable, "-m", "birdloc", "locate", str(wav), "--out", str(out_dir)]
         cmd += ["--no-date"] if no_date else ["--date", case["date"]]
+        if range_source != "geomodel":
+            cmd += ["--range", range_source]
         done = subprocess.run(cmd, cwd=paths.PROJECT_DIR, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", check=False)
         with open(out_dir / "run.log", "w", encoding="utf-8") as fh:
@@ -146,32 +149,106 @@ def run_case(case, out_dir, no_date, cfg=DEFAULT):
     return result
 
 
-def run_cases(ids, no_date=False, runs_dir=None, cfg=DEFAULT):
+def run_cases(ids, no_date=False, runs_dir=None, cfg=DEFAULT, range_source="geomodel"):
     """Run every selected case. A failing case is recorded as failed and the loop goes on; exit code 1 at the
     end if any failed. There is no way to change the configuration from here."""
     cases = select(load_cases(), ids)
     if not cases:
         print("no cases in the manifest")
         return 1
-    runs_dir = Path(runs_dir) if runs_dir else default_runs_dir(no_date, cfg)
+    if range_source == "gbif" and no_date:
+        raise ValueError("the gbif range source needs the date: it is not built for date-unknown mode")
+    runs_dir = Path(runs_dir) if runs_dir else default_runs_dir(no_date, cfg, range_source)
     commit, dirty = report.code_commit()
     print(f"birdloc v{cfg.version}, config {cfg.sha256()[:12]}, code {str(commit)[:10]}"
-          + (" with uncommitted changes" if dirty else "") + f", mode {'date unknown' if no_date else 'date known'}")
+          + (" with uncommitted changes" if dirty else "") + f", mode {'date unknown' if no_date else 'date known'}"
+          + ("" if range_source == "geomodel" else f", range source {range_source} "
+                                                   f"(config {GBIF_DEFAULT.sha256()[:12]})"))
     index, failed = [], 0
     for case in cases:
         t0 = time.time()
-        result = run_case(case, runs_dir / case["id"], no_date, cfg)
+        result = run_case(case, runs_dir / case["id"], no_date, cfg, range_source)
         ok = result["status"] == "ok"
         failed += not ok
         index.append({"id": case["id"], "status": result["status"], "verdict": result.get("verdict"),
                       "error": result.get("error"), "seconds": round(time.time() - t0, 1)})
         print(f"{case['id']}: " + (f"{result['verdict']}, {result['n_species_used']} species used"
                                    if ok else f"FAILED: {result['error']}") + f"  ({time.time() - t0:.0f} s)")
+    doc = {"schema": "birdloc.run_index/1", "created_utc": report.now_utc(), "version": cfg.version,
+           "config_sha256": cfg.sha256(), "code_commit": commit, "code_dirty": dirty,
+           "mode": "date_unknown" if no_date else "date_known", "cases": index}
+    if range_source != "geomodel":
+        doc["range_source"] = {"name": range_source, "config_sha256": GBIF_DEFAULT.sha256()}
+    report.write_json(runs_dir / "run_index.json", doc)
+    print(f"{len(cases) - failed} of {len(cases)} cases ran; results in {paths.shown(runs_dir)}")
+    return 1 if failed else 0
+
+
+def baseline_cases(ids, runs_dir=None, cfg=DEFAULT, gcfg=GBIF_DEFAULT, client=None):
+    """Per case, the map that uses no audio at all: where the eBird checklists of the case's month were made.
+
+    It is written as a run folder (result.json, posterior.npy) so that `grade-cases` grades it exactly like a
+    locator run. Only the case's date is used. A case whose counts cannot be fetched is recorded as failed.
+    """
+    import numpy as np
+
+    from birdloc import gbif, net, score
+    from birdloc.grid import grid_for
+
+    cases = select(load_cases(), ids)
+    runs_dir = Path(runs_dir) if runs_dir else (paths.work_dir() / "runs" / f"v{cfg.version}-gbif" /
+                                                "checklist_baseline")
+    grid = grid_for(cfg)
+    client = client or gbif.Client(gcfg)
+    commit, dirty = report.code_commit()
+    index, failed = [], 0
+    for case in cases:
+        out_dir = runs_dir / case["id"]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        block = {"case_id": case["id"], "audio_file": None, "date": case["date"], "mode": "checklist_baseline"}
+        try:
+            month = int(case["date"][5:7])
+            p, stats = gbif.checklist_map(client, month, grid, gcfg)
+        except net.NotObtained as exc:
+            failed += 1
+            result = report.failed_result(cfg, f"NotObtained: {exc}", block)
+        else:
+            regions = {}
+            for level in cfg.region_levels:
+                mask, mass, area = score.region(p, grid.area_km2, level, cfg)
+                regions[f"{round(level * 100)}"] = {"mask": mask, "mass": round(mass, 4), "area_km2": round(area),
+                                                    "share_of_conus": round(area / grid.total_area_km2, 4),
+                                                    "n_cells": int(mask.sum())}
+            first = regions[f"{round(cfg.region_levels[0] * 100)}"]["mask"]
+            best_cell, expected_km = score.point_estimate(p, grid.lat, grid.lon, first, cfg)
+            np.save(out_dir / "posterior.npy", p)
+            result = {
+                "schema": report.RESULT_SCHEMA, "status": "ok", "error": None,
+                "tool": {"version": cfg.version, "code_commit": commit, "code_dirty": dirty,
+                         "config_sha256": cfg.sha256(), "config_modified": False},
+                "config": cfg.as_dict(), "input": block,
+                "grid": {"step_deg": grid.step, "lattice": grid.lattice, "n_cells": grid.n_cells,
+                         "area_km2": round(grid.total_area_km2), "outline_file": grid.outline_file,
+                         "outline_sha256": grid.outline_sha256},
+                "n_species_used": 0, "verdict": "checklist_baseline",
+                "verdict_reason": f"no audio used: eBird checklists of month {month} per geohash-3 cell",
+                "best": {"lat": round(float(grid.lat[best_cell]), 4), "lon": round(float(grid.lon[best_cell]), 4),
+                         "cell_index": best_cell, "p_cell": float(f"{p[best_cell]:.6g}"),
+                         "expected_error_km": round(expected_km, 1), "week": None},
+                "regions": {k: {kk: vv for kk, vv in v.items() if kk != "mask"} for k, v in regions.items()},
+                "weeks": None, "range_source": gbif.source_block(gcfg, stats),
+                "files": {"posterior": "posterior.npy", "range_used": None},
+                "species": [], "created_utc": report.now_utc(),
+            }
+        report.write_json(out_dir / "result.json", result)
+        index.append({"id": case["id"], "status": result["status"], "error": result.get("error")})
+        print(f"{case['id']}: " + ("checklist baseline written" if result["status"] == "ok"
+                                   else f"FAILED: {result['error']}"))
     report.write_json(runs_dir / "run_index.json", {
         "schema": "birdloc.run_index/1", "created_utc": report.now_utc(), "version": cfg.version,
-        "config_sha256": cfg.sha256(), "code_commit": commit, "code_dirty": dirty,
-        "mode": "date_unknown" if no_date else "date_known", "cases": index})
-    print(f"{len(cases) - failed} of {len(cases)} cases ran; results in {paths.shown(runs_dir)}")
+        "config_sha256": cfg.sha256(), "code_commit": commit, "code_dirty": dirty, "mode": "checklist_baseline",
+        "range_source": {"name": "gbif", "config_sha256": gcfg.sha256()}, "cases": index})
+    print(f"{len(cases) - failed} of {len(cases)} baselines written; results in {paths.shown(runs_dir)}")
     return 1 if failed else 0
 
 

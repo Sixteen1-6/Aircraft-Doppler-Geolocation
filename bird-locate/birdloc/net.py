@@ -1,4 +1,5 @@
-"""Polite HTTP for the test-case downloads: one request at a time, a pause per host, backoff on 429 and 5xx.
+"""Polite HTTP for the test-case downloads and the GBIF counts: one request at a time, a pause per host,
+backoff on 429 and 5xx.
 
 Standard library only. Every request carries a generic client name and nothing about the person running it.
 (The module is not called http.py: run from inside the package folder, that name would shadow the standard library.)
@@ -38,8 +39,12 @@ def _pause(url):
     _last_request[host] = time.monotonic()
 
 
-def open_url(url, headers=None, method="GET"):
-    """urlopen with the client name, the per-host pause and backoff. Returns the open response."""
+def open_url(url, headers=None, method="GET", passthrough=()):
+    """urlopen with the client name, the per-host pause and backoff. Returns the open response.
+
+    An HTTP error whose status is in `passthrough` is returned instead of raised (it has .status and .read()),
+    for a caller that has to read the body of a refusal.
+    """
     if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
         raise NotObtained(f"not an http(s) URL: {url}")
     last = None
@@ -49,6 +54,8 @@ def open_url(url, headers=None, method="GET"):
         try:
             return urllib.request.urlopen(req, timeout=TIMEOUT_S)   # http(s) only: checked above
         except urllib.error.HTTPError as exc:
+            if exc.code in passthrough:
+                return exc
             last = f"HTTP {exc.code} {exc.reason}"
             if exc.code not in RETRY_STATUS or attempt == MAX_TRIES - 1:
                 raise NotObtained(f"{last} for {url}") from None
@@ -60,6 +67,12 @@ def open_url(url, headers=None, method="GET"):
                 raise NotObtained(f"{last} for {url}") from None
             time.sleep(2.0 * 2 ** attempt)
     raise NotObtained(f"{last} for {url}")
+
+
+def get(url, passthrough=()):
+    """(status, body) of one GET. Statuses in `passthrough` come back with their body instead of raising."""
+    with open_url(url, passthrough=passthrough) as resp:
+        return resp.status, resp.read()
 
 
 def _sha256(path):

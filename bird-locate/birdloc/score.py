@@ -259,7 +259,6 @@ def score(species, joined, cand_labels, r, area, lat, lon, cfg, date_known):
     area, lat, lon   per cell
     """
     area = np.asarray(area, dtype=np.float64)
-    total_area = float(area.sum())
     rbar = dict(zip(cand_labels, mean_range(r, area).tolist())) if cand_labels else {}
     rows, e0, e_ctrl = classify(species, joined, rbar, cfg)
     used = [row for row in rows if row["status"] == "used"]
@@ -268,6 +267,12 @@ def score(species, joined, cand_labels, r, area, lat, lon, cfg, date_known):
     q = np.array([row["q"] for row in used], dtype=np.float64)
     r_used = r[:, :, idx] if idx else np.zeros((r.shape[0], area.size, 0), dtype=np.float32)
     p, a, s_q, out_count = posterior(r_used, q, area, cfg)
+    return _finish(rows, used, r_used, q, p, a, s_q, out_count, e0, e_ctrl, area, lat, lon, cfg, date_known)
+
+
+def _finish(rows, used, r_used, q, p, a, s_q, out_count, e0, e_ctrl, area, lat, lon, cfg, date_known):
+    """From a posterior to the result: regions, best cell, conflict check, verdict. Shared by both range sources."""
+    total_area = float(area.sum())
     px = p.sum(axis=0)
 
     regions = {}
@@ -308,3 +313,105 @@ def score(species, joined, cand_labels, r, area, lat, lon, cfg, date_known):
                           f"{100 * widest['share_of_conus']:.0f} % of CONUS",
         "weeks": weeks,
     }
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the second range source: checklist frequency instead of a range mask (gbif.py fetches the counts)
+
+
+def frequency_candidates(species, cfg):
+    """Labels whose checklist frequency has to be fetched: scored group, and enough evidence to matter."""
+    floor = cfg.accept_fraction * cfg.e0_floor
+    return [s["label"] for s in species if s["taxon_group"] in cfg.scored_groups and s["E"] >= floor]
+
+
+def mean_frequency(f, area):
+    """b: the area-weighted mean of the frequency over the search area, one value per species."""
+    return (area / area.sum()) @ np.asarray(f, dtype=np.float64)
+
+
+def frequency_likelihood(q, f, b):
+    """L = (1 - q) + q * f / b, i.e. (q * f + (1 - q) * b) / b: the flat term is a wrong identification, which
+    says nothing about the place. Its area-weighted mean over the search area is 1 whatever q is."""
+    return (1.0 - q) + q * np.asarray(f, dtype=np.float64) / b
+
+
+def classify_frequency(species, info, b, cfg, gcfg):
+    """Status and trust of every detected class under the frequency source. Returns (rows, e0, e_ctrl).
+
+    info: {label: {"how", "fbar", ...}} for the candidates (gbif.frequencies); b: {label: mean frequency}.
+    The control classes that set E0 are the birds the dataset knows but (almost) never reports in the search
+    area in that month: fbar below gcfg.fbar_min.
+    """
+    known = {lab: e for lab, e in info.items() if e["how"] != "none"}
+    controls = [s["E"] for s in species if s["label"] in known and known[s["label"]]["fbar"] < gcfg.fbar_min]
+    e_ctrl = max(controls, default=0.0)
+    e0 = max(cfg.e0_floor, e_ctrl)
+    rows = []
+    for s in species:
+        row = dict(s)
+        entry = info.get(s["label"])
+        row["range_join"] = entry["how"] if entry else "none"
+        row["rbar"] = None
+        row["q"] = None
+        if s["taxon_group"] not in cfg.scored_groups:
+            row["status"], row["reason"] = "not_scored", "not a bird class"
+        elif entry is None:
+            row["status"], row["reason"] = "rejected", f"E {s['E']:.2f} below {cfg.accept_fraction:g} x E0"
+        elif entry["how"] == "none":
+            row["status"], row["reason"] = "no_range_data", "the checklist dataset does not know this name"
+        else:
+            row["rbar"] = float(b[s["label"]])
+            row["q"] = float(trust(s["E"], e0, cfg))
+            if entry["fbar"] < gcfg.fbar_min:
+                row["status"] = "not_expected_in_search_area"
+                row["reason"] = (f"on {entry['fbar']:.1e} of the search area's checklists that month, below "
+                                 f"{gcfg.fbar_min:g}: likely a misidentification")
+            elif s["E"] < cfg.accept_fraction * e0:
+                row["status"], row["reason"] = "rejected", f"E {s['E']:.2f} below {cfg.accept_fraction:g} x E0"
+            else:
+                row["status"], row["reason"] = "used", ""
+        rows.append(row)
+    return rows, e0, e_ctrl
+
+
+def frequency_posterior(f_used, q, b_used, area, gcfg):
+    """(P, out_of_range_count). P has shape (1, cells) and sums to 1.
+
+    log P(x) = log area(x) + tau * sum_s log L_s(x). A species is out of range at x when f < in_range_freq.
+    """
+    q = np.asarray(q, dtype=np.float64)
+    total = np.zeros(area.size, dtype=np.float64)
+    out_count = np.zeros(area.size, dtype=np.int32)
+    for k in range(q.size):
+        total += np.log(frequency_likelihood(q[k], f_used[:, k], b_used[k]))
+        out_count += f_used[:, k] < gcfg.in_range_freq
+    logp = np.log(area) + gcfg.tau * total
+    logp -= logp.max()
+    p = np.exp(logp)
+    p /= p.sum()
+    return p[None, :], out_count[None, :]
+
+
+def score_frequency(species, info, labels, f, area, lat, lon, cfg, gcfg):
+    """Score one recording with checklist frequencies. Date known only: one month, so one time slice.
+
+    species  rows from identify.summarise
+    info     {label: {"how", "fbar", ...}} for the labels whose frequency was fetched
+    labels   those labels, in the order of f's last axis
+    f        float64 (cells, len(labels)): smoothed checklist frequency on the search grid
+    Returns the same dict as score().
+    """
+    area = np.asarray(area, dtype=np.float64)
+    f = np.asarray(f, dtype=np.float64)
+    b_all = mean_frequency(f, area) if labels else np.zeros(0)
+    b = dict(zip(labels, b_all.tolist()))
+    rows, e0, e_ctrl = classify_frequency(species, info, b, cfg, gcfg)
+    used = [row for row in rows if row["status"] == "used"]
+    pos = {lab: k for k, lab in enumerate(labels)}
+    idx = [pos[row["label"]] for row in used]
+    q = np.array([row["q"] for row in used], dtype=np.float64)
+    f_used = f[:, idx] if idx else np.zeros((area.size, 0), dtype=np.float64)
+    p, out_count = frequency_posterior(f_used, q, b_all[idx] if idx else np.zeros(0), area, gcfg)
+    return _finish(rows, used, f_used[None, :, :], q, p, gcfg.tau, None, out_count, e0, e_ctrl, area, lat, lon,
+                   cfg, True)

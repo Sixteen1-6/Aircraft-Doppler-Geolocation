@@ -2,6 +2,9 @@
 
 `locate` is given an audio file and, in the main mode, its date. It takes no place, no truth and no case
 metadata, and it never opens the truth file: grading is a separate command (grade.py).
+
+The range step has two sources: the range model (default) and checklist frequencies from GBIF (`gbif`, date
+known only). Everything before and after the range step is shared.
 """
 from __future__ import annotations
 
@@ -12,7 +15,10 @@ from pathlib import Path
 import numpy as np
 
 from birdloc import identify, rangemodel, report, score
+from birdloc.config import GBIF_DEFAULT
 from birdloc.grid import grid_for, week_of
+
+RANGE_SOURCES = ("geomodel", "gbif")
 
 
 def _input_block(audio_path, date, facts=None):
@@ -28,7 +34,7 @@ def _input_block(audio_path, date, facts=None):
 
 
 def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False, make_map=True,
-           config_modified=False, log=print):
+           config_modified=False, log=print, range_source="geomodel", gbif_client=None):
     """Run the whole method on one recording and write the outputs into out_dir. Returns the result dict.
 
     A failure is written as a result with status "failed" and the exact error text, then returned.
@@ -36,8 +42,12 @@ def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     try:
+        if range_source not in RANGE_SOURCES:
+            raise ValueError(f"unknown range source: {range_source}")
+        if range_source == "gbif" and not date:
+            raise ValueError("the gbif range source needs the date: it is not built for date-unknown mode")
         result = _locate(Path(audio_path), date, out_dir, cfg, detections, allow_download, make_map,
-                         config_modified, log)
+                         config_modified, log, range_source, gbif_client)
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         log(f"FAILED  {error}")
@@ -48,11 +58,14 @@ def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False
         except ValueError:
             block = {"case_id": None, "audio_file": report.audio_name(audio_path), "date": date}
         result = report.failed_result(cfg, error, block, config_modified)
+        if range_source != "geomodel":
+            result["range_source"] = {"name": range_source}
     report.write_json(out_dir / "result.json", result)
     return result
 
 
-def _locate(audio_path, date, out_dir, cfg, detections, allow_download, make_map, config_modified, log):
+def _locate(audio_path, date, out_dir, cfg, detections, allow_download, make_map, config_modified, log,
+            range_source="geomodel", gbif_client=None):
     t_start = time.time()
     timing = {}
     week = week_of(date) if date else None
@@ -79,6 +92,9 @@ def _locate(audio_path, date, out_dir, cfg, detections, allow_download, make_map
     # 2. range ----------------------------------------------------------------------------------------------
     t0 = time.time()
     grid = grid_for(cfg)
+    if range_source == "gbif":
+        return _locate_gbif(out_dir, cfg, audio_path.name, date, facts, species, grid, timing, t_start, reused,
+                            make_map, config_modified, log, gbif_client)
     geo_labels, geo_path = rangemodel.load_labels(cfg, allow_download)
     joins = rangemodel.join([s["label"] for s in species], geo_labels)
     joined = {s["label"]: j for s, j in zip(species, joins)}
@@ -95,14 +111,46 @@ def _locate(audio_path, date, out_dir, cfg, detections, allow_download, make_map
                     models, range_stats, make_map, config_modified, log)
 
 
+def _locate_gbif(out_dir, cfg, audio_file, date, facts, species, grid, timing, t_start, reused, make_map,
+                 config_modified, log, client=None, gcfg=GBIF_DEFAULT):
+    """The range step from GBIF checklist frequencies of the date's month, then the shared scoring and files."""
+    from birdloc import gbif  # lazy: the default source never needs it
+
+    t0 = time.time()
+    month = int(date[5:7])
+    by_label = {s["label"]: s for s in species}
+    cand = score.frequency_candidates(species, cfg)
+    client = client or gbif.Client(gcfg)
+    f, info, stats = gbif.frequencies(client, [(lab, by_label[lab]["scientific_name"]) for lab in cand], month,
+                                      grid, gcfg)
+    timing["range"] = round(time.time() - t0, 2)
+    log(f"range     {timing['range']:.1f} s  gbif: {len(cand)} classes, month {month}, {stats['requests']} requests, "
+        f"{stats['cached']} answers from the cache")
+    models = {**rangemodel.versions(), "acoustic_file": facts.get("acoustic_file"), "geo_file": None,
+              "geo_threads": None, "detections_reused": reused}
+    joined = {s["label"]: (None, info[s["label"]]["how"] if s["label"] in info else "none") for s in species}
+    return assemble(out_dir, cfg, audio_file, date, facts, species, joined, cand, f, grid, timing, t_start, models,
+                    stats, make_map, config_modified, log,
+                    scorer=lambda: score.score_frequency(species, info, cand, f, grid.area_km2, grid.lat, grid.lon,
+                                                         cfg, gcfg),
+                    range_source=gbif.source_block(gcfg, {"month": month, "names": info}))
+
+
 def assemble(out_dir, cfg, audio_file, date, facts, species, joined, cand, r, grid, timing, t_start, models,
-             range_stats, make_map=True, config_modified=False, log=print):
-    """Score, write the output files and build the result. Needs no model: everything it uses is passed in."""
+             range_stats, make_map=True, config_modified=False, log=print, scorer=None, range_source=None):
+    """Score, write the output files and build the result. Needs no model: everything it uses is passed in.
+
+    scorer: a function returning the score dict, for a range source other than the range model (then joined,
+    cand and r are not used here); range_source: that source's own block for the result.
+    """
     out_dir = Path(out_dir)
     week = week_of(date) if date else None
     # 3. score ----------------------------------------------------------------------------------------------
     t0 = time.time()
-    res = score.score(species, joined, cand, r, grid.area_km2, grid.lat, grid.lon, cfg, date_known=bool(week))
+    if scorer is None:
+        res = score.score(species, joined, cand, r, grid.area_km2, grid.lat, grid.lon, cfg, date_known=bool(week))
+    else:
+        res = scorer()
     timing["score"] = round(time.time() - t0, 2)
     log(f"score     {timing['score']:.1f} s  {len(res['used_labels'])} species used")
 
@@ -122,7 +170,8 @@ def assemble(out_dir, cfg, audio_file, date, facts, species, joined, cand, r, gr
     np.save(out_dir / files["posterior"], res["p_cells"])
     if week:
         files["range_used"] = "range_used.npy"
-        np.save(out_dir / files["range_used"], res["r_used"][0].astype(np.float16))
+        # range scores fit float16; checklist frequencies go down to 1e-7 and need float32
+        np.save(out_dir / files["range_used"], res["r_used"][0].astype(np.float16 if scorer is None else np.float32))
     mode = f"date {date} (week {week})" if week else "date not given"
     if make_map:
         files["map"] = "map.png"
@@ -149,7 +198,7 @@ def assemble(out_dir, cfg, audio_file, date, facts, species, joined, cand, r, gr
         "n_classes_detected": len(species),
         "n_species_used": len(res["used_labels"]),
         "trust": {"E0": round(res["e0"], 4), "E_ctrl": round(res["e_ctrl"], 4), "alpha": round(res["alpha"], 4),
-                  "S_q": round(res["s_q"], 4)},
+                  "S_q": None if res["s_q"] is None else round(res["s_q"], 4)},
         "verdict": res["verdict"],
         "verdict_reason": res["verdict_reason"],
         "conflict": {"min_out_of_range": res["conflict"]["min_out_of_range"],
@@ -172,6 +221,8 @@ def assemble(out_dir, cfg, audio_file, date, facts, species, joined, cand, r, gr
         "species": report.species_rows(res["species"]),
         "created_utc": report.now_utc(),
     }
+    if range_source is not None:
+        result["range_source"] = range_source
     log(f"verdict   {result['verdict']}: {result['verdict_reason']}")
     log(f"best cell {best['lat']:.2f}, {best['lon']:.2f}; "
         + "; ".join(f"{k} % region {v['area_km2']:,} km² ({100 * v['share_of_conus']:.1f} % of CONUS)"

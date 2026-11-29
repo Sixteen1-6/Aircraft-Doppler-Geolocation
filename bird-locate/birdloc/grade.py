@@ -206,9 +206,16 @@ def grade_run(run_dir, lat, lon, date=None):
     if ok and result["files"].get("range_used"):
         r_used = np.load(Path(run_dir) / result["files"]["range_used"]).astype(np.float64)
         used = [s for s in result["species"] if s["status"] == "used"]
-        out["species_at_truth"] = [
-            {"label": s["label"], "q": s["q"], "rt": round(float(score.soft_mask(r_used[cell, k], cfg)), 3)}
-            for k, s in enumerate(used)]
+        source = result.get("range_source") or {}
+        if source.get("name") == "gbif":      # range_used holds checklist frequencies, not range scores
+            floor = source["config"]["in_range_freq"]
+            out["species_at_truth"] = [
+                {"label": s["label"], "q": s["q"], "f": float(f"{r_used[cell, k]:.4g}"),
+                 "in_range": bool(r_used[cell, k] >= floor)} for k, s in enumerate(used)]
+        else:
+            out["species_at_truth"] = [
+                {"label": s["label"], "q": s["q"], "rt": round(float(score.soft_mask(r_used[cell, k], cfg)), 3)}
+                for k, s in enumerate(used)]
     if ok and result["weeks"] is not None and date:
         true_week = week_of(date)
         wk = result["weeks"]
@@ -244,7 +251,7 @@ def q_band_table(grades, cfg=DEFAULT):
     rows = []
     for lo, hi in itertools.pairwise(edges):
         pool = [s for g in grades for s in (g["species_at_truth"] or []) if lo <= s["q"] < hi]
-        n_in = sum(s["rt"] >= cfg.in_range for s in pool)
+        n_in = sum(s["in_range"] if "in_range" in s else s["rt"] >= cfg.in_range for s in pool)
         rows.append({"q_from": round(lo, 3), "q_to": round(min(hi, cfg.q_max), 3), "n_species": len(pool),
                      "n_in_range": n_in, "share_in_range": round(n_in / len(pool), 3) if pool else None})
     return rows
