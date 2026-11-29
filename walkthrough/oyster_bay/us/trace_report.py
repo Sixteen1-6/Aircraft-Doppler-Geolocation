@@ -298,21 +298,47 @@ def traffic():
 
 
 def overlap_rule(T):
-    """True when this traffic.json comes from the step 6 that leaves out every pass overlapping the candidate's own
-    two fly-overs (it stores n_overlap_skipped). An older one left out only passes heard within SAME_DT (8 s) of
-    them. With no candidate there is nothing to tell, and the answer is True."""
+    """Which rule for the audio of the candidate's own two fly-overs wrote this traffic.json:
+    "mask"  the current step 6 (it stores n_overlap): the own stretches are masked at every clock shift alike, a
+            pass is read there on its clear part only, and the own two planes are not tested;
+    "skip"  an older one (n_overlap_skipped): every pass overlapping an own stretch was left out, at shift 0 only;
+    "8s"    an older one still: only passes heard within SAME_DT (8 s) of them were left out.
+    With no candidate there is nothing to tell, and the answer is "mask"."""
     cs = (T or {}).get("candidates") or []
-    return not cs or "n_overlap_skipped" in cs[0]
+    return "mask" if not cs or "n_overlap" in cs[0] else "skip" if "n_overlap_skipped" in cs[0] else "8s"
 
 
-OLD_OVERLAP = ("This run's traffic.json was written by an older step 6, which left out only the passes heard within "
-               "8 s of the candidate's own two fly-overs.")
+OWN_RULE = {   # the rule in words, to follow "their ridges are blanked first, and"
+    "mask": "the stretches of audio they fill count as unusable at the true clock and at every shifted one alike, "
+            "so a predicted pass laid there is read on its clear part only; passes of the candidate's own two "
+            "aircraft are not tested.",
+    "skip": "a predicted pass whose stretch of audio overlaps either of them is not counted, whatever the aircraft "
+            "(the rule of the older step 6 that wrote this run's traffic.json).",
+    "8s": "the passes heard within 8 s of them are left out (the rule of the older step 6 that wrote this run's "
+          "traffic.json)."}
+OLD_OVERLAP = {
+    "skip": ("This run's traffic.json was written by an older step 6, which left out, at the candidate's own clock "
+             "only, every pass whose stretch of audio overlaps its own two fly-overs."),
+    "8s": ("This run's traffic.json was written by an older step 6, which left out only the passes heard within "
+           "8 s of the candidate's own two fly-overs.")}
+
+
+def overlap_note(tb):
+    """The counts of passes near the candidate's own fly-overs, as a clause to follow its predicted passes."""
+    if "n_overlap" in tb:
+        return (f"; {tb['n_overlap']} of its nearest predicted passes overlap its own two search stretches and are "
+                f"tested on their clear part; {tb.get('n_own_plane_skipped', 0)} passes of its own two planes not "
+                f"tested (usually its two fly-overs among them)")
+    if "n_overlap_skipped" in tb:
+        return (f"; {tb['n_overlap_skipped']} left out: they overlap its own two fly-overs (those two usually "
+                f"among them)")
+    return ""
 
 
 def self_check(T):
     """Step 6's self-check of the null in words: (the counts with "passed" or "failed", a sentence on what that
     means, the counts in short), or None when traffic.json has none. Works on older traffic.json files (no
-    "rate", "expected", "informative" or "leak")."""
+    "rate", "expected", "informative" or "leak"; no per-search alarm, whose entries in per_search carry "leak")."""
     sc = (T or {}).get("self_check")
     if not sc or "answers_away_from_best" not in sc:
         return None
@@ -322,10 +348,15 @@ def self_check(T):
             ([f"up to {allowed} allowed"] if allowed is not None else [])
     counts = f"{lucky} of {n} other answers look lucky at their own clock" + (f" ({', '.join(extra)})" if extra
                                                                               else "")
+    over = [s for s in sc.get("per_search") or [] if s.get("leak")]     # searches over their own bound
+    if over:
+        counts += "; over its own bound: " + ", ".join(f"search {s['search']}, {s['lucky']} of {s['n']} "
+                                                      f"({s['allowed']} allowed)" for s in over)
     word = "" if leak is None else ": failed" if leak else ": passed"
     if leak:
-        say = ("The null fails its self-check: wrong answers do better at their own clock than chance allows, so "
-               "step 6's p-values may be too small, and the run cannot be called located.")
+        say = ("The null fails its self-check: wrong answers do better at their own clock than chance allows"
+               + (" in at least one search" if over and sc.get("leak_pooled") is False else "")
+               + ", so step 6's p-values may be too small, and the run cannot be called located.")
     elif leak is False:
         say = "The null passes its self-check."
     else:
@@ -333,7 +364,8 @@ def self_check(T):
     if sc.get("informative") is False and not leak:
         say += (" There are too few other answers for this check to catch a rate twice as high as chance, so "
                 "passing it says little.")
-    short = f"{lucky} of {n} lucky" + (f" ({allowed} allowed)" if allowed is not None else "") + word
+    short = (f"{lucky} of {n} lucky" + (f" ({allowed} allowed)" if allowed is not None else "")
+             + (f"; searches over their own bound: {len(over)}" if over else "") + word)
     return counts + word, say.strip(), short
 
 
@@ -397,7 +429,7 @@ TRAFFIC_EQS = [
     r"p_j(\tau)=\frac{1+\#\{\tau':\ |\tau'-\tau|>60\ \mathrm s,\ S_j(\tau')\ge S_j(\tau)\}}"
     r"{1+\#\{\tau':\ |\tau'-\tau|>60\ \mathrm s\}},"
     r"\qquad T(\tau)=\sum_{j:\ p_j(\tau)\le 0.05}\ln\frac1{p_j(\tau)},"
-    r"\qquad Z(\tau)=-\ln P\big(T'\ge T(\tau)\mid N\ \text{passes, luck}\big),"
+    r"\qquad Z(\tau)=-\ln P\big(T'\ge T(\tau)\mid N(\tau)\ \text{live passes, luck}\big),"
     r"\qquad Z_c=\max_{|\tau|\le 4\ \mathrm s} Z(\tau)",
     r"p_F=\frac{1+\#\{\text{blocks } b:\ \max_{c\in F} Z_c(b)\ \ge\ \max_{c\in F} Z_c(0)\}}{1+\#\{\text{blocks}\}},"
     r"\qquad p_\mathrm{fw}=\min\big(1,\ (\text{families})\times\min_F p_F\big)"]
@@ -405,12 +437,14 @@ TRAFFIC_PLAIN = (
     "A candidate is a spot and a recording clock. The flight archive then says which other propeller planes and "
     "helicopters passed within 10 km during the recording, when, and what Doppler curve each would draw at that "
     "spot. Step 6 looks for each of those curves, and its second harmonic, in the spectrogram itself, with the "
-    "engine pitch left free. Evidence must come from audio that did not choose the candidate: the ridges of its own "
-    "two fly-overs are blanked, and a predicted pass whose stretch of audio overlaps either of those two fly-overs "
-    "is not counted, whatever the aircraft. The same curve laid at every other time of the recording, more than "
+    "engine pitch left free. Evidence must come from audio that did not choose the candidate, by the same rule at "
+    "its own clock and at every shifted one: the ridges of its own two fly-overs are blanked and their stretches "
+    "of audio count as unusable, so a predicted pass laid there is read on its clear part only, and the passes of "
+    "its own two aircraft are not tested. The same curve laid at every other time of the recording, more than "
     "60 s from the predicted one, shows how bright it gets by luck, which gives each pass a p-value (j is the "
     "pass, tau the time shift; when no placement that far away is as bright, an exponential tail fitted to the "
-    "brightest 1 % of them gives the p-value instead). The passes of a candidate are combined into one number Z, the best within 4 s of "
+    "brightest 1 % of them gives the p-value instead). The passes of a candidate are combined into one number Z, "
+    "counting at each shift only the N(tau) passes that can be heard there (live), the best within 4 s of "
     "its own clock. Finally every candidate's whole set of passes is moved together to every other time. The "
     "candidates form two families (the pairs step 4 refined, and the pairs further down its coarse ranking), each "
     "tested on its own: a family's p counts the blocks of shifts in which one of its candidates does as well as "
@@ -735,8 +769,7 @@ def main():
                                         f"{'+'.join(tb['search_events'])}, audio rank {tb['audio_rank']})"),
                      ("its predicted passes", f"{sum(q['confirmed'] for q in tb['passes'])} of {tb['n_tests']} found, "
                                               f"Z {tb['Z']:.1f} (without the best pass: Z2 {tb['Z2']:.1f})"
-                      + (f"; {tb['n_overlap_skipped']} left out: they overlap its own two fly-overs (those two "
-                         f"usually among them)" if "n_overlap_skipped" in tb else "")),
+                      + overlap_note(tb)),
                      ("null: best Z of any candidate of its family at other shifts",
                       f"{nl['blocks']} blocks: median {nl['median']:.1f}, "
                       f"{100 - 1.0 / len(T.get('families', [1])):g} % level {nl['q_alpha']:.1f}, "
@@ -747,8 +780,8 @@ def main():
             sc = self_check(T)
             if sc:
                 rows.append(("self-check of the null", sc[0]))
-            if not overlap_rule(T):
-                rows.append(("passes near the own fly-overs", OLD_OVERLAP))
+            if overlap_rule(T) != "mask":
+                rows.append(("passes near the own fly-overs", OLD_OVERLAP[overlap_rule(T)]))
             rows += [(f"{q['plane']} at {q['heard_s']:.0f} s",
                       f"{q['dist_m'] / 1000:.1f} km, pitch {q['f0']:.0f} Hz, p {q['p']:.1e}"
                       f"{' (found)' if q['confirmed'] else ''}") for q in tb["passes"]]

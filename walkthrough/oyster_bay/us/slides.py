@@ -845,17 +845,20 @@ def main():
             "The same curve laid at every other time of the recording, more than 60 s from the predicted one, shows "
             "how bright it gets by luck: that turns S into a p-value. The two fly-overs that produced the candidate "
             "are not new evidence: their ridges are blanked first, and "
-            + ("a predicted pass whose stretch of audio overlaps either of them is not counted, whatever the "
-               "aircraft." if tr.overlap_rule(T) else "the passes heard within 8 s of them are left out (the rule "
-               "of the older step 6 that wrote this run's traffic.json).")
+            + tr.OWN_RULE[tr.overlap_rule(T)]
             + " A candidate's passes are combined into "
-            "one number Z, the best within 4 s of its own clock; Z2, the same without its single best pass, tells "
-            "whether the answer rests on one aircraft."],
+            "one number Z, the best within 4 s of its own clock"
+            + (", counting at each shift only the passes that can be heard there" if tr.overlap_rule(T) == "mask"
+               else "")
+            + "; Z2, the same without its single best pass, tells whether the answer rests on one aircraft."],
             [r",\qquad ".join(q) for q in (eq1[:2], eq2[:2], eq2[2:])],         # H is defined in the text
             [("candidates checked (all searches)",
               f"{len(T['candidates'])}, forming {T['n_answers']} distinct answers"),
              (f"{ans_v_name}: predicted passes", f"{tb['n_tests']}, of which {len(found)} found"
-              + (f" ({tb['n_overlap_skipped']} more left out: they overlap its own two fly-overs, those two "
+              + (f" ({tb['n_overlap']} of its nearest predicted passes overlap its own two fly-overs and are read "
+                 f"on their clear part; {tb.get('n_own_plane_skipped', 0)} passes of its own two planes not "
+                 "tested, usually those two fly-overs among them)" if "n_overlap" in tb else
+                 f" ({tb['n_overlap_skipped']} more left out: they overlap its own two fly-overs, those two "
                  "usually among them)" if "n_overlap_skipped" in tb else "")),
              ("their combined evidence",
               f"Z = {tb['Z']:.1f} (without its best pass: Z2 = {tb['Z2']:.1f})")],
@@ -935,10 +938,14 @@ def main():
             (f"{ans_v_name}: {final['lat']:.5f}, {final['lon']:.5f}; recording started "
              f"{utc_ms(final['rec_start_utc'])}; found by search {'+'.join(tb['search_events'])}."
              if tb is not None else "No candidate reached step 6."),
-            "Rule (v4): " + fam + ("A candidate's Z counts only the predicted passes that do not overlap its own "
-                                   "two fly-overs. " if tr.overlap_rule(T) else
-                                   "A candidate's Z leaves out the passes heard within 8 s of its own two fly-overs "
-                                   "(the older step 6 that wrote this run's traffic.json). ")
+            "Rule (v4): " + fam + {
+                "mask": "A candidate's Z reads its predicted passes only on audio that its own two fly-overs do "
+                        "not fill, at its own clock and at every shifted one alike, and does not test the passes "
+                        "of its own two aircraft. ",
+                "skip": "A candidate's Z counts only the predicted passes that do not overlap its own two "
+                        "fly-overs (the older step 6 that wrote this run's traffic.json). ",
+                "8s": "A candidate's Z leaves out the passes heard within 8 s of its own two fly-overs (the older "
+                      "step 6 that wrote this run's traffic.json). "}[tr.overlap_rule(T)]
             + "For a family, p = (1 + the blocks of clock shifts in which one of its candidates reaches the "
             "family's best Z at the candidates' own clocks) / (1 + blocks). Located only if "
             + (f"{nf} x the smaller p" if nf > 1 else "p") + " is at most 0.01, no other answer has a candidate "

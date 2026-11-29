@@ -89,21 +89,25 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
   candidates from further down the coarse ranking (added after TS02, whose true pair lay several hundred places
   down the coarse ranking and never reached the fine pass; its depth, 1,000, was set with that in view).
 - **Step 6's rule, in short.** Candidates come in two families: step 4's best 100 pairs per search, and the pairs
-  further down its coarse ranking, to 1,000 per search. A predicted pass is left out when its stretch of audio
-  overlaps one of the candidate's own two search fly-overs (|pass time − fly-over time| ≤ h + the fly-over's
-  traced half-span, h = √3 × distance ÷ speed kept between 30 and 120 s), for every aircraft, the candidate's own
-  two planes included. Each family has its own null (its best Z in each 8.8 s block of clock shifts); the
+  further down its coarse ranking, to 1,000 per search. Every rule about the candidate's own audio is the same at
+  its own clock as at every shifted one: the stretch of each of its own two search fly-overs (fly-over time ± its
+  traced half-span) counts as unusable audio, so a predicted pass laid there at any shift is read on its clear part
+  only, and Z at each shift counts only the passes that can be heard there; the passes of the candidate's own two
+  aircraft are not tested. Each family has its own null (its best Z in each 8.8 s block of clock shifts); the
   family-wise p is the number of families times the smaller p, and the best candidate is the highest Z of the
   family with the smaller p. Every candidate is judged against its own family's null, and a rival is another
   answer with a candidate above that bar that is not an echo of the best. "Located" needs family-wise p ≤ 0.01,
   no rival, a self-check that passes, and at least 200 blocks (about 31 min of audio). The self-check counts the
   answers away from the best whose own clock beats 95 % of their own other blocks, against the exact nominal
-  rate floor(0.05 × (B + 1)) ÷ (B + 1) for B blocks and its 99 % binomial bound. It is a coarse alarm: it takes the
-  answers as independent and sees little when there are few of them.
+  rate floor(0.05 × (B + 1)) ÷ (B + 1) for B blocks and its 99 % binomial bound, and also each search's count
+  against its own bound at 1 − 0.01 ÷ S for S searches. It is a coarse alarm: it takes the answers as independent,
+  tests the 5 % level while the verdict acts in the far tail, and sees little when there are few answers.
 - **Step 6's known limits, with their sizes** (in full in the README and the step's header): step 3's quiet check
   can favour a wrong candidate's own clock by at most 1 ÷ (1 − quiet share of the recording) per pass it tested
-  (from the development clips' configs, 1.4 for three searches and at most 1.16 for the other fifteen); the
-  overlap rule uses the traced half-span, while step 4 scored 60 s either side of each fly-over; echoes are told by
+  (from the development clips' configs, 1.4 for three searches and at most 1.16 for the other fifteen), and the
+  null does not see that selection; the own-stretch mask assumes other traffic is placed independently of the own
+  fly-over times, and uses the traced half-span, while step 4 scored 60 s either side of each fly-over; the own two
+  aircraft's other laps at a circling site are lost as evidence; echoes are told by
   distance and clock only (a wrong spot along one true plane's track is a separate answer beyond about 590 m at
   50 m/s, and an answer within 20 km and 68 s is an echo without sharing aircraft); the second family is modelled
   at its pair's nominal ground height (how much that matters has not been measured); the final fit of the spot and
@@ -115,6 +119,13 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
   per answer chosen without looking at its traffic (before: 5 %, and each answer's best member). In the same round
   the clock shifts were made to go round the recording's own length instead of the padded one, and the second family
   no longer skips a pair of the same two aircraft as a step 4 candidate at other times. None of these were swept.
+- **Changed after a diagnosis of the self-check on the date-only runs of TS01-TS04 made after that review** (so
+  those four are development data for these changes too). The rule that left out passes overlapping the
+  candidate's own fly-overs acted at its own clock only, while at every shifted clock the same passes were moved
+  into the blanked own stretches. It became a mask of those stretches at every placement, with each shift's Z
+  counting only the passes that can be heard there. The candidate's own two aircraft are no longer tested, and
+  the self-check got a per-search alarm. These were chosen on exchangeability grounds (every rule the same at the
+  own clock and at every shifted one), not swept, and no setting was changed.
 - **Picker rules written from the TS02-TS06 gradings:** grade B fly-overs (residual up to 2 %; the gradings showed
   real passes dropped at 1.2-1.4 %), the 150-160 m/s band (a real pass fitted at 154 m/s had been called
   implausible), unions of touching boxes whose parts were unusable (passes split across closest approach), and
@@ -127,7 +138,9 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
 Status. v4 is run on TS01-TS06 only, with the audio and UTC date and no start time. These are development results,
 not blind ones: every one of the six had been graded before v4 was written, and step 6 was debugged on TS01-TS03.
 Before the second code review, date-only runs of TS01-TS04 were made, and on two of those four (TS02 and TS04) step
-6's self-check fired (it was then set at 5 %). The review then changed three rules on validity grounds (above). The
+6's self-check fired (it was then set at 5 %). The review then changed three rules on validity grounds (above).
+TS01-TS04 were run again on the reviewed code (those runs are not recorded here), and a diagnosis of the self-check
+on them led to a third round of changes (above); no run on the code after that round is recorded yet. The
 results of the development runs are in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`. No v4 run with the true
 start time given is recorded. **TS07-TS10 were not run or graded on v4**, and neither were TS11-TS20, so they remain
 available as a first real test of it. (The session that wrote v4 held the answer key for TS01-TS06 and had read the

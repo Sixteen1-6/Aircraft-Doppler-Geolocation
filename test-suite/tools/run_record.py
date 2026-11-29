@@ -147,7 +147,8 @@ def provenance(data, name, steps, logged, renamed):
 
 
 def self_check_line(sc, names):
-    """The null's self-check in words. Older traffic.json files lack rate, expected, informative, per_search."""
+    """The null's self-check in words. Older traffic.json files lack rate, expected, informative, per_search, and
+    the per-search alarm (a "leak" and an "allowed" at 1 - 0.01 / searches in each per_search entry)."""
     n, lucky, allowed = sc["answers_away_from_best"], sc["with_own_shift_p_le_0.05"], sc.get("allowed")
     rate = sc.get("rate", 0.05)
     leak = sc.get("leak", lucky > allowed if allowed is not None else None)
@@ -160,10 +161,19 @@ def self_check_line(sc, names):
     if sc.get("informative") is False:
         s += (" The check is weak on this run: with this few answers it would catch a leak of twice the nominal "
               "rate less than half the time.")
-    if sc.get("per_search"):
+    per = sc.get("per_search") or []
+    if per and any("leak" in p for p in per):              # step 6 with the per-search alarm
+        lvl = sc.get("per_search_level")
+        s += (" By search, each against its own bound" + (f" at {100 * lvl:.2f} %" if lvl else "")
+              + " (part of the check: one search over its bound fails it" + (
+                  f"; the pooled count alone {'failed' if sc['leak_pooled'] else 'passed'}"
+                  if "leak_pooled" in sc else "") + "): " + "; ".join(
+                f"{names.get(p['search'], p['search'])}: {p['lucky']} of {p['n']} ({p['allowed']} allowed"
+                + (", **over its bound**" if p.get("leak") else "") + ")" for p in per) + ".")
+    elif per:
         s += " By search (reported only, not part of the check): " + "; ".join(
             f"{names.get(p['search'], p['search'])}: {p['lucky']} of {p['n']} ({p['allowed']} allowed)"
-            for p in sc["per_search"]) + "."
+            for p in per) + "."
     return s
 
 
@@ -272,7 +282,15 @@ def record(data, clip, tag, version, renamed=None, guard=None):
                 f"{T['Z2_best']:.1f}, p {T['p_family_without_best_pass']:.4f}).",
                 "- p-values of the predicted passes, smallest first (no aircraft, time or distance is given "
                 "here): " + (", ".join(f"{p:.1e}" for p in sorted(q["p"] for q in c["passes"])) or "none") + "."]
-        if c.get("n_overlap_skipped") is not None:
+        if c.get("n_overlap") is not None:                   # step 6 with the own-stretch mask
+            out.append(f"- At the best candidate, {c['n_overlap']} of its nearest predicted passes have a stretch "
+                       "of audio that overlaps one of the candidate's own two search fly-overs. That audio chose "
+                       "the candidate, so it is masked at every clock shift alike, and those passes are tested on "
+                       "their clear part only. "
+                       + (f"{c['n_own_plane_skipped']} pass(es) of the candidate's own two aircraft (usually the "
+                          "two fly-overs themselves among them) are not tested: their tracks were fitted together "
+                          "with the clock." if c.get("n_own_plane_skipped") is not None else ""))
+        elif c.get("n_overlap_skipped") is not None:
             out.append(f"- Left out of the test at the best candidate: {c['n_overlap_skipped']} predicted "
                        "pass(es) whose stretch of audio overlaps one of the candidate's own two search fly-overs "
                        "(usually the two fly-overs themselves among them). That audio chose the candidate, so it "

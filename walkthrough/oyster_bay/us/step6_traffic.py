@@ -6,8 +6,8 @@ propeller planes and helicopters passed that spot during the recording, when, an
 would draw there. This step looks for every one of those curves in the spectrogram itself. The search for the
 other aircraft uses none of the picker's traces, so a pass the picker missed, dropped or misfitted still counts.
 The picker's traces and fits of the candidate's own two fly-overs are used only to blank their ridges and, for
-their traced half-spans, to leave out the passes that overlap them (5 below), to filter the second set of
-candidates, and in the final fit.
+their traced half-spans, to mask their stretches of audio (5 below), to filter the second set of candidates, and
+in the final fit.
 
 Candidates, from every search:
 - step 4's hypotheses that reproduce the traced curves (ranked.json): all the spots it kept for each of its best
@@ -42,28 +42,37 @@ For one candidate (lat, lon, clock) and one predicted pass:
      same rule gives a p at every placement, so the predicted one gets no special treatment.
   4. Passes heard within SAME_DT of each other count once (the best, Bonferroni-corrected): duplicate tracks
      of one aircraft and planes flying together would otherwise count one sound twice.
-  5. Evidence must come from audio that did not choose the candidate. The two fly-overs that produced it are
-     not new evidence, and neither is anything else heard along with them. So a predicted pass is left out when
-     its stretch of audio (closest approach +-h, as in 1) overlaps the stretch of one of the candidate's own
-     two search fly-overs (the time the candidate hears that plane closest, +- the fly-over's traced
-     half-span, half_span_s in its fit file, 60 s if absent):
-       |pass time - own fly-over time| <= h + half-span
-     This holds for every aircraft, the candidate's own two planes included. A later pass of one of those two
-     planes that is clear of both stretches is tested like any other. The rule is applied before the nearest
-     MAX_PASSES are taken, and the number left out is kept per candidate (n_overlap_skipped; it usually counts
-     the two fly-overs themselves too). The ridges of the two fly-overs (the traced points and the candidate's
-     own model curves for its two planes, with their harmonic relatives m/n up to 4) are also blanked in the
-     spectrogram first.
+  5. Evidence must come from audio that did not choose the candidate, and every rule about that must be the
+     same at shift 0 as at every other shift. The two fly-overs that produced the candidate are not new
+     evidence, and neither is anything else heard along with them. So, for each candidate:
+     - Its own stretches are masked. The stretch of each of its own two search fly-overs (the time the candidate
+       hears that plane closest, +- the fly-over's traced half-span, half_span_s in its fit file, 60 s if
+       absent) counts as unusable audio, and the ridges of the two fly-overs (the traced points and the
+       candidate's own model curves for its two planes, with their harmonic relatives m/n up to 4, out to
+       MASK_HALF) are blanked. The mask is fixed in recording time, so a pass laid there, at shift 0 or at any
+       other shift, is read on its clear part only; with less than COVER of its curve clear it has no
+       brightness there (p = 1, and the placement is left out of every null, as in 3). No pass is left out
+       because of where it lies against the own stretches; the passes among the nearest MAX_PASSES whose
+       stretch overlaps an own stretch are only counted per candidate (n_overlap: tested on their clear part).
+     - Only live passes are counted. A cluster of passes (4) is live at a shift when one of its members can be
+       read there. Z at each shift is taken with that shift's own number of live clusters, n(tau), so a
+       candidate is not charged for passes it cannot hear, and the rule is the same at every shift. n_tests is
+       n(tau) at the candidate's best shift.
+     - Its own two planes are not tested. Their tracks and the clock were fitted together to the two traced
+       fly-overs, so any other pass of those two aircraft sits where that same fit put it, tied to shift 0. Every
+       pass of an aircraft that is the candidate's hex1 or hex2 is left out before the nearest MAX_PASSES are
+       taken (n_own_plane_skipped per candidate, usually with the two fly-overs themselves among them).
 
-Combining the passes of a candidate (truncated product, Zaykin et al. 2002): T = sum of ln(1/p) over the passes
-with p <= TRUNC; Z = -ln P(T or more | N passes, luck) puts candidates with few and many passes on one scale.
-All passes share one clock, so T and Z are computed for the whole set of passes moved together by every shift
-tau of the recording. The shifts go round the recording's own length (circular), so at every shift, as at
-shift 0, each pass has its closest approach inside the recording and never in the silence that is padded on
-after the end. The candidate's value is the best Z within +-CLOCK_TOL of its own clock.
-Z2, the same without the candidate's single best pass, is reported beside it: it says whether the answer rests
-on one aircraft. (Z2 was tried as the verdict's statistic and dropped: on the development clips a true site
-with one clearly heard extra aircraft lost to wrong candidates with two faint chance matches.)
+Combining the passes of a candidate (truncated product, Zaykin et al. 2002): T = sum of ln(1/p) over the live
+passes with p <= TRUNC; Z = -ln P(T or more | N live passes, luck) puts candidates with few and many passes on
+one scale. All passes share one clock, so T, N and Z are computed for the whole set of passes moved together by
+every shift tau of the recording. The shifts go round the recording's own length (circular), so at every
+shift, as at shift 0, each pass has its closest approach inside the recording and never in the silence that is
+padded on after the end. The candidate's value is the best Z within +-CLOCK_TOL of its own clock.
+Z2, the same without the candidate's single best pass at each shift (and with N - 1), is reported beside it: it
+says whether the answer rests on one aircraft. (Z2 was tried as the verdict's statistic and dropped: on the
+development clips a true site with one clearly heard extra aircraft lost to wrong candidates with two faint
+chance matches.)
 
 Verdict (trying many candidates is paid for). Candidates that agree (within MERGE_KM and MERGE_S) are one
 answer. The candidates form two families: step 4's best pairs, and the pairs further down its coarse ranking.
@@ -90,16 +99,25 @@ every verdict that reports a candidate says so.
 Self-check: every answer away from the best is wrong, so its own value at shift 0 should beat 95 % of its own
 other blocks of shifts only by chance. With B null blocks that chance is at most
   rate = floor(0.05 x (B + 1)) / (B + 1)      (5 % or a little under: 13/273 = 4.8 % for 272 blocks)
-One candidate is counted per answer: the first in the candidate list, a choice that does not look at the
-traffic. The best candidate's own answer and its echoes are not counted. If more answers are lucky than the
-99 % binomial bound for that rate allows, the null is leaking (something ties wrong candidates to shift 0), and
-"located" is withheld. It is a coarse alarm, not a proof:
-- the binomial bound takes the answers as independent, and answers that share traffic are not;
-- it cannot see a leak confined to the far tail;
-- with few other answers it sees little: at 240 of them a rate of 1.5 times the nominal one trips it only about
-  one time in four or five. traffic.json says whether the check was "informative": whether twice the nominal
-  rate would trip it at least half the time. No minimum number of answers is asked for "located".
-The same count is given per search (reported only; the pooled count decides).
+and the expected count is the sum of that rate over the answers counted (every answer has the same B now). One
+candidate is counted per answer: the first in the candidate list, a choice that does not look at the traffic,
+if it has a predicted pass at all (a test that does not look at shift 0 either). The best candidate's own
+answer and its echoes are not counted. The null is leaking (something ties wrong candidates to shift 0), and
+"located" is withheld, if either alarm fires:
+- pooled: more answers are lucky than the 99 % binomial bound at the mean rate allows;
+- per search: in any one search, more of its answers are lucky than its own binomial bound at 1 - 0.01 / S
+  allows, S being the number of searches with an answer counted. A leak that hangs on one search's geometry
+  can be cancelled in the pooled count by a deficit in another search (traffic.json: per_search, each with
+  "allowed" at that level and its own "leak").
+It is a coarse alarm, not a proof:
+- the binomial bound takes the answers as independent, and answers that share traffic are not (dependence
+  widens the spread of the count, which makes the alarm fire more often, not less);
+- it tests the 5 % level, while the verdict acts in the far tail (ALPHA on a family maximum); a leak can be
+  much larger there than the 5 % count shows, and this check cannot certify the tail;
+- with few other answers it sees little: at 240 of them a rate of 1.5 times the nominal one trips the pooled
+  alarm only about one time in four or five. traffic.json says whether the check was "informative": whether
+  twice the nominal rate would trip the pooled alarm at least half the time. No minimum number of answers is
+  asked for "located".
 The recording start and spot of an answer come from a final fit over its two search fly-overs and every clearly
 found pass together (refit); without three curves, the clock is moved by the shift at which the found passes
 line up.
@@ -112,13 +130,27 @@ What the test does not cover (known limits):
   and evidence that needs k such passes together by at most bound to the power k. The bound is reached only if
   chance matches never fall in quiet stretches. From the development clips' search configs (TS01-TS06) it is
   1.4 for three searches (two of TS02's, one of TS03's) and at most 1.16 for the other fifteen. Each run prints
-  its own and stores it in traffic.json (step3_selection). The statistic is not corrected for it.
-- Rule 5 uses the traced half-span of each own fly-over. The fly-over can be audible beyond it, and step 4's
+  its own and stores it in traffic.json (step3_selection). The statistic is not corrected for it, and the null
+  does not see the selection: the exact fix (apply step 3's veto inside this step at every shift, and score
+  the pairs it vetoed) is not made. Its measured size: on TS02's search H1+E2 the only stretch between two quiet
+  ones holds a loud third fly-over, so the quiet check pushes the surviving candidates' close passes onto it,
+  and those candidates were lucky 25.7 % (32 of 125) in the self-check. The per-search alarm is what catches
+  such a search.
+- The mask (5) assumes that other traffic is placed independently of the own fly-over times. That was measured
+  on the development clips (other traffic's density there, 0.97 to 1.09 times its even spread) but cannot be
+  enforced. Partners or duplicate tracks of the own planes sit at the own times; they make shift 0 weaker (an
+  error on the safe side).
+- The mask uses the traced half-span of each own fly-over. The fly-over can be audible beyond it, and step 4's
   brightness score reads 60 s either side of each fly-over whatever the traced span (on the development clips
-  the search fly-overs' traced half-spans run from about 25 s to 150 s). A pass just outside the rule can
-  still touch audio that helped to choose the candidate; there the own ridges are blanked only at the
-  harmonic relatives m/n up to 4. Passes that rule 5 leaves out are lost as evidence even when they are real
-  (a cost in power).
+  the search fly-overs' traced half-spans run from about 25 s to 150 s). That audio stays readable at every
+  shift alike, so it does not favour shift 0, but a real pass there can be dimmed where the own ridges are
+  blanked (the harmonic relatives m/n up to 4, out to MASK_HALF). The masked audio is lost as evidence even
+  for a true candidate (a cost in power).
+- The candidate's own two planes are not tested (5). At a site where a plane circles or flies a pattern, its
+  other laps are real evidence for the true spot, and they are lost.
+- The self-check tests the 5 % level; the verdict acts in the far tail. A leak can be much larger in the tail
+  than the 5 % count shows (the diagnosis below found the old rule 5's advantage per pass growing from about
+  1.15 at p <= 0.05 to about 1.35 at p <= 1e-4), and a self-check that passes does not certify the tail.
 - An echo is told by distance and clock only, not by shared aircraft. A wrong spot that keeps one true plane
   lies along that plane's track with its clock moved by distance / plane speed. At 50 m/s that is outside the
   echo rule beyond about 590 m, so such a spot counts as a different answer: it can turn "located" into
@@ -151,6 +183,13 @@ clip, of landing in the padding, where it cannot match), and the second set no l
 same two aircraft as a step 4 candidate at other times. These were chosen before re-running and were not swept.
 On the four development runs recorded before the change, the self-check rates were 6.3 %, 7.6 %, 6.6 % and
 7.6 % against a nominal 4.8 %, and the alarm (then set at 5 %) fired on two of the four.
+A third round of changes came from a diagnosis of the self-check on the four development runs TS01-TS04 after
+that round, whose lucky rates were 7.5 %, 6.4 %, 6.9 % and 9.3 %. These runs are development data for the
+changes. The old rule 5 left out, at shift 0 only, the passes whose stretch overlapped an own fly-over's
+stretch, so at shift 0 the passes avoided the dark, blanked own stretches while at every other shift they were
+moved into them. It became the mask at every placement with the live count (5); the own planes are no longer
+tested (5); and the self-check got its per-search alarm. These rules were chosen on exchangeability grounds
+(every rule the same at shift 0 and at every other shift), not swept, and no constant was changed.
   TR_R = HOLD_R (10 km)        the reach step 5 uses for a hold-out fly-over
   TR_V 15-160 m/s              step 5's slow end, the picker's fast end (step 5 stops at 120 m/s)
   F0 band 40-400 Hz            afg detect's default band, the one the picker searches
@@ -416,7 +455,8 @@ def tpm_z_shifts(T, n):
 
 
 def check(i):
-    """The traffic check for candidate i: evidence T at every rigid shift, and its passes at the best shift."""
+    """The traffic check for candidate i: Z and Z2 at every rigid shift (each with that shift's own number of live
+    clusters), and its passes at the best shift."""
     r, passes = G["hyps"][i], G["passes"][i]
     R, hop, t0 = G["R"], G["hop"], G["t0"]
     obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
@@ -511,12 +551,15 @@ def check(i):
     win = np.r_[np.arange(0, w + 1), np.arange(nr - w, nr)]              # shifts within +-CLOCK_TOL
     tau = int(win[np.argmax(Z[win])])                        # the shift that gives the candidate's value (main())
     shift = tau if tau <= w else tau - nr
-    # sub-step clock: brightness of the confirmed passes around the best shift, parabola through three points
+    # sub-step clock: brightness of the confirmed passes around the best shift, parabola through three points. Only
+    # the members that can be read at all three shifts are summed: a member that drops out at one of them (masked or
+    # gated audio) would otherwise bend the parabola by its whole brightness
     conf = [c for c in range(len(clusters)) if E[c, tau] > 0]
     fine = 0.0
-    if conf:
-        U = np.nansum([np.roll(x["S"][:nr], -x["j0"]) for c in conf for x in clusters[c]], axis=0)
-        y0, y1, y2 = U[(tau - 1) % nr], U[tau], U[(tau + 1) % nr]
+    ys = np.array([[x["S"][(x["j0"] + q) % nr] for q in (tau - 1, tau, tau + 1)] for c in conf for x in clusters[c]])
+    ys = ys[np.isfinite(ys).all(axis=1)] if ys.size else ys
+    if ys.size:
+        y0, y1, y2 = ys.sum(axis=0)
         den = y0 - 2 * y1 + y2
         fine = float(np.clip(0.5 * (y0 - y2) / den, -0.5, 0.5)) if den < 0 else 0.0
     plist = []
@@ -1027,7 +1070,7 @@ def main():
     def rate_of(B):
         return int(0.05 * (B + 1)) / (B + 1.0)
 
-    blocks = {i: nb for i in away}                           # each counted answer's number of null blocks
+    blocks = dict.fromkeys(away, nb)                         # each counted answer's number of null blocks
     expected = float(sum(rate_of(blocks[i]) for i in away))
     rate = expected / len(away) if away else rate_of(nb)
     lucky_max = int(binom.ppf(0.99, len(away), rate)) if away else 0

@@ -80,21 +80,26 @@ clips the picker never offered the true pair at all.
   when, and what Doppler curve each would draw there. Step 6 looks for every one of those curves in the
   spectrogram itself, with the engine pitch left free. The search for these other aircraft uses none of the
   picker's traces, so a pass the picker missed or mismeasured still counts. (The traces and fits of the
-  candidate's own two fly-overs are used to blank their ridges, for their traced half-spans in the overlap rule
-  below, to filter the second family below, and in the final fit.)
+  candidate's own two fly-overs are used to blank their ridges, for their traced half-spans in the own-stretch
+  mask below, to filter the second family below, and in the final fit.)
   - Each pass gets a p-value from the same curve laid at every other time of the recording. Passes heard within
     8 s of each other count once. At most the 40 nearest passes are tested per candidate.
-  - Evidence must come from audio that did not choose the candidate. A pass's stretch of audio is its closest
-    approach ± h, h = √3 × distance ÷ speed kept between 30 and 120 s. The pass is left out when that stretch
-    overlaps the stretch of one of the candidate's own two search fly-overs, that is the time the candidate hears
-    that plane closest ± the fly-over's traced half-span (60 s if the fit file has none):
-    |pass time − own fly-over time| ≤ h + half-span. This holds for
-    every aircraft, the candidate's own two planes included, and is applied before the nearest 40 are taken. The
-    number left out is kept per candidate (`n_overlap_skipped` in `traffic.json`; it usually counts the two
-    fly-overs themselves). The own fly-overs' ridges are also blanked in the spectrogram first.
-  - A candidate's passes are combined into one number, Z. (Z2, the same without its best pass, is reported too: it
-    says whether the answer rests on one aircraft. A verdict whose best candidate has Z2 = 0 is marked "the
-    evidence is one aircraft".)
+  - Evidence must come from audio that did not choose the candidate, and every rule about that is the same at the
+    candidate's own clock as at every shifted one. The stretch of each of its own two search fly-overs (the time
+    the candidate hears that plane closest ± the fly-over's traced half-span, 60 s if the fit file has none)
+    counts as unusable audio for that candidate, and the own fly-overs' ridges are blanked. A pass's stretch of
+    audio is its closest approach ± h, h = √3 × distance ÷ speed kept between 30 and 120 s. Wherever a pass is
+    laid, at its own clock or at a shifted one, it is read on the clear part of its stretch only; with too little
+    of it clear it has no value there. No pass is left out for where it lies: the passes whose stretch overlaps
+    an own stretch are only counted (`n_overlap` in `traffic.json`; older files have `n_overlap_skipped`, from a
+    rule that left them out at the own clock only).
+  - The candidate's own two aircraft are not tested at all: their tracks and the clock were fitted together, so
+    any other pass of theirs sits where that fit put it. Their passes are left out before the nearest 40 are
+    taken (`n_own_plane_skipped`, usually with the two fly-overs themselves among them).
+  - A candidate's passes are combined into one number, Z, at each clock shift counting only the passes that can
+    be heard there (live); `n_tests` is that count at the candidate's best shift. (Z2, the same without its best
+    pass, is reported too: it says whether the answer rests on one aircraft. A verdict whose best candidate has
+    Z2 = 0 is marked "the evidence is one aircraft".)
   - Candidates come in two families. The first is step 4's fine pass (every spot it kept for its best 100 pairs
     per search). The second is the pairs further down step 4's coarse ranking, to rank 1,000 per search, each
     refined quickly at its best coarse spot and kept if its curves follow the traced ridges. Brightness under two
@@ -123,13 +128,15 @@ clips the picker never offered the true pair at all.
     95 % of its own other blocks only by chance. With B blocks that chance is at most rate = floor(0.05 × (B + 1)) ÷
     (B + 1), 5 % or a little under. One candidate is counted per answer, the first in the list, a choice that does
     not look at its traffic. Not counted are the best candidate's own answer, its echoes, and any answer whose
-    counted candidate has no pass to test. If more answers are
-    lucky than the 99 % binomial bound for that rate allows, the null is said to leak: "located" is withheld, and
-    every verdict that reports a candidate says "the null fails its self-check". It is a coarse alarm, not a proof.
-    The bound takes the answers as independent, and answers that share traffic are not. It cannot see a leak
-    confined to the far tail. With few other answers it sees little; `traffic.json` says whether the check was
-    "informative" (whether twice the nominal rate would trip it at least half the time). The same count is given per
-    search, for information only.
+    counted candidate has no pass to test. The null is said to leak if more answers are lucky than the 99 %
+    binomial bound for that rate allows, or if in any one search more of its answers are lucky than that search's
+    own binomial bound at 1 − 0.01 ÷ S allows (S searches with an answer counted; a leak that hangs on one search's
+    geometry can be cancelled in the pooled count by another search). Then "located" is withheld, and every
+    verdict that reports a candidate says "the null fails its self-check". It is a coarse alarm, not a proof.
+    The bound takes the answers as independent, and answers that share traffic are not. It tests the 5 % level
+    while the verdict acts in the far tail, where a leak can be much larger. With few other answers it sees
+    little; `traffic.json` says whether the check was "informative" (whether twice the nominal rate would trip the
+    pooled alarm at least half the time).
   - The answer's spot and start time come from one last fit over its two search fly-overs and every clearly found
     pass together. It is not part of the test and cannot change the verdict. It moves the spot by at most 400 m
     and the clock by about 4 s at most. The two loud search fly-overs weigh most in it, it searches the clock
@@ -141,11 +148,17 @@ clips the picker never offered the true pair at all.
       1 ÷ (1 − quiet seconds ÷ recording length), and that to the power k for evidence that needs k such passes.
       From the development clips' search configs the bound is 1.4 for three searches and at most 1.16 for the
       other fifteen. Each run prints its own and stores it in `traffic.json` (`step3_selection`). The statistic
-      is not corrected for it.
-    - The overlap rule uses each own fly-over's traced half-span, but a fly-over can be heard beyond it, and step
-      4's score reads 60 s either side of each fly-over whatever the traced span. So a pass just outside the rule
-      can still touch audio that helped to choose the candidate. Passes the rule leaves out are lost as evidence
-      even when they are real.
+      is not corrected for it, and the null does not see the selection. Where the only stretch between two quiet
+      ones holds a loud third fly-over, it pushes the surviving candidates' close passes onto that fly-over at
+      their own clock; the per-search alarm is what catches such a search.
+    - The mask assumes that other traffic is placed independently of the own fly-over times. That was measured on
+      the development clips but cannot be enforced.
+    - The mask uses each own fly-over's traced half-span, but a fly-over can be heard beyond it, and step 4's
+      score reads 60 s either side of each fly-over whatever the traced span. That audio stays readable at every
+      clock shift alike, so it does not favour the own clock, but a real pass there can be dimmed. Masked audio is
+      lost as evidence even for a true candidate.
+    - At a site where a plane circles, the other laps of the candidate's own two aircraft are real evidence, and
+      they are lost.
     - An echo is told by distance and clock only, not by shared aircraft. A wrong spot that keeps one true plane
       lies along that plane's track with its clock moved by distance ÷ plane speed; at 50 m/s it falls outside the
       echo rule beyond about 590 m, so it counts as a different answer (it can turn "located" into "ambiguous",

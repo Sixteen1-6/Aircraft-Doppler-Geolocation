@@ -145,11 +145,15 @@ def fingerprint(data, name):
         # run with them shows up against an older snapshot as "missing in the snapshot" under step 6 only.
         sc = T.get("self_check") or {}
         keep = {k: sc[k] for k in ("answers_away_from_best", "with_own_shift_p_le_0.05", "allowed", "leak", "rate",
-                                   "expected", "informative", "per_search") if k in sc}
+                                   "expected", "informative", "per_search", "leak_pooled", "per_search_level")
+                if k in sc}
         if set(keep) - {"answers_away_from_best", "with_own_shift_p_le_0.05", "allowed", "leak"}:
             st["6 traffic"]["self_check"] = keep
-        if any("n_overlap_skipped" in c for c in T.get("candidates", [])):
-            st["6 traffic"]["n_overlap_skipped"] = int(sum(c.get("n_overlap_skipped", 0) for c in T["candidates"]))
+        # the count of passes overlapping an own stretch: n_overlap_skipped (left out, older step 6) or n_overlap
+        # (tested on their clear part, with the own-stretch mask); and the own planes' passes not tested
+        for key in ("n_overlap_skipped", "n_overlap", "n_own_plane_skipped"):
+            if any(key in c for c in T.get("candidates", [])):
+                st["6 traffic"][key] = int(sum(c.get(key, 0) for c in T["candidates"]))
         if T.get("step3_selection"):
             st["6 traffic"]["step3_selection"] = {f"search {q['search']}": {"quiet_share": float(q["quiet_share"]),
                                                                             "bound": float(q["bound"])}
