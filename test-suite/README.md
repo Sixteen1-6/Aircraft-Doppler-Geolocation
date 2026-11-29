@@ -114,7 +114,8 @@ version), not a changed result. Two limits: columns of positions, times and airc
 sums, so a table made only of them (the picker's detection boxes) is reported as changed whenever its hash
 differs, and a change in such columns alone inside a table whose score sums all agree would pass as rounding
 (the tool says how many columns it could not compare). Against a snapshot taken before the row-order sums
-existed, row order is not checked. Step 6's newer fields (self-check numbers, passes left out, step 3's bound)
+existed, row order is not checked. Step 6's newer fields (self-check numbers, passes that overlap an own stretch, own-plane passes not
+tested, step 3's bound)
 show as "missing in the snapshot" against an older snapshot, and `check` counts that as a difference. A clip
 takes 15-50 minutes on four cores; TS03 is the quickest. After an intended change of results, record new
 snapshots with `regress.py snapshot TAG`. Without clip names `run_suite.sh`, `run_record.py`, `run_table.py`,
