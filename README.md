@@ -23,6 +23,7 @@ scripts that fetch everything else.
 | [`third_party.json`](third_party.json) | Outside projects evaluated, pinned to the commits tested. |
 | [`regression/`](regression/) | Notes on finding more real recordings with known locations. |
 | [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with the answer key kept out of the tree, a grader and the blind-run guard, for testing any locator. |
+| [`jet-feasibility/`](jet-feasibility/) | Research on whether jets can be used, not only propeller aircraft: report, source notes, a check of every jet pass in the Oyster Bay recording, and measured hourly odds of a propeller or jet pass across the US. Start with its [REPORT.md](jet-feasibility/REPORT.md). |
 
 ## Where things are
 
@@ -37,7 +38,7 @@ of file lives, and how the test-suite answers are kept.
 | Test-suite clips, tools, blind run records | [`test-suite/`](test-suite/) (`clips/`, `tools/`, `runs/`) |
 | Test-suite answers and gradings | not in the tree (git history only; listed in `test-suite/sealed/MANIFEST.tsv`); grader only |
 | Evaluations of outside tools | [`evaluations/`](evaluations/) |
-| Research | `research/*` branches until merged (seismic-enf: mains-hum dating) |
+| Research | `research/*` branches until merged (seismic-enf: mains-hum dating); merged: [`jet-feasibility/`](jet-feasibility/) |
 
 Blind runs start with `test-suite/tools/blind_check.sh` ([protocol](walkthrough/oyster_bay/us/BLIND.md)).
 

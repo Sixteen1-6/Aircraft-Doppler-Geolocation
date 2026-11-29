@@ -31,6 +31,7 @@ Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default
 | `refs/claude-teleport/b2f7625fcc7eaf68` (not a branch) | 2026-11-28, Shubhanshu Pokharel, WIP: uncommitted changes, moved to the cloud | 1 / 24 | no | a session hand-off snapshot of the evaluation files that became `eval/four-tools-…` | DELETE | a leftover ref; nothing that is not in the branch above |
 | `chore/repo-cleanup-and-sealing` | 2026-11-29 | | yes, since PR #6 | REPO_MAP, answers out of the tree, guard, grader update | DELETE | merged |
 | `chore/record-no-encryption-decision` | 2026-11-29 | | | this page's "no encryption" decision | DELETE once merged | |
+| `research/jet-aircraft-feasibility` | 2026-11-29 | | | `jet-feasibility/`: report on using jets, source notes, the Oyster Bay jet check and the hourly pass odds, with their scripts and results | MERGE (its PR) | new research; uses only the public Oyster Bay answer |
 
 ### Before merging compassionate-dijkstra
 
@@ -74,7 +75,7 @@ Rules:
 | Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
 | Test-suite answers, build tools, gradings | not in the tree: git history (listed in `test-suite/sealed/MANIFEST.tsv`) and the grader's own copy |
 | Evaluations of outside tools | `evaluations/` |
-| Research | `research/*` branches until merged; `seismic-enf/` once merged |
+| Research | `research/*` branches until merged; `seismic-enf/` once merged; `jet-feasibility/` (jets, pass odds) |
 | Map and setup tools | `viz/`, `scripts/` |
 | Big data (ADS-B days, WAVs, map layers) | `$FLYOVER_DATA` (default `~/flyover-data`), never the repo |
 
