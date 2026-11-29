@@ -135,6 +135,21 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
+### A second quiet check: `QUIET_MODE=heard`
+
+Step 3 has a second mode, off by default and still experimental (it helps on Oyster Bay and does not yet
+help on a busy 40-minute test clip; see the limits in QUIET.md). Instead of trusting detection boxes to say when the recording was
+quiet, it takes the whole recording as quiet time and asks each aircraft inside the radius whether its own
+Doppler curve is in the spectrogram. Heard aircraft are excused, aircraft that could not be judged do not
+count, and only one that should show and does not rejects the spot. [QUIET.md](QUIET.md) has the assumptions,
+what was measured about pick-up distance, every setting, the audit tool (`quiet_audit.py`) and the results.
+
+```bash
+QUIET_MODE=heard python step3_quiet.py          # or export QUIET_MODE=heard before ./run.sh, with a new NAME
+                                                # (a NAME that already has step outputs keeps them)
+python -m pytest tests -q                       # its tests: synthetic data, no flight archive needed
+```
+
 ## See what a run did
 
 Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that run's own outputs:
