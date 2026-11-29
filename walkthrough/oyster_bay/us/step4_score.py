@@ -167,9 +167,12 @@ def main():
               f"start {time.strftime('%H:%M:%S', time.gmtime(r['rec_start_utc']))} UTC  pitch x{r['scales']}")
     if len(cons) > 1:
         leader = (cons[0]["fid1"], cons[0]["fid2"])
-        runner_up = next(r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader)
-        print(f"margin over the next distinct pair: "
-              f"{(cons[0]['total'] - runner_up) / cons[0]['total'] * 100:.0f} %")
+        runner_up = next((r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader), None)
+        if runner_up is None:                          # every consistent hypothesis is the leader's pair
+            print("margin over the next distinct pair: none (only one pair reproduces the traced curves)")
+        else:
+            print(f"margin over the next distinct pair: "
+                  f"{(cons[0]['total'] - runner_up) / cons[0]['total'] * 100:.0f} %")
 
     # ---- answer key: grading only ----
     key = truth()
