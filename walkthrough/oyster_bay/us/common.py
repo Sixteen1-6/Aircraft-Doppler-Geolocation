@@ -146,10 +146,29 @@ def heights(p):
     return baro * geo.FT + GEOID_N
 
 
+def _unpacked(folder, build):
+    """The arrays of a dict kept as plain .npy files in `folder`, opened memory-mapped (read-only). The first call
+    builds them with build() and writes them; later calls, in any step, open them at once and share the pages.
+    The values are exactly build()'s. A folder left half-written by a killed run has no 'done' file and is redone."""
+    if not (folder / "done").exists():
+        arrays = build()
+        folder.mkdir(parents=True, exist_ok=True)
+        for k, a in arrays.items():
+            np.save(folder / f"{k}.npy", a, allow_pickle=False)
+        (folder / "done").write_text("ok")
+    return {f.stem: np.load(f, mmap_mode="r", allow_pickle=False) for f in sorted(folder.glob("*.npy"))}
+
+
 def load_cache():
+    """The day's US positions and each aircraft's class. v4: the compressed cache is unpacked once per day into
+    .npy files beside it; every step used to spend 15-20 s decompressing the same 740 MB."""
     from flyloc import adsb
-    with np.load(adsb.cache_path(DATE, CONUS), allow_pickle=False) as f:
-        z = {k: f[k] for k in f.files}           # read each array once (NpzFile decompresses on every access)
+    path = adsb.cache_path(DATE, CONUS)
+
+    def build():
+        with np.load(path, allow_pickle=False) as f:
+            return {k: f[k] for k in f.files}        # read each array once (NpzFile decompresses on every access)
+    z = _unpacked(path.with_suffix(".unpacked"), build)
     table = adsb.type_table()
     cls = np.array([adsb.classify(str(t), str(c), table) for t, c in zip(z["type"], z["cat"])])
     return z, cls
@@ -157,7 +176,15 @@ def load_cache():
 
 def resample(z, cls, classes, dt=4.0):
     """Flights of the given classes as samples every dt s (gaps > 45 s split a flight into pieces):
-    piece id, time, lat, lon, ellipsoidal height, ground speed, heading. 'src' maps piece -> cache row."""
+    piece id, time, lat, lon, ellipsoidal height, ground speed, heading. 'src' maps piece -> cache row.
+    v4: computed once per day and class set and kept beside the cache (it took 15-20 s in every step)."""
+    from flyloc import adsb
+    tag = "-".join(sorted(classes)) + f"-{dt:g}s"
+    folder = adsb.cache_path(DATE, CONUS).with_suffix(f".resampled-{tag}")
+    return dict(_unpacked(folder, lambda: _resample(z, cls, classes, dt)))
+
+
+def _resample(z, cls, classes, dt):
     from flyloc import geo
     start, length, pts = z["start"], z["length"], z["pts"]
     cols = {k: [] for k in ("fid", "t", "lat", "lon", "h", "gs", "trk")}

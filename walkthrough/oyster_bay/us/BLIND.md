@@ -74,7 +74,7 @@ time ±3 s, located 110 m from the site, clock +2.0 s (10 flight pairs instead o
 
 TS02-TS06 were run on v3.1 with their true start times and graded (0 located, 1 ambiguous, 4 not located; the
 redacted summary is in `test-suite/runs/`). v4 was written with those gradings and TS01's answer known, so
-**TS01-TS06 are development data for v4**. TS07-TS10 had not been run or graded by anyone when v4 was frozen.
+**TS01-TS06 are development data for v4**.
 
 - **Step 6, the traffic check, gives the verdict** (`step6_traffic.py`; its header states the rule, its known
   limits and where each setting came from). It was debugged on TS01-TS03, and they decided between variants: the
@@ -89,11 +89,12 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
 - **Unchanged:** steps 1, 3, 4 and 5 and every setting in `common.py`. Step 2 gives the same pairs in four
   processes (checked array by array against the serial version on one search).
 
-The ten-clip run of v4 (audio and UTC date only, no start time) is recorded in
-`test-suite/runs/TS01-TS10_pipeline-v4_SUMMARY.md`, with TS01-TS06 (dev) and TS07-TS10 (first run) kept apart.
-The session that ran it held the answer key for grading TS01-TS06 and did not open the TS07-TS10 entries until
-their verdicts were committed; it had earlier read the suite's original README, which labels each clip's grid
-and difficulty. So TS07-TS10 are a first test of v4, sealed by procedure, not a fully blind one.
+v4 was run on TS01-TS06 only, with the audio and UTC date and no start time, and then again with the true start
+time given (v3.1's clock option); both are recorded in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`. These
+are development results: every one of the six had been graded before v4 was written. **TS07-TS10 were not run or
+graded on v4**, and neither were TS11-TS20, so they remain available as a first real test of it. (The session
+that wrote v4 held the answer key for TS01-TS06 and had read the suite's original README, which labels each
+clip's grid and difficulty; it did not open the key entries of TS07-TS10.)
 
 When publishing results of a test clip, coordinates are not the only leak: the true pair's identifiers plus the
 absolute start time locate the site through public ADS-B, and graded distances next to logged finalist coordinates
