@@ -31,7 +31,8 @@ changes; an error in this bookkeeping prints one line on stderr (diagnostics.gua
 v3.2 PR-3 (no result changes): the settings are settings.py's, and measuring a box (measure), its drop reasons
 (drop_reasons), the same-pass rule (same_pass), the keep loop (keep_fits) and the touching-box merge
 (merge_touching) are functions of their own, so tests can run them on synthetic fits; main() calls them in the
-same order, with the same printed lines.
+same order, with the same printed lines, except that a fit at 150-160 m/s, already dropped as implausible, also
+lists its speed (V_MAX = 150, afg's plausibility limit, replaces the 160 that never decided anything).
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
 """
 import argparse

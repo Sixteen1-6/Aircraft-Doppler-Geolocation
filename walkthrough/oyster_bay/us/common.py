@@ -6,7 +6,7 @@ aircraft adsb.lol saw over the continental US that day. Each recording has a fol
 for grading only, answer_key.json. Choose it with RECORDING=<folder>; default oyster_bay.
 The settings are frozen: change them only between tests, never during one. v3.2 PR-3: they live in settings.py
 (no I/O, so the picker and dev/ can import them too) and are re-exported here, so `from common import X` still works.
-v3.2 PR-3 also: WALK_DATA falls back to FLYOVER_DATA (the repository's data folder, scripts/fetch_data.py); terrain
+v3.2 PR-3 also: WALK_DATA falls back to $FLYOVER_DATA (the project's data folder, outside the repo); terrain
 tiles are cached once in $WALK_DATA/terrain for every recording (a tile already in a recording's WORK/terrain is
 still read from there); and WORK/VERSION names the pipeline version that made the folder, so a step never mixes
 outputs of two versions (check_version).
@@ -46,6 +46,7 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     HOLD_TOL,
     HOLD_V,
     KEEP_REL_RMS,
+    LEGACY_VERSION,
     MAX_SEARCHES,
     MAX_TRY,
     MERGE_GAP,
@@ -75,8 +76,10 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
 
 
 # Big files stay out of the repository: WALK_DATA holds the adsb.lol day (adsb/<tag>/*.tar.a?) and work files.
-# v3.2 PR-3: unset (or empty), it is FLYOVER_DATA, the folder scripts/fetch_data.py fills (same adsb/<tag>/ layout);
-# with neither, us/data as before.
+# v3.2 PR-3: unset (or empty), it is $FLYOVER_DATA, the project's data folder outside the repo that
+# scripts/fetch_data.py fills (same adsb/<tag>/ layout); with neither set, us/data as before. fetch_data.py's own
+# default (~/flyover-data, when FLYOVER_DATA is unset) is not followed on purpose: a run with nothing set writes
+# where v3.1 wrote.
 def data_dir(environ=None):
     """The data folder: WALK_DATA, else FLYOVER_DATA, else us/data (an empty value counts as unset)."""
     env = os.environ if environ is None else environ
@@ -109,31 +112,44 @@ def _git_short(where=REPO):
     """The repository's short commit hash, or "" when git or the repository is not there."""
     try:
         r = subprocess.run(["git", "-C", str(where), "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-                           timeout=10)
+                           timeout=10)      # s, choice: git answers in well under 1 s; a hung git must not stop a step
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _has_outputs(work):
+    """True when the folder holds any file a step wrote: anything but VERSION files and terrain tiles, in the folder
+    or its S<k>/ subfolders. dev/regress.py makes S<k>/terrain links before any step runs, so an empty S<k>/ (or one
+    that holds only tiles) is not an output. Symlinked folders are not followed (the terrain links)."""
+    for _root, dirs, files in os.walk(work):
+        dirs[:] = [d for d in dirs if d != "terrain"]
+        if any(f != "VERSION" for f in files):
+            return True
+    return False
 
 
 def check_version(work, version=PIPELINE_VERSION):
     """v3.2 PR-3: work/VERSION names the pipeline version that made the folder ("v3.1 <git short hash>"). It is
     written on first use; a folder whose VERSION names another version stops the step (SystemExit), so a re-run
     never mixes, say, v3.1's pairs with v3.1.1's hold-out check. The commit hash is a note only: the same version at
-    another commit may reuse the folder. A folder that already holds outputs but no VERSION predates this check:
-    nothing says which version made it, so, as before, it is reused, and its VERSION says so. Returns the version
-    read or written."""
+    another commit may reuse the folder. A folder that already holds outputs but no VERSION predates this check, so
+    v3.1 or an earlier version made it: its VERSION is written as LEGACY_VERSION ("v3.1", "folder made before VERSION
+    existed") and then checked like any other, so v3.1 reuses it as before and a later version refuses it.
+    Returns the version read or written."""
     p = Path(work) / "VERSION"
-    if p.exists():
-        words = p.read_text().split()
-        found = words[0] if words else ""
-        if found != version:
-            raise SystemExit(f"{work} was made by pipeline {found or '(unnamed)'}, this is {version}: use another "
-                             f"WALK_DATA or remove the folder (its VERSION file says so)")
-        return found
-    old = any(x.name != "terrain" for x in Path(work).iterdir())
-    p.write_text(" ".join(x for x in (version, _git_short()) if x)
-                 + (" (folder made before VERSION existed)" if old else "") + "\n")
-    return version
+    if not p.exists():
+        if _has_outputs(work):
+            p.write_text(f"{LEGACY_VERSION} (folder made before VERSION existed)\n")
+        else:
+            p.write_text(" ".join(x for x in (version, _git_short()) if x) + "\n")
+            return version
+    words = p.read_text().split()
+    found = words[0] if words else ""
+    if found != version:
+        raise SystemExit(f"{work} was made by pipeline {found or '(unnamed)'}, this is {version}: use another "
+                         f"WALK_DATA or remove the folder (its VERSION file says so)")
+    return found
 
 
 CFG = read_json(REC / "config.json")

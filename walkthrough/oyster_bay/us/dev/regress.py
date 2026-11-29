@@ -513,9 +513,11 @@ def main(argv=None):
                 need = modes[m]["tol_s"] is not None and not (truth and c in truth)
                 print(f"{c:16s} {m:6s} {'(skipped: no start time without DEV_TRUTH)' if need else ''}")
         return 0
-    data = os.environ.get("FLYLOC_DATA") or os.environ.get("WALK_DATA")
+    # v3.2 PR-3: FLYOVER_DATA last, as common.data_dir and run.sh fall back to it
+    data = os.environ.get("FLYLOC_DATA") or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
     if not data:
-        ap.error("set WALK_DATA (or FLYLOC_DATA) to the folder that holds the ADS-B day and its region cache")
+        ap.error("set WALK_DATA (or FLYLOC_DATA or FLYOVER_DATA) to the folder that holds the ADS-B day and its "
+                 "region cache")
     data = Path(data).expanduser().resolve()
     py = os.environ.get("PYTHON") or sys.executable
     dev_out.mkdir(parents=True, exist_ok=True)

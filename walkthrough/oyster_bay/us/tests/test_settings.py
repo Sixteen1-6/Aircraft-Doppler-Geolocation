@@ -130,11 +130,47 @@ def test_a_folder_from_before_version_files_is_reused_and_labelled(tmp_path, mon
     (tmp_path / "pairs.npz").write_bytes(b"")
     (tmp_path / "terrain").mkdir()
     assert common.check_version(tmp_path) == "v3.1"
-    assert (tmp_path / "VERSION").read_text() == "v3.1 abc1234 (folder made before VERSION existed)\n"
+    assert (tmp_path / "VERSION").read_text() == "v3.1 (folder made before VERSION existed)\n"   # no commit: unknown
+    assert common.check_version(tmp_path) == "v3.1"                   # and reused again
     only_tiles = tmp_path / "t"
     (only_tiles / "terrain").mkdir(parents=True)
+    (only_tiles / "terrain" / "9_1_2.png").write_bytes(b"tile")
     common.check_version(only_tiles)
     assert (only_tiles / "VERSION").read_text() == "v3.1 abc1234\n"   # tiles alone are not outputs
+
+
+def test_a_later_version_refuses_a_folder_from_before_version_files(tmp_path, monkeypatch):
+    """Review fix: an unversioned folder with outputs was made by v3.1 (or earlier), never by the current version,
+    so v3.1.1 must refuse it rather than label it v3.1.1 and let run.sh skip the steps whose outputs exist."""
+    monkeypatch.setattr(common, "_git_short", lambda where=None: "abc1234")
+    assert common.LEGACY_VERSION == "v3.1"
+    (tmp_path / "holdout.json").write_text("{}")
+    with pytest.raises(SystemExit, match=r"made by pipeline v3\.1, this is v3\.1\.1"):
+        common.check_version(tmp_path, version="v3.1.1")
+    assert (tmp_path / "VERSION").read_text() == "v3.1 (folder made before VERSION existed)\n"
+    with pytest.raises(SystemExit, match=r"made by pipeline v3\.1, this is v3\.1\.1"):   # and on every later try
+        common.check_version(tmp_path, version="v3.1.1")
+    old_sub = tmp_path / "o"                                      # outputs only in a search's S<k>/ folder
+    (old_sub / "S2").mkdir(parents=True)
+    (old_sub / "S2" / "pairs.npz").write_bytes(b"")
+    with pytest.raises(SystemExit):
+        common.check_version(old_sub, version="v3.1.1")
+
+
+def test_fresh_multi_search_folders_are_not_outputs(tmp_path, monkeypatch):
+    """Review fix: dev/regress.py makes S<k>/terrain links before any step runs; they (and an S<k>/VERSION) are not
+    outputs, so a fresh folder is written as the current version, with no "before VERSION" label."""
+    monkeypatch.setattr(common, "_git_short", lambda where=None: "abc1234")
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "9_1_2.png").write_bytes(b"tile")
+    w = tmp_path / "w"
+    for sub in ("", "S2", "S3"):
+        (w / sub).mkdir(parents=True, exist_ok=True)
+        (w / sub / "terrain").symlink_to(cache, target_is_directory=True)
+    (w / "S3" / "VERSION").write_text("v3.1.1 abc1234\n")
+    assert common.check_version(w, version="v3.1.1") == "v3.1.1"
+    assert (w / "VERSION").read_text() == "v3.1.1 abc1234\n"
 
 
 def test_the_fixture_work_folder_has_its_version():

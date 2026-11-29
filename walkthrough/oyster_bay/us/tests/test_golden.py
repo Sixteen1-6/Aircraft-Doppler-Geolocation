@@ -131,6 +131,33 @@ def test_environment_records_versions_and_inputs(tmp_path):
     assert env["inputs"]["audio:a.flac"]["sha256"] == golden.sha256_file(audio)
 
 
+def test_terrain_record_is_the_tiles_read(tmp_path):
+    """Review fix: a re-run over an old WORK reads its WORK/terrain tiles first and the shared folder (which
+    common.Terrain always creates) for the rest, so the record hashes both, the WORK copy winning, as
+    common.Terrain.path reads them. One folder alone hashes as before."""
+    walk = tmp_path / "walk"
+    old, shared = walk / "us" / "R" / "terrain", walk / "terrain"
+    old.mkdir(parents=True)
+    (old / "9_1_2.png").write_bytes(b"old tile")
+    assert golden._terrain(walk, "R") == [old]
+    alone = golden.environment(None, [], [], [], golden._terrain(walk, "R"))["inputs"]["terrain_cache"]
+    assert alone == golden.environment(None, [], [], [], old)["inputs"]["terrain_cache"] and alone["tiles"] == 1
+    shared.mkdir()                                            # empty: what Terrain() makes on a re-run
+    assert golden._terrain(walk, "R") == [old, shared]
+    assert golden.environment(None, [], [], [], golden._terrain(walk, "R"))["inputs"]["terrain_cache"] == alone
+    (shared / "9_1_2.png").write_bytes(b"other copy")          # not read: the WORK copy is
+    (shared / "9_1_3.png").write_bytes(b"new tile")
+    both = golden.environment(None, [], [], [], golden._terrain(walk, "R"))["inputs"]["terrain_cache"]
+    assert both["tiles"] == 2
+    merged = tmp_path / "merged"
+    merged.mkdir()
+    (merged / "9_1_2.png").write_bytes(b"old tile")
+    (merged / "9_1_3.png").write_bytes(b"new tile")
+    assert both == golden.environment(None, [], [], [], merged)["inputs"]["terrain_cache"]
+    assert golden._terrain(tmp_path / "none", "R") == []
+    assert "terrain_cache" not in golden.environment(None, [], [], [], [])["inputs"]
+
+
 def test_record_dev_out(tmp_path):
     for out in ("a", "b"):                                   # the same run in two DEV_OUTs
         rd = tmp_path / out / "runs" / "TS02" / "none"

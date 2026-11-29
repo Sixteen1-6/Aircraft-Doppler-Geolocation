@@ -11,6 +11,9 @@ Moving a setting here changes no value: each is the number the step had before, 
 
 PIPELINE_VERSION = "v3.1"                # written to WORK/VERSION; a step refuses a WORK made by another version.
                                          # Bumped by the PR that changes a result (v3.1.1 for PLAN_v3.2's PR-4x)
+LEGACY_VERSION = "v3.1"                  # what made a WORK that has outputs but no VERSION: VERSION is new in v3.2
+                                         # PR-3, so only v3.1 (or an earlier version) can have made it. A label, not
+                                         # a setting: it stays "v3.1" when PIPELINE_VERSION is bumped
 
 # ---- physics and the map ------------------------------------------------------------------------------------
 C = 343.0                                # m/s, speed of sound (afg's default)

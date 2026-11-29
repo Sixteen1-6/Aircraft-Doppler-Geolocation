@@ -200,10 +200,10 @@ def _blas():
 
 
 def _terrain(walk, name):
-    """One run's terrain tile folder: v3.2 PR-3's shared WALK_DATA/terrain, or v3.1's WORK/terrain when only it
-    exists (common.Terrain reads a tile from WORK/terrain first, else from the shared folder)."""
-    shared, old = Path(walk) / "terrain", Path(walk) / "us" / name / "terrain"
-    return old if old.is_dir() and not shared.is_dir() else shared
+    """One run's terrain tile folders, in common.Terrain.path's lookup order: v3.1's WORK/terrain first (a tile there
+    is read from there), then v3.2 PR-3's shared WALK_DATA/terrain. Both are given when both exist, since a re-run
+    over an old WORK reads tiles from both (common.Terrain always creates the shared one)."""
+    return [d for d in (Path(walk) / "us" / name / "terrain", Path(walk) / "terrain") if d.is_dir()]
 
 
 def _git(where=REPO):
@@ -255,11 +255,15 @@ def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=RE
         env["inputs"]["audio:" + Path(p).name] = _maybe_sha(p)
     for p in sorted(set(map(str, specs))):
         env["inputs"]["spec:" + Path(p).name] = file_hash(p)["sha256"] if Path(p).is_file() else "missing"
-    if terrain and Path(terrain).is_dir():               # the shared tile cache: which tiles, with which content
-        tiles = sorted(Path(terrain).glob("*.png"))
+    dirs = [Path(d) for d in ([terrain] if isinstance(terrain, (str, Path)) else terrain or ()) if Path(d).is_dir()]
+    if dirs:                                             # the tile cache: which tiles, with which content
+        tiles = {}                                       # name -> the file read: the first folder that has it
+        for d in dirs:
+            for t in d.glob("*.png"):
+                tiles.setdefault(t.name, t)
         h = _h()
-        for t in tiles:
-            h.update(f"{t.name}\0{sha256_file(t)}\n".encode())
+        for k in sorted(tiles):
+            h.update(f"{k}\0{sha256_file(tiles[k])}\n".encode())
         env["inputs"]["terrain_cache"] = {"tiles": len(tiles), "sha256": h.hexdigest()}
     return env
 
