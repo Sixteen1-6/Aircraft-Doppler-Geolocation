@@ -8,16 +8,20 @@
    boxes merged into a fake fly-over, so the rule is strict).
 3. Each falling candidate (up to MAX_TRY) is traced inside its detect box (afg trace --steady 20 on the
    default spectrogram) and fitted (afg fit). It is kept when the straight-pass fit is a fly-over:
-   not flagged implausible, residual <= 1 % of the pitch (doppler-locate: real passes <= 0.5 %, junk
-   >= 1.2 %), speed 30-160 m/s, closest distance 150 m-10 km (v3: was 15 km; step 5 only matches planes
+   no afg "implausible" warning other than its speed warning (v4: a speed up to 160 m/s only lowers the
+   grade), residual <= RES_B (2 %) of the pitch (grade A <= RES_A, 1 %; doppler-locate: real passes <= 0.5 %,
+   junk >= 1.2 %), speed 30-160 m/s, closest distance 150 m-10 km (v3: was 15 km; step 5 only matches planes
    within 10 km, so a farther fly-over can neither be searched nor confirmed), at least 25 traced points.
+   Grades: see v4 below.
 4. A kept candidate is the same pass as a stronger kept one (another harmonic or tone) when it is heard
    closest within SAME_DT s of it at a speed within SAME_DV of it (v3; v2 dropped anything within 60 s, which
    also drops a second plane passing seconds later).
-5. Search events: the strongest kept fly-over and the strongest other one heard within 20 min of it
-   (else the second strongest), in time order: the primary search (E1, E2). The rest are hold-outs (H1...).
-   v3: up to MAX_SEARCHES pairs of kept fly-overs are searched, the primary first, then by summed detection
-   strength; each holds out every other fly-over. Search k >= 2 gets its own config in recordings/<name>/S<k>/.
+5. Search events: the best-ranked kept fly-over (v4: grade A before B, then detection strength) and the
+   best-ranked other one heard 60 s (MIN_GAP, v4) to 20 min from it (else the best-ranked one at least 60 s
+   from it, else the second-ranked), in time order: the primary search (E1, E2). The rest are hold-outs (H1...).
+   v3: up to MAX_SEARCHES (3) pairs of kept fly-overs are searched, the primary first, then (v4) pairs at least
+   MIN_GAP apart by summed rank (the two places in that ranking added; summed detection strength only breaks
+   ties); each holds out every other fly-over. Search k >= 2 gets its own config in recordings/<name>/S<k>/.
    Every detection box is listed in the config, for step 3's quiet check.
 
 v4. These rules were written after the graded TS02-TS06 runs of v3.1 (BLIND.md), which showed the picker, not the
@@ -35,8 +39,9 @@ of risking a wrong answer, and the picker can keep more:
 - searches: MAX_SEARCHES (3) pairs, the v2 primary pair first, then the pairs of best-ranked fly-overs. One wrong
   or untracked fly-over among the best still leaves a pair of real ones. (v3.1 searched extra pairs only with
   five or more fly-overs, because its verdict needed several hold-outs per search; step 6 does not.)
-- a search pair must be at least MIN_GAP (60 s) apart: step 2 allows the gap to be off by 12 s, so two
-  fly-overs a few seconds apart say almost nothing through their timing, and their ridges overlap.
+- the extra searches' pairs are at least MIN_GAP (60 s) apart, and the primary pair too whenever some kept
+  fly-over is that far from the first: step 2 allows the gap to be off by 12 s, so two fly-overs a few seconds
+  apart say almost nothing through their timing, and their ridges overlap.
 
 Writes recordings/<name>/config.json and the event files.
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
@@ -225,7 +230,9 @@ def main():
             show(m, e, why)
             if not why:
                 kept = [e if k is best else k for k in kept if k is best or k not in parts]
-    # v4: grade A ahead of grade B, each in order of detection strength (a stable sort keeps that order)
+    # v4: grade A ahead of grade B; a stable sort keeps the order within each grade, which is detection strength,
+    # except that a union kept with no usable part was appended at the end (so it comes after every other grade B
+    # fly-over) and a union that replaced a part took that part's place
     kept.sort(key=lambda e: e["_grade"])
     if len(kept) < 2:
         raise SystemExit(f"only {len(kept)} usable fly-over(s): two are needed to search without a known clock")

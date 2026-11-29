@@ -32,6 +32,12 @@ that in its write-up. Oyster Bay's own `answer_key.json` files are public and do
 3. Step 5's verdict (`located` / `ambiguous` / `not located`), its finalists, spots and recording start times
    are committed before grading.
 
+v4: also `step6_traffic.py` after step 5 (or `run.sh`, which runs the picker and steps 1-6, with steps 2-4 once
+per search). The verdict committed before grading is then step 6's (`traffic.json`: verdict, answer spot and
+start time); step 5's is recorded beside it as a cross-check. For a test-suite clip, what may be committed is set
+by [test-suite/README.md](../../../test-suite/README.md) ("What a committed record may hold"): the answer's spot
+and start time stay outside git.
+
 ## Dev results on Oyster Bay (the only recording the settings were tuned on)
 
 | Version | Verdict | Truth |
@@ -77,25 +83,63 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
 **TS01-TS06 are development data for v4**.
 
 - **Step 6, the traffic check, gives the verdict** (`step6_traffic.py`; its header states the rule, its known
-  limits and where each setting came from). It was debugged on TS01-TS03, and they decided between variants: the
-  brightness cap, the tail of the p-values, counting every pass (leaving out the best one was tried and dropped
-  after TS03), and the second family of candidates from further down the coarse ranking (added after TS02, whose
-  true pair ranked 594th of 20,673 and never reached the fine pass; its depth, 1,000, was set with that in view).
+  limits and where each setting came from, and the walkthrough [README](README.md) gives the same in plain words).
+  It was debugged on TS01-TS03, and they decided between variants: the brightness cap, the tail of the p-values,
+  counting every pass (leaving out the best one was tried and dropped after TS03), and the second family of
+  candidates from further down the coarse ranking (added after TS02, whose true pair lay several hundred places
+  down the coarse ranking and never reached the fine pass; its depth, 1,000, was set with that in view).
+- **Step 6's rule, in short.** Candidates come in two families: step 4's best 100 pairs per search, and the pairs
+  further down its coarse ranking, to 1,000 per search. A predicted pass is left out when its stretch of audio
+  overlaps one of the candidate's own two search fly-overs (|pass time − fly-over time| ≤ h + the fly-over's
+  traced half-span, h = √3 × distance ÷ speed kept between 30 and 120 s), for every aircraft, the candidate's own
+  two planes included. Each family has its own null (its best Z in each 8.8 s block of clock shifts); the
+  family-wise p is the number of families times the smaller p, and the best candidate is the highest Z of the
+  family with the smaller p. Every candidate is judged against its own family's null, and a rival is another
+  answer with a candidate above that bar that is not an echo of the best. "Located" needs family-wise p ≤ 0.01,
+  no rival, a self-check that passes, and at least 200 blocks (about 31 min of audio). The self-check counts the
+  answers away from the best whose own clock beats 95 % of their own other blocks, against the exact nominal
+  rate floor(0.05 × (B + 1)) ÷ (B + 1) for B blocks and its 99 % binomial bound. It is a coarse alarm: it takes the
+  answers as independent and sees little when there are few of them.
+- **Step 6's known limits, with their sizes** (in full in the README and the step's header): step 3's quiet check
+  can favour a wrong candidate's own clock by at most 1 ÷ (1 − quiet share of the recording) per pass it tested
+  (from the development clips' configs, 1.4 for three searches and at most 1.16 for the other fifteen); the
+  overlap rule uses the traced half-span, while step 4 scored 60 s either side of each fly-over; echoes are told by
+  distance and clock only (a wrong spot along one true plane's track is a separate answer beyond about 590 m at
+  50 m/s, and an answer within 20 km and 68 s is an echo without sharing aircraft); the second family is modelled
+  at its pair's nominal ground height (how much that matters has not been measured); the final fit of the spot and
+  clock is not part of the test.
+- **Changed after a second code review, and before any run of the changed code.** Three rules, on validity
+  grounds: which passes are left out as overlapping the candidate's own fly-overs (before: only passes heard within
+  8 s of them); judging every candidate against its own family's null (the best candidate, rivals and spread;
+  before, each answer was judged by its best member only); and the exact rate in the self-check, with one candidate
+  per answer chosen without looking at its traffic (before: 5 %, and each answer's best member). In the same round
+  the clock shifts were made to go round the recording's own length instead of the padded one, and the second family
+  no longer skips a pair of the same two aircraft as a step 4 candidate at other times. None of these were swept.
 - **Picker rules written from the TS02-TS06 gradings:** grade B fly-overs (residual up to 2 %; the gradings showed
   real passes dropped at 1.2-1.4 %), the 150-160 m/s band (a real pass fitted at 154 m/s had been called
   implausible), unions of touching boxes whose parts were unusable (passes split across closest approach), and
   three searches instead of one. The 60 s minimum gap between a search pair's fly-overs was added after the first
   v4 picker run on TS01 paired two fly-overs 2 s apart.
-- **Unchanged:** steps 1, 3, 4 and 5 and every setting in `common.py`. Step 2 gives the same pairs in four
-  processes (checked array by array against the serial version on one search).
+- **Unchanged:** what steps 1, 3, 4 and 5 compute, and every setting in `common.py`. Step 2 gives the same pairs
+  in four processes (checked array by array against the serial version on one search). Step 3 now asks its search
+  tree for 2,000 pairs at a time, to fit in memory; the pairs it keeps are meant to be the same.
 
-v4 was run on TS01-TS06 only, with the audio and UTC date and no start time, and then again with the true start
-time given (v3.1's clock option); both are recorded in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`. These
-are development results: every one of the six had been graded before v4 was written. **TS07-TS10 were not run or
-graded on v4**, and neither were TS11-TS20, so they remain available as a first real test of it. (The session
-that wrote v4 held the answer key for TS01-TS06 and had read the suite's original README, which labels each
-clip's grid and difficulty; it did not open the key entries of TS07-TS10.)
+Status. v4 is run on TS01-TS06 only, with the audio and UTC date and no start time. These are development results,
+not blind ones: every one of the six had been graded before v4 was written, and step 6 was debugged on TS01-TS03.
+Before the second code review, date-only runs of TS01-TS04 were made, and on two of those four (TS02 and TS04) step
+6's self-check fired (it was then set at 5 %). The review then changed three rules on validity grounds (above). The
+results of the development runs are in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`. No v4 run with the true
+start time given is recorded. **TS07-TS10 were not run or graded on v4**, and neither were TS11-TS20, so they remain
+available as a first real test of it. (The session that wrote v4 held the answer key for TS01-TS06 and had read the
+suite's original README, which labels each clip's grid and difficulty; it did not open the key entries of
+TS07-TS10.)
 
 When publishing results of a test clip, coordinates are not the only leak: the true pair's identifiers plus the
 absolute start time locate the site through public ADS-B, and graded distances next to logged finalist coordinates
-allow trilateration. Keep those out of committed files.
+allow trilateration. Keep those out of committed files. A committed record may hold what comes from the audio
+alone (the picker's fly-overs) and aggregate statistics (counts, p-values, Z values, verdicts), but no per-pass
+data derived from ADS-B at a candidate spot (an aircraft type together with a time or a distance): with the clip
+date, a few such passes find the spot and start time again. Nor may it give a true pair's search together with
+its exact rank in a run made from the audio and date alone: the run can be repeated, and the rank then names the
+pair. Use bands instead ("top 100", "101-1,000", "below 1,000"). The full rule is in
+[test-suite/README.md](../../../test-suite/README.md), "What a committed record may hold".

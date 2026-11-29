@@ -128,7 +128,7 @@ Rules:
 | Test-suite clips and metadata | `test-suite/clips/TS01.flac` … `TS20.flac` (Git LFS), `test-suite/clips.json` |
 | Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`) |
 | Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
-| Redacted summaries of graded dev runs | `test-suite/runs/<clips>_<pipeline-version>_SUMMARY.md` (no aircraft identifiers, coordinates or absolute times) |
+| Redacted summaries of graded dev runs | `test-suite/runs/<clips>_<pipeline-version>_SUMMARY.md` (no aircraft identifiers, coordinates or absolute times, and no per-pass data derived from ADS-B at a candidate spot: an aircraft type with a time or a distance) |
 | Test-suite answers, build tools, gradings | TS01–TS10: historical copies and external grader copy; TS11–TS20: external curator records only. Hash-only fingerprints in `test-suite/sealed/MANIFEST.tsv` |
 | Evaluations of outside tools | `evaluations/` |
 | Research | `research/*` branches until merged; `seismic-enf/` once merged |
@@ -181,6 +181,11 @@ history (see "History decision"). An encrypted bundle (age) was considered and d
   are dev data, a redacted summary of their gradings may be committed as `test-suite/runs/<clips>_<version>_SUMMARY.md`,
   with no aircraft identifiers, site coordinates or absolute recording times (with the clip date, those locate the
   sites through public ADS-B).
+- The same holds for every committed file about a test clip (a `RUN.md`, a summary, a table). It may hold what
+  comes from the audio alone (the picker's fly-overs) and aggregate statistics (counts, p-values, Z values,
+  verdicts), but no per-pass data derived from ADS-B at a candidate spot: an aircraft type together with a time or
+  a distance. With the clip date, a few such passes find the spot and the start time again. The full rule is in
+  [`test-suite/README.md`](test-suite/README.md), "What a committed record may hold".
 
 **What this protects against:** answers landing back in the tree, and a blind run starting in a clone or session
 that holds them in its files. **What it does not:** anyone with repo access can still read the TS01-TS10 answers in

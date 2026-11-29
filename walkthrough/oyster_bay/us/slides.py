@@ -815,7 +815,9 @@ def main():
         n_more = len(CFG["searches"]) - 1
         deck.append(S("12b · More than one pair of fly-overs is searched", None, [
             f"The picker kept {len(fl)} fly-overs. Slides 2-12 walked through the primary pair. The same steps run for "
-            f"{'one more pair' if n_more == 1 else f'{n_more} more pairs'} of the best-ranked fly-overs, so one "
+            + ("one more pair" if n_more == 1 else
+               f"{('two', 'three', 'four', 'five')[n_more - 2] if n_more <= 5 else n_more} more pairs")
+            + " of the best-ranked fly-overs, so one "
             "mismeasured or untracked fly-over cannot sink the run: "
             "any pair of two real, tracked fly-overs leads to the true spot.",
             "Every search hands its candidates (spot, clock and two planes) to step 6. Step 6 scores them all the "
@@ -830,21 +832,23 @@ def main():
     if tb is not None:
         nl = T["null"]
         found = [q for q in tb["passes"] if q["confirmed"]]
+        eq1, eq2 = (q.split(r",\qquad ") for q in tr.TRAFFIC_EQS[:2])
         deck.append(S("13 · Step 6: are the other aircraft in the recording?", None, [
             "A candidate is a spot and a clock, and that predicts much more than two fly-overs: the flight archive "
             "says which other propeller planes and helicopters passed within 10 km during the recording, when, and "
             "what curve each would draw there. Step 6 looks for every one of those curves in the spectrogram. It "
             "does not use the picker's traces, so a pass the picker missed or mismeasured still counts.",
             "For each predicted pass the engine pitch is unknown, so every pitch from 40 to 400 Hz is tried: S is the "
-            "best one's mean brightness along the curve and its second harmonic, capped at the recording's own 99th "
-            "percentile so that a ridge has to run along the curve rather than be loud on a piece of it.",
+            "best one's mean brightness along the curve and its second harmonic (H = 2; 1 where the harmonic is above "
+            "the spectrogram), capped at the recording's own 99th percentile so that a ridge has to run along the "
+            "curve rather than be loud on a piece of it.",
             "The same curve laid at every other time of the recording, more than 60 s from the predicted one, shows "
             "how bright it gets by luck: that turns S into a p-value. The two fly-overs that produced the candidate "
             "are not new evidence: their ridges are blanked first, and a predicted pass whose stretch of audio "
             "overlaps either of them is not counted, whatever the aircraft. A candidate's passes are combined into "
             "one number Z, the best within 4 s of its own clock; Z2, the same without its single best pass, tells "
             "whether the answer rests on one aircraft."],
-            [e for q in tr.TRAFFIC_EQS[:2] for e in q.split(r",\qquad ")],
+            [r",\qquad ".join(q) for q in (eq1[:2], eq2[:2], eq2[2:])],         # H is defined in the text
             [("candidates checked (all searches)",
               f"{len(T['candidates'])}, forming {T['n_answers']} distinct answers"),
              (f"{ans_v_name}: predicted passes", f"{tb['n_tests']}, of which {len(found)} found"
@@ -890,11 +894,11 @@ def main():
             [("observed best Z", f"{T['Z_best']:.1f} ({T.get('family_of_best', '')})"),
              (f"null: median, {100 - 1.0 / n_fam:g} %, max",
               f"{nl['median']:.1f}, {nl['q_alpha']:.1f}, {nl['max']:.1f}"),
-             ("family-wise p", (f"min(1, {n_fam} x (1 + {k_reach}) / (1 + {nl['blocks']}))" if n_fam > 1 else
-                                f"(1 + {k_reach}) / (1 + {nl['blocks']})") + f" = {T['p_family']:.4f}"),
-             ("the same test without each candidate's best pass", f"Z2 {T['Z2_best']:.1f}, p "
-                                                                  f"{T['p_family_without_best_pass']:.4f}")]
-            + ([("self-check of the null", sc[0])] if sc else []),
+             ("family-wise p", (f"min(1, {n_fam} x {1 + k_reach} / {nl['blocks'] + 1})" if n_fam > 1 else
+                                f"{1 + k_reach} / {nl['blocks'] + 1}") + f" = {T['p_family']:.4f}"),
+             ("without each candidate's best pass", f"Z2 {T['Z2_best']:.1f}, p "
+                                                    f"{T['p_family_without_best_pass']:.4f}")]
+            + ([("self-check: other answers lucky at their own clock", sc[2])] if sc else []),
             reads=[D(WORK / "traffic.json")],
             code=[tr.func_src(US / "step6_traffic.py", "tpm_z"),
                   tr.block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate", r"def echo", 80)]))

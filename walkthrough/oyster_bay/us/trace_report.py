@@ -299,8 +299,8 @@ def traffic():
 
 def self_check(T):
     """Step 6's self-check of the null in words: (the counts with "passed" or "failed", a sentence on what that
-    means), or None when traffic.json has none. Works on older traffic.json files (no "rate", "expected",
-    "informative" or "leak")."""
+    means, the counts in short), or None when traffic.json has none. Works on older traffic.json files (no
+    "rate", "expected", "informative" or "leak")."""
     sc = (T or {}).get("self_check")
     if not sc or "answers_away_from_best" not in sc:
         return None
@@ -321,7 +321,8 @@ def self_check(T):
     if sc.get("informative") is False:
         say += (" There are too few other answers for this check to catch a rate twice as high as chance, so a "
                 "pass says little.")
-    return counts + word, say.strip()
+    short = f"{lucky} of {n} lucky" + (f" ({allowed} allowed)" if allowed is not None else "") + word
+    return counts + word, say.strip(), short
 
 
 def fig_traffic_passes(spec, x, figdir, max_panels=6):
@@ -724,7 +725,8 @@ def main():
                       + (f"; {tb['n_overlap_skipped']} left out: they overlap its own two fly-overs (those two "
                          f"included)" if "n_overlap_skipped" in tb else "")),
                      ("null: best Z of any candidate of its family at other shifts",
-                      f"{nl['blocks']} blocks: median {nl['median']:.1f}, its bar {nl['q_alpha']:.1f}, "
+                      f"{nl['blocks']} blocks: median {nl['median']:.1f}, "
+                      f"{100 - 1.0 / len(T.get('families', [1])):g} % level {nl['q_alpha']:.1f}, "
                       f"max {nl['max']:.1f}"),
                      ("family-wise p", f"{T['p_family']:.4f} over {len(T.get('families', [1]))} families "
                                        f"(without each candidate's best pass: "
