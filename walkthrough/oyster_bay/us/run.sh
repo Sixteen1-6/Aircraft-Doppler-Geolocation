@@ -20,7 +20,8 @@
 #   also when the picker stops short of two fly-overs ("the search needs two" in its log; any other picker failure
 #   ends run.sh, exit 1): mode A then ends at the picker, K writes its own base config (modes.py kbase) and runs step 1.
 #   A K folder made from a stopped pick is refused once config.json exists, and the other way round (delete it).
-#   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json
+#   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json. PR-5e: after each K/C run's verdict, its reports
+#   (mode A's, then the K/C section: trace_report.py and slides.py --kc) in $WALK_DATA/us/NAME/<mode>-<hash>/report/
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -137,6 +138,20 @@ kc_decoys() {
     unset KC_DECOY
 }
 
+# ---- v3.2 PR-5e: one K/C run's reports, after its verdict: mode A's report as above, followed by the K/C section
+# (--kc), in $W/$TAG/report/{trace,slides}/. They read mode A's files, so they run without INPUTS, except when mode A
+# stopped at the picker (no config.json: common.py then reads K's base config, and the reports are the K/C part alone)
+kc_reports() {
+    local tag=$1
+    ( [ -n "$A_STOP" ] || unset INPUTS INPUTS_MODE
+      run "$tag.trace" trace_report.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --kc "$W/$tag" \
+          --out "$W/$tag/report/trace"
+      run "$tag.slides" slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --kc "$W/$tag" \
+          --out "$W/$tag/report/slides" ) || exit 1
+    echo "slides: $W/$tag/report/slides/index.html"
+    echo "trace:  $W/$tag/report/trace/index.html"
+}
+
 # ---- v3.2 (PLAN_v3.2 §1, PR-5a): the K/C runs inputs.json selects ("RUN <mode> <tag> <windows>" from modes.py)
 while read -r _ MODE TAG NWIN; do
     [ -n "${MODE:-}" ] || continue
@@ -170,6 +185,7 @@ while read -r _ MODE TAG NWIN; do
             run "$TAG.verdict" kt_verdict.py
         fi
         grep -E "^VERDICT|^  " "$L.$TAG.verdict.log" | cut -c1-240
+        kc_reports "$TAG"                   # v3.2 PR-5e
         unset INPUTS INPUTS_MODE
         echo "===== mode K done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json)"
         continue
@@ -201,6 +217,7 @@ while read -r _ MODE TAG NWIN; do
         run "$TAG.verdict" kt_verdict.py
     fi
     grep -E "^VERDICT|^  " "$L.$TAG.verdict.log" | cut -c1-240
+    kc_reports "$TAG"                       # v3.2 PR-5e
     unset INPUTS INPUTS_MODE
-    echo "===== mode $MODE done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json; reports: mode A's above)"
+    echo "===== mode $MODE done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json)"
 done <<< "$KC_RUNS"

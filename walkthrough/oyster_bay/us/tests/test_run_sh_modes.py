@@ -1,8 +1,10 @@
 """v3.2 PR-5a: run.sh with INPUTS runs mode A first (with no INPUTS in its environment), then each K/C run of the plan
 modes.py prints, in WORK/<tag>/ with its own logs, reusing A's picker output. PR-5b: mode K runs kt_seed.py and
 kt_score.py, also when the picker stops short of two fly-overs (mode A ends there). PR-5c: each K/C run then runs
-kt_evidence.py, every decoy run (KC_DECOY=k: the same steps again) and kt_verdict.py. Without INPUTS the calls are mode
-A's (tests/test_run_sh.py). A stand-in interpreter records every call."""
+kt_evidence.py, every decoy run (KC_DECOY=k: the same steps again) and kt_verdict.py. PR-5e: then its own reports
+(trace_report.py and slides.py --kc <its folder>, without INPUTS: they read mode A's files), after mode A's unchanged
+report call. Without INPUTS the calls are mode A's (tests/test_run_sh.py). A stand-in interpreter records every
+call."""
 import json
 import os
 import shutil
@@ -69,7 +71,17 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
                "step4_score.py", "step5_holdout.py"]
     verdict = ["kt_verdict.py", "kt_seed.py", "kt_score.py", "kt_evidence.py", "kt_verdict.py"]   # --decoys, 1 decoy
     c_verdict = ["kt_evidence.py", "kt_verdict.py", *c_steps, "kt_evidence.py", "kt_verdict.py"]
-    assert steps == ["modes.py"] + a_steps + k_steps + verdict + c_steps + c_verdict   # the plan first, no pick
+    reports = ["trace_report.py", "slides.py"]                     # PR-5e: each K/C run's own, after its verdict
+    assert steps == ["modes.py"] + a_steps + k_steps + verdict + reports + c_steps + c_verdict + reports
+    w = tmp_path / "walk" / "us" / "R"
+    a_rep = [c[3] for c in calls[1:1 + len(a_steps)] if _step(c) in reports]
+    assert a_rep == [f"-u trace_report.py --logs {tmp_path / 'walk' / 'R'} --out {w}/report/trace",   # A's: as before
+                     f"-u slides.py --logs {tmp_path / 'walk' / 'R'} --out {w}/report/slides"]
+    kc_rep = [c for c in calls[1 + len(a_steps):] if _step(c) in reports]
+    for c, tag in zip(kc_rep, ["K-abc", "K-abc", "C-abc", "C-abc"]):
+        assert f"--kc {w}/{tag} --out {w}/{tag}/report/" in c[3]    # into the K/C folder, never over A's report
+        assert c[1:3] == ["", ""] and c[0] == str(rec) and c[4] == ""   # no INPUTS: they read mode A's files
+    calls = calls[:1 + len(a_steps)] + [c for c in calls[1 + len(a_steps):] if _step(c) not in reports]
     assert all(c[4] == "" for c in calls[:1 + len(a_steps)])      # mode A never sees KC_DECOY either
     assert calls[0][3] == f"modes.py plan {inputs} --date 2024-01-01" and calls[0][1:3] == ["", ""]
     n = 1 + len(a_steps)
@@ -86,12 +98,14 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     assert "===== mode K (K-abc, 1 clock window(s))" in r.stdout and "===== mode K done" in r.stdout
     assert sorted(p.name for p in (tmp_path / "walk").glob("R.K-abc.*.log")) == [
         "R.K-abc.D01.evidence.log", "R.K-abc.D01.kscore.log", "R.K-abc.D01.seed.log", "R.K-abc.evidence.log",
-        "R.K-abc.kscore.log", "R.K-abc.measure.log", "R.K-abc.seed.log", "R.K-abc.verdict.log"]
+        "R.K-abc.kscore.log", "R.K-abc.measure.log", "R.K-abc.seed.log", "R.K-abc.slides.log", "R.K-abc.trace.log",
+        "R.K-abc.verdict.log"]
     assert "===== mode C (C-abc, 2 clock window(s))" in r.stdout
     assert "[mode C, v3.1.1's rule, unchecked] VERDICT: unchecked (stand-in)" in r.stdout   # labelled, never bare
     logs = sorted(p.name for p in (tmp_path / "walk").glob("R.C-abc.*.log"))
     one = ["S2.pairs", "S2.quiet", "S2.score", "evidence", "holdout", "pairs", "quiet", "score"]
-    assert logs == sorted([f"R.C-abc.D01.{x}.log" for x in one] + [f"R.C-abc.{x}.log" for x in one + ["verdict"]])
+    assert logs == sorted([f"R.C-abc.D01.{x}.log" for x in one]
+                          + [f"R.C-abc.{x}.log" for x in one + ["verdict", "trace", "slides"]])
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
@@ -131,8 +145,16 @@ def test_a_relative_inputs_path_is_the_callers(tmp_path, setup):
 
 
 def test_run_sh_mode_a_lines_are_unchanged():
-    """Every line of v3.1.1's run.sh body is still there, in order; the K/C part comes after A has finished."""
+    """Every line of v3.1.1's run.sh body is still there, in order; the K/C part comes after A has finished. PR-5e:
+    mode A's report calls are v3.1.1's, word for word, and the K/C reports are called only after a K/C verdict."""
     src = (US / "run.sh").read_text()
+    for ln in ('run trace trace_report.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/report/trace"',
+               'run slides slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/report/slides"'):
+        assert f"\n{ln}\n" in src and src.index(ln) < src.index('[ -n "$KC" ] || exit 0')
+    body = src[src.index("while read -r _ MODE TAG NWIN"):]
+    assert body.count('kc_reports "$TAG"') == 2
+    assert all(body.index('run "$TAG.verdict" kt_verdict.py', i) < body.index('kc_reports "$TAG"', i)
+               for i in (0, body.index('kc_reports "$TAG"') + 1))
     assert src.index("unset INPUTS INPUTS_MODE KC_DECOY") < src.index('run pick pick_events.py')
     assert src.index('echo "trace:  $W/report/trace/index.html"') < src.index('[ -n "$KC" ] || exit 0') < \
         src.index("while read -r _ MODE TAG NWIN")
@@ -150,7 +172,9 @@ def test_mode_k_runs_when_the_picker_stops(tmp_path, setup):
     assert r.returncode == 0, r.stdout + r.stderr
     assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "step1_extract.py",
                                          "kt_measure.py", "kt_seed.py", "kt_score.py", "kt_evidence.py",
-                                         "kt_verdict.py", "kt_verdict.py"]
+                                         "kt_verdict.py", "kt_verdict.py", "trace_report.py", "slides.py"]
+    w = tmp_path / "walk" / "us" / "R"                               # PR-5e: the K report, with INPUTS (no config.json:
+    assert all(f"--kc {w}/K-abc --out {w}/K-abc/report/" in c[3] for c in calls[-2:])   # K's base config), A has none
     assert calls[1][1:3] == ["", ""]                               # the pick is mode A's: no INPUTS
     kb = calls[2][3].split()
     assert kb[:3] == ["modes.py", "kbase", str(inputs)] and kb[kb.index("--name") + 1] == "R"

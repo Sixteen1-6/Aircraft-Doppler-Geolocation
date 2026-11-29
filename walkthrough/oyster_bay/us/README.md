@@ -488,6 +488,26 @@ every call that builds or writes one goes through `diagnostics.guarded`: an erro
   per finalist and ADS-B piece, the local range minima inside the `n_hour` window (v3.1's pass 1 matched only each
   piece's closest sample; v3.1.1 tests every one). Planes are cache rows and times recording seconds.
 
+**A K/C run's reports (v3.2 PR-5e).** With `INPUTS`, each K/C run ends, after its verdict, with its own two
+reports in `$WALK_DATA/us/NAME/<mode>-<hash>/report/{trace,slides}/` (`trace_report.py` / `slides.py --kc
+$WALK_DATA/us/NAME/<mode>-<hash>`); mode A's reports above are built as before, by the same call. A K/C report is mode
+A's, unchanged, followed by the K/C section, read only from the K/C folder's files: what was given (mode, tau, the
+windows and alternatives as offsets, the region as "given"), K's own measurement (`measure/measure_k.json`: every
+row measured, merged or replaced, each join with its gap, rise, jump, |u| and fall against their limits), the seeds
+and patches (`seeds_k.json`), the scoring (`ranked_k.json`), or for C its pair search (`holdout.json`, v3.1.1's rule,
+labelled unchecked), the evidence (`evidence_k.json`: hold-out groups, pooled q, the best answer's items with
+q = max(q_pool, q_own), p_luck, E[others], heard passes), the decoys (`result_k.json`: each decoy's offset and best
+p_luck, p = (1 + k) / (n + 1)), the offset scan, and the verdict with mode A alongside (the §1.4 table, its row
+marked). Two "by hand" slides redo the arithmetic from the saved files: the decoy check's p from its counts, and the
+best answer's q, evidence and p_luck summed over every subset of its items (with one item, p_luck = q; with several
+seed groups on one site, the union bound), each next to the saved value (`by_hand.decoy_p`, `by_hand.kc_luck`; past
+16 items the subsets are not hand work and only the saved value is shown: a choice). The given start is never
+printed: it is "given", and every other start is an offset from it. A file the run did not get to (it stopped
+partway) is shown as not written; when mode A stopped at the picker (or wrote no `holdout.json`) the K/C report is
+mode A's verdict and the K/C section alone. They run without `INPUTS` (they read mode A's files), except when mode A
+stopped at the picker. Without `--kc` both scripts are v3.1.1's, byte for byte (`tests/test_reports_kc.py` builds
+both reports from a synthetic run with the code before `--kc`, from git, and with this code, and compares them).
+
 The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
 redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the
 scorer's score, the luck sum matches step 5). Both reports open by double-clicking `index.html`; keep its folder

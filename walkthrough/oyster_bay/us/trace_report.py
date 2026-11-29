@@ -1,13 +1,17 @@
 """Step-through trace of one pipeline run: what each step did, with its equations, the code that does it,
 the numbers from this run and pictures.
 
-    python trace_report.py --logs LOGPREFIX [--key ANSWER_KEY.json] --out DIR
+    python trace_report.py --logs LOGPREFIX [--key ANSWER_KEY.json] [--kc KC_FOLDER] --out DIR
     (RECORDING=recordings/<name> and WALK_DATA as for the steps; LOGPREFIX is the path the runner wrote
      its logs to, e.g. $WALK_DATA/oyster_bay_auto -> oyster_bay_auto.pick.log, .pairs.log, ...)
 
 Writes DIR/index.html and DIR/fig/*.png. Open index.html in a browser and step through with the buttons
 or the arrow keys. Everything is read from the run's saved outputs; nothing is recomputed except the
 model curves drawn on the spectrogram, which use the same afg functions the scorer used.
+
+v3.2 PR-5e: --kc KC_FOLDER (a K/C run's $WALK_DATA/us/<name>/<mode>-<hash>/, run.sh passes it after that run's
+verdict) appends the K/C run's steps to mode A's, which are unchanged (kc_steps, below). Without --kc the report is
+v3.1.1's, byte for byte.
 """
 import argparse
 import ast
@@ -373,10 +377,14 @@ def main():
     ap.add_argument("--logs", required=True)
     ap.add_argument("--key")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--kc", help="v3.2: a K/C run's folder ($WALK_DATA/us/NAME/<mode>-<hash>): mode A's report, then "
+                                 "the K/C section")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "fig").mkdir(parents=True, exist_ok=True)
     L = logs(a.logs)
+    if a.kc and kc_without_a(a, out, L):     # v3.2: mode A stopped at the picker or has no holdout.json
+        return
     if no_holdout_page(out, L, "trace report"):
         return
     key = read_key(a.key)
@@ -641,8 +649,482 @@ def main():
             "query": html.escape(f"{CFG['name']} · UTC date {CFG['date']} · {CFG['rec_len']:.0f} s of audio"),
             "verdict": html.escape(H["verdict"]
                                    + (f" · answer {answer['lat']:.5f}, {answer['lon']:.5f}" if answer else ""))}
+    if a.kc:                                 # v3.2: mode A's steps as they are, then the K/C run's
+        kc = kc_read(a.kc)
+        steps += kc_steps(kc, out, key)
+        meta = kc_meta(kc, meta, H["verdict"])
     (out / "index.html").write_text(page(meta, steps).replace("{{MATHJAX}}", local_mathjax(out)))
     print(out / "index.html")
+
+
+# ---------------------------------------------------------------- v3.2 modes K and C (--kc)
+#
+# With --kc FOLDER (run.sh, after each K/C run's verdict: $WALK_DATA/us/NAME/<mode>-<hash>/) the report is mode A's,
+# unchanged, followed by the K/C run's steps, read from that folder's files only (inputs.json, measure/measure_k.json,
+# seeds_k.json, ranked_k.json, holdout.json for C, evidence_k.json, result_k.json, D<kk>/evidence_k.json). A file a
+# run did not get to (it stopped partway) is shown as missing; nothing is recomputed. The given start is never
+# printed: it is "given", and every other start is an offset from it (as mode A's "Given start time" step does).
+# Without --kc none of this is reached: main() is v3.1.1's, line for line.
+
+KC_FILES = {"inputs": "inputs.json", "measure": "measure/measure_k.json", "seeds": "seeds_k.json",
+            "ranked": "ranked_k.json", "holdout": "holdout.json", "evidence": "evidence_k.json",
+            "result": "result_k.json"}
+KC_WRITER = {"measure": "kt_measure.py", "seeds": "kt_seed.py", "ranked": "kt_score.py", "holdout": "step5_holdout.py",
+             "evidence": "kt_evidence.py", "result": "kt_verdict.py"}
+KC_TABLE = [(1, "located, checks 1-2 pass", "not located, ambiguous, or the same answer",
+             "located (given time), A noted"),
+            (2, "located", "located elsewhere", "conflict: given time suspect; both listed, nothing located"),
+            (3, "not located or ambiguous, checks 1-2 pass (or the time not checked)", "anything",
+             "A's verdict, K/C's noted"),
+            (4, "checks 1 or 2 fail", "anything", "A's verdict: the given time is not supported; best offset X")]
+
+
+def kc_read(folder):
+    """A K/C run's saved files (KC_FILES; None for each one missing or unreadable), its mode ("K" or "C", from the
+    files or the folder's name), the given start (epoch s, from inputs.json: used for offsets only, never printed),
+    the decoy runs that finished, and "missing": the files not there, with the step that writes each."""
+    folder = Path(folder)
+    kc = {"folder": folder, "missing": []}
+    for k, rel in KC_FILES.items():
+        p = folder / rel
+        try:
+            kc[k] = common.read_json(p) if p.is_file() else None
+        except (OSError, ValueError) as e:
+            print(f"--kc: {p} unreadable ({e}): shown as missing")
+            kc[k] = None
+        if kc[k] is None:
+            kc["missing"].append(rel)
+    runs = [(kc.get(k) or {}).get("run") for k in ("result", "evidence", "ranked", "seeds")]
+    kc["run"] = next((r for r in runs if r), None)
+    m = (kc["run"] or {}).get("mode") or folder.name.split("-")[0]
+    kc["mode"] = m if m in ("K", "C") else "K/C"
+    other = {"K": ("holdout",), "C": ("measure", "seeds", "ranked")}.get(kc["mode"], ())   # the other mode's files
+    kc["missing"] = [rel for rel in kc["missing"] if rel not in {KC_FILES[k] for k in other}]
+    inp = kc["inputs"] or {}
+    kc["start"] = float(inp["start_utc"]) if isinstance(inp.get("start_utc"), (int, float)) else None
+    kc["decoy_runs"] = sorted(p.parent.name for p in folder.glob("D[0-9][0-9]/evidence_k.json"))
+    return kc
+
+
+def kc_offset(kc, t):
+    """A start (epoch s) as an offset from the given start: never the absolute time."""
+    if t is None or kc["start"] is None:
+        return "-"
+    return f"{float(t) - kc['start']:+.1f} s from the given start"
+
+
+def kc_missing(kc, key):
+    """A one-row note for a missing file: what writes it."""
+    return [(KC_FILES[key], f"not written ({KC_WRITER.get(key, 'its step')} did not run or did not finish)")]
+
+
+def kc_windows(kc):
+    """The searched windows (describe()'s): label, offset from the given start, tolerance, searched."""
+    run = kc["run"] or {}
+    ws = run.get("windows")
+    if ws is None:                                   # no run record yet: the windows the inputs name
+        inp = kc["inputs"]
+        if not inp:
+            return []
+        ws = [{"label": "given", "offset_s": 0.0, "tol_s": inp.get("tol_s"), "searched": True}]
+        ws += [{"label": f"{float(x['offset_s']):+g} s" + (f" ({x['why']})" if x.get("why") else ""),
+                "offset_s": x["offset_s"], "tol_s": x.get("tol_s", inp.get("tol_s")), "searched": True}
+               for x in inp.get("alternatives", [])]
+    return ws
+
+
+def kc_tau(kc):
+    """The given start's tolerance tau (inputs.json's tol_s), or None."""
+    tol = (kc["inputs"] or {}).get("tol_s")
+    return None if tol is None else float(tol)
+
+
+def fig_kc_decoys(res, path):
+    """Best p_luck at every decoy start (by offset from the given start) against the given start's. False when there
+    is nothing to draw."""
+    ds = (res or {}).get("decoy_p_luck") or []
+    if not ds:
+        return False
+    fig, ax = plt.subplots(figsize=(7.2, 3.2))
+    for kind, col, mk in (("random", "#888", "o"), ("hour", "#2a6fdb", "s"), ("length", "#7a1f5c", "^")):
+        x = [float(d["offset_s"]) / 3600 for d in ds if d["kind"] == kind]
+        y = [max(float(d["p_luck"]), 1e-12) for d in ds if d["kind"] == kind]
+        if x:
+            ax.scatter(x, y, s=22, c=col, marker=mk, label=f"{kind} decoys ({len(x)})")
+    p0 = max(float(res["best_p_luck"]), 1e-12)
+    ax.axhline(p0, color="#fb8761", lw=1.4, label=f"given start: {p0:.3g}")
+    ax.scatter([0], [p0], s=90, marker="*", c="#fb8761", zorder=5)
+    ax.set_yscale("log")
+    ax.set_xlabel("decoy start - given start (h)")
+    ax.set_ylabel("best p_luck (smaller is better)")
+    ax.set_title("the given start against every decoy start")
+    ax.legend(fontsize=7, loc="lower left")
+    fig.savefig(path)
+    plt.close(fig)
+    return True
+
+
+def fig_kc_scan(scan, path):
+    """The offset scan's evidence E(delta) at the best answer, the window K/C searched shaded. False without one."""
+    if not scan or not scan.get("offsets") or not scan.get("score"):
+        return False
+    fig, ax = plt.subplots(figsize=(7.2, 3.0))
+    x, y = np.asarray(scan["offsets"], float), np.asarray(scan["score"], float)
+    ins = float(scan.get("inside", 0.0))
+    ax.axvspan(-ins, ins, color="#2a9d5c", alpha=.15, lw=0, label=f"searched window ±{ins:g} s")
+    ax.plot(x, y, "-", color="#444", lw=1)
+    ax.axvline(float(scan["best_offset"]), color="#fb8761", lw=1.2, ls="--",
+               label=f"best {float(scan['best_offset']):+.0f} s")
+    ax.set_xlabel("start moved by δ (s)")
+    ax.set_ylabel("evidence E(δ) (nats)")
+    ax.set_title("offset scan at the best answer" + (": FLAGGED" if scan.get("flagged") else ""))
+    ax.legend(fontsize=7, loc="upper left")
+    fig.savefig(path)
+    plt.close(fig)
+    return True
+
+
+def kc_flight(r):
+    """A finalist's plane as mode A's report names its finalists (the label's third field)."""
+    f = str(r.get("flight") or "")
+    parts = f.split("/")
+    return parts[2] if len(parts) > 2 else (f or "-")
+
+
+def kc_steps(kc, out, key=None):
+    """The K/C run's steps for the trace report (page()'s step dicts, plus "kc", the step's name, and "reads", the
+    files it shows, relative to the K/C folder: slides.py builds its K/C slides from the same steps), from kc_read's
+    files. Missing files are rows saying so; nothing here raises on a run that stopped partway. Figures are drawn
+    into out/fig/."""
+    M, steps, K = kc["mode"], [], US
+    tau = kc_tau(kc)
+    inp = kc["inputs"] or {}
+    ws = kc_windows(kc)
+    res, ev = kc["result"], kc["evidence"]
+
+    # inputs
+    rows = [("mode", f"{M} (τ ≤ {common.K_MAX_TOL:g} s: K; up to {common.C_MAX_TOL:g} s: C)"),
+            ("start time", f"given, ± {tau:g} s (τ)" if tau is not None else "given")]
+    rows += [(f"window {w['label']}", f"offset {float(w['offset_s']):+g} s, ± {float(w['tol_s']):g} s"
+              + ("" if w.get("searched", True) else ", not searched (off the ADS-B day)")) for w in ws]
+    rows += [("region", "given (applied at the verdict; the best answer outside it is reported)"
+              if inp.get("region") else "none"),
+             ("source of the time", inp.get("source") or "-"),
+             ("decoy runs finished", f"{len(kc['decoy_runs'])}"
+              + (f" of {len(res['decoy_p_luck'])}" if res and res.get("decoy_p_luck") is not None else "")),
+             ("files missing", ", ".join(kc["missing"]) or "none")]
+    steps.append({"title": f"Mode {M}: what was given",
+        "plain": "v3.2: this run was also told when the recording started, within a tolerance τ, and possibly other "
+                 "starts it may be (alternatives, as offsets from the given one). A given time is a hypothesis to "
+                 "test, never a fact: the whole search runs again at decoy starts, the rest of the recording is "
+                 "scanned over nearby starts, and mode A (above, unchanged) is read alongside. The given start "
+                 "itself is not shown in the reports.",
+        "equations": [r"\tau\le 15\ \mathrm s\Rightarrow K,\qquad 15\lt\tau\le 3600\ \mathrm s\Rightarrow C,"
+                      r"\qquad 15=\frac{3000\ \mathrm m}{2\cdot 100\ \mathrm{m/s}}"],
+        "numbers": rows, "figures": [],
+        "code": [func_src(K / "modes.py", "mode_of"), func_src(K / "modes.py", "windows")],
+        "kc": "inputs", "reads": ["inputs.json", "result_k.json (run)"]})
+
+    if M == "K":
+        # measurement
+        ms = kc["measure"]
+        rows = kc_missing(kc, "measure") if ms is None else []
+        if ms is not None and ms.get("rows") is None:
+            rows.append(("measurement", ms.get("note") or "no boxes: the picker's own measurement is used"))
+        for r in (ms or {}).get("rows") or []:
+            f = r.get("fit")
+            what = (f"heard closest {f['t_cpa_rx']:.1f} s, {f['v']:.0f} m/s, {f['d']:.0f} m, "
+                    f"{r.get('points', 0)} points" if f else (r.get("error") or "no fit"))
+            rows.append((f"{r['tag']} [{r['status']}]", what + (f"; replaced by {r['replaced_by']}"
+                                                                 if r.get("replaced_by") else "")))
+        for j in (ms or {}).get("joins") or []:
+            nums = (f"gap {j['gap_s']:.1f} s, rise {j['rise_hz']:+.1f} Hz (≤ {j['rise_tol_hz']:.1f}), jump "
+                    f"{j['jump_hz']:.1f} Hz (≤ {j['jump_max_hz']:.1f})" if "gap_s" in j else "")
+            if "u_end" in j:
+                nums += (f", u {j['u_end']:+.2f}..{j['u_start']:+.2f} (|u| ≤ {common.K_MERGE_U:g}), fall "
+                         f"{j['fall'] * 100:.1f} % (≤ {j['fall_max'] * 100:.1f} %)")
+            rows.append((f"join {j['after']} → {j['piece']}", ("yes" if j["joined"] else "no") + (f": {nums}" if nums
+                         else "") + ("" if j["joined"] else f"; {'; '.join(j.get('why', []))}")))
+        for m in (ms or {}).get("merges") or []:
+            rows.append((f"merged {m['tag']}", "used" if m["used"] else f"not used ({'; '.join(m['why'])})"))
+        steps.append({"title": "Mode K: measure every falling detection again",
+            "plain": "K re-traces every falling box on the plain spectrogram (the steady-tone view removes a pass's "
+                     "slow ends) and fits it. Pieces of one pass split across its closest approach are joined in "
+                     "time order when the gap is where window smear or gating predicts a hole: the next piece starts "
+                     "no higher than the last one ended (within the detector's rise tolerance), the jump fits the "
+                     "detector's own jump rule, both ends of the gap lie near closest approach, and the joined pass "
+                     "falls no more than a plane at the top of afg's speed window can.",
+            "equations": [rf"f_b-f_a\le\max({common.K_MERGE_RISE_HZ:g}\ \mathrm{{Hz}},\ {common.K_MERGE_RISE_REL:g}"
+                          rf"\,f_a),\qquad |f_a-f_b|\le {common.K_MERGE_JUMP_HZ_S:g}\,\Delta t+"
+                          rf"{common.K_MERGE_JUMP_HZ:g}\ \mathrm{{Hz}}",
+                          r"u=\frac{v\,(t-t_\mathrm{CPA})}{d},\ |u_\mathrm{end}|,|u_\mathrm{start}|\le "
+                          + f"{common.K_MERGE_U:g}"
+                          + r",\qquad \frac{f_\mathrm{first}-f_\mathrm{last}}{f_\mathrm{first}}\le"
+                            r"\frac{2v_\max}{c+v_\max}"],
+            "numbers": rows, "figures": [],
+            "code": [func_src(K / "kt_measure.py", "join_check"), func_src(K / "kt_measure.py", "chains")],
+            "kc": "measure", "reads": [KC_FILES["measure"]]})
+
+        # seeds and patches
+        sd = kc["seeds"]
+        rows = kc_missing(kc, "seeds") if sd is None else []
+        for f in (sd or {}).get("fits", []):
+            fi = f["fit"]
+            rows.append((f"{f['name']} ({f.get('source', '-')})",
+                         f"heard closest {fi['t_cpa_rx']:.1f} s, {fi['v']:.0f} m/s, {fi['d']:.0f} m, residual "
+                         f"{fi['rms_hz'] / fi['f0'] * 100:.2f} %, n_eff {fi.get('n_eff', float('nan')):.1f}; "
+                         + ("seed" if f.get("seed", True) else f"hold-out only ({', '.join(f.get('seed_why', []))})")
+                         + f"; group {f.get('group', '-')}"))
+        for d in (sd or {}).get("dropped", []):
+            rows.append((f"{d['tag']}", f"not used ({', '.join(d.get('why', []))})"))
+        if sd is not None:
+            rows.append(("hold-out groups", "; ".join("+".join(g) for g in sd.get("groups", [])) or "none"))
+        for x in (sd or {}).get("seeds", []):
+            ha = x.get("half_along_m")
+            rows.append((f"seed {x['seed']}, window {x['window']}",
+                         f"{x['pieces']:,} pieces airborne, {x['planes']:,} planes in the fit's windows, "
+                         f"{x['patches']:,} patches, {x['spots']:,} spots"
+                         + (f" ({x['spots_outside_region']:,} outside the region)" if inp.get("region") else "")
+                         + (f"; half-length along the track {ha[0]:.0f}-{ha[1]:.0f} m (t_tol {x['t_tol_s']:.1f} s)"
+                            if ha else "")))
+        if sd is not None:
+            rows.append(("spots in all", f"{int(sd.get('spots', 0)):,}"))
+        steps.append({"title": "Mode K: seeds and patches",
+            "plain": "A known start removes the clock, so one fly-over is a search on its own. For every usable fit "
+                     "and every searched window, each propeller plane heard at the fit's moment (± the window and "
+                     "the fit's timing) with a speed and nominal distance inside the fit's windows puts the "
+                     "microphone in two patches, left and right of its track, abeam the plane at every distance the "
+                     "fit allows. Fits heard within 30 s of each other are one hold-out group.",
+            "equations": [r"\Big|\,t_\mathrm{plane}+\frac{d}{c}-t_\mathrm{fit}-T_0\Big|\le\tau+t_\mathrm{tol}+"
+                          + f"{common.CLOCK_SLACK:g}" + r"\ \mathrm s,\qquad r=\sqrt{d^2-h_\mathrm{agl}^2}",
+                          r"d\in\Big[\max\big(\tfrac{v^2}{k_\max},d_\min\big),\ \min\big(\tfrac{v^2}{k_\min},d_\max"
+                          r"\big)\Big],\qquad \text{along: }\pm v\,(\tau+t_\mathrm{tol})"],
+            "numbers": rows, "figures": [],
+            "code": [func_src(K / "kt_seed.py", "seed_patches")], "kc": "seeds", "reads": [KC_FILES["seeds"]]})
+
+        # scoring
+        rk = kc["ranked"]
+        rows = kc_missing(kc, "ranked") if rk is None else []
+        for x in (rk or {}).get("seeds", []):
+            if x.get("seed_refused"):
+                rows.append((f"seed {x['seed']}", f"not a seed ({', '.join(x['seed_refused'])}): hold-out only"))
+                continue
+            rows.append((f"seed {x['seed']}", f"{x.get('spots', 0):,} spots, {x.get('coarse_scored', 0):,} scored "
+                         f"inside the clock, fine pass on {x.get('fine_planes', 0):,} planes, "
+                         f"{x.get('hypotheses', 0):,} hypotheses, {x.get('finalists', 0)} finalists "
+                         f"({x.get('not_trace_consistent', 0)} fail the trace check)"))
+        fins = sorted((rk or {}).get("finalists", []), key=lambda r: -r["total"])
+        rows += [(f"#{i + 1} {kc_flight(r)} (seed {r.get('seed')})",
+                  f"score {r['total']:.2f}, start {r.get('clock_offset_s', 0.0):+.1f} s from window "
+                  f"{r.get('window')}, pitch ×{(r.get('scales') or [1.0])[0]:.3f}"
+                  + ("" if r.get("in_region", True) else ", outside the region")) for i, r in enumerate(fins[:10])]
+        if len(fins) > 10:
+            rows.append((f"{len(fins) - 10} more finalists", "-"))
+        steps.append({"title": "Mode K: score the patches against the audio",
+            "plain": "Each seed's patches are scored as step 4 scores a pair, with one event (the seed) and the given "
+                     "clock: every start the scorer tries lies inside its window. Planes are refined in batches by "
+                     "coarse rank until a batch gives no finalist. A finalist's real-path curve must also follow the "
+                     "seed's traced ridge (afg's trace check).",
+            "equations": [r"\mathrm{score}=\max_{|\delta|\le\tau+" + f"{common.CLOCK_SLACK:g}"
+                          + r"}\ \max_\sigma E(\sigma,\delta),\qquad \mathrm{robust\ rms}\le"
+                            r"\max(4r_\mathrm{fit},r_\mathrm{fit}+1)"],
+            "numbers": rows, "figures": [],
+            "code": [func_src(K / "kt_score.py", "score_seed"), func_src(K / "kt_score.py", "fine_in_batches")],
+            "kc": "score", "reads": [KC_FILES["ranked"]]})
+    else:
+        hd = kc["holdout"]
+        rows = kc_missing(kc, "holdout") if hd is None else []
+        if hd is not None:
+            rows += [("finalists (v3.1.1's pair search over the windows)", f"{len(hd.get('candidates', []))}"),
+                     ("v3.1.1's rule on them (unchecked: not the verdict)", hd.get("verdict", "-"))]
+            rows += [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
+                      f"score {r['total']:.2f}, start {kc_offset(kc, r.get('rec_start_utc'))}")
+                     for i, r in enumerate(hd.get("candidates", [])[:10]) if "flight1" in r and "flight2" in r]
+        steps.append({"title": "Mode C: the pair search over the clock windows",
+            "plain": "C runs v3.1's two-fly-over pair search with the clock filter, over the union of the windows, "
+                     "and passes the clock into step 4 with tolerance τ + 4 s. Its step 5 verdict is v3.1.1's rule "
+                     "and is not the K/C verdict: the evidence below replaces it.",
+            "equations": [r"\Big|\,t_\mathrm{plane}+\frac{d}{c}-t_{E_k}-T_{0,w}\Big|\le\tau_w+t_{\mathrm{tol},k}+4\ "
+                          r"\mathrm s\ \text{for some window } w"],
+            "numbers": rows, "figures": [],
+            "code": [func_src(K / "modes.py", "pair_in_windows")], "kc": "pairs", "reads": [KC_FILES["holdout"]]})
+
+    # evidence
+    rows = kc_missing(kc, "evidence") if ev is None else []
+    if ev is not None:
+        gs = ev.get("groups", [])
+        nsh = ev.get("group_shifts", [])
+        qp = {int(k): v for k, v in (ev.get("q_pool") or {}).items()}
+        rows += [(f"group {g}: {'+'.join(m)}", f"{nsh[g] if g < len(nsh) else '-'} wrong times, pooled q "
+                  + (f"{qp[g]:.4f}" if g in qp else "-")) for g, m in enumerate(gs)]
+        a = ev["answers"][ev["best"]] if ev.get("best") is not None else None
+        if a is not None:
+            sub = (a.get("subs") or [a])[int(a.get("best_sub", 0))]
+            rows.append(("best answer", f"{a['lat']:.5f}, {a['lon']:.5f}; {len(a['members'])} finalist(s), window "
+                         f"{a.get('window')}, start {kc_offset(kc, a.get('rec_start_utc'))}"))
+            name = lambda x: ("+".join(gs[int(x["group"])]) if x.get("group") is not None and int(x["group"]) < len(gs)
+                              else "heard, airframe row " + ", ".join(str(r) for r in x.get("rows", [])))
+            rows += [(f"  item {j + 1}: {name(x)}", f"q {x['q']:.4f}, worth {np.log(1 / max(x['q'], 1e-9)):.2f}, "
+                      + ("confirmed" if x["conf"] else "not confirmed")) for j, x in enumerate(sub["items"])]
+            rows += [("evidence / p_luck", f"{a['evidence']:.2f} / {a['p_luck']:.4g}"
+                      + (f" ({len(a['subs'])} seed groups; best one {a['p_luck_best_sub']:.4g})"
+                         if len(a.get("subs") or []) > 1 else "")),
+                     ("heard passes confirmed / unheard aircraft", f"{a.get('heard_confirmed', 0)} / "
+                                                                   f"{len(a.get('unheard', []))}")]
+        rows += [("answers", f"{len(ev.get('answers', []))} ({sum(x['evidence'] > 0 for x in ev.get('answers', []))} "
+                             "confirm something)"),
+                 ("best p_luck", f"{ev['best_p_luck']:.4g}"),
+                 ("E[others]", f"{ev['e_others']:.3f} (over confirming answers only: "
+                               f"{ev.get('e_others_confirming', 0.0):.3f})"),
+                 (f"mode {M}'s own verdict", ev.get("verdict", "-"))]
+        am = ev.get("audio_margin") or {}
+        if am.get("top") is not None:
+            rows.append(("audio margin (reported only)", f"top {am['top'] * 100:.1f} %"))
+    steps.append({"title": f"Mode {M}: hold-out evidence and luck",
+        "plain": "Every fit the search did not use for a finalist tests it, as step 5 tests: a real plane within 10 km "
+                 "heard at the fit's moment, whose real curve runs along the fit's ridge. Fits heard within 30 s of "
+                 "each other are one test, and the whole group moves together to 52 wrong times to price luck. A "
+                 "finalist's luck rate is the larger of the pooled rate and its own, so a busy spot cannot borrow a "
+                 "quiet spot's. Planes the heard test finds in the recording count as tests too. p_luck, the chance "
+                 "that luck alone gives an answer at least its evidence, is exact (a dynamic program over the "
+                 "evidence sums).",
+        "equations": [r"q_\mathrm{own}=\frac{\text{lucky shifts}+1}{\text{shifts}+1},\quad q_\mathrm{pool}="
+                      r"\frac{\sum\text{lucky}+1}{\sum\text{shifts}+1},\quad q=\max(q_\mathrm{pool},q_\mathrm{own})",
+                      r"E=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j},\qquad p_\mathrm{luck}=P\Big(\sum_{j\ "
+                      r"\mathrm{lucky}}\ln\frac1{q_j}\ge E\Big)",
+                      r"\mathbb E[\text{others}]=\sum_{a\ne a^*}P\big(p_{\mathrm{luck},a}\le p^*\big)\lt "
+                      + f"{common.KC_E_OTHERS_MAX:g}"],
+        "numbers": rows, "figures": [],
+        "code": [func_src(K / "kt_evidence.py", "luck_q"), func_src(K / "kt_evidence.py", "luck_dist"),
+                 func_src(K / "kt_evidence.py", "p_luck_dp"), func_src(K / "kt_evidence.py", "answer_p"),
+                 func_src(K / "kt_evidence.py", "verdict_of")], "kc": "evidence", "reads": [KC_FILES["evidence"]]})
+
+    # decoys
+    rows = kc_missing(kc, "result") if res is None else []
+    figs = []
+    if res is not None:
+        dc = res.get("decoys") or {}
+        rows += [("decoys", f"{dc.get('n_random', 0)} random (within ±{common.KC_DECOY_SPAN / 3600:g} h), "
+                            f"{dc.get('n_hour', 0)} whole-hour, {dc.get('n_length', 0)} recording-length"),
+                 ("at least as good as the given start", ", ".join(str(k) for k in dc.get("at_least_as_good", []))
+                  or "none"),
+                 ("p", f"{dc.get('p', float('nan')):.4f}" + (" (beaten)" if dc.get("beaten") else
+                                                             " (NOT beaten)" + ("" if dc.get("enough", True) else
+                                                                                ": too few decoys")))]
+        rows += [(f"decoy {d['k']} ({d['kind']})", f"{float(d['offset_s']):+.0f} s: best p_luck {d['p_luck']:.4g}")
+                 for d in res.get("decoy_p_luck", [])]
+        if fig_kc_decoys(res, out / "fig" / "kc_decoys.png"):
+            figs.append(("kc_decoys.png", "Best p_luck at every decoy start against the given start's."))
+    steps.append({"title": f"Mode {M}: decoy starts",
+        "plain": f"The whole {M} procedure ran again at {common.KC_DECOYS} random starts within "
+                 f"±{common.KC_DECOY_SPAN / 3600:g} h of the given one, at every whole-hour time-zone or DST mistake "
+                 "and at ± the recording's length. The given start must beat every one on the best answer's p_luck "
+                 "(a tie counts against it).",
+        "equations": [r"p=\frac{1+k}{n+1},\quad k=\#\{\text{random decoys with }p_\mathrm{luck}\le "
+                      r"p_\mathrm{luck,given}\},\quad n=" + f"{common.KC_DECOYS}" + r"\ \Rightarrow\ p\le\frac1{20}"],
+        "numbers": rows, "figures": figs,
+        "code": [func_src(K / "kt_verdict.py", "decoy_check"), func_src(K / "modes.py", "decoys")],
+        "kc": "decoys", "reads": [KC_FILES["result"], "D<kk>/evidence_k.json"]})
+
+    # offset scan
+    scan = (ev or {}).get("scan") or (res or {}).get("scan")
+    rows = [("offset scan", "not run (no best answer, or kt_evidence.py did not finish)")] if not scan else [
+        ("range", f"±{float(scan.get('tau', 0)) + float(scan.get('pad', 0)):g} s around the given start"),
+        ("best offset", f"{float(scan['best_offset']):+.0f} s"),
+        ("best inside / outside", f"{float(scan['best_in']):.2f} / {float(scan['best_out']):.2f} "
+                                  f"(inside: ±{float(scan.get('inside', 0)):g} s)"),
+        ("flagged", "yes: the given time looks off" if scan.get("flagged") else "no")]
+    figs = [("kc_scan.png", "Evidence at the best answer with the start moved by δ.")] \
+        if scan and fig_kc_scan(scan, out / "fig" / "kc_scan.png") else []
+    steps.append({"title": f"Mode {M}: offset scan",
+        "plain": "At the best answer, every test is scored again with the start moved over ±(τ + 60 s), with no time "
+                 "gate. A peak outside the window searched means the given time is off.",
+        "equations": [r"E(\delta)=\sum_{j\ \text{confirmed at}\ T_0+\delta}\ln\frac1{q_j},\qquad\text{flagged if}\ "
+                      r"\max_{|\delta|\gt\tau+4}E\gt\max_{|\delta|\le\tau+4}E"],
+        "numbers": rows, "figures": figs, "code": [func_src(K / "kt_evidence.py", "offset_scan")], "kc": "scan",
+        "reads": [KC_FILES["evidence"]]})
+
+    # verdict, with mode A alongside
+    rows = kc_missing(kc, "result") if res is None else []
+    if res is not None:
+        ma = res.get("mode_a") or {}
+        rows += [(f"row {n}" + (" ←" if res.get("row") == n else ""), f"{M}: {k}; A: {a_}; reported: {r}")
+                 for n, k, a_, r in KC_TABLE]
+        ka = res.get("kc_answer")
+        rows += [(f"mode {M}'s own verdict", res.get("kc_verdict", "-")),
+                 (f"mode {M}'s best answer", "-" if not ka else
+                  f"{ka['lat']:.5f}, {ka['lon']:.5f}; start {kc_offset(kc, ka.get('rec_start_utc'))}, window "
+                  f"{ka.get('window')}, p_luck {ka['p_luck']:.4g}"),
+                 ("mode A", ma.get("verdict", "-") + ("" if not ma.get("answer") else
+                                                     f": {ma['answer']['lat']:.5f}, {ma['answer']['lon']:.5f}"))]
+        cf = res.get("conflict")
+        if cf:
+            rows.append(("K/C vs A", f"{cf['distance_m'] / 1000:.2f} km apart, starts {cf['start_diff_s']:+.0f} s "
+                                     f"apart: " + ("conflict" if cf["conflict"] else "the same answer")))
+        am = res.get("audio_margin") or {}
+        if am.get("given") is not None:
+            rows.append(("audio margin (reported only)", f"{am['given'] * 100:.1f} %, rank among {am['n']} random "
+                                                         f"decoys p = {am['rank_p']:.3f}"))
+        if res.get("best_outside_region"):
+            b = res["best_outside_region"]
+            rows.append(("best answer outside the region", f"{b['lat']:.5f}, {b['lon']:.5f}, p_luck {b['p_luck']:.4g}"))
+        rows.append(("VERDICT", f"({M}) {res.get('verdict', '-')}"))
+        if key and ka:
+            g_km = common.dist_m(key["lat"], key["lon"], ka["lat"], ka["lon"]) / 1000
+            rows.append(("graded (answer key)", f"mode {M}'s best answer is {g_km:.2f} km from the truth"))
+    steps.append({"title": f"Mode {M}: verdict, with mode A alongside",
+        "plain": "The K/C answer is reported only if the given start beat every decoy, the offset scan agrees, and "
+                 "mode A did not locate somewhere else (more than 5 km away, or a start further than τ + 4 s off). "
+                 "Otherwise mode A's verdict stands, with the K/C result noted. A rejected time is never combined "
+                 "with other evidence.",
+        "equations": [r"\text{located (given time)}\iff\text{own verdict located}\ \wedge\ p\le\tfrac1{20}\ \wedge\ "
+                      r"\neg\text{scan flagged}\ \wedge\ \neg\text{conflict with A}"],
+        "numbers": rows, "figures": [], "code": [func_src(K / "kt_verdict.py", "decide")], "kc": "verdict",
+        "reads": [KC_FILES["result"]]})
+    return steps
+
+
+def kc_meta(kc, meta, a_verdict):
+    """The header of a report with the K/C section: its mode in the title, the K/C verdict beside mode A's."""
+    res = kc["result"]
+    v = f"VERDICT ({kc['mode']}): {res['verdict']}" if res else f"mode {kc['mode']}: no verdict (result_k.json missing)"
+    return dict(meta, title=f"{meta['title']} · mode {kc['mode']}",
+                verdict=html.escape(f"{v} · mode A: {a_verdict}"))
+
+
+def kc_a_verdict(L, kc):
+    """Mode A's verdict line when its report cannot be built: the picker's stop (common.py read mode K's base config:
+    there is no config.json), else its step 5 log's, else the K/C result's."""
+    if common.RUN is not None:
+        why = "the search needs two fly-overs" if "the search needs two" in L["pick"] else "no config.json"
+        return f"mode A stopped at the picker ({why}): no mode A result"
+    v = next((ln for ln in L["holdout"].splitlines() if ln.startswith("VERDICT")), "")
+    if v:
+        return v
+    if kc["result"] and (kc["result"].get("mode_a") or {}).get("verdict"):
+        return kc["result"]["mode_a"]["verdict"]
+    return "mode A has no result"
+
+
+def kc_without_a(a, out, L):
+    """--kc when mode A has no report to show (it stopped at the picker, so common.py read mode K's base config, or it
+    wrote no holdout.json): a report of the K/C section alone, after one step with mode A's verdict. Returns True when
+    it wrote that report; False when mode A's report is there to be followed by the K/C section."""
+    if common.RUN is None and (WORK / "holdout.json").exists():
+        return False
+    kc = kc_read(a.kc)
+    av = kc_a_verdict(L, kc)
+    key = read_key(a.key)
+    steps = [{"title": "Mode A", "plain": "Mode A (no time given, v3.1.1) has no report for this run, so this report "
+                                         "is the K/C run's alone.", "equations": [],
+              "numbers": [("mode A", av)], "figures": [], "code": []}]
+    steps += kc_steps(kc, out, key)
+    meta = {"title": f"Trace: {CFG['name']}",
+            "query": html.escape(f"{CFG['name']} · UTC date {CFG['date']} · {float(CFG['rec_len']):.0f} s of audio")}
+    meta = kc_meta(kc, dict(meta, verdict=""), av)
+    (out / "index.html").write_text(page(meta, steps).replace("{{MATHJAX}}", local_mathjax(out)))
+    print(out / "index.html")
+    return True
 
 
 TEMPLATE = r"""<title>{{TITLE}}</title>

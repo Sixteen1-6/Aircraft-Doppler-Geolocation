@@ -1,6 +1,6 @@
 """Slide deck for one run: from every flight over the US that day, step by step, down to one spot.
 
-    python slides.py --logs LOGPREFIX [--key ANSWER_KEY.json] --out DIR [--pdf]
+    python slides.py --logs LOGPREFIX [--key ANSWER_KEY.json] [--kc KC_FOLDER] --out DIR [--pdf]
     (RECORDING=recordings/<name> and WALK_DATA as for the steps; LOGPREFIX as for trace_report.py)
 
 Writes DIR/index.html (one slide at a time: arrow keys, the buttons or the step list; #N in the address opens
@@ -12,6 +12,9 @@ Maps are drawn on cached Esri web tiles (Light Gray Canvas for the US maps, Topo
 streets, World Imagery for the satellite close-up), credited on each map. An answer key with "private": true
 is never drawn on a map. Decks belong in the data folder, not the repository: a correct answer for a
 volunteer's recording is their location.
+
+v3.2 PR-5e: --kc KC_FOLDER (a K/C run's folder, as trace_report.py's) appends the K/C run's slides, two of them "by
+hand" (by_hand.kc_luck, by_hand.decoy_p), to mode A's, which are unchanged. Without --kc the deck is v3.1.1's.
 """
 import argparse
 import html
@@ -330,11 +333,15 @@ def main():
     ap.add_argument("--key")
     ap.add_argument("--out", required=True)
     ap.add_argument("--pdf", action="store_true")
+    ap.add_argument("--kc", help="v3.2: a K/C run's folder ($WALK_DATA/us/NAME/<mode>-<hash>): mode A's slides, then "
+                                 "the K/C slides")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "fig").mkdir(parents=True, exist_ok=True)
     F = lambda name: out / "fig" / name
     L = tr.logs(a.logs)
+    if a.kc and kc_deck_without_a(a, out, L):    # v3.2: mode A stopped at the picker or has no holdout.json
+        return
     if tr.no_holdout_page(out, L, "slide deck"):
         return
     key = tr.read_key(a.key)
@@ -800,7 +807,12 @@ def main():
                            code=[tr.func_src(US / "by_hand.py", "haversine")]))
 
     subtitle = f"{CFG['name']} · {CFG['date']} · {H['verdict']}"
-    page = render(f"{CFG['name']} run deck", subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
+    title = f"{CFG['name']} run deck"
+    if a.kc:                                     # v3.2: mode A's slides as they are, then the K/C run's
+        kc = tr.kc_read(a.kc)
+        deck += kc_slides(kc, out, key)
+        title, subtitle = kc_titles(kc, CFG, H["verdict"])
+    page = render(title, subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
     (out / "index.html").write_text(page)
     print(out / "index.html", f"({len(deck)} slides)")
     if a.pdf:
@@ -814,6 +826,64 @@ def main():
             pg.pdf(path=str(out / "slides.pdf"), width="1280px", height="720px", print_background=True)
             b.close()
         print(out / "slides.pdf")
+
+
+# ---------------------------------------------------------------- v3.2 modes K and C (--kc)
+
+def kc_slides(kc, out, key=None):
+    """The K/C run's slides: one per step of trace_report.kc_steps (the same rows, equations, figures and code, so the
+    deck and the trace never disagree), with two "by hand" slides: the best answer's luck rates and p_luck after the
+    evidence (by_hand.kc_luck), and the decoy check's p from its counts after the decoys (by_hand.decoy_p). The given
+    start is never shown: it is "given", every other start an offset from it (as slide 6b)."""
+    deck = []
+    rd = lambda names: [D(kc["folder"] / n.split(" ")[0]) + (" " + n.split(" ", 1)[1] if " " in n else "")
+                        for n in names]
+    for st in tr.kc_steps(kc, out, key):
+        fig = st["figures"][0][0] if st["figures"] else None
+        deck.append(S(f"{st['title']}", fig, [st["plain"]], st["equations"], st["numbers"], reads=rd(st["reads"]),
+                      code=st["code"]))
+        if st["kc"] == "evidence":
+            w = by_hand.kc_luck(kc["evidence"])
+            if w is not None:
+                deck.append(H_(f"Mode {kc['mode']} · Luck rates and p_luck at the best answer", w,
+                               reads=rd([tr.KC_FILES["evidence"]]),
+                               code=[tr.func_src(US / "by_hand.py", "kc_luck"),
+                                     tr.func_src(US / "kt_evidence.py", "p_luck_dp")]))
+        if st["kc"] == "decoys":
+            w = by_hand.decoy_p(kc["result"])
+            if w is not None:
+                deck.append(H_(f"Mode {kc['mode']} · The decoy check's p from its counts", w,
+                               reads=rd([tr.KC_FILES["result"]]),
+                               code=[tr.func_src(US / "by_hand.py", "decoy_p"),
+                                     tr.func_src(US / "kt_verdict.py", "decoy_check")]))
+    return deck
+
+
+def kc_titles(kc, cfg, a_verdict):
+    """(title, subtitle) of a deck with the K/C slides: the K/C verdict beside mode A's."""
+    res = kc["result"]
+    v = f"VERDICT ({kc['mode']}): {res['verdict']}" if res else f"mode {kc['mode']}: no verdict (result_k.json missing)"
+    return f"{cfg['name']} run deck · mode {kc['mode']}", f"{cfg['name']} · {cfg['date']} · {v} · mode A: {a_verdict}"
+
+
+def kc_deck_without_a(a, out, L):
+    """--kc when mode A has no deck to show (it stopped at the picker, or wrote no holdout.json): a deck of the K/C
+    slides alone, after one slide with mode A's verdict. Returns True when it wrote that deck."""
+    if common.RUN is None and (WORK / "holdout.json").exists():
+        return False
+    kc = tr.kc_read(a.kc)
+    av = tr.kc_a_verdict(L, kc)
+    key = tr.read_key(a.key)
+    deck = [S(f"Where was this recorded? {CFG['name']}", None, [
+        f"Input: a recording, the UTC date it was made and a start time (mode {kc['mode']}).",
+        "Mode A (no time given, v3.1.1) has no deck for this run, so these slides are the K/C run's alone."],
+        nums=[("audio", f"{CFG['name']} ({float(CFG['rec_len']) / 60:.0f} min)"), ("UTC date", CFG["date"]),
+              ("mode A", av)])]
+    deck += kc_slides(kc, out, key)
+    title, subtitle = kc_titles(kc, CFG, av)
+    (out / "index.html").write_text(render(title, subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out)))
+    print(out / "index.html", f"({len(deck)} slides)")
+    return True
 
 
 DECK = r"""<!doctype html>
