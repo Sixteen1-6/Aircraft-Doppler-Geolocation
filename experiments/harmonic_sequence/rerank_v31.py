@@ -357,6 +357,11 @@ def main():
             top_members, key=lambda r: r['variants'][PRIMARY]['score'])['candidate_index']
         decision['rule'] = (f'located iff one group has the top shared score, it explains a held-out flyover, and '
                             f'E[others] < {E_OTHERS_MAX} from wrong-time luck samples (module docstring)')
+    elif args.luck:
+        # No finalist has a held-out flyover (or none could be moved): nothing can be screened for luck.
+        decision = dict(verdict='not located: no held-out flyover to check', top_group=None,
+                        top_candidate_number=None, expected_chance_others=None,
+                        rule='no held-out flyover, so no answer explains one (module docstring)')
     rows.sort(key=lambda r: (r['variants'][PRIMARY]['rank'], r['candidate_index']))
 
     sources = [Path(__file__), HERE / 'shared_curve.py', HERE / 'rerank_ts01.py', us / 'common.py',
@@ -396,10 +401,12 @@ def main():
         gap = 'n/a' if s['gap_to_second_group'] is None else f'{s["gap_to_second_group"]:.4f}'
         print(f'  {vname:18s} top group {s["top_group"]} score {s["top_group_score"]:.4f}, gap {gap}, '
               f'{s["groups_tied_first"]} tied first', flush=True)
-    if decision:
+    if decision and decision.get('top_group') is not None:
         print(f'shared-score verdict ({PRIMARY}): {decision["verdict"]}; top finalist '
               f'#{decision["top_candidate_number"]}, E[others] {decision["expected_chance_others"]:.3f} from '
               f'{decision["luck_samples_other_groups"]} luck samples', flush=True)
+    elif decision:
+        print(f'shared-score verdict ({PRIMARY}): {decision["verdict"]}', flush=True)
     print(f'wrote {out} in {time.time() - start:.1f} s; no answer key read', flush=True)
 
 
