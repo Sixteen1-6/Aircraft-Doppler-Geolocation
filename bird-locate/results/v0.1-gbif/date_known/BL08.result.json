@@ -1,0 +1,307 @@
+{
+  "schema": "birdloc.result/1",
+  "status": "ok",
+  "error": null,
+  "tool": {
+    "version": "0.1",
+    "code_commit": "d31f0265d8b8cb4c275124485c7611d86130f8d8",
+    "code_dirty": false,
+    "config_sha256": "29e77938847fedf39f28fb3697976b8fed0f6f6f6da3423a4e78e7022a96e0b4",
+    "config_modified": false
+  },
+  "config": {
+    "version": "0.1",
+    "acoustic_model": "acoustic/3.0/onnx",
+    "window_s": 3.0,
+    "overlap_s": 0.0,
+    "keep_conf": 0.1,
+    "count_conf": 0.25,
+    "top_k": null,
+    "sensitivity": 1.0,
+    "bandpass_hz": [
+      0,
+      15000
+    ],
+    "scored_groups": [
+      "Aves"
+    ],
+    "q_max": 0.95,
+    "e0_floor": 1.0,
+    "accept_fraction": 0.5,
+    "geo_model": "geo/3.0/onnx",
+    "rbar_min": 0.0001,
+    "range_gain": 2.0,
+    "in_range": 0.5,
+    "rho": 0.1,
+    "tie_decimals": 6,
+    "region_levels": [
+      0.5,
+      0.9
+    ],
+    "grid_step_deg": 0.25,
+    "lattice": 5,
+    "outline_file": "conus_cb2023_20m.geojson",
+    "earth_radius_km": 6371.0088,
+    "max_region_share": 0.5,
+    "min_species": 2,
+    "conflict_sigmas": 2.0,
+    "n_weeks": 48,
+    "max_week_set": 24,
+    "cluster_km": 200.0,
+    "snap_flag_km": 50.0,
+    "max_exact_clusters": 8,
+    "n_permutations": 9999,
+    "permutation_seed": 20261128,
+    "geo_threads": 4,
+    "geo_batch": 1000,
+    "identify_workers": 1
+  },
+  "models": {
+    "birdnet": "1.6.0",
+    "onnxruntime": "1.32.0",
+    "acoustic_file": "model-fp32-1486452fd754.onnx",
+    "geo_file": null,
+    "geo_threads": null,
+    "detections_reused": false
+  },
+  "input": {
+    "case_id": "BL08",
+    "audio_file": "BL08_48k_mono.wav",
+    "audio_sha256": "896d7752a8ac63640ffe9baed7d30184b2721a827cee1fe2d989a2c50a473d90",
+    "duration_s": 79.765,
+    "date": "2025-01-29",
+    "week": 4,
+    "mode": "date_known"
+  },
+  "grid": {
+    "step_deg": 0.25,
+    "lattice": 5,
+    "n_cells": 13566,
+    "area_km2": 7829239,
+    "outline_file": "conus_cb2023_20m.geojson",
+    "outline_sha256": "167c8912c1e4195b17ab7322c0062d0a2c5af02f559ce702faffc4d8a559a086"
+  },
+  "n_classes_detected": 8,
+  "n_species_used": 1,
+  "trust": {
+    "E0": 1.0,
+    "E_ctrl": 0.0,
+    "alpha": 0.5,
+    "S_q": null
+  },
+  "verdict": "no_usable_bird_cue",
+  "verdict_reason": "1 species carry range information; at least 2 are needed; the 90 % region covers 84 % of CONUS, more than 50 %",
+  "conflict": {
+    "min_out_of_range": 0,
+    "bound": 1.272,
+    "flagged": false
+  },
+  "best": {
+    "lat": 38.375,
+    "lon": -95.625,
+    "cell_index": 5829,
+    "p_cell": 8.8327e-05,
+    "expected_error_km": 1210.8,
+    "week": null
+  },
+  "regions": {
+    "50": {
+      "mass": 0.5001,
+      "area_km2": 3095847,
+      "share_of_conus": 0.3954,
+      "n_cells": 5182
+    },
+    "90": {
+      "mass": 0.9,
+      "area_km2": 6606760,
+      "share_of_conus": 0.8439,
+      "n_cells": 11343
+    }
+  },
+  "weeks": null,
+  "range_stats": {
+    "month": 1,
+    "checklists_in_search_area": 5948411,
+    "cells_in_search_area": 484,
+    "thin_cells": 7,
+    "requests": 2,
+    "cached": 3,
+    "request_seconds": 1.67,
+    "seconds": 1.71
+  },
+  "timing_s": {
+    "identify": 5.46,
+    "range": 1.71,
+    "score": 4.55,
+    "report": 1.32,
+    "total": 13.15
+  },
+  "files": {
+    "detections": "detections.csv",
+    "species": "species.csv",
+    "regions": "regions.geojson",
+    "posterior": "posterior.npy",
+    "range_used": "range_used.npy",
+    "map": "map.png"
+  },
+  "species": [
+    {
+      "label": "Zenaida macroura_Mourning Dove",
+      "scientific_name": "Zenaida macroura",
+      "common_name": "Mourning Dove",
+      "taxon_group": "Aves",
+      "n_keep": 3,
+      "n_windows": 3,
+      "cmax": 0.9127,
+      "E": 2.3789,
+      "q": 0.6688,
+      "status": "used",
+      "reason": "",
+      "range_join": "verbatim_name",
+      "rbar": 0.1482
+    },
+    {
+      "label": "Pyrrhula pyrrhula_Eurasian Bullfinch",
+      "scientific_name": "Pyrrhula pyrrhula",
+      "common_name": "Eurasian Bullfinch",
+      "taxon_group": "Aves",
+      "n_keep": 1,
+      "n_windows": 1,
+      "cmax": 0.3726,
+      "E": 0.3726,
+      "q": null,
+      "status": "rejected",
+      "reason": "E 0.37 below 0.5 x E0",
+      "range_join": "none",
+      "rbar": null
+    },
+    {
+      "label": "Anaxyrus americanus_American Toad",
+      "scientific_name": "Anaxyrus americanus",
+      "common_name": "American Toad",
+      "taxon_group": "Amphibia",
+      "n_keep": 2,
+      "n_windows": 1,
+      "cmax": 0.3399,
+      "E": 0.3399,
+      "q": null,
+      "status": "not_scored",
+      "reason": "not a bird class",
+      "range_join": "none",
+      "rbar": null
+    },
+    {
+      "label": "Strix varia_Barred Owl",
+      "scientific_name": "Strix varia",
+      "common_name": "Barred Owl",
+      "taxon_group": "Aves",
+      "n_keep": 1,
+      "n_windows": 0,
+      "cmax": 0.227,
+      "E": 0.0,
+      "q": null,
+      "status": "rejected",
+      "reason": "E 0.00 below 0.5 x E0",
+      "range_join": "none",
+      "rbar": null
+    },
+    {
+      "label": "Zenaida asiatica_White-winged Dove",
+      "scientific_name": "Zenaida asiatica",
+      "common_name": "White-winged Dove",
+      "taxon_group": "Aves",
+      "n_keep": 1,
+      "n_windows": 0,
+      "cmax": 0.2227,
+      "E": 0.0,
+      "q": null,
+      "status": "rejected",
+      "reason": "E 0.00 below 0.5 x E0",
+      "range_join": "none",
+      "rbar": null
+    },
+    {
+      "label": "Setophaga townsendi_Townsend's Warbler",
+      "scientific_name": "Setophaga townsendi",
+      "common_name": "Townsend's Warbler",
+      "taxon_group": "Aves",
+      "n_keep": 1,
+      "n_windows": 0,
+      "cmax": 0.1775,
+      "E": 0.0,
+      "q": null,
+      "status": "rejected",
+      "reason": "E 0.00 below 0.5 x E0",
+      "range_join": "none",
+      "rbar": null
+    },
+    {
+      "label": "Sericornis frontalis_White-browed Scrubwren",
+      "scientific_name": "Sericornis frontalis",
+      "common_name": "White-browed Scrubwren",
+      "taxon_group": "Aves",
+      "n_keep": 1,
+      "n_windows": 0,
+      "cmax": 0.146,
+      "E": 0.0,
+      "q": null,
+      "status": "rejected",
+      "reason": "E 0.00 below 0.5 x E0",
+      "range_join": "none",
+      "rbar": null
+    },
+    {
+      "label": "Pseudacris regilla_Pacific Chorus Frog",
+      "scientific_name": "Pseudacris regilla",
+      "common_name": "Pacific Chorus Frog",
+      "taxon_group": "Amphibia",
+      "n_keep": 1,
+      "n_windows": 0,
+      "cmax": 0.1335,
+      "E": 0.0,
+      "q": null,
+      "status": "not_scored",
+      "reason": "not a bird class",
+      "range_join": "none",
+      "rbar": null
+    }
+  ],
+  "created_utc": "2026-11-29T06:18:36Z",
+  "range_source": {
+    "name": "gbif",
+    "config": {
+      "version": "0.1-gbif",
+      "api": "https://api.gbif.org",
+      "dataset_key": "4fa7b334-ce0d-4e88-aaae-2e0c138d049e",
+      "dataset_doi": "10.15468/aomfnb",
+      "country": "US",
+      "year_from": 2015,
+      "year_to": 2025,
+      "zoom": 1,
+      "square_px": 64,
+      "cell_deg": 1.40625,
+      "period": "month",
+      "min_us_records": 100,
+      "min_world_records": 100,
+      "prior_checklists": 20.0,
+      "min_checklists": 30,
+      "fbar_min": 1e-05,
+      "in_range_freq": 0.003,
+      "tau": 0.5
+    },
+    "config_sha256": "94189c72ae9b9488d6c1dd166e1e6b54fc8765f3bb93e1135478bc5dd4a8af84",
+    "dataset": "EOD - eBird Observation Dataset, through GBIF",
+    "dataset_doi": "10.15468/aomfnb",
+    "licence": "CC BY 4.0",
+    "month": 1,
+    "names": {
+      "Zenaida macroura_Mourning Dove": {
+        "how": "verbatim_name",
+        "us_records": 19651878,
+        "world_records": null,
+        "fbar": 0.2155683257259796,
+        "month_records": 1282289
+      }
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "birdloc.run_index/1",
+  "created_utc": "2026-11-29T06:22:01Z",
+  "version": "0.1",
+  "config_sha256": "29e77938847fedf39f28fb3697976b8fed0f6f6f6da3423a4e78e7022a96e0b4",
+  "code_commit": "d31f0265d8b8cb4c275124485c7611d86130f8d8",
+  "code_dirty": false,
+  "mode": "date_known",
+  "cases": [
+    {
+      "id": "BL01",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 70.2
+    },
+    {
+      "id": "BL02",
+      "status": "ok",
+      "verdict": "no_usable_bird_cue",
+      "error": null,
+      "seconds": 27.8
+    },
+    {
+      "id": "BL03",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 56.0
+    },
+    {
+      "id": "BL04",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 68.4
+    },
+    {
+      "id": "BL05",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 35.5
+    },
+    {
+      "id": "BL06",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 60.3
+    },
+    {
+      "id": "BL07",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 38.2
+    },
+    {
+      "id": "BL08",
+      "status": "ok",
+      "verdict": "no_usable_bird_cue",
+      "error": null,
+      "seconds": 14.0
+    },
+    {
+      "id": "BL09",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 34.6
+    },
+    {
+      "id": "BL10",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 44.1
+    },
+    {
+      "id": "BL11",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 43.9
+    },
+    {
+      "id": "BL12",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 23.0
+    },
+    {
+      "id": "BL13",
+      "status": "ok",
+      "verdict": "no_usable_bird_cue",
+      "error": null,
+      "seconds": 19.2
+    },
+    {
+      "id": "BL14",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 39.5
+    }
+  ],
+  "range_source": {
+    "name": "gbif",
+    "config_sha256": "94189c72ae9b9488d6c1dd166e1e6b54fc8765f3bb93e1135478bc5dd4a8af84"
+  }
+}
