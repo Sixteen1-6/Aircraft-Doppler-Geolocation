@@ -6,6 +6,8 @@
 #   v3.1 option, when the start time is known: START_UTC=2024-01-01T12:00:00.0 [CLOCK_TOL=3] ./run.sh ...
 #   PYTHON=/path/to/python picks the interpreter (default python3); REC_ROOT=/folder reads and writes
 #   /folder/NAME/ instead of recordings/NAME/ (dev/regress.py runs on copies outside the tree)
+#   FROZEN=1 (a blind run) refuses to start while any quiet-check setting is overridden from the environment
+#   (QUIET_*, HEARD_*, EVENT_EXEMPT_S: the names common.frozen_overrides() returns)
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -17,6 +19,11 @@
 # Delete a step's output in $WALK_DATA/us/NAME/ to run that step again.
 set -u
 NAME=${1:?usage: run.sh NAME AUDIO DATE [ANSWER_KEY]}; AUDIO=${2:?audio file}; DATE=${3:?UTC date}; KEY=${4:-}
+if [ "${FROZEN:-}" = 1 ]; then              # the same names as common.frozen_overrides()
+    OVR=$(compgen -e | grep -E '^(QUIET_|HEARD_)|^EVENT_EXEMPT_S$' | sort | tr '\n' ' ')
+    [ -z "$OVR" ] || { echo "run.sh: FROZEN=1, but the environment overrides frozen settings: ${OVR}unset them" >&2
+                       exit 2; }
+fi
 : "${WALK_DATA:?set WALK_DATA to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
 # REC_ROOT (optional): the folder that holds recordings/NAME/, e.g. outside the tree for dev/regress.py's copies

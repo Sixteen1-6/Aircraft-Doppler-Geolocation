@@ -71,11 +71,24 @@ GUARD = 25.0                             # prop tone and are not counted (as in 
 
 
 def _env(name, default):
-    """A setting that an experiment may override from the environment. Frozen during a test, like the rest."""
+    """A setting that an experiment may override from the environment. Frozen during a test, like the rest:
+    frozen_overrides() names every override, step 3 logs them, and run.sh refuses them when FROZEN=1."""
     v = os.environ.get(name)
     if v is None:
         return default
     return v.strip().lower() in ("1", "true", "yes", "on") if isinstance(default, bool) else type(default)(v)
+
+
+OVERRIDE_PREFIXES = ("QUIET_", "HEARD_")         # every quiet-check setting _env reads, and any misspelt one
+OVERRIDE_NAMES = ("EVENT_EXEMPT_S",)
+
+
+def frozen_overrides(environ=None):
+    """Names of the environment variables that override a quiet-check setting (QUIET_*, HEARD_*, EVENT_EXEMPT_S),
+    sorted. Any name with those prefixes counts, read by _env or not: a misspelt override is also not a frozen
+    run. A blind run (FROZEN=1) refuses to start while any is set (run.sh matches the same names)."""
+    env = os.environ if environ is None else environ
+    return sorted(k for k in env if k.startswith(OVERRIDE_PREFIXES) or k in OVERRIDE_NAMES)
 
 
 # The quiet check has two modes (QUIET.md). "v2" is the frozen baseline: time masks only. "heard" asks each
@@ -93,6 +106,10 @@ QUIET_KEEP_V2 = _env("QUIET_KEEP_V2", True)     # heard mode also applies the v2
 QUIET_MIN_UNHEARD = _env("QUIET_MIN_UNHEARD", 1)        # unheard airframes that reject a spot (1 = v2's hard veto)
 QUIET_MIN_ELEV_DEG = _env("QUIET_MIN_ELEV_DEG", 0.0)    # skip aircraft this low above the horizon (0 = off: unproven)
 QUIET_WORKERS = _env("QUIET_WORKERS", min(8, os.cpu_count() or 1))   # processes; they share one small heard map
+UNKNOWN_JET_GS = 150.0 * 1.24            # m/s: heard mode leaves out "unknown" aircraft whose median ground speed is
+                                         # above this (jets with no type code). 150 = afg's plausibility v_max (the
+                                         # fastest fit the picker keeps), 1.24 = afg's search-window floor (20 % +
+                                         # 4 %): PLAN_v3.2.md 4b's bound, reused, not fitted to any clip
 NODE_STEP = 400.0                        # m, scoring grid around each pair's crossing point
 NODE_HALF = 4                            # +-4 steps = +-1.6 km (9 x 9 nodes)
 F_REL = 0.08                             # pitch sweep: straight-line fits miss f0 by up to ~6 % (doppler-locate)

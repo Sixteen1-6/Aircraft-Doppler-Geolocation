@@ -149,6 +149,10 @@ quiet, it takes the whole recording as quiet time and asks each aircraft inside 
 Doppler curve is in the spectrogram. Heard aircraft are excused, aircraft that could not be judged do not
 count, and only one that should show and does not rejects the spot. [QUIET.md](QUIET.md) has the assumptions,
 what was measured about pick-up distance, every setting, the audit tool (`quiet_audit.py`) and the results.
+v3.2 PR-1b fixed its test tone (now drawn into the map and put through the same test), made it test every pass
+of an aircraft, left out "unknown" aircraft faster than 186 m/s, and records every `QUIET_*`/`HEARD_*` override;
+QUIET.md's measurements predate those changes. With `FROZEN=1` (a blind run) `run.sh` refuses to start while any
+such override is set.
 
 ```bash
 QUIET_MODE=heard python step3_quiet.py          # or export QUIET_MODE=heard before ./run.sh, with a new NAME

@@ -5,17 +5,19 @@ detector: a heard plane without a box is a false silence, so v2 had to shrink qu
 This mode asks each nearby aircraft directly: "is YOUR tone in the recording?".
 
   1. Quiet time is the whole recording minus the two search fly-overs' spans (quiet_time).
-  2. Every non-jet airframe whose closest approach is inside its class radius and heard in quiet
-     time is a candidate. Its track is interpolated between the 4 s samples, so a short stretch or a
-     fast pass cannot fall between two samples (closest_pass).
+  2. Every pass of a non-jet airframe whose closest approach is inside its class radius and heard in
+     quiet time is a candidate; an aircraft flying circuits has several, and each is tested. Its track
+     is interpolated between the 4 s samples, so a short stretch or a fast pass cannot fall between
+     two samples (passes). "Unknown" aircraft that fly like jets are left out (fast_unknown).
   3. Its real ADS-B path gives the Doppler factor g(t) a microphone at the spot would hear
      (doppler_factor). A propeller tone of unknown rest pitch f0 would lie along f0 x g(t).
   4. heard_test measures how bright the spectrogram is along that curve, for every f0 at once and
      for a ring of spots around the nominal one (the pair's spot is only good to about 1 km), and
      compares it with the same curve laid over wrong times of the same recording (the null).
      Clearly brighter than every wrong time = "heard": the aircraft is explained, not a violation.
-  5. Not heard is only evidence if a tone could have been seen there. A synthetic tone is added
-     along the same curve; if the test cannot find even that, the verdict is "masked" (cannot tell).
+  5. Not heard is only evidence if a tone could have been seen there. A test tone is drawn into a
+     copy of the map along the same curve, and the same search and null are run on it; if they cannot
+     find even that, the verdict is "masked" (cannot tell).
   6. Only "unheard" aircraft (in range, testable, tone absent) count against a spot.
 
 The spectrogram is first turned into a small map (build_map): log-frequency rows, 1 s columns, each
@@ -25,6 +27,7 @@ only moved up or down, so one pass of slice additions scores all f0 and all wron
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 from numpy.lib.stride_tricks import as_strided
@@ -126,6 +129,27 @@ def makes_no_tone(type_code, category, desc):
     return category[:1] in ("B", "C")
 
 
+def fast_unknown(cls, median_gs, limit):
+    """Which airframes are "unknown" (no type code) but fly like jets: median ground speed (m/s, over the
+    airframe's whole day) above `limit`. A propeller aircraft does not hold such a speed, and a jet makes no
+    propeller tone, so such an aircraft's silence says nothing about a spot. Heard mode leaves them out; v2
+    keeps counting them. A NaN speed (no speeds broadcast) is not fast."""
+    with np.errstate(invalid="ignore"):
+        return (np.asarray(cls) == "unknown") & (np.asarray(median_gs, float) > limit)
+
+
+def median_speeds(start, length, pts, rows, col=5):
+    """Median of the finite values in column `col` (the cache's ground speed) of each cache row in `rows`; NaN for
+    a row without any. pts, start, length: flyloc's cache layout (row k is pts[start[k]: start[k] + length[k]])."""
+    out = np.full(len(rows), np.nan)
+    for i, k in enumerate(rows):
+        v = pts[int(start[k]): int(start[k]) + int(length[k]), col]
+        v = v[np.isfinite(v)]
+        if v.size:
+            out[i] = float(np.median(v))
+    return out
+
+
 # ---- tracks -------------------------------------------------------------------------------------------
 
 def densify(t, cols, step):
@@ -163,17 +187,18 @@ def _smooth(x, n):
     return np.convolve(np.pad(x, n // 2, mode="edge"), np.ones(n) / n, "valid")
 
 
-def closest_pass(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=200.0):
-    """The interval test for one flight piece at one spot.
+def passes(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=200.0):
+    """The interval test for one flight piece at one spot: every pass of it that counts.
 
     t, X: the piece's samples (UTC s, ECEF m), a few seconds apart; mic: the spot (ECEF); rec0: UTC of
     recording second 0; quiet: list of (a, b) in recording seconds; exempt: (t_rec, tolerance) pairs.
     The track is interpolated every `step` s, so every instant is tested, not one sample in eight.
-    A "pass" is one closest approach inside the radius (a circling aircraft makes several; dips of less
-    than `prominence` metres are not separate passes). A pass counts if its closest approach is heard
-    (sound delay included) in quiet time, unless that is within the tolerance of an exempt time (the
-    event this airframe itself made). Returns the closest counting pass, or None if the piece is never
-    heard inside the radius in quiet time:
+    A "pass" is one local minimum of slant range inside the radius (a circling aircraft makes several; dips of
+    less than `prominence` metres are not separate passes). A pass counts if its closest approach is heard
+    (sound delay included) in quiet time, unless that is within the tolerance of an exempt time (the event this
+    airframe itself made). Returns every counting pass, closest first; if none counts but part of a stay is heard
+    in quiet time, the closest such pass alone, flagged hidden; [] if the piece is never heard inside the radius
+    in quiet time. Each pass is a dict:
       r, t_utc, heard  its closest approach: slant range, UTC, recording second it is heard (x: where)
       edge             the closest approach is the first or last instant of the piece (the real one may be
                        beyond the data, e.g. a landing or a coverage hole)
@@ -190,9 +215,9 @@ def closest_pass(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, promi
     inr = r <= radius
     inq = inr & inside(heard, quiet)
     if not inq.any():
-        return None
+        return []
     edges = np.flatnonzero(np.diff(np.concatenate([[False], inr, [False]]).astype(np.int8)))
-    best, shadow = None, None
+    counting, shadow = [], None
     for a, b in zip(edges[::2], edges[1::2]):                      # each stay inside the radius: [a, b)
         if not inq[a:b].any():
             continue
@@ -202,11 +227,19 @@ def closest_pass(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, promi
                 continue
             p = dict(r=float(r[j]), t_utc=float(tq[j]), heard=float(heard[j]), x=Xq[j], hidden=not inq[j],
                      edge=bool(j == 0 or j == len(tq) - 1), quiet_s=float(inq[a:b].sum() * (tq[1] - tq[0])))
-            if inq[j] and (best is None or p["r"] < best["r"]):
-                best = p
-            elif not inq[j] and (shadow is None or p["r"] < shadow["r"]):
+            if inq[j]:
+                counting.append(p)
+            elif shadow is None or p["r"] < shadow["r"]:
                 shadow = p
-    return best or shadow
+    if counting:
+        return sorted(counting, key=lambda p: p["r"])
+    return [shadow] if shadow is not None else []
+
+
+def closest_pass(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=200.0):
+    """The closest counting pass of passes() (or its hidden one), or None: the first build's one pass per piece."""
+    lst = passes(t, X, mic, rec0, radius, quiet, exempt, c, step, prominence)
+    return lst[0] if lst else None
 
 
 def doppler_factor(t, X, V, mics, c=C):
@@ -239,6 +272,9 @@ class HeardMap:
     clip: float              # dB ceiling of raw
     cap: float               # ceiling (and floor, negated) of zn
     steady_s: float = 0.0    # steady tones longer than about half of this were removed from W beforehand (0 = kept)
+    med: np.ndarray = None   # (rows,) median of each row of raw, dB (what zn is measured from)
+    floor_rows: int = 61     # rows in the running median that takes the local floor off each column
+    slack_rows: int = 1      # rows either side that each row's maximum covers (the frequency slack)
 
     def col(self, t_rec):
         return int(round((t_rec - self.t0) / self.dt))
@@ -255,7 +291,7 @@ def build_map(W, f, t, gated=None, steady_s=0.0, dt=1.0, octave=140, f_lo=30.0, 
     steady_s) took out tones that hold one bin for more than about steady_s / 2 (engines, pumps, hum).
     Real recordings are full of those, and a curve's flat ends lock onto them at any wrong time. The
     price is that the flat ends of a real pass go too, so the detectability check must know: it only
-    credits its test tone where the curve moves fast enough to survive the same removal (tone_survives).
+    draws its test tone where the curve moves fast enough to survive the same removal (tone_survives).
 
       rows     log-spaced, `octave` per octave (0.5 % each): each takes the loudest linear bin in its
                band, then the loudest of itself and `slack_rows` neighbours (the frequency slack that
@@ -283,9 +319,7 @@ def build_map(W, f, t, gated=None, steady_s=0.0, dt=1.0, octave=140, f_lo=30.0, 
     ref = raw[ok] if ok.any() else raw
     med = np.median(ref, axis=0)
     sig = np.maximum(1.4826 * np.median(np.abs(ref - med), axis=0), 0.05).astype(np.float32)
-    zn = (raw - med) / sig
-    zn -= median_filter(zn, size=(1, floor_rows), mode="nearest")
-    zn = np.clip(zn, -cap, cap)
+    zn = _units(raw, med, sig, floor_rows, cap)
     zn[~ok] = 0.0
     mean = zn[ok].mean(axis=0) if ok.any() else np.zeros(nrow, np.float32)
     pad = int(round(pad_s / dt))
@@ -295,12 +329,50 @@ def build_map(W, f, t, gated=None, steady_s=0.0, dt=1.0, octave=140, f_lo=30.0, 
     return HeardMap(raw=raw, zn=zn.astype(np.float32), cum=cum, sig=sig, mean=mean.astype(np.float32), ok=ok,
                     f=f_lo * np.exp(dl * np.arange(nrow)), dl=float(dl), octave=int(octave),
                     t0=float(np.mean(t[:n5])), dt=float(n5 * hop), pad=pad, clip=float(clip), cap=float(cap),
-                    steady_s=float(steady_s))
+                    steady_s=float(steady_s), med=med, floor_rows=int(floor_rows), slack_rows=int(slack_rows))
 
 
-def inject(hm, m, level_db):
-    """Map value after a tone `level_db` above the floor is added (as power) to cells that read m dB."""
-    return np.minimum(hm.clip, 10.0 * np.log10(10.0 ** (m / 10.0) + 10.0 ** (level_db / 10.0)))
+def _units(raw, med, sig, floor_rows, cap):
+    """Map cells (columns, rows) of raw in noise units: minus each row's median over its sigma, minus the column's
+    running median over floor_rows rows, held within +-cap. Columns are independent, so a few columns of raw give
+    exactly the values build_map gives them (the test tone relies on it)."""
+    zn = (raw - med) / sig
+    zn -= median_filter(zn, size=(1, floor_rows), mode="nearest")
+    return np.clip(zn, -cap, cap)
+
+
+def block_with_tone(hm, block, on, cols, rows, level_db):
+    """The on-time block of the running sum (hm.cum[on: on + L + 1]) as it would be with a test tone drawn into
+    the map: at each map column cols[k] the tone reads level_db above the whitened floor at row rows[k], so each
+    of that row's cells and its hm.slack_rows neighbours (the rows whose maximum covers the tone's bin) takes the
+    louder of the tone and what it holds already (capped at hm.clip). Those columns are then put through the
+    same units as build_map (row median and sigma, the column's local floor, the cap), so the tone also moves
+    that column's floor like a real one. Only the block changes: hm itself is not modified.
+
+    A real narrow tone fills one bin of a row's band, so the row's maximum becomes the louder of the tone and the
+    band's loudest noise bin. The first build instead added the tone's power to the cell, i.e. on top of the
+    band's loudest noise bin, and credited it along one row without the search: too generous (QUIET.md)."""
+    cols = np.asarray(cols, int)
+    rows = np.asarray(rows, int)
+    block = np.array(block, np.float32)
+    if cols.size == 0:
+        return block
+    uc, ci = np.unique(cols, return_inverse=True)
+    raw = hm.raw[uc].copy()
+    level = np.float32(min(level_db, hm.clip))
+    nrow = raw.shape[1]
+    for d in range(-hm.slack_rows, hm.slack_rows + 1):
+        r = np.clip(rows + d, 0, nrow - 1)
+        raw[ci, r] = np.maximum(raw[ci, r], level)
+    med = hm.med if hm.med is not None else np.median(hm.raw[hm.ok] if hm.ok.any() else hm.raw, axis=0)
+    delta = (_units(raw, med, hm.sig, hm.floor_rows, hm.cap)
+             - _units(hm.raw[uc], med, hm.sig, hm.floor_rows, hm.cap)) * hm.ok[uc, None]
+    j = hm.pad + uc + 1 - on                                 # zn column c enters hm.cum from index pad + c + 1 on
+    if j.min() < 0 or j.max() >= len(block):
+        raise ValueError("block_with_tone: a tone column lies outside the block")
+    D = np.zeros(block.shape, np.float64)
+    D[j] = delta
+    return block + np.cumsum(D, axis=0).astype(np.float32)
 
 
 def tone_survives(f_hz, dt, steady_s, width_hz=0.6):
@@ -436,6 +508,74 @@ def heard_test(hm, col_c, shifts, use, null_ok, st, detail=False, g0=None):
         return out
     n_pre, n_post = int(use[:nh].sum()), int(use[nh:].sum())
     half_ok = min(n_pre, n_post) * hm.dt >= st.min_s / 2          # too short a half is all noise: skip it
+    search = dict(shifts=shifts, use=use, nh=nh, ns=ns, step=step, lo=lo, hi=hi, nf=nf, harm=harm, n_pre=n_pre,
+                  n_post=n_post, half_ok=half_ok)
+    T, best = _scores(B, **search)
+    t_on, null = float(T[0]), T[1:].astype(float)
+    med = float(np.median(null))
+    sig = max(1.4826 * float(np.median(np.abs(null - med))), 1e-6)
+    out.update(z=(t_on - med) / sig, f0=float(hm.f[lo + best[2]]), part=best[4], offset=best[1],
+               harmonics=best[3])
+    if detail:
+        out.update(t=t_on, null_median=med, null_sigma=sig, null_max=float(null.max()))
+    if out["z"] >= st.z:
+        if t_on > null.max():
+            out["verdict"] = HEARD
+        else:                       # bright, but some wrong time is as bright: maybe another aircraft's tone
+            out["why"] = "a tone is there, but a wrong time scores as high"
+        return out
+    # Not heard. Could a tone have been seen here at all? Draw one into the map along the nominal curve and run
+    # the same search (every pitch, site offset, clock slip, half and harmonic) on the on-time block again. The
+    # null is not run again: its blocks are at least 1.5 blocks from the on-time one (null_blocks), so the tone
+    # cannot reach them and their scores are exactly those above (a test checks this).
+    #   "whole"    on the whole pass; found = the same test as HEARD (z >= st.z and above every null block)
+    #   "halves"   on the approach half alone, then on the receding half alone, and both must be found:
+    #              a real pass is often heard on one side only (power changes; a King Air was 14 dB
+    #              louder inbound). Found = z >= st.z.
+    #   "approach" on the approach half only. Found = z >= st.z.
+    #   "whole-z"  on the whole pass. Found = z >= st.z, even if some wrong time scores higher.
+    # The tone is drawn only where it would survive steady-tone removal (tone_survives): a curve too flat for
+    # that would be erased from a real recording too, so it cannot be found and gives "masked".
+    k = np.flatnonzero(use)
+    c_use = cols[k]
+    g0 = np.exp(shifts[0] * hm.dl) if g0 is None else np.where(np.isfinite(g0), g0, 1.0)
+    halves = [(name, side) for name, side, m in (("approach", k < nh, n_pre), ("receding", k >= nh, n_post))
+              if m * hm.dt >= st.min_s / 2]
+    if st.tone == "approach":
+        halves = halves[:1]
+    elif st.tone in ("whole", "whole-z"):
+        halves = [("whole", np.ones(len(k), bool))]
+    bar = null.max() if st.tone == "whole" else -np.inf
+    found = {name: 0 for name, _ in halves}
+    tried = 0
+    z_tone = []
+    for f0 in st.inject_f0:
+        r = hm.row(f0) + shifts[0, k]
+        if r.min() < 0 or r.max() >= nrow:
+            continue
+        tried += 1
+        alive = tone_survives(f0 * g0, hm.dt, hm.steady_s)[k]
+        for name, side in halves:
+            sel = side & alive
+            t_inj = float(_scores(block_with_tone(hm, B[0], on, c_use[sel], r[sel], st.inject_db)[None],
+                                  **search)[0][0])
+            z_tone.append((t_inj - med) / sig)
+            found[name] += z_tone[-1] >= st.z and t_inj > bar
+    out["injected"] = ", ".join(f"{name} {n}/{tried}" for name, n in found.items())
+    if detail:
+        out["z_tone"] = z_tone
+    if tried and halves and all(2 * n > tried for n in found.values()):
+        out["verdict"] = UNHEARD
+    else:
+        out["why"] = "a test tone would not be found here"
+    return out
+
+
+def _scores(B, shifts, use, nh, ns, step, lo, hi, nf, harm, n_pre, n_post, half_ok):
+    """heard_test's statistic for every block of B (blocks, L + 1, rows) at once: T[block], the best over site
+    offsets, clock slips, parts (all, approach, receding) and rest pitches with their harmonics; and the best of
+    block 0 as (value, offset, row, harmonics, part). The test tone calls it on its own on-time block, so a
+    drawn tone is scored exactly like a real one."""
     nsl = 2 * ns // step + 1
     T = np.full(len(B), -np.inf, np.float32)
     best = (-np.inf, 0, 0, 0, "")                           # on-time: value, offset, row, harmonics, part
@@ -458,58 +598,7 @@ def heard_test(hm, col_c, shifts, use, null_ok, st, detail=False, g0=None):
             j = int(v[0].argmax())
             if v[0, j] > best[0]:
                 best = (float(v[0, j]), o, int(r[0, j]), int(h[0, j]), name)
-    t_on, null = float(T[0]), T[1:].astype(float)
-    med = float(np.median(null))
-    sig = max(1.4826 * float(np.median(np.abs(null - med))), 1e-6)
-    out.update(z=(t_on - med) / sig, f0=float(hm.f[lo + best[2]]), part=best[4], offset=best[1],
-               harmonics=best[3])
-    if detail:
-        out.update(t=t_on, null_median=med, null_sigma=sig, null_max=float(null.max()))
-    if out["z"] >= st.z:
-        if t_on > null.max():
-            out["verdict"] = HEARD
-        else:                       # bright, but some wrong time is as bright: maybe another aircraft's tone
-            out["why"] = "a tone is there, but a wrong time scores as high"
-        return out
-    # Not heard. Could a tone have been seen here at all? Add one along the nominal curve and look again.
-    #   "whole"    on the whole pass; found = the same test as HEARD (z >= st.z and above every null block)
-    #   "halves"   on the approach half alone, then on the receding half alone, and both must be found:
-    #              a real pass is often heard on one side only (power changes; a King Air was 14 dB
-    #              louder inbound). Found = z >= st.z.
-    #   "approach" on the approach half only. Found = z >= st.z.
-    #   "whole-z"  on the whole pass. Found = z >= st.z, even if some wrong time scores higher.
-    k = np.flatnonzero(use)
-    c_use = cols[k]
-    g0 = np.exp(shifts[0] * hm.dl) if g0 is None else np.where(np.isfinite(g0), g0, 1.0)
-    halves = [(name, side) for name, side, m in (("approach", k < nh, n_pre), ("receding", k >= nh, n_post))
-              if m * hm.dt >= st.min_s / 2]
-    if st.tone == "approach":
-        halves = halves[:1]
-    elif st.tone in ("whole", "whole-z"):
-        halves = [("whole", np.ones(len(k), bool))]
-    bar = null.max() if st.tone == "whole" else -np.inf
-    found = {name: 0 for name, _ in halves}
-    tried = 0
-    for f0 in st.inject_f0:
-        r = hm.row(f0) + shifts[0, k]
-        if r.min() < 0 or r.max() >= nrow:
-            continue
-        tried += 1
-        m = hm.raw[c_use, r]
-        plain = hm.zn[c_use, r]
-        gain = tone_survives(f0 * g0, hm.dt, hm.steady_s)[k] * (inject(hm, m, st.inject_db) - m) / hm.sig[r]
-        for name, side in halves:
-            v = np.minimum(plain + np.where(side, gain, 0.0), hm.cap) - hm.mean[r]
-            t_inj = max(t_on, float(v.sum()) / np.sqrt(len(k)))
-            if half_ok:                                             # the halves are scored alone only then
-                t_inj = max(t_inj, float(v[side].sum()) / np.sqrt(side.sum()))
-            found[name] += (t_inj - med) / sig >= st.z and t_inj > bar
-    out["injected"] = ", ".join(f"{name} {n}/{tried}" for name, n in found.items())
-    if tried and halves and all(2 * n > tried for n in found.values()):
-        out["verdict"] = UNHEARD
-    else:
-        out["why"] = "a test tone would not be found here"
-    return out
+    return T, best
 
 
 def curve_shifts(hm, col_c, rec0, t_rx, g, st):
@@ -577,12 +666,12 @@ class Tracks:
     def __post_init__(self):
         self.first = np.searchsorted(self.fid, np.arange(len(self.src) + 1))
 
-    def segment(self, piece, i0, i1, j, pad=100, gap=6.0):
-        """Sample range [a, b) of a piece around samples i0..i1, `pad` samples wider on both sides, cut at
-        holes in time (samples above the height limit are not stored) so that it holds sample j."""
+    def runs(self, piece, i0, i1, pad=100, gap=6.0):
+        """Sample ranges [a, b) of a piece around samples i0..i1, `pad` samples wider on both sides, cut at holes
+        in time (samples above the height limit are not stored): one range per stretch without a hole."""
         a, b = max(int(self.first[piece]), i0 - pad), min(int(self.first[piece + 1]), i1 + pad + 1)
-        cut = a + 1 + np.flatnonzero(np.diff(self.t[a:b]) > gap)
-        return int(max([a] + [c for c in cut if c <= j])), int(min([b] + [c for c in cut if c > j]))
+        cut = [a] + [int(x) for x in a + 1 + np.flatnonzero(np.diff(self.t[a:b]) > gap)] + [b]
+        return list(pairwise(cut))
 
 
 def check_spot(tr, idx, mic, axes, rec0, rec_len, hm, quiet, null_ok, st, exempt=None, stop_at=1, radius=None):
@@ -594,12 +683,18 @@ def check_spot(tr, idx, mic, axes, rec0, rec_len, hm, quiet, null_ok, st, exempt
     exempt   {airframe row: [(event t_rec, tolerance s)]}: the search fly-overs' own aircraft
     stop_at  stop testing once this many airframes are UNHEARD (the spot is already rejected); None = test all
     radius   one radius for every class (the audit tool); default each piece's own
-    Returns a list of dicts: row, piece, r, heard, elev_deg, quiet_s, verdict ("" if not tested), z, f0, why.
+    Returns one dict per airframe: row, piece, r, heard, elev_deg, quiet_s, verdict ("" if not tested), z, f0, why,
+    and passes (every pass tested or listed, closest first, each with the same fields).
 
-    An airframe is counted once, by its closest pass whose closest approach is heard in quiet time.
-    SKIPPED (no evidence) when that closest approach is the first or last instant of its flight piece,
-    when the track around it is too short, when it is below the elevation floor, or when only the far end
-    of a pass is in quiet time."""
+    Every pass of an airframe counts, not only its closest: each local range minimum inside the radius whose
+    closest approach is heard in quiet time, on any piece and any stretch of it between holes in the data (an
+    aircraft flying circuits comes back, and the closest approach of the day is often not the pass that was
+    heard or missed). Passes are tested closest first until one is UNHEARD. The airframe is UNHEARD if any pass
+    is, else HEARD if any pass is, else MASKED if any is, else SKIPPED; its dict is that deciding pass (the
+    closest one with the airframe's verdict). It still counts once against the spot.
+    A pass is SKIPPED (no evidence) when its closest approach is the first or last instant of its stretch of
+    track, when the track around it is too short, when it is below the elevation floor, or when only the far end
+    of a pass is in quiet time (then it is the airframe's only listed pass)."""
     idx = np.asarray(idx, int)
     if idx.size == 0:
         return []
@@ -607,38 +702,49 @@ def check_spot(tr, idx, mic, axes, rec0, rec_len, hm, quiet, null_ok, st, exempt
     heard = tr.t[idx] + r / C - rec0
     near = (heard > -10.0) & (heard < rec_len + 10.0)
     idx, r, fid = idx[near], r[near], tr.fid[idx[near]]
-    best = {}
+    cand = {}
     for p in np.unique(fid):
         m = fid == p
-        a, b = tr.segment(p, int(idx[m].min()), int(idx[m].max()), int(idx[m][np.argmin(r[m])]))
-        if b - a < 2:
-            continue
         row = int(tr.src[p])
-        c = closest_pass(tr.t[a:b], tr.X[a:b], mic, rec0, float(tr.radius[p]) if radius is None else radius, quiet,
-                         (exempt or {}).get(row, ()))
-        if c is not None and (row not in best or (c["hidden"], c["r"]) < (best[row]["hidden"], best[row]["r"])):
-            best[row] = dict(c, row=row, piece=int(p), a=a, b=b)
+        for a, b in tr.runs(p, int(idx[m].min()), int(idx[m].max())):
+            if b - a < 2 or not ((idx[m] >= a) & (idx[m] < b)).any():
+                continue
+            for c in passes(tr.t[a:b], tr.X[a:b], mic, rec0, float(tr.radius[p]) if radius is None else radius,
+                            quiet, (exempt or {}).get(row, ())):
+                cand.setdefault(row, []).append(dict(c, row=row, piece=int(p), a=a, b=b))
     east, north, up = axes
     mics = mic + np.array([[e * east + n * north for e, n in st.offsets]]).reshape(-1, 3)
+    airframes = []
+    for lst in cand.values():
+        counting = sorted((c for c in lst if not c["hidden"]), key=lambda c: c["r"])
+        airframes.append(counting or [min(lst, key=lambda c: c["r"])])
     out, unheard = [], 0
-    for c in sorted(best.values(), key=lambda c: c["r"]):
-        a, b = c.pop("a"), c.pop("b")
-        x = c.pop("x")
-        c.update(elev_deg=float(np.degrees(np.arcsin(np.clip((x - mic) @ up / max(c["r"], 1.0), -1, 1)))),
-                 verdict="", z=np.nan, f0=np.nan, why="")
-        out.append(c)
-        if stop_at and unheard >= stop_at:
-            continue
-        if c["hidden"]:
-            c.update(verdict=SKIPPED, why="closest approach outside quiet time")
-        elif c["edge"]:
-            c.update(verdict=SKIPPED, why="track ends at the closest approach")
-        elif st.min_elev_deg > 0 and c["elev_deg"] < st.min_elev_deg:
-            c.update(verdict=SKIPPED, why="below the elevation floor")
-        else:
-            V = velocity(tr.t[a:b], tr.gs[a:b], tr.trk[a:b], tr.h[a:b], axes)
-            c.update(judge_track(hm, tr.t[a:b], tr.X[a:b], V, mics, rec0, c["heard"], quiet, null_ok, st))
-        unheard += c["verdict"] == UNHEARD
+    for lst in sorted(airframes, key=lambda lst: lst[0]["r"]):
+        for c in lst:
+            x = c.pop("x")
+            c.update(elev_deg=float(np.degrees(np.arcsin(np.clip((x - mic) @ up / max(c["r"], 1.0), -1, 1)))),
+                     verdict="", z=np.nan, f0=np.nan, why="")
+        if not (stop_at and unheard >= stop_at):
+            for c in lst:
+                a, b = c["a"], c["b"]
+                if c["hidden"]:
+                    c.update(verdict=SKIPPED, why="closest approach outside quiet time")
+                elif c["edge"]:
+                    c.update(verdict=SKIPPED, why="track ends at the closest approach")
+                elif st.min_elev_deg > 0 and c["elev_deg"] < st.min_elev_deg:
+                    c.update(verdict=SKIPPED, why="below the elevation floor")
+                else:
+                    V = velocity(tr.t[a:b], tr.gs[a:b], tr.trk[a:b], tr.h[a:b], axes)
+                    c.update(judge_track(hm, tr.t[a:b], tr.X[a:b], V, mics, rec0, c["heard"], quiet, null_ok, st))
+                if c["verdict"] == UNHEARD:                      # the airframe is decided: one count against
+                    break
+        for c in lst:
+            c.pop("a")
+            c.pop("b")
+        v = next((v for v in (UNHEARD, HEARD, MASKED, SKIPPED) if any(c["verdict"] == v for c in lst)), "")
+        head = next((c for c in lst if c["verdict"] == v), lst[0])
+        out.append(dict(head, passes=[dict(c) for c in lst]))
+        unheard += v == UNHEARD
     return out
 
 

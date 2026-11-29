@@ -83,10 +83,12 @@ def test_truth_is_parsed(tmp_path):
 
 
 def test_runs_never_see_the_truth_or_overrides(monkeypatch):
-    for k in ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "SPEC", "QUIET_MODE", "HEARD_X"):
+    names = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "SPEC", "QUIET_MODE", "HEARD_X",
+             "EVENT_EXEMPT_S")
+    for k in names:
         monkeypatch.setenv(k, "x")
     env = regress.clean_env({"WALK_DATA": "/w"})
-    assert not {"DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "SPEC", "QUIET_MODE", "HEARD_X"} & set(env)
+    assert not set(names) & set(env)
     assert env["WALK_DATA"] == "/w"
 
 

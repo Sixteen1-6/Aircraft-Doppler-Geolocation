@@ -8,6 +8,23 @@ This page says what both assume, what was measured, what the new mode does, and 
 development recordings only. It removes many more wrong pairs on Oyster Bay. On a busy 40-minute test clip it
 adds little, because most aircraft there cannot be judged. Read "Results" and "Known limits" before using it.
 
+**v3.2 PR-1b (the changes PLAN_v3.2.md asks for before the mode is used anywhere).** Five changes, each
+described where it applies below:
+1. the test tone is drawn into a copy of the map and put through the same search and null as a real tone,
+   instead of being credited by bookkeeping (the known bug; "What the new mode does", item 8);
+2. every `QUIET_*`, `HEARD_*` and `EVENT_EXEMPT_S` override is printed in step 3's log and recorded in
+   `pairs_checked.npz` (heard mode), and `run.sh` refuses to start with `FROZEN=1` while any is set ("Settings");
+3. `quiet_audit.py --suite-clip` reads `DEV_TRUTH`, the dev harness's truth file, for TS01-TS06 only ("The audit
+   tool");
+4. every pass of an airframe is tested, not only its closest (item 2);
+5. "unknown" aircraft with a median ground speed above 186 m/s are left out as jets (item 2).
+
+**Every measurement on this page was made before these changes** (on the first build) and has not been
+repeated: the machine that made them holds the flight archive and the spectrograms, this change was made
+without them. The changes move the verdicts in both directions: (1) and (5) turn some "unheard" into "masked" or
+leave aircraft out, so fewer pairs are rejected; (4) tests more passes, so more can be. "Still to do" lists the
+runs that must come first.
+
 Details of the test clip (which aircraft, when, how far) are left out of this page on purpose: together with
 the public flight archive they would give away where a volunteer's recorder stood.
 
@@ -71,9 +88,21 @@ The honest limits:
      pass cannot fall between two samples.
    - Gliders, balloons, airships, drones, parachute drops, ground vehicles and obstacles are left
      out. They make no propeller tone. "Unknown" aircraft still count, as in v2.
+   - "Unknown" aircraft (no type code) whose median ground speed over the whole day is above 186 m/s
+     are left out: no propeller aircraft holds that speed, and some "unknown" aircraft are jets (17 of 30
+     in one sample flew faster than 130 m/s). 186 m/s is not fitted to any sample: it is afg's
+     plausibility cut on a fit's speed (150 m/s, the fastest pass the picker keeps) times afg's search-window
+     floor 1.24 (20 % + 4 %), the bound PLAN_v3.2.md 4b uses (`UNKNOWN_JET_GS`). v2 keeps counting them, and so
+     does the v2 rule inside heard mode (item 10).
    - A search fly-over's own aircraft is excused only within 180 s of its event. If it comes back
      later, that pass is tested like any other.
-   - Each airframe counts once, by its closest pass.
+   - **Every pass of an airframe is tested** (PR-1b): each local range minimum inside the radius whose
+     closest approach is heard in quiet time, on every piece of its flight and on both sides of a hole in
+     its data. Aircraft flying circuits come back, and the closest approach of the day is often not the
+     pass that was heard or missed. Passes are tested closest first. The airframe is "unheard" if any pass
+     is; else "heard" if any pass is; else "masked" or "skipped". It still counts once against a spot. The
+     first build tested only the closest pass, and when that pass was at the end of the data it skipped the
+     airframe, so its other passes never counted.
 3. **The curve.** From the aircraft's real path, the Doppler factor g(t) at the spot is worked out
    with the sound delay. A propeller tone of rest pitch f0 would lie along f0 x g(t). We do not know
    f0, so every f0 from 40 to 400 Hz is tried (0.5 % steps).
@@ -98,11 +127,28 @@ The honest limits:
      8), something bright that some wrong time matches as well, or a test tone that would not be found.
    - **skipped**: no fair test. The track ends at the closest approach, the track is too short, or
      only the far end of the pass is in quiet time.
-8. **The test tone.** An 8 dB tone is added to the map along the nominal curve, over the whole pass,
-   at 60, 90, 135, 200 and 300 Hz in turn. It must be found by the same test (z >= 5 and brighter than
-   every wrong-time block) at most of the five pitches. This checks that the place in the recording
-   is usable. It does not check that the aircraft is loud enough: that is still the radius's job.
-   `HEARD_TONE` changes where the tone goes (see "Three ways to place the test tone").
+8. **The test tone.** An 8 dB tone is drawn into a copy of the map along the nominal curve, over the
+   whole pass, at 60, 90, 135, 200 and 300 Hz in turn, and the same search is run on it: every rest pitch,
+   all 17 spots, the clock slip, both halves and the harmonics. It must be found by the same test (z >= 5
+   against the same null, and brighter than every wrong-time block) at most of the five pitches. This checks
+   that the place in the recording is usable. It does not check that the aircraft is loud enough: that is
+   still the radius's job. `HEARD_TONE` changes where the tone goes (see "Other settings tried").
+   - *Drawn* (PR-1b): in every used frame, the tone reads 8 dB above the whitened floor in its own row and
+     the row on each side (the frequency slack). A real narrow tone fills one bin of a row's band, so each
+     of those cells takes the louder of the tone and what it already holds. Those columns are then put
+     through the map's own units again: row median and sigma, the column's local floor, the 2.5 sigma cap.
+   - The null is not run again. Its blocks are at least 1.5 blocks from the pass, so the tone cannot reach
+     them, and their scores are those of the real test (a test checks this against a map rebuilt with the
+     tone).
+   - The tone is drawn only where it would survive steady-tone removal (see "Steady tones are removed
+     first" below).
+   - *The first build* (the known bug): it added the tone's power on top of each cell, which already holds
+     the loudest noise bin of its band. It then summed it along the one nominal row only (no pitch, spot or
+     clock search, no harmonics, no new column floor), and took the larger of that and the pass's own
+     statistic. That credited a tone the real test would not find, so "unheard" was overcalled.
+   - On synthetic white noise the drawn tone scores about what the same tone drawn into the spectrogram
+     scores after the map is rebuilt from it: within a few z at 60-200 Hz, and lower at 300 Hz (the wide
+     high rows hold louder noise maxima). That is the safe side.
 9. **Verdict for a pair.** The pair is rejected when at least `QUIET_MIN_UNHEARD` (1) airframes are
    unheard. Testing stops at the first one.
 10. **Never weaker than v2** (`QUIET_KEEP_V2`, on). The v2 rule is run first, on v2's own narrow quiet time,
@@ -119,7 +165,7 @@ The honest limits:
   tests "masked", and at the Oyster Bay true site two of the four firmly heard aircraft fell under the
   bar (z 2.8 and 4.2). With the 20 s view all eight firmly heard aircraft at the two true sites are
   found at the exact spot. The danger the design warned about is handled directly: the test tone is
-  only credited where the curve moves fast enough to survive the same removal. A curve too flat to
+  only drawn where the curve moves fast enough to survive the same removal. A curve too flat to
   survive gives "masked", never "unheard". `HEARD_STEADY_S=0` gives the plain view.
 - **A tone that reaches z >= 5 but does not beat every wrong-time block is "masked"**, and no test
   tone is tried. Something is there. It may be this aircraft or another one.
@@ -135,6 +181,16 @@ The honest limits:
 ## Settings
 
 All are in `common.py` beside `QUIET_R`. Each can be set from the environment for an experiment.
+
+- **Overrides are recorded** (PR-1b). `common.frozen_overrides()` names every `QUIET_*`, `HEARD_*` and
+  `EVENT_EXEMPT_S` variable in the environment, read by the code or misspelt.
+- Step 3 prints them as `settings overridden from the environment: NAME=value, ...`. A default run prints
+  nothing new.
+- In heard mode they are also written into `pairs_checked.npz` and `pairs_quiet.npz` as `quiet_overrides`, one
+  text per pair. `QUIET_MODE=heard` is itself an override, so it is always there.
+- A blind run is frozen. With `FROZEN=1`, `run.sh` refuses to start while any override is set, and so does
+  step 3 run on its own.
+- `dev/regress.py` removes them all from every dev run.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -152,6 +208,7 @@ All are in `common.py` beside `QUIET_R`. Each can be set from the environment fo
 | `QUIET_MIN_UNHEARD` | 1 | unheard airframes that reject a pair |
 | `QUIET_MIN_ELEV_DEG` | 0 (off) | skip aircraft lower than this above the horizon |
 | `QUIET_WORKERS` | min(8, cores) | worker processes |
+| `UNKNOWN_JET_GS` | 186 m/s | heard mode leaves out "unknown" aircraft faster than this (median ground speed); fixed, not read from the environment |
 
 Fixed inside `quiet_heard.py` (`Settings` and `build_map`): window +-60 s, clock slack +-6 s, rest
 pitch 40-400 Hz, 140 rows per octave, cap 2.5 sigma, at least 8 wrong-time blocks, 8 km self range.
@@ -170,9 +227,10 @@ slide deck and the trace report still describe step 3 in v2's words. The log end
 `quiet check: N of M pairs pass` line. `pairs_checked.npz` and `pairs_quiet.npz` keep every field.
 In heard mode `quiet_violations` is the number of unheard airframes and `first_violator` is the
 closest one. New fields: `n_near`, `n_heard`, `n_masked`, `n_skipped`, `n_unheard`, `quiet_detail`
-(one line of text per pair: each aircraft, its range and its verdict), `v2_violations` (the v2 rule's count
-for the same pair) and `quiet_mode`. Counts cover
-the aircraft tested before the first unheard one; `n_near` counts all of them.
+(one line of text per pair: each aircraft, its range, its verdict and how many passes it made), `v2_violations`
+(the v2 rule's count for the same pair), `quiet_mode`, `n_passes` (passes tested) and `quiet_overrides` (see
+"Settings"). Counts are of airframes: they cover the aircraft tested before the first unheard one; `n_near`
+counts all of them.
 
 Step 3 loads the day's flights (6 to 10 GB of memory). Run one such job at a time.
 
@@ -184,28 +242,41 @@ Use it to grade the test against a known answer.
 ```bash
 python quiet_audit.py                                  # site and start from the recording's answer_key.json
 python quiet_audit.py --lat 40.8765 --lon -73.5250 --start 2026-09-08T20:17:30Z --range-km 6
-python quiet_audit.py --suite-clip TS01 --key ~/flyover-answers/answer_key.json   # a graded clip; grader's key
+DEV_TRUTH=/outside/the/repo/truth.json python quiet_audit.py --suite-clip TS03   # a dev clip, TS01-TS06
 python quiet_audit.py --offsets 0:1                    # the exact spot only, no offset search
 python quiet_audit.py --quiet step3                    # step 3's quiet time instead of the whole recording
 ```
 
 At a true site, aircraft the ear can follow should say "heard", and nothing inside the quiet radius
-should say "unheard". `--suite-clip` works only for a clip that has already been graded, with the grader's
-own copy of the answer key (it is not in the repository; see REPO_MAP.md, "Grading"). The site is read at run
-time and never printed. Do not run it in a clone or session that will later run a blind test.
+should say "unheard". An airframe with several passes gets one row per extra pass ("another pass").
+
+`--suite-clip` (PR-1b) works only for the dev clips TS01-TS06 and refuses every other clip. Their site and
+start come from `DEV_TRUTH` (or `--truth`), the dev harness's truth file. It is read under the harness's
+custody rule: refused if it resolves inside the repository or holds a clip outside the dev set
+(`dev/regress.py`, `load_truth`). The ground height comes from the terrain tiles, as for `--lat`/`--lon`.
+The first build read the whole test-suite answer key and the grader's site cache instead. The site is
+never printed. A session that made or used `DEV_TRUTH` never runs a blind test.
 
 ### Tests
 
 ```bash
-python -m pytest tests -q        # synthetic data only, about half a minute
+python -m pytest tests -q        # synthetic data only, about a minute
 ```
+
+`tests/test_quiet_heard.py` holds the first build's tests; `tests/test_quiet_heard_fixes.py` tests PR-1b's
+changes (a drawn tone found and a too-flat one not, the tone block against a map rebuilt with the tone, a
+circling aircraft heard on one lap and missed on the next, a pass at a track end, a hole in the data, the speed
+guard, the overrides and `FROZEN=1`, and the audit's custody rule).
 
 ## Results
 
 Two development recordings, both with known answers: Oyster Bay (public) and one graded test-suite clip.
-Numbers marked "first build" were measured before `QUIET_KEEP_V2` existed and on pipeline v2's steps 4 and 5;
-they are kept because they show what went wrong. Because of the test-tone bug (see "Known limits"), every
-heard-mode rejection count is an upper bound.
+**Every number in this section predates PR-1b**: the test tone was still credited by bookkeeping, only each
+airframe's closest pass was tested, and fast "unknown" aircraft still counted. None of it has been measured
+again yet. Numbers marked "first build" were also measured before `QUIET_KEEP_V2` existed and on pipeline
+v2's steps 4 and 5; they are kept because they show what went wrong. Because of the test-tone bug (see
+"Known limits"), every heard-mode rejection count here is an upper bound for the test-tone part. Testing
+every pass can add rejections that these counts do not include.
 
 ### Heard test at the two true sites (audit tool, default settings, true clock)
 
@@ -293,23 +364,32 @@ pair's own airframe on a separate pass, which v2 excuses for the whole day.
 
 ### Still to do
 
-- The test-tone fix, then every number above again.
+- Every number above again, after PR-1b's changes: the audit at both true sites (nothing inside the radius
+  may be "unheard"), step 3 on both recordings, and the 125 shifted-spot cases.
+- Redo the review's check on real data: draw real 8 dB tones into the spectrogram (not the map) along the
+  curves of aircraft step 3 now calls "unheard", and confirm that most are then found.
+- How often a second pass is what rejects a pair, and whether the true pairs survive it.
 - The full pipeline (v3.1 steps) in heard mode on both recordings.
 - Blind test 1's recording, and then clips that were not used to build this.
 
 ## Known limits
 
-- **Known bug, fix in progress: the test-tone check is too generous.** The test tone is credited on the
-  finished map by bookkeeping, not drawn into the spectrogram. A review drew real 8 dB tones along the curves
-  of aircraft that step 3 had called "unheard" and ran the same test: a single tone was then heard at most
-  pitches for 0 of 30 aircraft on the test clip and 3 of 16 on Oyster Bay (with three harmonics: 5 of 7 and
-  4 of 4). So part of the "unheard" verdicts should be "masked", and **the heard-mode rejection counts below
-  are upper bounds** until this is fixed.
+- **Fixed in PR-1b, not yet measured: the test-tone check was too generous.** The first build credited the
+  test tone on the finished map by bookkeeping. A review drew real 8 dB tones along the curves of aircraft that
+  step 3 had called "unheard" and ran the same test. A single tone was then heard at most pitches for 0 of 30
+  aircraft on the test clip and 3 of 16 on Oyster Bay (with three harmonics: 5 of 7 and 4 of 4). So part of the
+  "unheard" verdicts should have been "masked", and **the rejection counts above are upper bounds**.
+  - The tone is now drawn into a copy of the map and put through the same search and null (item 8).
+  - It is still drawn into the map, not into the audio or the spectrogram. Whether the review's numbers now
+    come out right is the first thing to check on real data ("Still to do").
 - The radius is still an assumption. The heard test removes false silences. It does not prove that
   an aircraft inside 3 km is always loud enough.
 - The closest aircraft are the hardest to judge: inside 1 km only about 40 s of curve is usable, and most
-  verdicts there are "masked". An airframe whose closest pass ends its track is skipped, and its other passes
-  are not tested yet.
+  verdicts there are "masked". A pass at the end of its data is skipped; since PR-1b the airframe's other
+  passes are still tested.
+- An aircraft flying circuits that never leave 8 km of the spot is always "masked", on every pass. The
+  wrong-time blocks must avoid every second it is within 8 km of the spot, so too few are left. Testing every
+  pass helps for aircraft that leave and come back, not for a circuit at the spot.
 - About 1 % of tests at wrong spots come out "heard" because the curve happens to lie on another aircraft's
   real tone. That only makes the check more lenient.
 - On a busy recording most verdicts are "masked", so the heard test rejects little. "Masked" is safe for
@@ -324,7 +404,8 @@ pair's own airframe on a separate pass, which v2 excuses for the whole day.
   its radius and is "unheard" although the research found it faintly audible.
 - `HEARD_TONE=whole-z` is unsafe: it rejected the test clip's true site in 24 of those 125 cases.
 - Some "unknown" aircraft are jets with no type code (17 of 30 in one sample flew faster than 130 m/s). They
-  make no propeller tone and can be "unheard". A speed guard is planned.
+  make no propeller tone and can be "unheard". Since PR-1b those with a median ground speed above 186 m/s are
+  left out. A jet that is slower than that over its day (a short low flight) still counts.
 - Faint tones are missed. Two Oyster Bay passes that the research called "heard, less sure" (4.1 and 7.3 km)
   come out "unheard". Both are outside the radius. Do not raise the radii on the strength of this test.
 - A helicopter that hovers, or any aircraft whose pitch barely moves, is always "masked": its tone
@@ -332,7 +413,7 @@ pair's own airframe on a separate pass, which v2 excuses for the whole day.
 - The site offsets cost sensitivity. The null takes the best of 17 spots too, so a real tone needs
   more to stand out.
 - A recording shorter than about 20 minutes has too few wrong-time blocks. Everything is masked.
-- The test tone is ideal: steady, exactly on the nominal curve. It is added to the map, not to the
-  audio.
+- The test tone is ideal: steady, one row wide (plus the slack), exactly on the nominal curve, and as loud
+  far out as at the closest approach. It is drawn into the map, not into the audio.
 - Two recordings, about 20 judged passes. Nothing here is a measured error rate. Results on clips that
   were not used to build this are still to come.

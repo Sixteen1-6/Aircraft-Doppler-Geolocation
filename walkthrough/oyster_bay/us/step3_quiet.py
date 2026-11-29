@@ -15,6 +15,7 @@ Two modes (QUIET_MODE, see QUIET.md):
          not rejects the pair.
 """
 import multiprocessing as mp
+import os
 import time
 from collections import Counter
 
@@ -39,10 +40,12 @@ from common import (
     QUIET_WORKERS,
     REC_LEN,
     SPEC,
+    UNKNOWN_JET_GS,
     WORK,
     C,
     Terrain,
     events,
+    frozen_overrides,
     load_cache,
     quiet_intervals,
     resample,
@@ -55,7 +58,18 @@ BALL_MARGIN = 100.0        # m beyond the radius in the sample search: a pass ca
 G = {}                     # read-only state the worker processes inherit when they fork
 
 
+def overrides_text():
+    """The quiet-check settings overridden from the environment, as NAME=value text ("" when none)."""
+    return ", ".join(f"{k}={os.environ[k]}" for k in frozen_overrides())
+
+
 def main():
+    over = overrides_text()
+    if over:                                       # never printed on a default run: the v2 log stays as it was
+        print(f"settings overridden from the environment: {over}")
+        if os.environ.get("FROZEN") == "1":
+            raise SystemExit("FROZEN=1: a frozen run takes no quiet-check setting from the environment; "
+                             f"unset {' '.join(frozen_overrides())}")
     if QUIET_MODE == "heard":
         main_heard()
     elif QUIET_MODE == "v2":
@@ -137,6 +151,11 @@ def load_tracks():
     silent = np.array([qh.makes_no_tone(t, c, table.get(str(t), "")) for t, c in zip(z["type"], z["cat"])])
     counted = np.isin(cls, tuple(QUIET_R))
     cls = np.where(silent, "silent", cls)
+    unk = np.flatnonzero(cls == "unknown")
+    gs = np.full(len(cls), np.nan)
+    gs[unk] = qh.median_speeds(z["start"], z["length"], z["pts"], unk) * geo.KT       # knots -> m/s, whole day
+    fast = qh.fast_unknown(cls, gs, UNKNOWN_JET_GS)
+    cls = np.where(fast, "fast-unknown", cls)
     S = resample(z, cls, tuple(QUIET_R))
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
     for k in ("t", "lat", "lon", "h", "gs", "trk", "fid"):
@@ -147,7 +166,9 @@ def load_tracks():
     tr = qh.Tracks(t=S["t"], X=X, gs=S["gs"], trk=S["trk"], h=S["h"], fid=S["fid"], src=S["src"],
                    radius=np.array([QUIET_R[c] for c in rcls]))
     print(f"{len(S['src'])} non-jet pieces, {len(X)} samples below 7 km; "
-          f"{int((silent & counted).sum())} gliders, balloons, drones and vehicles left out")
+          f"{int((silent & counted).sum())} gliders, balloons, drones and vehicles left out; "
+          f"{int(fast.sum())} of {unk.size} 'unknown' aircraft left out as jets (median ground speed over "
+          f"{UNKNOWN_JET_GS:.0f} m/s)")
     return tr, cKDTree(X), label
 
 
@@ -176,7 +197,8 @@ def _check(i):
 def describe(c, label):
     """One aircraft of a pair's list as short text: who, how close, the verdict."""
     z = f" z{c['z']:.1f}" if np.isfinite(c["z"]) else ""
-    return f"{label} {c['r'] / 1000:.1f}km {c['verdict'] or 'not tested'}{z}"
+    k = len(c.get("passes", ()))
+    return f"{label} {c['r'] / 1000:.1f}km {c['verdict'] or 'not tested'}{z}" + (f" ({k} passes)" if k > 1 else "")
 
 
 def main_heard():
@@ -214,13 +236,15 @@ def main_heard():
             res = dict(pool.imap_unordered(_check, order, chunksize=16))
     else:
         res = dict(map(_check, order))
-    counts = {k: np.zeros(n, int) for k in ("n_near", "n_heard", "n_masked", "n_skipped", "n_unheard")}
+    counts = {k: np.zeros(n, int) for k in ("n_near", "n_heard", "n_masked", "n_skipped", "n_unheard", "n_passes")}
     first, detail = [""] * n, [""] * n
     why = Counter()
     for i, lst in res.items():
         nv, _ = qh.pair_verdict([c["verdict"] for c in lst])
-        why.update((c["verdict"], c["why"]) for c in lst if c["why"])
+        tried = [p for c in lst for p in c.get("passes", [c]) if p["verdict"]]
+        why.update((p["verdict"], p["why"]) for p in tried if p["why"])
         counts["n_near"][i] = len(lst)
+        counts["n_passes"][i] = len(tried)
         for v in (qh.HEARD, qh.MASKED, qh.SKIPPED, qh.UNHEARD):
             counts[f"n_{v}"][i] = nv[v]
         first[i] = next((label[c["piece"]] for c in lst if c["verdict"] == qh.UNHEARD), "")
@@ -229,19 +253,20 @@ def main_heard():
     keep = keep_heard & (v2_viol == 0)
     tested = counts["n_heard"] + counts["n_masked"] + counts["n_skipped"] + counts["n_unheard"]
     print(f"heard check: {n} pairs in, {int((counts['n_near'] > 0).sum())} with an aircraft in range in quiet time, "
-          f"{int(tested.sum())} aircraft tested")
+          f"{int(tested.sum())} aircraft tested over {int(counts['n_passes'].sum())} passes (every pass of each)")
     print(f"  heard {int(counts['n_heard'].sum())}, masked {int(counts['n_masked'].sum())}, "
           f"skipped {int(counts['n_skipped'].sum())}, unheard {int(counts['n_unheard'].sum())} "
           f"(z >= {st.z:g}, test tone {st.inject_db:g} dB on {st.tone}, steady tones over {HEARD_STEADY_S:g} s "
           f"removed, reject at {QUIET_MIN_UNHEARD} unheard)")
     for (v, reason), k in why.most_common():
-        print(f"  {v} {k}: {reason}")
+        print(f"  {v} {k} passes: {reason}")
     if QUIET_KEEP_V2:
         print(f"  heard test alone would pass {int(keep_heard.sum())}; the v2 rule removes "
               f"{int((keep_heard & (v2_viol > 0)).sum())} more")
     print(f"quiet check: {keep.sum()} of {n} pairs pass ({time.time() - t0:.0f} s)")
     P.update(elev=elev, rec0=rec0, quiet_violations=counts["n_unheard"], first_violator=np.array(first),
-             quiet_detail=np.array(detail), quiet_mode=np.full(n, "heard"), v2_violations=v2_viol, **counts)
+             quiet_detail=np.array(detail), quiet_mode=np.full(n, "heard"), v2_violations=v2_viol,
+             quiet_overrides=np.full(n, overrides_text()), **counts)
     np.savez(WORK / "pairs_checked.npz", **P)
     np.savez(WORK / "pairs_quiet.npz", **{k: v[keep] for k, v in P.items()})
 

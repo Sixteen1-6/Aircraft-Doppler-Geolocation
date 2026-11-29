@@ -68,8 +68,8 @@ CONUS = (24.0, -125.0, 50.0, -66.0)            # = common.CONUS (common is not i
 WRONG_KM = 5.0                     # PLAN_v3.2.md: a "located" farther off than this is a confident wrong answer
 # Never passed to a dev run: the custody variables, and every override of what v3.1 reads by default
 STRIP_ENV = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "CLOCK_TOL", "SPEC", "RECORDING",
-             "SCORE_STEADY", "REC_ROOT")
-STRIP_PREFIX = ("QUIET_", "HEARD_")
+             "SCORE_STEADY", "REC_ROOT", "EVENT_EXEMPT_S")
+STRIP_PREFIX = ("QUIET_", "HEARD_")    # with EVENT_EXEMPT_S, the names of common.frozen_overrides()
 
 
 def load_clips(path=HERE / "clips.json"):
