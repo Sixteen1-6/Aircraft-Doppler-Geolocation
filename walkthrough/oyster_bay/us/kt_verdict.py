@@ -5,21 +5,31 @@ evidence_k.json: the whole K or C procedure, seeding, scoring, evidence and hear
 by the decoy's offset, modes.decoys), with mode A's holdout.json (common.WORK_A) alongside:
 
   1. Decoys (§1.2 step 5, §1.4 check 1). The given time must beat every decoy, KC_DECOYS random starts within
-     +-KC_DECOY_SPAN of it and every whole-hour alternative, on the best answer's p_luck: smaller is better, and a tie
-     counts against the given time (no answer anywhere is a tie at 1). p = (1 + random decoys at least as good) /
-     (KC_DECOYS + 1), reported.
-  2. The offset scan (§1.4 check 2, kt_evidence.offset_scan): flagged when the best start lies outside +-tau.
+     +-KC_DECOY_SPAN of it, every whole-hour alternative and the +-recording-length ones, on the best answer's
+     p_luck: smaller is better, and a tie counts against the given time. p = (1 + random decoys at least as good) /
+     (random decoys + 1), reported. The check passes only with all KC_DECOYS random decoys run (p <= 1/20): with
+     fewer (near the UTC day's edge, or C with a large tau) the given time is not checked, row 3 below.
+  2. The offset scan (§1.4 check 2, kt_evidence.offset_scan): flagged when the best start lies outside
+     +-(tau + CLOCK_SLACK).
   3. Mode A alongside (§1.4 check 3): a conflict when both are "located" and their answers are more than
      KC_CONFLICT_KM apart or their starts more than tau + CLOCK_SLACK apart (answers only, never evidence values).
 
 The table (§1.4), in order:
+  nothing to test                           -> A's verdict, K/C's noted: no answer confirms anything at the given time
+                                               or at any decoy (e.g. one fly-over and no heard pass), so the decoys
+                                               cannot tell the given time from a wrong one (row 3)
   checks 1 or 2 fail                        -> A's verdict, with "the given time is not supported; best offset X"
+  fewer than KC_DECOYS random decoys        -> A's verdict, K/C's noted: "not checked: too few decoys" (row 3)
   K/C located, A located elsewhere          -> "conflict: given time suspect", both answers listed, nothing located
   K/C located (A not located, or the same)  -> "located (given time)", A noted
   K/C not located or ambiguous              -> A's verdict, K/C's noted
 X is the best decoy's offset when a decoy beat the given time with any evidence, else the scan's best offset: about
 whole hours, or about the recording length, points to a known mistake. A rejected time is never combined with other
 evidence, and nothing is refused: the report warns and falls back.
+
+Logged only (PLAN_v3.2 §1.2 step 6): the audio margin at the best answer, calibrated against the decoys' (its rank:
+(1 + random decoys with a margin at least as large) / (random decoys with one + 1)), and the offset scan's margin
+(best outside - best inside).
 
 Writes WORK/result_k.json and prints one "VERDICT (K): ..." (or "(C)") line, then the answers. Modes K and C only, never
 in a decoy run. `kt_verdict.py --decoys` prints "DECOYS <n>" (run.sh runs that many decoy runs first).
@@ -44,17 +54,31 @@ from common import (
 from modes import decoy_folder, describe
 
 
-def decoy_check(p_given, decoys):
-    """§1.4 check 1. decoys: [{"k", "kind" ("random" | "hour"), "offset_s", "label", "p_luck"}]. A decoy is at least as
-    good when its best p_luck is <= the given one's (ties count against the given time). Returns {"beaten", "p",
-    "at_least_as_good" (the decoys that are), "best" (the decoy with the smallest p_luck, nearest offset first)}."""
+def decoy_check(p_given, decoys, n_min=KC_DECOYS):
+    """§1.4 check 1. decoys: [{"k", "kind" ("random" | "hour" | "length"), "offset_s", "label", "p_luck"}]. A decoy is
+    at least as good when its best p_luck is <= the given one's (ties count against the given time). Returns
+    {"beaten" (no decoy at least as good, and at least n_min random decoys: p <= 1/(n_min + 1)), "failed" (a decoy
+    at least as good: the given time is not supported), "enough" (n_min random decoys), "p", "at_least_as_good"
+    (the decoys that are), "best" (the decoy with the smallest p_luck, nearest offset first)}."""
     tol = 1e-12 + 1e-9 * p_given
     worse = [d for d in decoys if d["p_luck"] <= p_given + tol]
     n_rand = sum(d["kind"] == "random" for d in decoys)
     k_rand = sum(d["kind"] == "random" for d in worse)
     best = min(decoys, key=lambda d: (d["p_luck"], abs(d["offset_s"]))) if decoys else None
-    return {"beaten": bool(decoys) and not worse, "p": (1.0 + k_rand) / (n_rand + 1.0), "n_random": n_rand,
-            "n_hour": len(decoys) - n_rand, "at_least_as_good": [d["k"] for d in worse], "best": best}
+    enough = n_rand >= n_min
+    return {"beaten": bool(enough and not worse), "failed": bool(worse), "enough": bool(enough),
+            "p": (1.0 + k_rand) / (n_rand + 1.0), "n_random": n_rand,
+            "n_hour": sum(d["kind"] == "hour" for d in decoys), "n_length": sum(d["kind"] == "length" for d in decoys),
+            "at_least_as_good": [d["k"] for d in worse], "best": best}
+
+
+def margin_rank(given, decoys):
+    """The audio margin at the given time ranked among the random decoys' (logged only, PLAN_v3.2 §1.2 step 6):
+    (1 + decoys with a margin at least as large) / (decoys with one + 1), None without a margin."""
+    ds = [d["margin"] for d in decoys if d["kind"] == "random" and d.get("margin") is not None]
+    if given is None:
+        return {"given": None, "rank_p": None, "n": len(ds)}
+    return {"given": given, "rank_p": (1.0 + sum(m >= given for m in ds)) / (len(ds) + 1.0), "n": len(ds)}
 
 
 def mode_a_answer(hold):
@@ -92,26 +116,39 @@ def decide(mode, ev, decoys, hold_a, tau):
            "best_p_luck": ev["best_p_luck"], "e_others": ev["e_others"], "decoys": dc,
            "decoy_p_luck": [{"k": d["k"], "kind": d["kind"], "offset_s": d["offset_s"], "p_luck": d["p_luck"]}
                             for d in decoys],
-           "scan": None if scan is None else {k: scan[k] for k in ("best_offset", "best_in", "best_out", "flagged",
-                                                                     "tau", "pad")},
+           "scan": None if scan is None else {k: scan.get(k) for k in ("best_offset", "best_in", "best_out",
+                                                                         "out_minus_in", "flagged", "tau", "inside",
+                                                                         "pad")},
+           "audio_margin": margin_rank((ev.get("audio_margin") or {}).get("top"), decoys),
            "mode_a": {"verdict": a_verdict, "answer": a_ans}, "conflict": None, "located": None,
            "best_outside_region": ev.get("best_outside_region")}
-    if not (dc["beaten"] and scan_ok):
+    nothing = ev["best_p_luck"] >= 1.0 and all(d["p_luck"] >= 1.0 for d in decoys)
+    if nothing:                                      # nothing to test: the decoys cannot tell this time from another
+        out.update(row=3, verdict=f"{a_verdict} (mode A's verdict); mode {mode}: {ev['verdict']}; the given time is "
+                                  f"not checked (nothing to test: no answer confirms anything at the given time or at "
+                                  f"any of {len(decoys)} decoy start(s))")
+        return out
+    if dc["failed"] or not scan_ok:
         why = []
-        if not dc["beaten"]:
-            why.append(f"{len(dc['at_least_as_good'])} of {len(decoys)} decoy start(s) do as well" if decoys
-                       else "no decoy could be run")
+        if dc["failed"]:
+            why.append(f"{len(dc['at_least_as_good'])} of {len(decoys)} decoy start(s) do as well")
         if not scan_ok:
-            why.append(f"the offset scan peaks at {scan['best_offset']:+.0f} s, outside +-{tau:g} s")
+            why.append(f"the offset scan peaks at {scan['best_offset']:+.0f} s, outside "
+                       f"+-{scan.get('inside', tau):g} s")
         b = dc["best"]
-        if not dc["beaten"] and b is not None and b["p_luck"] < 1.0 and b["p_luck"] <= ev["best_p_luck"]:
+        if dc["failed"] and b is not None and b["p_luck"] < 1.0 and b["p_luck"] <= ev["best_p_luck"]:
             off, x = b["offset_s"], f"best offset {b['offset_s']:+.0f} s ({b['label']})"
         elif not scan_ok:
             off, x = scan["best_offset"], f"best offset {scan['best_offset']:+.0f} s (offset scan)"
         else:
-            off, x = None, "best offset: none stands out (nothing confirms at the given time or any decoy)"
+            off, x = None, "best offset: none stands out"
         out.update(row=4, offset_s=off,
                    verdict=f"{a_verdict} (mode A's verdict); the given time is not supported ({'; '.join(why)}); {x}")
+        return out
+    if not dc["enough"]:                             # p would exceed 1/20: the given time cannot be checked
+        out.update(row=3, verdict=f"{a_verdict} (mode A's verdict); mode {mode}: {ev['verdict']}; the given time is "
+                                  f"not checked (too few decoys: {dc['n_random']} of {KC_DECOYS} random decoy "
+                                  f"start(s) fit on the ADS-B day)")
         return out
     if k_loc and a_ans is not None:
         bad, d = conflicts(kc_ans, a_ans, tau)
@@ -152,12 +189,10 @@ def main(argv=None):
             missing.append(d["k"])
             continue
         e = read_json(p)
-        decoys.append(dict(d, p_luck=float(e["best_p_luck"]), verdict=e["verdict"]))
+        decoys.append(dict(d, p_luck=float(e["best_p_luck"]), verdict=e["verdict"],
+                           margin=(e.get("audio_margin") or {}).get("top")))
     if missing:
         raise SystemExit(f"kt_verdict.py: decoy run(s) {missing} have no evidence_k.json (run.sh runs them first)")
-    n_rand = sum(d["kind"] == "random" for d in decoys)
-    if n_rand < KC_DECOYS:
-        print(f"note: only {n_rand} of {KC_DECOYS} random decoys fit on the ADS-B day")
     hold_a = read_json(WORK_A / "holdout.json") if (WORK_A / "holdout.json").exists() else None
     tau = given_tau(RUN)
     res = decide(RUN["mode"], ev, decoys, hold_a, tau)
@@ -170,10 +205,16 @@ def main(argv=None):
               f"{np.datetime64(int(round(a['rec_start_utc'])), 's')} UTC, window {a['window']}; p_luck "
               f"{a['p_luck']:.4g}, E[others] {res['e_others']:.3f}; own verdict: {res['kc_verdict']}")
     dc = res["decoys"]
-    print(f"  decoys: {'beaten' if dc['beaten'] else 'NOT beaten'} ({dc['n_random']} random, {dc['n_hour']} "
-          f"whole-hour; p = {dc['p']:.3f}); offset scan: "
+    print(f"  decoys: {'beaten' if dc['beaten'] else 'NOT beaten'} ({dc['n_random']} random"
+          f"{'' if dc['enough'] else f' of {KC_DECOYS}: too few'}, {dc['n_hour']} whole-hour, {dc['n_length']} "
+          f"recording-length; p = {dc['p']:.3f}); offset scan: "
           + ("not run" if res["scan"] is None else f"best {res['scan']['best_offset']:+.0f} s"
-             + (" FLAGGED" if res["scan"]["flagged"] else " (inside +-tau)")))
+             + (" FLAGGED" if res["scan"]["flagged"] else " (inside the window)")
+             + f", outside - inside {res['scan']['best_out'] - res['scan']['best_in']:+.2f}"))
+    am = res["audio_margin"]
+    print("  audio margin (reported only): " + ("none" if am["given"] is None else
+                                                f"{am['given'] * 100:.1f} %, rank among {am['n']} random decoys "
+                                                f"p = {am['rank_p']:.3f}"))
     ma = res["mode_a"]
     if ma["answer"] is not None:
         print(f"  mode A: {ma['verdict']}: {ma['answer']['lat']:.5f}, {ma['answer']['lon']:.5f}, recording start "

@@ -237,21 +237,27 @@ moves the whole group to 52 wrong times (a 30 s grid over 120-900 s either way);
 pooled and the finalist's own rate. Mode C's hold-outs are every fit K would admit (the extra detections enter here
 only). The heard test (`quiet_heard.py`) runs at every finalist with the finalist's clock (K: the given start, slip
 +-tau): a pass it can judge is one more hold-out, priced by its rank among its own wrong-time blocks, and grouped with
-a detection at the same time; an unheard plane only turns "located" into "ambiguous". Finalists within 2 km and
-10 s are one answer; p_luck is an exact dynamic program; E[others] sums over every other answer that confirms
-anything. At the best answer an offset scan scores everything again with the start moved by +-(tau + 60 s). Then the
-whole K or C procedure is run again at 19 seeded decoy starts within +-2 h (none within +-(2 tau + 60 s) of a searched
-window) and at every whole-hour alternative (`KC_DECOY=k`, in `<mode>-<hash>/D<kk>/`), and `kt_verdict.py` decides
+a detection within 30 s; an unheard plane only turns "located" into "ambiguous". Finalists within 2 km and 10 s are
+one answer. In K an answer is scored per seed group and takes the best one, priced for every seed group it had (two
+fly-overs at a known time are worth one hold-out, not two); in C it takes the union over searches (v3.1's rule). A
+group confirmed by any member is priced by any member being lucky. p_luck is an exact dynamic program; E[others]
+sums over every other answer with something to test, confirming or not (step 5's rule). At the best answer an offset
+scan scores everything again with the start moved by +-(tau + 60 s). Then the whole K or C procedure is run again at
+19 seeded decoy starts within +-2 h (none within +-(2 tau + 60 s) of a searched window), at every whole-hour
+alternative and at +-the recording's length (`KC_DECOY=k`, in `<mode>-<hash>/D<kk>/`), and `kt_verdict.py` decides
 (written to `<mode>-<hash>/result_k.json`, printed as `VERDICT (K): ...` or `VERDICT (C): ...`):
 
 | K/C result | Mode A | Reported |
 | --- | --- | --- |
-| a decoy does as well (ties count), or the offset scan peaks outside +-tau | anything | A's verdict, "the given time is not supported; best offset X" |
+| nothing confirms at the given time or at any decoy | anything | A's verdict, K/C's noted ("nothing to test") |
+| a decoy does as well (ties count), or the offset scan peaks outside +-(tau + 4 s) | anything | A's verdict, "the given time is not supported; best offset X" |
+| fewer than 19 random decoys fit on the ADS-B day | anything | A's verdict, K/C's noted ("too few decoys") |
 | located | located elsewhere (> 5 km, or starts > tau + 4 s apart) | "conflict: given time suspect", nothing located |
 | located | not located, ambiguous, or the same answer | "located (given time)", A noted |
 | not located or ambiguous | anything | A's verdict, K/C's noted |
 
-X is the decoy (often a whole hour) or the scan offset that did better. A region (inputs.json) picks the best answer
+X is the decoy (often a whole hour, or the recording's length) or the scan offset that did better. Logged only: the
+audio margin, ranked among the decoys', the scan's margin, graded hold-out p-values and a pitch-step ordering. A region (inputs.json) picks the best answer
 inside it; the best one outside is reported. Delete `result_k.json` to decide again (e.g. after mode A ran again).
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of

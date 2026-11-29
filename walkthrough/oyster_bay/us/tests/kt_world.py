@@ -20,6 +20,7 @@ GEOID_N = -30.0                          # settings.GEOID_N: heights in the cach
 C = 343.0
 TRUE = {"t_rec": 300.0, "v": 60.0, "trk": 90.0, "r_side": 1500.0, "h": 400.0, "f0": 100.0}   # r_side > 0: left
 SECOND = {"t_rec": 450.0, "v": 55.0, "trk": 200.0, "r_side": -1800.0, "h": 500.0, "f0": 140.0}   # config=True only
+THIRD = {"t_rec": 150.0, "v": 65.0, "trk": 330.0, "r_side": 1200.0, "h": 450.0, "f0": 120.0}     # third=True only
 ALT_OFFSET = -600.0                      # s, config=True: the alternative window's offset
 
 
@@ -111,12 +112,14 @@ def fit_files(track, f0, t_rec, work, name, tag, half=70.0, noise=0.15, scale=1.
     return js, int(tt.size)
 
 
-def build(root, n_traffic=24, seed=9, config=False):
+def build(root, n_traffic=24, seed=9, config=False, third=False):
     """The world under root: walk/ (WALK_DATA), recs/syn/ (a recording folder with no config.json), work/ (the
     picker's: spectrogram, boxes, candidates.json, the kept box c1 and a junk box c2), inputs.json (the start 2 s
     off, tol 3 s) and world.npz (the cache). config=True: also the second plane (heard, box c4, a dropped row K
     admits), a replaced part c5, recs/syn/config.json with E1 (c1) as its one event (candidates.json at the picked
-    stage, c1 marked kept as E1), and an alternative at ALT_OFFSET. Returns paths and truths."""
+    stage, c1 marked kept as E1), and an alternative at ALT_OFFSET. third=True (with config, PR-5c review): a third
+    heard plane (THIRD), its box c6 another dropped row K admits, so the true site has two hold-outs per seed.
+    Returns paths and truths."""
     root = Path(root)
     for d in ("walk", "recs/syn", "work"):
         (root / d).mkdir(parents=True, exist_ok=True)
@@ -140,6 +143,11 @@ def build(root, n_traffic=24, seed=9, config=False):
         second = straight(s2["t_rec"], s2["v"], s2["trk"], s2["r_side"], s2["h"])
         planes.append(("t50", second))
         tones.append((second, s2["f0"]))
+    if config and third:
+        s3 = THIRD
+        third_tr = straight(s3["t_rec"], s3["v"], s3["trk"], s3["r_side"], s3["h"])
+        planes.append(("t51", third_tr))
+        tones.append((third_tr, s3["f0"]))
     z, cls = cache(planes)
     np.savez(root / "world.npz", cls=cls, **z)
     work = root / "work"
@@ -147,6 +155,8 @@ def build(root, n_traffic=24, seed=9, config=False):
     boxes = [{"core_t0": 260.0, "core_t1": 330.0, "trend": "descending", "score_z": 12.0}]
     if config:
         boxes.append({"core_t0": 410.0, "core_t1": 490.0, "trend": "descending", "score_z": 10.0})
+    if config and third:
+        boxes.append({"core_t0": 110.0, "core_t1": 190.0, "trend": "descending", "score_z": 9.0})
     (work / "syn.boxes.json").write_text(json.dumps(boxes))
     kept, n1 = fit_files(true, tr["f0"], tr["t_rec"], work, "syn", "c1")
     rows = [{"tag": "c1", "status": "kept", "drop": [], "fit": kept["fit"], "points": n1},
@@ -160,6 +170,10 @@ def build(root, n_traffic=24, seed=9, config=False):
         rows.append({"tag": "c4", "status": "dropped", "drop": ["residual 1.2 %"], "fit": sec["fit"], "points": n4})
         rows.append({"tag": "c5", "status": "replaced", "replaced_by": "c1+c5", "drop": [],
                      "fit": dict(kept["fit"], t_cpa_rx=kept["fit"]["t_cpa_rx"] + 9.0), "points": n1})
+        if third:
+            th, n6 = fit_files(third_tr, THIRD["f0"], THIRD["t_rec"], work, "syn", "c6", seed=8)
+            rows.append({"tag": "c6", "status": "dropped", "drop": ["residual 1.5 %"], "fit": th["fit"],
+                         "points": n6})
         rec = root / "recs" / "syn"
         e1 = dict(kept, name="E1", trace_csv="E1.csv")
         (rec / "E1.csv").write_text(Path(kept["trace_csv"]).read_text())

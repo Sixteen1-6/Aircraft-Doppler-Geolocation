@@ -24,29 +24,45 @@ window's start, its clock slip +-tau instead of the 6 s that a pair's clock need
 Quiet time is the recording less the finalist's own search fly-overs' spans (step 3's heard mode). A pass the test
 could judge (its statistic ran: finite z) is a hold-out with q = 1 / (wrong-time blocks + 1), its rank among the
 test's own wrong-time null: "heard" needs it to beat every block. It is confirmed when "heard". A heard pass within
-HOLD_TOL of a detection group's member joins that group (one plane at one time counts once); the group's q is then the
-union bound min(1, q_group + the joined passes' q). Other heard passes chain by K_GROUP_GAP into groups of their own.
-An "unheard" airframe is never evidence against a site: it only turns "located" into "ambiguous" (PLAN_v3.2 §1.2 step
-6, PR-1b).
+K_GROUP_GAP of a detection group's member joins that group (one plane at one time counts once, and a pass 15-30 s
+from a detection may be that detection's own ridge); the group's q is then the union bound min(1, q_group + the
+joined passes' q). Other heard passes chain by K_GROUP_GAP into groups of their own. An "unheard" airframe is never
+evidence against a site: it only turns "located" into "ambiguous" (PLAN_v3.2 §1.2 step 6, PR-1b).
 
-Answers. Finalists within MERGE_KM and MERGE_S of each other (step 5's numbers, any seed or search) are one answer;
-it takes the union of its members' groups, each with the largest q any member gave it, confirmed when any member
-confirmed it (heard passes of one airframe within HOLD_TOL across members are one). Its evidence is the sum of
-ln(1/q) over its confirmed groups, and p_luck the chance that luck alone, each group lucky with chance q
-independently, gives at least that much: an exact dynamic program over the evidence sums (luck_dist; the enumeration
-of step5_holdout.p_luck is O(2^n), and p_reach's O(4^n)). E[others] = the sum over every other answer that confirms
-anything of the chance that luck gives it a p_luck at most the best one's (p_reach_dp). With a region (inputs.json),
-the best answer is taken among the answers inside it, and the best one outside is reported (PLAN_v3.2 §1).
+Answers. Finalists within MERGE_KM and MERGE_S of each other (step 5's numbers, any seed or search, chained; the
+answer's diameter is reported) are one answer, scored by sub-answer (answer_subs):
+  - in K, one sub-answer per seed group: a member found through seed group s holds out every group but s, and two
+    seeds' finalists on one site are one coincidence (if a wrong site of seed A confirms B, seed B's finalist next to
+    it confirms A almost for free), so the union of their groups is never taken: the answer is its best sub-answer,
+    its p_luck the union bound over its sub-answers (answer_p: min(1, p_best + each other sub-answer's chance to
+    reach p_best)). Two fly-overs at a known time are worth about one hold-out (PLAN_v3.2 §1);
+  - in C, one sub-answer: v3.1's union rule across searches (step 5).
+A sub-answer's group is confirmed when any member holding it out confirms it, so its luck counts a shift as lucky
+when any such member is lucky there: q = max(q_pool, (|union of lucky shifts| + 1) / (shifts + 1)) (answer_det).
+Its heard passes are its representative's (most confirmed detection groups, then the audio total: chosen without
+the heard test, so the heard null prices it). Its evidence is the sum of ln(1/q) over its confirmed items, and
+p_luck the chance that luck alone, each item lucky with chance q independently, gives at least that much: an exact
+dynamic program over the evidence sums (luck_dist; the enumeration of step5_holdout.p_luck is O(2^n), and p_reach's
+O(4^n)). E[others] = the sum over every other answer with something to test, confirming or not (step 5's rule), of
+the chance that luck gives it a p_luck at most the best one's (answer_reach). PLAN_v3.2 §1.2 step 4 says "every
+patch group that confirms anything": that sum conditions on the competitors' outcomes (it left a luck-only run
+"located" most of the time), so it is only reported, as e_others_confirming. With a region (inputs.json), the best
+answer is taken among the answers inside it, and the best one outside is reported (PLAN_v3.2 §1).
   located      one best answer (in the region), E[others] < KC_E_OTHERS_MAX (0.5, v3.1's bar), no unheard airframe
-  ambiguous    tied best answers, E[others] >= 0.5, or an unheard airframe at the best answer
+  ambiguous    best answers tied on p_luck, E[others] >= 0.5, or an unheard airframe at the best answer
   not located  no answer confirms anything
+Logged only, never in the verdict (PLAN_v3.2 PR-5, §1.2 step 6): the audio margin (audio_margin: v3.1's (#1 - #2) /
+#1 per search and at the best answer; kt_verdict.py ranks it among the decoys'), graded hold-out p-values (per
+finalist and group: the rank of its best curve-check rms among its luck trials' best rms) and a pitch-step ordering
+(the confirming answers ordered by the groups they confirm only with a pitch step, then p_luck).
 This is the K/C run's own verdict; kt_verdict.py adds the decoys, the offset scan and mode A (PLAN_v3.2 §1.4).
 
 Offset scan (PLAN_v3.2 §1.4 check 2, not in a decoy run). At the best answer's representative site, every one of its
 groups and heard passes is scored again with the start moved by delta = -(tau + KC_SCAN_PAD) .. +(tau + KC_SCAN_PAD) in
 KC_SCAN_STEP steps, with no time gate: E(delta) = the sum of ln(1/q) over the groups confirmed at that start (the curve
 check, and the heard test's statistic against its own null at that clock). It is flagged when the best E outside
-+-tau beats the best inside (ties go to the given time).
++-(tau + CLOCK_SLACK) (the window K's and C's scorer searches) beats the best inside (ties go to the given time); the
+difference is logged (out_minus_in).
 
 Output: WORK/evidence_k.json (in a decoy run, its D<kk>/ folder). Modes K and C only; mode A never reaches this file.
 """
@@ -62,6 +78,7 @@ from scipy.spatial import cKDTree
 import quiet_heard as qh
 from common import (
     CFG,
+    CLOCK_SLACK,
     GEOID_N,
     GUARD,
     HOLD_TOL,
@@ -137,30 +154,41 @@ def luck_dist(q, w, res=KC_DP_RES, max_states=KC_DP_MAX_STATES):
     return s, p, res
 
 
+def _tol(n, res_used, res=KC_DP_RES):
+    """The tolerance a luck_dist sum is compared with: the enumeration's 1e-9 on the exact grid; once the grid has
+    coarsened (res_used > res), each of the n snaps may have moved a sum by res_used / 2, so n res_used / 2."""
+    return 1e-9 if res_used <= res * (1 + 1e-9) else max(1e-9, 0.5 * n * res_used)
+
+
 def p_luck_dp(q, w, e_min, **kw):
     """step5_holdout.p_luck over every hold-out of q, w: the chance that luck confirms a non-empty set worth at least
-    e_min (1 when e_min <= 0), with its 1e-9 tolerance."""
+    e_min (1 when e_min <= 0), with its 1e-9 tolerance; on a coarsened grid the tolerance is n res / 2 (_tol), so the
+    snapped value never understates p_luck."""
     if e_min <= 0:
         return 1.0
     q = np.asarray(q, float)
-    s, p, _ = luck_dist(q, w, **kw)
-    out = float(p[s >= e_min - 1e-9].sum())
-    if e_min - 1e-9 <= 0:                            # the enumeration never counts the empty set
+    s, p, res = luck_dist(q, w, **kw)
+    th = e_min - _tol(q.size, res, kw.get("res", KC_DP_RES))
+    out = float(p[s >= th].sum())
+    if th <= 0:                                      # the enumeration never counts the empty set
         out -= float(np.prod(1.0 - q))
     return max(out, 0.0)
 
 
 def p_reach_dp(q, w, p_star, **kw):
     """step5_holdout.p_reach over every hold-out of q, w: the chance that luck gives a non-empty confirmed set whose
-    p_luck is at most p_star (+1e-12), from one pass of luck_dist: p_luck is the distribution's tail from a sum."""
+    p_luck is at most p_star (+1e-12), from one pass of luck_dist: p_luck is the distribution's tail from a sum. On a
+    coarsened grid each set's p_luck is taken from s + 2 tol (_tol), a lower bound, so p_reach is never understated."""
     q = np.asarray(q, float)
     if q.size == 0:
         return 0.0
-    s, p, _ = luck_dist(q, w, **kw)
+    s, p, res = luck_dist(q, w, **kw)
+    tol = _tol(q.size, res, kw.get("res", KC_DP_RES))
+    th = s - 1e-9 if tol <= 1e-9 else s + 2.0 * tol
     empty = float(np.prod(1.0 - q))
     tail = np.concatenate([np.cumsum(p[::-1])[::-1], [0.0]])
-    pl = tail[np.searchsorted(s, s - 1e-9, "left")]
-    pl = np.where(s - 1e-9 <= 0, pl - empty, pl)     # p_luck never counts the empty set ...
+    pl = tail[np.searchsorted(s, th, "left")]
+    pl = np.where(th <= 0, pl - empty, pl)           # p_luck never counts the empty set ...
     pl = np.where(s <= 0, 1.0, pl)                   # ... and is 1 at evidence 0
     mass = p.copy()
     mass[0] -= empty if s[0] == 0 else 0.0           # the empty set is not an answer's confirmation
@@ -208,29 +236,32 @@ def luck_q(lucky, n_shifts, held):
 
 
 def curve_pass(z, cls, timing, null, hyps, fly, shifts, path):
-    """Step 5's pass 2 on pass1's output: (conf {(i, j): [(row, utc, range, rms, ok)]}, null_conf {(i, j, q)}) with
-    step5_holdout.curve_check and ok_rule, the trace moved by shifts[q] in a luck trial (as step 5 does)."""
+    """Step 5's pass 2 on pass1's output: (conf {(i, j): [(row, utc, range, rms, ok, pitch step)]}, null_conf
+    {(i, j, q)}, null_rms {(i, j, q): the best rms over the trial's planes}) with step5_holdout.curve_check and
+    ok_rule, the trace moved by shifts[q] in a luck trial (as step 5 does). null_rms feeds only the logged graded
+    p-values (ok_rule is a bound on the rms, so null_conf is null_rms passing it)."""
     import step5_holdout as s5
     win = {}
     for row, te in [(x[2], x[3]) for x in timing] + [(x[3], x[4]) for x in null]:
         a, b = win.get(row, (np.inf, -np.inf))
         win[row] = (min(a, te - 400), max(b, te + 400))
-    conf, null_conf = {}, set()
+    conf, null_conf, null_rms = {}, set(), {}
     if not win:
-        return conf, null_conf
+        return conf, null_conf, null_rms
     owner = afg_tracks(z, cls, win, path)
     R = Resampled(Flights(path), dt=1.0)
     for i, j, row, te, rng in timing:
-        rms = s5.curve_check(R, owner, row, te, hyps[i], fly[j])[0]
-        conf.setdefault((i, j), []).append((int(row), float(te), float(rng), float(rms), bool(s5.ok_rule(rms, fly[j]))))
+        rms, step, _gated = s5.curve_check(R, owner, row, te, hyps[i], fly[j])
+        conf.setdefault((i, j), []).append((int(row), float(te), float(rng), float(rms), bool(s5.ok_rule(rms, fly[j])),
+                                            float(step or 0.0)))
     for i, j, q, row, te, _ in null:
-        if (i, j, q) in null_conf:
-            continue
         h = fly[j]
         hs = dict(h, trace=(h["trace"][0] + shifts[q], h["trace"][1]), t=h["t"] + shifts[q])
-        if s5.ok_rule(s5.curve_check(R, owner, row, te, hyps[i], hs)[0], h):
+        rms = float(s5.curve_check(R, owner, row, te, hyps[i], hs)[0])
+        null_rms[(i, j, q)] = min(null_rms.get((i, j, q), np.inf), rms)
+        if s5.ok_rule(rms, h):
             null_conf.add((i, j, q))
-    return conf, null_conf
+    return conf, null_conf, null_rms
 
 
 # ---- heard planes at finalists -------------------------------------------------------------------------------------
@@ -293,11 +324,12 @@ def heard_holdouts(lst):
 
 def combine(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL):
     """One finalist's or one answer's tests as one list of independent items. det {group: (q, confirmed)}; heard: heard
-    hold-outs (heard_holdouts, of one or several finalists of one answer); times {group: [member times]}. Heard passes
-    of one airframe within tol of each other are one (largest q, confirmed if any); a heard pass within tol of a
-    member of a group in det joins it (q: the union bound, min(1, sum); confirmed if any); the other heard passes chain
-    by gap into heard-only items. Returns [{"kind": "detection" | "heard", "group", "rows", "passes" ((row, t) of each
-    heard pass it holds), "t", "q", "conf"}]."""
+    hold-outs (heard_holdouts, of one finalist: an answer's representative); times {group: [member times]}. Heard
+    passes of one airframe within tol of each other are one (largest q, confirmed if any); a heard pass within gap
+    (K_GROUP_GAP, the grouping's own chaining rule) of a member of a group in det joins it (q: the union bound, min(1,
+    sum); confirmed if any): a pass 15-30 s from a detection may be that detection's own ridge, so it never counts
+    apart; the other heard passes chain by gap into heard-only items. Returns [{"kind": "detection" | "heard",
+    "group", "rows", "passes" ((row, t) of each heard pass it holds), "t", "q", "conf"}]."""
     hs = sorted(heard, key=lambda h: (h["row"], h["t"]))
     one = []                                     # one airframe at one time
     for h in hs:
@@ -313,7 +345,7 @@ def combine(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL):
     rest = []
     for x in one:
         near = [(min(abs(x["t"] - t) for t in times[g]), g) for g in det if min(abs(x["t"] - t) for t in times[g])
-                <= tol]
+                <= gap]
         if near:
             it = items[min(near)[1]]
             it.update(q=min(1.0, it["q"] + x["q"]), conf=it["conf"] or x["conf"])
@@ -366,18 +398,105 @@ def answer_groups(hyps, merge_km=None, merge_s=None):
     return connected_components(adj, directed=False)[1].astype(np.int64)
 
 
+def answer_det(sm, held, lucky_sets, n_shifts, q_pool, det_conf):
+    """One sub-answer's detection groups {g: (q, confirmed)} over the union of its members' held groups (in K the
+    members of one sub-answer share one held set). A group is confirmed when any member that holds it out confirms
+    it, so its luck null counts a shift as lucky when any such member is lucky there: q = max(q_pool[g], (|union of
+    the members' lucky shifts| + 1) / (shifts + 1)), never below any member's own q. lucky_sets[i][g]: the shifts
+    at which luck confirmed g at finalist i; n_shifts[g]: the shifts tried per finalist."""
+    det = {}
+    for g in sorted({g for i in sm for g in held[i]}):
+        holders = [i for i in sm if g in held[i]]
+        lucky = set().union(*(lucky_sets[i].get(g, set()) for i in holders))
+        q_any = (len(lucky) + 1.0) / (n_shifts[g] + 1.0)
+        det[g] = (max(q_pool[g], q_any), any((i, g) in det_conf for i in holders))
+    return det
+
+
+def answer_subs(mem, keys, held, lucky_sets, n_shifts, q_pool, det_conf, heard_h, times, totals):
+    """An answer's sub-answers: its members split by keys[i] (K: the seed group, so a seed's own group is never
+    evidence for a member found through it; C: one key, v3.1's union rule across searches). Each sub-answer is scored
+    on answer_det's groups plus the heard passes of its representative (the member with the most confirmed detection
+    groups, then the highest audio total: chosen without looking at the heard test, so the heard test's own null
+    prices it). Returns [{"key", "members", "rep", "items", "evidence", "p_luck"}]."""
+    subs = []
+    for key in sorted({keys[i] for i in mem}, key=lambda k: (k is None, str(k))):
+        sm = [i for i in mem if keys[i] == key]
+        det = answer_det(sm, held, lucky_sets, n_shifts, q_pool, det_conf)
+        rep = max(sm, key=lambda i: (sum((i, g) in det_conf for g in held[i]), totals[i], -i))
+        items = combine(det, heard_h[rep], times)
+        e, p, _, _ = score_items(items)
+        subs.append({"key": key, "members": sm, "rep": rep, "items": items, "evidence": e, "p_luck": p})
+    return subs
+
+
+def sub_reach(sub, p_star):
+    """The chance that luck gives one sub-answer a p_luck at most p_star (p_reach_dp over its items)."""
+    q = np.array([x["q"] for x in sub["items"]], float)
+    return p_reach_dp(q, _w(q), p_star) if q.size else 0.0
+
+
+def subs_of(a):
+    """An answer's sub-answers (an answer dict without "subs" is its own one sub-answer)."""
+    return a.get("subs") or [a]
+
+
+def answer_p(subs):
+    """(index of the best sub-answer, the answer's p_luck). The best sub-answer has the smallest p_luck (ties: the
+    larger evidence). With several sub-answers the answer took the best of them, so its p_luck is the chance that luck
+    gives any of them a p_luck at most the best one's: min(1, p_best + the other sub-answers' sub_reach), a union
+    bound (in K two seeds' finalists on one site are one coincidence, worth one hold-out, not two)."""
+    b = min(range(len(subs)), key=lambda k: (subs[k]["p_luck"], -subs[k]["evidence"]))
+    p_b = subs[b]["p_luck"]
+    if len(subs) == 1 or p_b >= 1.0:
+        return b, p_b
+    return b, min(1.0, p_b + sum(sub_reach(s, p_b) for k, s in enumerate(subs) if k != b))
+
+
+def answer_reach(a, p_star):
+    """The chance that luck gives answer a a p_luck at most p_star: the union bound over its sub-answers."""
+    return min(1.0, sum(sub_reach(s, p_star) for s in subs_of(a)))
+
+
+def audio_margin(hyps, lab, best_members=None):
+    """PLAN_v3.2 §1.2 step 6, reported only: the audio margin, v3.1's (#1 - #2) / #1 on the audio total, per search
+    (K: the seed, C: the search), #2 being the best finalist of another answer. Returns {"by_search", "top" (the
+    largest), "best" (at the best answer: its members' best total against the other answers' in its representative's
+    search; negative when another answer scores higher), or None without totals."""
+    tot = [r.get("total") for r in hyps]
+    if not hyps or any(t is None for t in tot):
+        return {"by_search": {}, "top": None, "best": None}
+    srch = [r.get("seed_index", r.get("search", 0)) for r in hyps]
+    by = {}
+    for s in sorted(set(srch), key=str):
+        ix = sorted((i for i in range(len(hyps)) if srch[i] == s), key=lambda i: -tot[i])
+        t1 = tot[ix[0]]
+        t2 = max((tot[i] for i in ix if lab[i] != lab[ix[0]]), default=None)
+        by[str(s)] = 1.0 if t2 is None or t1 <= 0 else float((t1 - t2) / t1)
+    best = None
+    if best_members:
+        rep_s = srch[best_members[0]]
+        tb = max(tot[i] for i in best_members if srch[i] == rep_s)
+        to = max((tot[i] for i in range(len(hyps)) if srch[i] == rep_s and i not in best_members), default=None)
+        best = 1.0 if to is None or tb <= 0 else float((tb - to) / tb)
+    return {"by_search": by, "top": max(by.values()) if by else None, "best": best}
+
+
 def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None, path=None, shifts=K_SHIFTS,
-             heard_lists=None):
+             heard_lists=None, keys=None):
     """The evidence of a K/C run's finalists (the docstring): hyps (finalists: lat, lon, elev, rec_start_utc),
     fly (fly_entry per hold-out fit), groups (lists of fly indices), held[i] (groups finalist i holds out), specs[i]
-    (heard_tests' spec of finalist i). heard/cache: load_heard()'s and load_cache()'s, loaded when None; heard_lists:
-    check_spot lists per finalist (heard_tests run when None). Returns the evidence dict (evidence_k.json)."""
+    (heard_tests' spec of finalist i), keys[i] (the sub-answer key: K its seed group, C None for all; answer_subs).
+    heard/cache: load_heard()'s and load_cache()'s, loaded when None; heard_lists: check_spot lists per finalist
+    (heard_tests run when None). Returns the evidence dict (evidence_k.json)."""
     import step5_holdout as s5
     t0 = time.time()
     nf, ng = len(hyps), len(groups)
+    keys = [None] * nf if keys is None else list(keys)
     member = {j: g for g, mem in enumerate(groups) for j in mem}
     oks_g = group_shifts(fly, groups, shifts)
     oks = [oks_g[member[j]] for j in range(len(fly))]
+    n_sh = [len(o) for o in oks_g]
     for r, gs in zip(hyps, held):
         r["holdout_ids"] = sorted(j for g in gs for j in groups[g])
     timing, null = [], []
@@ -388,14 +507,24 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
         X = geo.ecef(S["lat"], S["lon"], S["h"])
         tree = cKDTree(X)
         timing, null, _ = s5.pass1(hyps, fly, oks, S, X, tree, shifts=shifts)
-    conf, null_conf = curve_pass(z, cls, timing, null, hyps, fly, shifts, path or WORK / "tracks_evidence.npz") \
-        if timing or null else ({}, set())
-    lucky = [{} for _ in range(nf)]
+    conf, null_conf, null_rms = curve_pass(z, cls, timing, null, hyps, fly, shifts,
+                                           path or WORK / "tracks_evidence.npz") if timing or null else ({}, set(), {})
+    lucky_sets = [{} for _ in range(nf)]
     for i, j, q in null_conf:                  # a shift is lucky for a group when any member confirms there
-        lucky[i].setdefault(member[j], set()).add(q)
-    lucky = [{g: len(s) for g, s in d.items()} for d in lucky]
-    q_used, q_own, q_pool = luck_q(lucky, [len(o) for o in oks_g], held)
+        lucky_sets[i].setdefault(member[j], set()).add(q)
+    lucky = [{g: len(s) for g, s in d.items()} for d in lucky_sets]
+    q_used, q_own, q_pool = luck_q(lucky, n_sh, held)
     det_conf = {(i, member[j]) for (i, j), c in conf.items() if any(x[4] for x in c)}
+    # logged only (PLAN_v3.2 PR-5): graded p-values and the confirmations that need a pitch step
+    graded, step_only = {}, set()
+    for i in range(nf):
+        for g in held[i]:
+            obs = min((x[3] for j in groups[g] for x in conf.get((i, j), [])), default=np.inf)
+            nb = [min((null_rms.get((i, j, q), np.inf) for j in groups[g]), default=np.inf) for q in oks_g[g]]
+            graded[(i, g)] = float((1 + sum(b <= obs for b in nb)) / (len(nb) + 1)) if np.isfinite(obs) else 1.0
+            oks_ = [x for j in groups[g] for x in conf.get((i, j), []) if x[4]]
+            if oks_ and all(x[5] for x in oks_):
+                step_only.add((i, g))
     if heard_lists is None:
         heard_lists = heard_tests(specs, heard) if nf else []
     heard_h, unheard = zip(*[heard_holdouts(lst) for lst in heard_lists]) if heard_lists else ((), ())
@@ -407,51 +536,64 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
         items = combine(det, heard_h[i], times)
         e, p, _, _ = score_items(items)
         fins.append({"index": i, "lat": r["lat"], "lon": r["lon"], "rec_start_utc": r["rec_start_utc"],
-                     "window": r.get("window") or r.get("clock_window"), "seed": r.get("seed"),
+                     "window": r.get("window") or r.get("clock_window"), "seed": r.get("seed"), "key": keys[i],
                      "search_events": r.get("search_events"), "total": r.get("total"),
                      "held": [int(g) for g in held[i]], "confirmed": sorted(int(g) for g in held[i] if (i, g) in
                                                                             det_conf),
                      "q_own": {int(g): q_own[(i, g)] for g in held[i]}, "q": {int(g): q_used[(i, g)] for g in held[i]},
+                     "graded_p": {int(g): graded[(i, g)] for g in held[i]},
+                     "pitch_step_only": sorted(int(g) for g in held[i] if (i, g) in step_only),
                      "heard": list(heard_h[i]), "unheard": list(unheard[i]), "evidence": e, "p_luck": p,
                      "in_region": bool(in_region(r["lat"], r["lon"], region))})
 
     lab = answer_groups(hyps)
+    totals = [float(r.get("total") or 0.0) for r in hyps]
     answers = []
     for a in sorted(set(lab.tolist())):
         mem = [int(i) for i in np.flatnonzero(lab == a)]
-        det = {}
-        for i in mem:
-            for g in held[i]:
-                q0, c0 = det.get(g, (0.0, False))
-                det[g] = (max(q0, q_used[(i, g)]), c0 or (i, g) in det_conf)
-        items = combine(det, [h for i in mem for h in heard_h[i]], times)
-        e, p, _, _ = score_items(items)
-        rep = max(mem, key=lambda i: (len(fins[i]["confirmed"]) + sum(h["conf"] for h in heard_h[i]),
-                                      hyps[i].get("total") or 0.0))
+        subs = answer_subs(mem, keys, held, lucky_sets, n_sh, q_pool, det_conf, heard_h, times, totals)
+        b, p = answer_p(subs)
+        sb = subs[b]
+        rep, items = sb["rep"], sb["items"]
+        conf_g = sorted(x["group"] for x in items if x["conf"] and x["group"] is not None)
+        la = np.array([hyps[i]["lat"] for i in mem])
+        lo = np.array([hyps[i]["lon"] for i in mem])
+        diam = float(geo.dist_m(la[:, None], lo[:, None], la[None, :], lo[None, :]).max()) if len(mem) > 1 else 0.0
         answers.append({"answer": len(answers), "members": mem, "rep": rep, "lat": hyps[rep]["lat"],
                         "lon": hyps[rep]["lon"], "rec_start_utc": hyps[rep]["rec_start_utc"],
                         "window": fins[rep]["window"], "in_region": fins[rep]["in_region"], "items": items,
-                        "evidence": e, "p_luck": p, "confirmed_groups": sorted(x["group"] for x in items
-                                                                              if x["conf"] and x["group"] is not None),
+                        "evidence": sb["evidence"], "p_luck": p, "p_luck_best_sub": sb["p_luck"],
+                        "best_sub": b, "subs": subs, "diameter_m": diam, "confirmed_groups": conf_g,
                         "heard_confirmed": sum(x["conf"] for x in items if x["kind"] == "heard"),
+                        "graded_p": {int(g): min(graded[(i, g)] for i in sb["members"] if g in held[i])
+                                     for g in sorted({g for i in sb["members"] for g in held[i]})},
+                        "pitch_step_only": [g for g in conf_g if all((i, g) in step_only for i in sb["members"]
+                                                                     if (i, g) in det_conf)],
                         "unheard": [u for i in mem for u in unheard[i]]})
 
     out = {"run": describe(RUN) if RUN is not None else None, "pipeline_version": KC_VERSION,
            "shifts": [float(x) for x in shifts], "groups": [[fly[j]["name"] for j in g] for g in groups],
-           "group_shifts": [len(o) for o in oks_g], "q_pool": {int(g): v for g, v in q_pool.items()},
+           "group_shifts": n_sh, "q_pool": {int(g): v for g, v in q_pool.items()},
            "finalists": fins, "answers": answers, "region": region}
     out.update(verdict_of(answers, region))
+    best = answers[out["best"]] if out["best"] is not None else None
+    out["audio_margin"] = audio_margin(hyps, lab, best["members"] if best else None)
+    out["pitch_step_order"] = [a["answer"] for a in sorted((a for a in answers if a["evidence"] > 0),
+                                                           key=lambda a: (len(a["pitch_step_only"]), a["p_luck"]))]
     out["seconds"] = round(time.time() - t0, 1)
     return out
 
 
 def verdict_of(answers, region=None):
     """The run's own verdict over its answers (the docstring's table): best answer (in the region, with one), its
-    p_luck, E[others] over every other answer that confirms anything, and the best answer outside the region."""
+    p_luck, E[others] and the best answer outside the region. E[others] sums answer_reach over every other answer
+    with something to test, confirming or not (step 5's rule: leaving out the answers that confirmed nothing would
+    condition on the competitors' outcomes); the sum over confirming answers only is reported as e_others_confirming
+    (PLAN_v3.2 §1.2 step 4's wording)."""
     conf = [a for a in answers if a["evidence"] > 0]
     pool = [a for a in conf if a["in_region"]] if region else conf
     out = {"best": None, "best_p_luck": 1.0, "best_evidence": 0.0, "tied": [], "e_others": 0.0,
-           "best_outside_region": None}
+           "e_others_confirming": 0.0, "best_outside_region": None}
     if region:
         outside = [a for a in conf if not a["in_region"]]
         if outside:
@@ -461,7 +603,7 @@ def verdict_of(answers, region=None):
     if not answers:
         out["verdict"] = "not located: no candidate reproduces the traced curves"
         return out
-    if not any(a["items"] for a in answers):
+    if not any(s["items"] for a in answers for s in subs_of(a)):
         out["verdict"] = "not located: no hold-out to test"
         return out
     if not pool:
@@ -471,16 +613,17 @@ def verdict_of(answers, region=None):
     p_star = min(a["p_luck"] for a in pool)
     tied = sorted((a for a in pool if a["p_luck"] <= p_star + 1e-12), key=lambda a: -a["evidence"])
     best = tied[0]
-    others = 0.0
-    for a in conf:
-        if a is best:
+    others = others_conf = 0.0
+    for a in answers:
+        if a is best or not any(s["items"] for s in subs_of(a)):
             continue
-        q = np.array([x["q"] for x in a["items"]], float)
-        others += p_reach_dp(q, _w(q), p_star)
+        r = answer_reach(a, p_star)
+        others += r
+        others_conf += r if a["evidence"] > 0 else 0.0
     out.update(best=best["answer"], best_p_luck=float(p_star), best_evidence=best["evidence"],
-               tied=[a["answer"] for a in tied], e_others=float(others))
+               tied=[a["answer"] for a in tied], e_others=float(others), e_others_confirming=float(others_conf))
     if len(tied) > 1:
-        out["verdict"] = f"ambiguous: {len(tied)} answers have the same evidence"
+        out["verdict"] = f"ambiguous: {len(tied)} answers have the same p_luck"
     elif others >= KC_E_OTHERS_MAX:
         out["verdict"] = f"ambiguous: the evidence could be luck ({others:.2f} other answers expected to reach it)"
     elif best["unheard"]:
@@ -563,7 +706,10 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
                 pad=KC_SCAN_PAD, step=KC_SCAN_STEP):
     """PLAN_v3.2 §1.4 check 2 at answer ans (an evidence answer dict): its groups and heard passes scored with the
     representative's start moved to window start + delta, delta in -(tau + pad) .. tau + pad (window: (start, tau)),
-    no time gate. Returns {"offsets", "score", "best_offset", "best_in", "best_out", "flagged", "tau"}."""
+    no time gate. "Inside" is |delta| <= tau + CLOCK_SLACK, the window K's and C's scorer searches (cfg["clock"] =
+    (start, tau + CLOCK_SLACK)), so a finalist the search may return never flags itself. Returns {"offsets",
+    "score", "best_offset", "best_in", "best_out", "out_minus_in" (logged: the scan's margin), "flagged", "tau",
+    "inside"}."""
     import step5_holdout as s5
     start, tau = window
     rep = hyps[ans["rep"]]
@@ -581,8 +727,8 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
         S = resample(z, cls, tuple(QUIET_R))
         X = geo.ecef(S["lat"], S["lon"], S["h"])
         timing, _, _ = s5.pass1(pseudo, fly, [set()] * len(fly), S, X, cKDTree(X), shifts=())
-        conf, _ = curve_pass(z, cls, timing, [], pseudo, fly, (), path or WORK / "tracks_scan.npz") if timing \
-            else ({}, set())
+        conf = curve_pass(z, cls, timing, [], pseudo, fly, (), path or WORK / "tracks_scan.npz")[0] if timing \
+            else {}
         member = {j: g for g, mem in enumerate(groups) for j in mem}
         by_group = {x["group"]: x for x in det}
         for (k, j), c in conf.items():
@@ -608,15 +754,17 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
                 hit[id(item)] |= on
     for x in ans["items"]:
         score += w[id(x)] * hit[id(x)]
-    inside = np.abs(deltas) <= tau + 1e-9
+    inside = np.abs(deltas) <= tau + CLOCK_SLACK + 1e-9      # the search's own window: tau + CLOCK_SLACK (kt_score)
     best_in = float(score[inside].max(initial=0.0))
     best_out = float(score[~inside].max(initial=0.0))
     top = np.flatnonzero(score >= score.max() - 1e-12) if score.size else np.zeros(0, int)
     best = float(deltas[top[np.argmin(np.abs(deltas[top]))]]) if top.size else 0.0
     if best_out <= best_in:                          # ties go to the given time
-        best = float(deltas[inside][np.argmax(score[inside])]) if best_in > 0 else 0.0
+        top_in = np.flatnonzero(inside & (score >= best_in - 1e-12))
+        best = float(deltas[top_in[np.argmin(np.abs(deltas[top_in]))]]) if best_in > 0 else 0.0
     return {"offsets": [float(d) for d in deltas], "score": [float(s) for s in score], "best_offset": best,
-            "best_in": best_in, "best_out": best_out, "flagged": bool(best_out > best_in), "tau": float(tau),
+            "best_in": best_in, "best_out": best_out, "out_minus_in": best_out - best_in,
+            "flagged": bool(best_out > best_in), "tau": float(tau), "inside": float(tau + CLOCK_SLACK),
             "pad": float(pad), "groups": gs, "heard_passes": len(passes)}
 
 
@@ -687,20 +835,28 @@ def main():
     t0 = time.time()
     region = RUN["inputs"].get("region")
     hyps, fly, groups, held, specs, _fits = (k_inputs if RUN["mode"] == "K" else c_inputs)(RUN)
+    keys = [r["group"] for r in hyps] if RUN["mode"] == "K" else None   # K: one sub-answer per seed group
     print(f"mode {RUN['mode']}{' decoy ' + RUN['decoy']['label'] if RUN.get('decoy') else ''}: {len(hyps)} finalists, "
           f"{len(fly)} hold-out fit(s) in {len(groups)} group(s): "
           + "; ".join("+".join(fly[j]["name"] for j in g) for g in groups))
     cache = load_cache() if hyps else None
     heard = load_heard() if hyps else None
     heard_lists = heard_tests(specs, heard) if hyps else []
-    ev = evaluate(hyps, fly, groups, held, specs, region, heard, cache, heard_lists=heard_lists)
+    ev = evaluate(hyps, fly, groups, held, specs, region, heard, cache, heard_lists=heard_lists, keys=keys)
     for a in sorted(ev["answers"], key=lambda a: a["p_luck"])[:10]:
         if a["evidence"] <= 0:
             break
         print(f"  answer {a['answer']}: {len(a['members'])} finalist(s), {a['lat']:.4f}, {a['lon']:.4f}, window "
               f"{a['window']}: groups confirmed {a['confirmed_groups']}, heard {a['heard_confirmed']}, evidence "
-              f"{a['evidence']:.2f}, p_luck {a['p_luck']:.3g}" + ("" if a["in_region"] else " (outside the region)"))
-    print(f"best p_luck {ev['best_p_luck']:.4g}, E[others] {ev['e_others']:.3f}: {ev['verdict']}")
+              f"{a['evidence']:.2f}, p_luck {a['p_luck']:.3g}" + (f" ({len(a['subs'])} seed groups)"
+                                                                 if len(a["subs"]) > 1 else "")
+              + ("" if a["in_region"] else " (outside the region)"))
+    am = ev["audio_margin"]
+    print(f"best p_luck {ev['best_p_luck']:.4g}, E[others] {ev['e_others']:.3f} (over confirming answers only: "
+          f"{ev['e_others_confirming']:.3f}): {ev['verdict']}")
+    print("audio margin (reported only): "
+          + ("none" if am["top"] is None else f"top {am['top'] * 100:.1f} %"
+             + ("" if am["best"] is None else f", at the best answer {am['best'] * 100:.1f} %")))
     if not RUN.get("decoy") and ev["best"] is not None:          # the offset scan: the given run only
         ans = ev["answers"][ev["best"]]
         rep = ans["rep"]
@@ -711,7 +867,7 @@ def main():
         ans.pop("_heard_rep")
         sc = ev["scan"]
         print(f"offset scan at the best answer over +-{sc['tau'] + sc['pad']:g} s: best {sc['best_offset']:+.0f} s "
-              f"(inside +-{sc['tau']:g} s: {sc['best_in']:.2f}, outside: {sc['best_out']:.2f})"
+              f"(inside +-{sc['inside']:g} s: {sc['best_in']:.2f}, outside: {sc['best_out']:.2f})"
               + ("  FLAGGED: the given time looks off" if sc["flagged"] else ""))
     ev["seconds"] = round(time.time() - t0, 1)
     write_json(WORK / "evidence_k.json", ev, indent=1, default=float)

@@ -330,7 +330,7 @@ def day_check(run, date, rec_len):
 
 def mark_searched(run, date, rec_len):
     """day_check's per-window part: each window "searched" when [start - tol, start + rec_len + tol] overlaps the
-    ADS-B day; returns the notes (also used for a decoy run's shifted windows, decoy_run)."""
+    ADS-B day; returns the notes."""
     d0, d1 = day_span(date)
     notes = []
     for w in run["windows"]:
@@ -583,6 +583,9 @@ def decoys(run, date, rec_len, n=KC_DECOYS, span=KC_DECOY_SPAN, gap=KC_DECOY_GAP
               (choice). Fewer than n when the day leaves too little room (10,000 draws).
       hour    every whole-hour alternative of hour_set(dst, local_as_utc, pst) that _decoy_ok keeps and that is not
               already a searched window: a whole-hour clock mistake must lose too.
+      length  -rec_len (stamp_minus_length: a file stamp at the recording's end) and +rec_len (the same mistake the
+              other way), on the same terms (PLAN_v3.2 §1.4: an offset of about the recording's length points to a
+              known mistake, so it must be one the decoys can name).
     The given start must beat every decoy (kt_verdict.py); p = (1 + random decoys at least as good) / (n + 1)."""
     import numpy as np
     taus = [w["tol"] for w in run["windows"] if w.get("searched", True)] or [run["inputs"]["tol_s"]]
@@ -597,23 +600,28 @@ def decoys(run, date, rec_len, n=KC_DECOYS, span=KC_DECOY_SPAN, gap=KC_DECOY_GAP
         if any(x["offset_s"] == d for x in out) or not _decoy_ok(run, d, date, rec_len, gap):
             continue
         out.append({"offset_s": d, "kind": "random", "label": f"decoy {d:+.0f} s"})
-    for a in hour_set(dst=True, local_as_utc=True, pst=True):
+    labelled = [("hour", a) for a in hour_set(dst=True, local_as_utc=True, pst=True)]
+    labelled += [("length", a) for a in stamp_minus_length(rec_len)]
+    labelled += [("length", {"offset_s": float(rec_len), "why": "the recording's length the other way"})]
+    for kind, a in labelled:
         d = a["offset_s"]
         if _decoy_ok(run, d, date, rec_len, gap) and all(x["offset_s"] != d for x in out):
-            out.append({"offset_s": d, "kind": "hour", "label": f"{d:+.0f} s ({a['why']})"})
+            out.append({"offset_s": d, "kind": kind, "label": f"{d:+.0f} s ({a['why']})"})
     for k, x in enumerate(out, 1):
         x["k"] = k
     return out
 
 
 def decoy_run(run, decoy, date, rec_len):
-    """The run a decoy's steps serve: the same mode, tag and inputs, every window moved by the decoy's offset (and
-    marked searched as day_check would), and "decoy" set. The inputs stay the given ones (check_inputs_file)."""
+    """The run a decoy's steps serve: the same mode, tag and inputs, every window moved by the decoy's offset, and
+    "decoy" set. Each window keeps the given run's "searched" (day_check's): a decoy searches the windows the given run
+    searched and no others (exchangeable with it; _decoy_ok keeps those wholly on the ADS-B day). The inputs stay the
+    given ones (check_inputs_file). date, rec_len: unused, kept for the callers' signature."""
     import copy
     out = copy.deepcopy(run)
     for w in out["windows"]:
         w["start"] = w["start"] + decoy["offset_s"]
-    mark_searched(out, date, rec_len)
+        w["searched"] = bool(w.get("searched", True))
     out["decoy"] = dict(decoy)
     return out
 
