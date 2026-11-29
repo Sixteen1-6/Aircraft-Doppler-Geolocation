@@ -135,6 +135,44 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
+`run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
+`recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run
+on a fresh clone: `python dev/prepare.py TS02` (or `--config recordings/NAME/config.json --audio FILE`) rebuilds them
+with the picker's own afg commands and checks the boxes against the config's detection list.
+
+## Dev harness (v3.2 plan, PR-1)
+
+`dev/regress.py` runs the dev clips of [`dev/clips.json`](dev/clips.json) (Oyster Bay hand-picked and automatic,
+TS01-TS06) with no start time and with the start given to τ = 3, 15 and 60 s, then grades them:
+
+```bash
+DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=/outside/the/repo/truth.json] \
+    python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--list] [--force] [--grade-only]
+```
+
+- **Blind by construction.** Each run is `run.sh` on a copy of the recording in `DEV_OUT/runs/<clip>/<mode>/`,
+  without `answer_key.json`, with `ANSWER_KEY` pointing at a file that does not exist and without `DEV_TRUTH`,
+  `ANSWER_KEY_FILE` or any clock or spectrogram override in its environment. A clock mode adds
+  `"clock": {rec_start_utc, tol_s}` to the copy's `config.json` and every `S<k>/config.json`. TS01 and TS04 have no
+  committed v3.1 pick and are re-picked once into `DEV_OUT/picks/` (`REC_ROOT`, outside the tree).
+- **`DEV_TRUTH`** is a JSON file outside the repository, `{clip id: {"lat", "lon", "rec_start_utc", "pair": [hex1,
+  hex2], "heard": [{"t", "type", "v", "d"}, ...]}}`, made by the grader. `regress.py` refuses it inside the
+  repository or with a clip id outside the dev set, and `test-suite/tools/blind_check.sh` fails while it is set.
+  Without it the harness runs mode A only and reports verdicts; clock modes need its start times (Oyster Bay's
+  entries can be made from the public `recordings/oyster_bay/answer_key.json`).
+- **Output** (all in `DEV_OUT`, never committed): `metrics.json` per run (verdict, finalist count, E[others],
+  error km and clock error of the answer, picker recall = heard passes with a kept fit within 15 s and precision,
+  and how far the true pair got: step 2, step 3, coarse rank, fine rank, finalist), `summary.txt` (the same,
+  redacted: no sites, aircraft or times, fit for a PR) and `golden.json`.
+- **Golden hashes.** `dev/golden.py` hashes every output by content (npz per array: name, dtype, shape, bytes; JSON
+  with sorted keys and run paths stripped) plus the verdict lines, and records the environment (versions, BLAS,
+  `PYTHONHASHSEED`, SHA-256 of the type table, the region npz, the audio and the spectrograms). A change that should
+  not move results must leave `python dev/golden.py compare before/golden.json after/golden.json` silent. To check
+  determinism, run the matrix twice with `PYTHONHASHSEED=1` and `=2` into two `DEV_OUT`s sharing one `DEV_CACHE`
+  (terrain tiles), and compare. `golden.py record --name NAME --walk WALK_DATA --rec recordings/NAME --out FILE`
+  hashes a plain `run.sh` run.
+- **Tests:** `python -m pytest walkthrough/oyster_bay/us/tests` (synthetic data only; no ADS-B, no network).
+
 ## See what a run did
 
 Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that run's own outputs:

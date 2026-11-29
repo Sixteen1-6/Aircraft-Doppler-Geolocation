@@ -1,0 +1,120 @@
+"""dev/golden.py: content hashes that ignore how and where a file was written, and see any change of a value."""
+import json
+
+import golden
+import numpy as np
+
+
+def _arrays():
+    return {"lat": np.array([40.1, 40.2]), "row_a": np.array([3, 7], np.int64), "first": np.array(["", "N1 C172"])}
+
+
+def test_npz_written_twice_hashes_the_same(tmp_path):
+    a, b = tmp_path / "a.npz", tmp_path / "b.npz"
+    np.savez(a, **_arrays())
+    np.savez_compressed(b, **dict(reversed(list(_arrays().items()))))    # other member order, compressed
+    assert a.read_bytes() != b.read_bytes()
+    ha, hb = golden.canon_npz(a), golden.canon_npz(b)
+    assert ha == hb and sorted(ha["arrays"]) == ["first", "lat", "row_a"]
+
+
+def test_npz_sees_a_value_a_dtype_and_a_shape(tmp_path):
+    base = tmp_path / "base.npz"
+    np.savez(base, **_arrays())
+    h0 = golden.canon_npz(base)
+    for i, change in enumerate([{"lat": np.array([40.1, 40.2000001])}, {"row_a": np.array([3, 7], np.int32)},
+                                {"lat": np.array([[40.1, 40.2]])}]):
+        p = tmp_path / f"c{i}.npz"
+        np.savez(p, **dict(_arrays(), **change))
+        h = golden.canon_npz(p)
+        assert h["sha256"] != h0["sha256"]
+        assert [k for k in h["arrays"] if h["arrays"][k] != h0["arrays"][k]] == list(change)
+
+
+def test_json_order_and_layout_do_not_count(tmp_path):
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text(json.dumps({"verdict": "located", "finalists": [0], "x": 1.5}, indent=1))
+    b.write_text(json.dumps({"x": 1.5, "finalists": [0], "verdict": "located"}))
+    assert golden.canon_json(a) == golden.canon_json(b)
+    b.write_text(json.dumps({"x": 1.5000000001, "finalists": [0], "verdict": "located"}))
+    assert golden.canon_json(a) != golden.canon_json(b)
+
+
+def test_json_paths_into_the_run_are_stripped():
+    t1 = json.dumps({"name": "TS02_v31ks", "spec": "work/TS02_v31ks.spec.npz", "log": "/out/a/runs/x.log",
+                     "sub": "TS02_v31ks/S2", "note": "picked TS02_v31ks"})
+    t2 = json.dumps({"name": "TS02_v31ks", "spec": "work\\TS02_v31ks.spec.npz", "log": "/elsewhere/b/runs/x.log",
+                     "sub": "TS02_v31ks/S2", "note": "picked TS02_v31ks"})
+    c1 = golden.canon_json_text(t1, "TS02_v31ks", ("/out/a",))
+    c2 = golden.canon_json_text(t2, "TS02_v31ks", ("/elsewhere/b",))
+    assert c1 == c2
+    d = json.loads(c1)
+    assert d["name"] == "TS02_v31ks" and d["note"] == "picked TS02_v31ks"         # not paths: kept
+    assert d["spec"] == d["log"] == d["sub"] == "<path>"
+
+
+def _run(root, verdict="VERDICT: located", lat=40.0):
+    work, rec = root / "walk" / "us" / "R", root / "rec" / "R"
+    (work / "terrain").mkdir(parents=True)
+    rec.mkdir(parents=True)
+    np.savez(work / "pairs.npz", lat=np.array([lat]))
+    (work / "holdout.json").write_text(json.dumps({"verdict": verdict[9:], "finalists": [0]}))
+    (work / "terrain" / "9_1_2.png").write_bytes(b"tile")                  # not hashed
+    (rec / "config.json").write_text(json.dumps({"name": "R", "spec": "work/R.spec.npz"}))
+    (rec / "E1.csv").write_text("t,f\n1,2\n")
+    log = root / "walk" / "R.holdout.log"
+    log.write_text(f"timing 12 s\n{verdict}\n  finalist (#1 ...)\nother\n")
+    return golden.run_hashes("R", work, rec, log, roots=(root,))
+
+
+def test_run_hashes_and_compare(tmp_path):
+    a = _run(tmp_path / "a")
+    b = _run(tmp_path / "b")
+    assert sorted(a["files"]) == ["rec/E1.csv", "rec/config.json", "work/holdout.json", "work/pairs.npz"]
+    assert a["verdict"] == "VERDICT: located"
+    assert golden.compare({"runs": {"x": a}}, {"runs": {"x": b}}) == []
+    c = _run(tmp_path / "c", verdict="VERDICT: ambiguous: 2 candidates", lat=41.0)
+    diffs = golden.compare({"runs": {"x": a}}, {"runs": {"x": c}})
+    assert any("verdict" in d for d in diffs)
+    assert any("work/pairs.npz differs (arrays lat)" in d for d in diffs)
+    assert any("work/holdout.json differs" in d for d in diffs)
+    assert golden.compare({"runs": {"x": a}}, {"runs": {}}) == ["x: only in A"]
+
+
+def test_main_compare_exit_codes(tmp_path):
+    a = _run(tmp_path / "a")
+    pa, pb = tmp_path / "a.json", tmp_path / "b.json"
+    pa.write_text(json.dumps({"env": {"PYTHONHASHSEED": "1"}, "runs": {"x": a}}))
+    pb.write_text(json.dumps({"env": {"PYTHONHASHSEED": "2"}, "runs": {"x": a}}))
+    assert golden.main(["compare", str(pa), str(pb)]) == 0
+    a2 = dict(a, verdict="VERDICT: not located")
+    pb.write_text(json.dumps({"env": {}, "runs": {"x": a2}}))
+    assert golden.main(["compare", str(pa), str(pb)]) == 1
+
+
+def test_environment_records_versions_and_inputs(tmp_path):
+    audio = tmp_path / "a.flac"
+    audio.write_bytes(b"audio")
+    env = golden.environment(None, [], [audio], [], None)
+    assert env["versions"]["numpy"] == np.__version__
+    assert "PYTHONHASHSEED" in env["env"]
+    assert env["inputs"]["audio:a.flac"]["sha256"] == golden.sha256_file(audio)
+
+
+def test_record_dev_out(tmp_path):
+    for out in ("a", "b"):                                   # the same run in two DEV_OUTs
+        rd = tmp_path / out / "runs" / "TS02" / "none"
+        _run(rd)
+        audio = tmp_path / "x.flac"
+        audio.write_bytes(b"audio")
+        man = {"clip": "TS02", "mode": "none", "name": "R", "date": "2024-04-06", "audio": str(audio),
+               "data": str(tmp_path / "data"), "cache": str(tmp_path / "cache"), "status": "done", "spec": None}
+        (rd / "run.json").write_text(json.dumps(man))
+        skipped = tmp_path / out / "runs" / "TS02" / "tau3"
+        skipped.mkdir(parents=True)
+        (skipped / "run.json").write_text(json.dumps(dict(man, mode="tau3", status="skipped")))
+    a, b = golden.record_dev_out(tmp_path / "a"), golden.record_dev_out(tmp_path / "b")
+    assert list(a["runs"]) == ["TS02/none"] and golden.compare(a, b) == []
+    ins = a["env"]["inputs"]
+    assert ins["type_table"]["missing"] and ins["region_2024-04-06"]["missing"]
+    assert ins["audio:x.flac"]["sha256"] == golden.sha256_file(tmp_path / "x.flac")
