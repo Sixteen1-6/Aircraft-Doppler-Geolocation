@@ -1,9 +1,10 @@
 """v3.1.1 (PLAN_v3.2 4d): common.afg_tracks, the afg tracks of step 4 and step 5's curve check, takes its heights by
 common.heights' rule (the one steps 2, 3 and 5's pass 1 use), written above sea level for afg.
 
-Every track here is synthetic: positions, speeds, heights, the 100 ft geom - baro offset and the 1000 hPa day are
-choices, not taken from any clip. v3.1's track builder is kept below as `v31_afg_tracks` (its body as it was, with
-afg's finalize) so the samples that must not move can be compared bit for bit.
+Every track here is synthetic: positions, speeds, heights and the 1000 hPa day are choices, not taken from any
+clip; the geom - baro offset (OFF_FT, about -459 ft) is the one that day and GEOID_N imply. v3.1's track builder
+is kept below as `v31_afg_tracks` (its body as it was, with afg's finalize) so the samples that must not move can be
+compared bit for bit.
 """
 import numpy as np
 import pytest
@@ -188,12 +189,14 @@ def test_too_few_pairs_drops_the_baro_samples_as_steps_2_and_3_do(tmp_path):
     z, cls = cache([p, straight(600.0)])
     S = common.resample(z, cls, ("prop",))
     assert list(S["src"]) == [1]                            # steps 2 and 3 keep nothing of row 0 (2 samples left)
-    o_new = common.afg_tracks(z, cls, {0: (-300.0, 300.0)}, tmp_path / "t.npz")
-    tr = np.load(tmp_path / "t.npz")
-    assert len(o_new) == 1 and len(tr["t"]) == 2            # the two geometric samples only (v3.1 kept 301 at baro)
-    np.testing.assert_allclose(tr["h"], 500.0, atol=1e-3)
-    with pytest.raises(RuntimeError, match="no flight samples"):
-        Resampled(Flights(tmp_path / "t.npz"), dt=1.0)      # afg drops a track under 3 samples, as for any short one
+    win = {0: (-300.0, 300.0), 1: (-300.0, 300.0)}
+    o_new, new, o_old, old = both(z, cls, win, tmp_path)
+    assert list(o_old.values()) == [(0, -300.0, 300.0), (1, -300.0, 300.0)]   # v3.1 kept row 0's 301 at baro
+    assert list(o_new.values()) == [(1, -300.0, 300.0)]     # row 0 keeps 2 samples (under 3), so forms no flight
+    assert (new["fid"] == 0).all()                         # row 1 as it was, now afg flight 0
+    for k in set(old) - {"fid", "meta"}:
+        np.testing.assert_array_equal(new[k], old[k][old["fid"] == 1] if old[k].shape == old["t"].shape
+                                      else old[k][1:], err_msg=k)
 
 
 def test_slant_distance_in_afgs_datum(tmp_path):
@@ -212,3 +215,54 @@ def test_slant_distance_in_afgs_datum(tmp_path):
     want = np.hypot(side, h_msl - elev - 2.0)
     assert d["new"] == pytest.approx(want, abs=1.0)
     assert d["old"] - want == pytest.approx(np.hypot(side, h_msl + LOW_HPA * HPA_TO_M - 2.0) - want, abs=1.0)
+
+
+def sparse_row(t, baro_only):
+    """straight(500) at times t with geometric heights except where baro_only, and baro only on 2 of the geometric
+    samples: 2 samples with both, so no offset, and heights() drops every baro-only sample."""
+    p = straight(500.0, t=t)
+    p[baro_only, 4] = np.nan
+    geom = np.flatnonzero(~baro_only)
+    p[geom[2:], 3] = np.nan
+    return p
+
+
+def test_dropped_stretch_splits_the_track_as_resample_does(tmp_path):
+    # a baro-only stretch longer than 45 s inside a row with too few pairs: steps 2 and 3 drop it and split the row
+    # there (resample drops, then splits at gaps > 45 s); afg's tracks must not bridge it with an interpolated path
+    t = np.arange(-300.0, 301.0, 2.0)
+    mid = (t > -40.0) & (t < 40.0)                          # 78 s of baro-only samples
+    z, cls = cache([sparse_row(t, mid)])
+    S = common.resample(z, cls, ("prop",), dt=2.0)
+    assert len(np.unique(S["fid"])) == 2 and not ((S["t"] > -40.0) & (S["t"] < 40.0)).any()
+    o_new, new, o_old, _old = both(z, cls, {0: (-300.0, 300.0)}, tmp_path)
+    assert len(o_old) == 1                                  # v3.1: one flight across the stretch
+    assert [(a, b) for _r, a, b in o_new.values()] == [(-300.0, -40.0), (40.0, 300.0)]
+    np.testing.assert_array_equal(new["t"], t[~mid])
+    R = Resampled(Flights(tmp_path / "new.npz"), dt=1.0)
+    assert not ((R.t > -40.0) & (R.t < 40.0)).any()
+
+
+def test_a_piece_of_only_dropped_samples_has_no_owner_entry(tmp_path):
+    # the stretch after a 60 s gap is all baro-only: it forms no afg flight, so step 4's fid lookup cannot land on an
+    # owner entry with no samples
+    t = np.r_[np.arange(-300.0, 0.0, 2.0), np.arange(60.0, 300.0, 2.0)]
+    z, cls = cache([sparse_row(t, t > 0.0)])
+    o_new, new, o_old, old = both(z, cls, {0: (-300.0, 300.0)}, tmp_path)
+    assert len(o_old) == 2 and set(old["fid"]) == {0, 1}    # v3.1: both pieces, the second at standard pressure
+    assert list(o_new.values()) == [(0, -300.0, -2.0)]
+    assert set(new["fid"]) == set(o_new)                    # every owner entry has samples
+
+
+def test_a_dropped_samples_break_passes_to_the_next_kept_one(tmp_path):
+    # a break flag (bit 1) on a sample that is dropped still splits the track, at the next sample kept
+    t = np.arange(-300.0, 301.0, 2.0)
+    mid = (t >= -10.0) & (t <= 10.0)                        # 22 s: under the 45 s gap, no split from the gap alone
+    p = sparse_row(t, mid)
+    p[t == 0.0, 8] = 1
+    z, cls = cache([p])
+    o_new = common.afg_tracks(z, cls, {0: (-300.0, 300.0)}, tmp_path / "t.npz")
+    assert [(a, b) for _r, a, b in o_new.values()] == [(-300.0, -12.0), (12.0, 300.0)]
+    p[t == 0.0, 8] = 0
+    z, cls = cache([p])
+    assert len(common.afg_tracks(z, cls, {0: (-300.0, 300.0)}, tmp_path / "u.npz")) == 1

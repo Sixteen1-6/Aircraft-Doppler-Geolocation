@@ -101,8 +101,10 @@ numbers above are from v2 and have not been re-run for this page.
   pressure-altitude rate). They now use the same rule, written above sea level as afg expects (the microphone at
   elevation + 2 m). A sample with a geometric height, and every sample of a plane that broadcasts no geometric
   height, keep v3.1's height exactly; a baro-only sample of a plane with fewer than 3 samples carrying both, which
-  steps 2 and 3 already dropped, is dropped here too. Only `tracks_pairs.npz`, `tracks_holdout.npz` and the step 4
-  and 5 scores that read them can change.
+  steps 2 and 3 already dropped, is dropped here too, and the gap it leaves splits the track at 45 s as in steps 2
+  and 3 (so a track can lose samples or split into pieces, not only change height). Only `tracks_pairs.npz`,
+  `tracks_holdout.npz` and every output downstream of them can change: the step 4 scores, step 5's curve check
+  and so its confirmations, luck rates and verdicts in `holdout.json`, and the ranking built on them.
 
 ## The top of the ranking (v2)
 

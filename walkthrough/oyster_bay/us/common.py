@@ -290,13 +290,14 @@ def v2_masks():
 
 def heights(p, ref=None, msl=False):
     """Ellipsoidal height (m) for raw flyloc points (cols t, lat, lon, baro_ft, geom_ft, gs_kt, trk, vr, flags).
-    The rule: geometric (GNSS, ellipsoidal) where present; else baro + the median geom - baro offset of the piece's
-    samples that have both, when it has at least 3; with fewer, NaN if the piece has any geometric height (the
-    sample is dropped), and baro + GEOID_N if it has none (baro read as height above sea level).
-    v3.1.1 (PLAN_v3.2 4d): one rule for every step. ref (default p) is the piece the offset and the branch are taken
-    from, so afg_tracks gives a window of a cache row the whole row's offset, as resample() does. msl=True returns
-    the same heights above sea level (HAE - GEOID_N), afg's datum: baro-only pieces are plain baro, as afg's own
-    finalize gives them, so they come out the same float (no + GEOID_N - GEOID_N round trip)."""
+    The rule: geometric (GNSS, ellipsoidal) where present; else baro + the median geom - baro offset of ref's
+    samples that have both, when it has at least 3; with fewer, NaN if ref has any geometric height (the sample is
+    dropped), and baro + GEOID_N if it has none (baro read as height above sea level).
+    v3.1.1 (PLAN_v3.2 4d): one rule for every step. ref (default p) is the points the offset and the branch are
+    taken from: resample() passes the whole cache row (row_points) as p, and afg_tracks passes a window of it as p
+    with the whole row as ref, so both give a sample the same offset. msl=True returns the same heights above sea
+    level (HAE - GEOID_N), afg's datum: rows with no geometric height are plain baro, as afg's own finalize gives
+    them, so they come out the same float (no + GEOID_N - GEOID_N round trip)."""
     from flyloc import geo
     r = p if ref is None else ref
     baro, geom = p[:, 3], p[:, 4]
@@ -312,8 +313,8 @@ def heights(p, ref=None, msl=False):
 
 
 def row_points(z, row):
-    """A cache row's raw points, time-sorted, with repeats (< 0.05 s after the previous one) dropped: the piece
-    resample() takes heights over."""
+    """A cache row's raw points, time-sorted, with repeats (< 0.05 s after the previous one) dropped: the points
+    resample() takes heights over (before it splits them into pieces at gaps)."""
     p = z["pts"][z["start"][row]: z["start"][row] + z["length"][row]]
     p = p[np.argsort(p[:, 0], kind="stable")]
     return p[np.concatenate([[True], np.diff(p[:, 0]) > 0.05])] if len(p) else p
@@ -371,7 +372,10 @@ def afg_tracks(z, cls, windows, path):
     geometric height or its row has none, but a baro-only sample of a row with geometric heights got baro at
     standard pressure, without the row's geom - baro offset (a 1000 hPa day: about 13 hPa x 8.3 m/hPa = 110 m;
     8.3 is afg's HPA_TO_M); and where the row has fewer than 3 samples with both, such a sample, which steps 2 and
-    3 drop, is now dropped here too. finalize's other step, dropping samples with no height or position, is kept."""
+    3 drop, is now dropped here too, before the split, so the gap it leaves splits the flight at 45 s as in
+    resample() (dropped after it, afg would bridge the gap, and a piece of nothing but such samples would keep an
+    owner entry with no samples). finalize's other step, dropping samples with no height (v3.1 dropped them too)
+    or no position after the split, is kept as it was."""
     from afg import adsb as aadsb
     from afg.common import FPM, FT, KT
     acc = aadsb._Acc()
@@ -386,11 +390,18 @@ def afg_tracks(z, cls, windows, path):
             continue
         h = heights(p, ref=full, msl=True)
         flags = p[:, 8].astype(int)
+        brk = ((flags & 2) > 0) | ((flags & 1) > 0)
+        keep = np.isfinite(h) | ~np.isfinite(p[:, 3])     # all but the baro-only samples heights() drops (4d)
+        if not keep.all():                                # drop them before the split, as resample() does
+            brk = np.r_[brk[keep][:1], np.diff(np.cumsum(brk)[keep]) > 0]   # a dropped sample's break -> next kept
+            p, h = p[keep], h[keep]
+            if len(p) < 3:
+                continue
         seg = {"t": p[:, 0], "lat": p[:, 1], "lon": p[:, 2], "alt_baro": p[:, 3] * FT, "alt_geom": p[:, 4] * FT,
                "gs": p[:, 5] * KT, "trk": p[:, 6], "vr": p[:, 7] * FPM}
         meta = {"hex": str(z["icao"][row]), "type": str(z["type"][row]), "reg": str(z["reg"][row]),
                 "category": str(z["cat"][row]), "desc": str(z["desc"][row]), "cls": str(cls[row]), "src": "flyloc"}
-        for s, e in aadsb._segments(seg["t"], ((flags & 2) > 0) | ((flags & 1) > 0), 45.0):
+        for s, e in aadsb._segments(seg["t"], brk, 45.0):
             n0 = len(acc.flights)
             acc.add_segment(dict(meta), {k: v[s:e] for k, v in seg.items()})
             if len(acc.flights) > n0:
