@@ -1,5 +1,31 @@
 # Repository map
 
+## TS11–TS20 audio addition
+
+This change is prepared on `codex/ts11-ts20-lfs`, based on main at `0a02681` (PR #12), for publication through
+a pull request. It is independent of `experiment/harmonic`; none of that branch's code or answer material is
+included. Older dated branch tables below remain historical snapshots.
+
+| Path | Responsibility |
+| --- | --- |
+| `test-suite/clips/TS11.flac` … `TS20.flac` | Ten additional 40-minute clips, tracked by the existing Git LFS `*.flac` rule |
+| `test-suite/clips.json` | Public manifest for TS01–TS20; dates, durations, audio format and SHA-256 only |
+| `test-suite/README.md` | Twenty-clip layout, selective LFS download, evaluation boundaries and public credits |
+| `test-suite/sealed/MANIFEST.tsv` | Existing historical fingerprints plus opaque fingerprints of external TS11–TS20 curator artifacts; no new answer contents |
+| `test-suite/tools/grade.py` | Existing grading entry point; TS11–TS20 use a curator-provided compatible key outside the repo |
+| `test-suite/tools/blind_check.sh` | Existing guard; legacy answer history still requires an explicit `--allow-known-history` acknowledgement |
+
+TS11–TS20 add 6 hours 40 minutes; the twenty-clip collection totals 13 hours 20 minutes. New audio occupies
+435.4 MiB. The source recordings and extracted intervals are distinct from TS01–TS10. Acquisition intermediates,
+source identities, precise coordinates/timestamps, aircraft labels, annotated spectra, keys and build records
+remain in the curator's external data directory. No answer-bearing source-to-clip mapping is published.
+
+Validation for this addition checks final audio hashes and 40-minute FLAC headers, canonical LFS pointers in
+the index, the allowlisted public manifest, and absence of the new private artifact hashes from reachable git
+objects. Detailed audio-screening results remain outside git. This addition contains no new locator run or
+grading results. TS01 and the TS02–TS06 known-start runs from PR #12 are development data; a session that curated
+TS11–TS20 is answer-exposed and cannot evaluate them blindly.
+
 `main` is the only long-lived branch. Everything else is short-lived and merges into it by pull request, or is
 kept as a tag. This page lists every branch as of 2026-11-29 and what becomes of it, the branch rules, where each
 kind of file lives, and how the test-suite answers are kept.
@@ -99,11 +125,11 @@ Rules:
 | Other pipelines | `audio-flyover-geolocation/`, `flyover-locate/` |
 | Oyster Bay step-by-step and truth check | `walkthrough/oyster_bay/` |
 | Dev recordings and their runs | `walkthrough/oyster_bay/us/recordings/<name>/` (Oyster Bay, blind test 1) |
-| Test-suite clips and metadata | `test-suite/clips/`, `test-suite/clips.json` |
+| Test-suite clips and metadata | `test-suite/clips/TS01.flac` … `TS20.flac` (Git LFS), `test-suite/clips.json` |
 | Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`) |
 | Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
 | Redacted summaries of graded dev runs | `test-suite/runs/<clips>_<pipeline-version>_SUMMARY.md` (no aircraft identifiers, coordinates or absolute times) |
-| Test-suite answers, build tools, gradings | not in the tree: git history (listed in `test-suite/sealed/MANIFEST.tsv`) and the grader's own copy |
+| Test-suite answers, build tools, gradings | TS01–TS10: historical copies and external grader copy; TS11–TS20: external curator records only. Hash-only fingerprints in `test-suite/sealed/MANIFEST.tsv` |
 | Evaluations of outside tools | `evaluations/` |
 | Research | `research/*` branches until merged; `seismic-enf/` once merged |
 | Map and setup tools | `viz/`, `scripts/` |
@@ -141,7 +167,8 @@ Decided on 2026-11-29: the test-suite answers are **not encrypted**. They are ke
 guarded by procedure, which is enough for this repo because TS01-TS10's answers were already readable in git
 history (see "History decision"). An encrypted bundle (age) was considered and dropped.
 
-- The answer files (key, figures, the suite's build tools and original README, gradings) are not in `main`'s tree.
+- TS11–TS20 answer files have never been added by this change to git; only their opaque fingerprints are published.
+- The legacy TS01–TS10 answer files (key, figures, the suite's build tools and original README, gradings) are not in `main`'s tree.
   They remain in git history; every one of them is listed by blob id in
   [`test-suite/sealed/MANIFEST.tsv`](test-suite/sealed/MANIFEST.tsv).
 - `test-suite/tools/blind_check.sh` is the first command of every blind run (see `walkthrough/oyster_bay/us/BLIND.md`
@@ -167,7 +194,8 @@ python test-suite/tools/grade.py results.json --key ~/flyover-answers/answer_key
 ```
 (or set `ANSWER_KEY_FILE`). To make that copy, take `test-suite/answers/answer_key.json` from the commit that
 added the suite (`31262c6`) with `git show`, into a folder outside the repo, on the grader's own machine. Never do
-this in a session or clone that will run a blind test, and never commit it back.
+this in a session or clone that will run a blind test, and never commit it back. For TS11–TS20, obtain the
+compatible key from the external curator records instead; there is no key to recover from git.
 
 ### If encryption is wanted later
 
@@ -183,14 +211,12 @@ which you cannot delete or rewrite yourself. Deleting the files from the tree do
 rewrites nothing.
 
 **(a) Chosen: accept that TS01-TS10 are only procedurally sealed; keep the next suite out of git from the start.**
-- TS01 is graded and is development data now. TS02-TS10 have not been run, but any session with repo access could
-  have read their answers (and several sessions cut branches holding them). Treat any result on them as
+- TS01 and the TS02–TS06 known-start runs are development data. The original TS01–TS10 answers remain
+  reachable in history, so any session with repo access could have read them. Treat any result on them as
   "procedurally blind": run them with `blind_check.sh --allow-known-history` and say so in each `RUN.md`.
-- For real blind tests, build a fresh suite outside the repo (build tools, notes and key in a private place) and
-  commit only clips and public metadata. Its answers never enter git, so `blind_check.sh` can pass strictly on a
-  fresh clone for it. Add its files' blob ids (`git hash-object --no-filters FILE`, run outside the repo) to
-  `MANIFEST.tsv` so the guard knows them, and give the guard a per-suite manifest if TS01-TS10's history hits get
-  in the way.
+- TS11–TS20 follow the external-curation policy: only clips, public metadata/docs and opaque private-file
+  fingerprints enter git. The existing guard still sees TS01–TS10 history, so strict mode still fails even in a
+  fresh clone. Per-suite guard scoping remains future work; do not claim this addition implements it.
 
 **(b) Purge history.** Only worth it if the repo will be made public, and it cannot un-expose what earlier
 sessions and clones already read.

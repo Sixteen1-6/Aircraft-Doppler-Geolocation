@@ -100,6 +100,106 @@
    "channels": 1,
    "format": "FLAC 16-bit",
    "sha256": "f11c2a8e5a96989a967dcd356f673cbc6e2e94133b5704a7497c913651d2b1a7"
+  },
+  {
+   "clip": "TS11",
+   "file": "clips/TS11.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "1003ba00c6be59216bb83a4e717d6da86fd3f4164859e316f92623c98bcaa304"
+  },
+  {
+   "clip": "TS12",
+   "file": "clips/TS12.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "977f28d0e8ab334cfeb708e162c5a1c55eebf9e34c67313f1b9ac0f45253e07c"
+  },
+  {
+   "clip": "TS13",
+   "file": "clips/TS13.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "7ef60229bc8563549e381d8f640c472de1b77496130aa706539e29e64e4325e4"
+  },
+  {
+   "clip": "TS14",
+   "file": "clips/TS14.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "ee951bd03825c0c6834e2539255252c5e6b9ef4068b4eac4a981589d8e9bd7c9"
+  },
+  {
+   "clip": "TS15",
+   "file": "clips/TS15.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "8e4b5c5f28993d5771555ec27805ed833a189b58a982dfe22a88b1c7220c03fa"
+  },
+  {
+   "clip": "TS16",
+   "file": "clips/TS16.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "b3d64ac4d43f62bcd863dc609b1d6ce0e6001081e6391093fcef6d74d62fbfca"
+  },
+  {
+   "clip": "TS17",
+   "file": "clips/TS17.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "87a9ed6bb78887372402c10d89f38c314c280fd2e4bfbe8eafe47cb0a2283afd"
+  },
+  {
+   "clip": "TS18",
+   "file": "clips/TS18.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "3d0c339e1a4559be00bdf38a6ebf9705875a73c3f329481d1b277fae49998510"
+  },
+  {
+   "clip": "TS19",
+   "file": "clips/TS19.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "c57bd1d9de07c9797ac6c01215252d3f1156662e933fe98a0d9e79fd29af724f"
+  },
+  {
+   "clip": "TS20",
+   "file": "clips/TS20.flac",
+   "date_utc": "2024-04-06",
+   "duration_s": 2400,
+   "sample_rate_hz": 16000,
+   "channels": 1,
+   "format": "FLAC 16-bit",
+   "sha256": "4b7d55aca4e6ff0d14853a4350d0557c17233c2dd4136c55b51e429082bfbbf5"
   }
  ]
 }
