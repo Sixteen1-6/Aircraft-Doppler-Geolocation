@@ -415,8 +415,9 @@ def test_the_kc_deck_is_mode_as_slides_then_kc_slides_with_by_hand_numbers(world
     a0 = ev["answers"][ev["best"]]
     assert w["p_sub"] == pytest.approx(a0["p_luck_best_sub"], rel=1e-9)
     assert w["p_answer"] == pytest.approx(a0["p_luck"], rel=1e-9)
-    assert any("Luck rates and p_luck" in s and f"={w['p_sub']:.6g}\\quad(\\text{{saved: }}{a0['p_luck_best_sub']:.6g})"
-               in s for s in hand)
+    assert any("Luck rates and p_luck" in s and f"={by_hand.tex_g(w['p_sub'])}\\quad(\\text{{saved: }}"
+               f"{by_hand.tex_g(a0['p_luck_best_sub'])})" in s for s in hand)
+    assert by_hand.tex_g(6.832e-05) == r"6.832\times10^{-5}" and by_hand.tex_g(0.25) == "0.25"
     assert "class=\"fig\"><img src=\"fig/kc_decoys.png\"" in kc
 
 
@@ -536,3 +537,40 @@ def test_kc_steps_on_an_empty_folder_say_what_is_missing(tmp_path):
     rows = [v for s in steps for _, v in s["numbers"]]
     assert sum("not written" in str(v) for v in rows) >= 5
     assert tr.kc_meta(kc, {"title": "T", "query": ""}, "located")["verdict"].startswith("mode K: no verdict")
+
+
+def test_kc_luck_one_unconfirmed_item_is_not_q():
+    """One item that luck could confirm but the answer did not: E = 0 and p_luck = 1 (score_items), never q."""
+    items = [{"kind": "detection", "group": 0, "rows": [], "passes": [], "t": 600.0, "q": 3 / 53, "conf": False}]
+    e, p, _, _ = ke.score_items(items)
+    ev = {"best": 0, "groups": [["E1"]], "group_shifts": [52], "q_pool": {"0": 3 / 53}, "finalists": [{}],
+          "answers": [{"members": [0], "items": items, "subs": [{"members": [0], "rep": 0, "items": items,
+                                                                  "p_luck": p, "evidence": e}],
+                       "best_sub": 0, "p_luck": p, "evidence": e}]}
+    w = by_hand.kc_luck(ev)
+    assert p == 1.0 and w["p_sub"] == 1.0
+    assert not any("one item: " in x for x in w["eqs"]) and any("nothing confirmed" in x for x in w["eqs"])
+
+
+def test_reach_enumeration_equals_the_dp_with_a_worthless_item():
+    """by_hand._reach against kt_evidence.p_reach_dp, with an item of q = 1 (worth 0: a set of it alone has
+    p_luck 1, as the DP has it)."""
+    for q in ([0.1, 1.0], [0.05, 0.3, 1.0], [0.2, 0.2, 0.4]):
+        w = list(ke._w(q))
+        for p_star in (0.05, 0.2, 0.5, 0.99, 1.0):
+            assert by_hand._reach(q, w, p_star) == pytest.approx(ke.p_reach_dp(q, w, p_star), abs=1e-12), (q, p_star)
+
+
+def test_free_text_from_the_inputs_never_shows_a_digit(tmp_path):
+    """inputs.json's "source" and an alternative's "why" are the user's words and may hold the start time: the K/C
+    section shows them with every digit masked; offsets (computed) stay."""
+    assert tr.kc_text("phone clock said 14:03:22") == "phone clock said ##:##:##"
+    assert tr.kc_label("-3600 s (DST, set 2024-03-10)") == "-3600 s (DST, set ####-##-##)"
+    assert tr.kc_label("given") == "given"
+    k = tmp_path / "K-000000000000"
+    k.mkdir()
+    (k / "inputs.json").write_text(json.dumps({"start_utc": REC0, "tol_s": 3.0, "source": "file stamp 12:00:00",
+                                               "alternatives": [{"offset_s": 3600.0, "why": "UTC-1 at 12:00"}]}))
+    (tmp_path / "fig").mkdir()
+    text = json.dumps([s["numbers"] for s in tr.kc_steps(tr.kc_read(k), tmp_path)])
+    assert "12:00" not in text and "file stamp ##:##:##" in text and "+3600 s (UTC-# at ##:##)" in text

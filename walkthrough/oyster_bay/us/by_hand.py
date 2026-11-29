@@ -344,9 +344,20 @@ def _reach(q, w, p_star):
     out = 0.0
     for m in range(1, n + 1):
         for sub in itertools.combinations(range(n), m):
-            if _subsets_p(q, w, float(sum(w[j] for j in sub)))[0] <= p_star + 1e-12:
+            ws = float(sum(w[j] for j in sub))
+            p_s = _subsets_p(q, w, ws)[0] if ws > 0 else 1.0     # p_luck is 1 at evidence 0 (p_luck_dp, p_reach_dp)
+            if p_s <= p_star + 1e-12:
                 out += float(np.prod([q[j] if j in sub else 1 - q[j] for j in range(n)]))
     return out
+
+
+def tex_g(x, digits=6):
+    """A number as %g with its exponent in LaTeX (6.832e-05 -> 6.832\\times10^{-5}), for the K/C equations."""
+    t = f"{float(x):.{digits}g}"
+    if "e" not in t:
+        return t
+    m, ex = t.split("e")
+    return rf"{m}\times10^{{{int(ex)}}}"
 
 
 def _item_name(x, groups):
@@ -413,9 +424,11 @@ def kc_luck(ev):
     if p_sub is not None:
         eqs.append(T(r"p_\mathrm{luck}=\sum_{S\ne\varnothing:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ «e»}\ \prod_{j\in S}q_j"
                      r"\prod_{j\notin S}(1-q_j)=«p»\quad(\text{saved: }«s»)",
-                     e=f"{e:.2f}", p=f"{p_sub:.6g}", s=f"{float(sub['p_luck']):.6g}"))
-        if len(items) == 1:
-            eqs.append(T(r"\text{one item: }p_\mathrm{luck}=q_1=«q»", q=f"{q[0]:.6g}"))
+                     e=f"{e:.2f}", p=tex_g(p_sub), s=tex_g(sub["p_luck"])))
+        if len(items) == 1 and e > 0:            # one confirmed item: the only lucky set is {1}
+            eqs.append(T(r"\text{one item: }p_\mathrm{luck}=q_1=«q»", q=tex_g(q[0])))
+        elif e <= 0:
+            eqs.append(r"\text{nothing confirmed: }E=0,\ p_\mathrm{luck}=1")
     if len(subs) > 1:
         others = []
         for k, s in enumerate(subs):
@@ -428,14 +441,16 @@ def kc_luck(ev):
             p_answer = min(1.0, float(sub["p_luck"]) + sum(others))
             eqs.append(T(r"p_\mathrm{luck,answer}=\min\Big(1,\ p_\mathrm{best}+\sum_{\text{other seed groups}}"
                          r"P\big(p_\mathrm{luck}\le p_\mathrm{best}\big)\Big)=\min\big(1,\ «pb»+«o»\big)=«p»"
-                         r"\quad(\text{saved: }«s»)", pb=f"{float(sub['p_luck']):.6g}",
-                         o="+".join(f"{o:.6g}" for o in others), p=f"{p_answer:.6g}", s=f"{float(a['p_luck']):.6g}"))
+                         r"\quad(\text{saved: }«s»)", pb=tex_g(sub["p_luck"]),
+                         o="+".join(tex_g(o) for o in others), p=tex_g(p_answer), s=tex_g(a["p_luck"])))
         else:
             p_answer = None
         rows.append(("seed groups at this site", f"{len(subs)}: the best one's p_luck, priced for the other tries"))
+    lo, hi = common.K_SHIFT_RANGE                 # kt_evidence.shift_grid's count, when the file has no list
+    n_shifts = len(ev.get("shifts") or []) or 2 * int(round((hi - lo) / common.K_SHIFT_STEP))
     text = [f"The best answer ({len(a.get('members', []))} finalist(s)) is scored on its best sub-answer's "
-            f"{len(items)} independent test(s): hold-out groups (fits heard within 30 s of each other test once) and "
-            "heard passes. Luck is the same test at 52 wrong times.",
+            f"{len(items)} independent test(s): hold-out groups (fits heard within {common.K_GROUP_GAP:g} s of each "
+            f"other test once) and heard passes. Luck is the same test at up to {n_shifts} wrong times.",
             "" if p_sub is not None else f"{len(items)} items: 2^{len(items)} subsets is not hand work; the dynamic "
             "program's value is the saved one."]
     return {"text": text, "eqs": eqs, "rows": rows, "p_sub": p_sub, "p_answer": p_answer, "evidence": e, "q": q}
