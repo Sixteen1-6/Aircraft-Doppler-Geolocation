@@ -441,6 +441,16 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
 - **Tests:** `python -m pytest walkthrough/oyster_bay/us/tests` (synthetic data only; no ADS-B, no network).
   `python dev/sim_e2e.py` runs the picker on afg's `simulate` output and prints its recall and precision
   (report-only in CI).
+- **K/C check without the key** (v3.2 PR-5e, `dev/selftest_shift.py RUN_DIR ...` or `--dev-out DEV_OUT`,
+  `[--json OUT]`): on finished K/C run folders (`<mode>-<hash>/` with `evidence_k.json`, `result_k.json` and every
+  `D<kk>/evidence_k.json`, mode A's `holdout.json` one folder up), each random decoy in turn is treated as the given
+  time and decided by `kt_verdict.decide` itself, with the given run as a random decoy in its pool. Every finalist is
+  then wrong, so any "located" is a false positive. Expected: at most 1/20 of rotated starts if the given time is
+  wrong too, and about 0 if it is true. The report prints the bound 1/20 + 3σ but does not pass or fail. Decoy runs
+  have no offset scan, so check 2 is not exercised. The luck-shift view is not available from the files
+  (`evidence_k.json` does not record which shifts were lucky), so the report gives only the lucky-trial rate
+  recovered from `q_own`. It needs no truth and no re-run, only reads the folders, and prints offsets in seconds,
+  never sites, aircraft or the given start. Exit 0, or 2 for an unreadable folder.
 - **Deviations from the plan:** CI checks only that flyloc's CLI imports and parses: `flyloc selftest` needs a
   cached ADS-B day and terrain tiles, which CI does not have.
 
