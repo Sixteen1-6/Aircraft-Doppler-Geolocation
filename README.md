@@ -22,7 +22,7 @@ scripts that fetch everything else.
 | [`audio/clips.json`](audio/clips.json) | Test clips: source, checksum, date and answer key (grading only). |
 | [`third_party.json`](third_party.json) | Outside projects evaluated, pinned to the commits tested. |
 | [`regression/`](regression/) | Notes on finding more real recordings with known locations. |
-| [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with the answer key kept out of the tree, a grader and the blind-run guard, for testing any locator. |
+| [`test-suite/`](test-suite/) | Twenty real 40-minute recordings, TS01–TS20, from 2024-04-06 (Eclipse Soundscapes), with answers kept outside the working tree, a grader and the blind-run guard, for testing any locator. |
 
 ## Where things are
 
@@ -35,7 +35,7 @@ of file lives, and how the test-suite answers are kept.
 | Other pipelines | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) |
 | Dev recordings and their runs (Oyster Bay, blind test 1) | `walkthrough/oyster_bay/us/recordings/<name>/` |
 | Test-suite clips, tools, blind run records | [`test-suite/`](test-suite/) (`clips/`, `tools/`, `runs/`) |
-| Test-suite answers and gradings | not in the tree (git history only; listed in `test-suite/sealed/MANIFEST.tsv`); grader only |
+| Test-suite answers and gradings | grader only: TS01–TS10 have historical copies; TS11–TS20 answers stay outside git entirely (hash-only fingerprints in `test-suite/sealed/MANIFEST.tsv`) |
 | Evaluations of outside tools | [`evaluations/`](evaluations/) |
 | Research | `research/*` branches until merged (seismic-enf: mains-hum dating) |
 

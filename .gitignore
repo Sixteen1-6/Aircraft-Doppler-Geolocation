@@ -20,3 +20,8 @@ work/
 test-suite/answers/
 GRADED.md
 *.tar
+
+# External curator bundles must not be copied into the public test suite
+test-suite/private/
+test-suite/**/answer-reference.json
+test-suite/**/answer_key.json
