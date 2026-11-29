@@ -15,6 +15,7 @@ scripts that fetch everything else.
 | --- | --- |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) | Agent skill (English and Simplified Chinese) with a tested Python pipeline: detection, Doppler fitting, ADS-B search and scoring. MIT licensed; see its README. |
 | [`flyover-locate/`](flyover-locate/) | `flyloc`, a standalone command-line aircraft-Doppler geolocator (`python -m flyloc`). |
+| [`bird-locate/`](bird-locate/) | `birdloc`, a second, independent cue (`python -m birdloc`): it identifies the birds heard in a recording and scores every place in the contiguous US by which species occur there that week. It narrows to a region, not a point. It has its own unit tests, 14 real test recordings with known places, and graded results; see its README. |
 | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker and blind test 1 (its grading is kept out of the tree with the test-suite answers). |
 | [`evaluations/`](evaluations/) | Results on the Oyster Bay clip. Start with [SUMMARY.md](evaluations/SUMMARY.md) and [RESEARCH.md](evaluations/RESEARCH.md). |
 | [`viz/`](viz/) | Exports flight tracks and results as map layers for QGIS and Google Earth Pro, optionally live. |
@@ -26,13 +27,14 @@ scripts that fetch everything else.
 
 ## Where things are
 
-[REPO_MAP.md](REPO_MAP.md) lists every branch and what became of it, the branch and naming rules, where each kind
-of file lives, and how the test-suite answers are kept.
+[REPO_MAP.md](REPO_MAP.md) lists the branches in use, the folder structure, the branch and naming rules, where each
+kind of file lives, and how the test-suite answers are kept.
 
 | Kind | Lives in |
 | --- | --- |
 | Pipeline (US-wide walkthrough, current line) | [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) |
 | Other pipelines | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) |
+| Bird-sound location cue, its test cases and run records | [`bird-locate/`](bird-locate/) (`birdloc/`, `tests/`, `cases/`, `results/`) |
 | Dev recordings and their runs (Oyster Bay, blind test 1) | `walkthrough/oyster_bay/us/recordings/<name>/` |
 | Test-suite clips, tools, blind run records | [`test-suite/`](test-suite/) (`clips/`, `tools/`, `runs/`) |
 | Test-suite answers and gradings | grader only: TS01–TS10 have historical copies; TS11–TS20 answers stay outside git entirely (hash-only fingerprints in `test-suite/sealed/MANIFEST.tsv`) |

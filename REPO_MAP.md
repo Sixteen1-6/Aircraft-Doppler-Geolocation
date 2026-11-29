@@ -1,100 +1,87 @@
 # Repository map
 
-## TS11–TS20 audio addition
-
-This change is prepared on `codex/ts11-ts20-lfs`, based on main at `0a02681` (PR #12), for publication through
-a pull request. It is independent of `experiment/harmonic`; none of that branch's code or answer material is
-included. Older dated branch tables below remain historical snapshots.
-
-| Path | Responsibility |
-| --- | --- |
-| `test-suite/clips/TS11.flac` … `TS20.flac` | Ten additional 40-minute clips, tracked by the existing Git LFS `*.flac` rule |
-| `test-suite/clips.json` | Public manifest for TS01–TS20; dates, durations, audio format and SHA-256 only |
-| `test-suite/README.md` | Twenty-clip layout, selective LFS download, evaluation boundaries and public credits |
-| `test-suite/sealed/MANIFEST.tsv` | Existing historical fingerprints plus opaque fingerprints of external TS11–TS20 curator artifacts; no new answer contents |
-| `test-suite/tools/grade.py` | Existing grading entry point; TS11–TS20 use a curator-provided compatible key outside the repo |
-| `test-suite/tools/blind_check.sh` | Existing guard; legacy answer history still requires an explicit `--allow-known-history` acknowledgement |
-
-TS11–TS20 add 6 hours 40 minutes; the twenty-clip collection totals 13 hours 20 minutes. New audio occupies
-435.4 MiB. The source recordings and extracted intervals are distinct from TS01–TS10. Acquisition intermediates,
-source identities, precise coordinates/timestamps, aircraft labels, annotated spectra, keys and build records
-remain in the curator's external data directory. No answer-bearing source-to-clip mapping is published.
-
-Validation for this addition checks final audio hashes and 40-minute FLAC headers, canonical LFS pointers in
-the index, the allowlisted public manifest, and absence of the new private artifact hashes from reachable git
-objects. Detailed audio-screening results remain outside git. This addition contains no new locator run or
-grading results. TS01 and the TS02–TS06 known-start runs from PR #12 are development data; a session that curated
-TS11–TS20 is answer-exposed and cannot evaluate them blindly.
-
 `main` is the only long-lived branch. Everything else is short-lived and merges into it by pull request, or is
-kept as a tag. This page lists every branch as of 2026-11-29 and what becomes of it, the branch rules, where each
-kind of file lives, and how the test-suite answers are kept.
+kept as a tag. This page lists the branches in use as of 2026-11-29, the folder structure, the branch rules, where
+each kind of file lives, and how the test-suite answers are kept.
 
 ## Branches
 
-Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default branch
-`base/projects-and-oyster-bay-recording`). "Merged" means the branch tip is an ancestor of `main`.
+Only branches that are live on GitHub or being worked on are listed. A branch leaves this table when its pull
+request merges (the branch is deleted) or when it is archived as a tag. Ahead / behind are counted against `main`
+at `5bdc8e7`.
 
-**Update, 2026-11-29 (after PR #8, merge `9a4cbfc`, and PR #10, merge `23abd23`):** pipeline v3.1's code (PR #8)
-and its docs and slides (PR #10) are on `main`. The branches classed DELETE or ARCHIVE below are gone from GitHub
-(the ARCHIVE ones as `archive/*` tags, TS01's blind record as the tag `blind/ts01-pipeline-v2`), including both
-v3.1 branches. Left on GitHub: `main`, `research/seismic-enf-step0-mains-hum-dating`,
-`research/jet-aircraft-feasibility` (open PR #9), `experiment/harmonic` and `claude/compassionate-dijkstra-4i1agn`;
-what is still to do is in [Commands for the owner](#commands-for-the-owner).
+| Branch | Works in | Ahead / behind | State | Last commit (date, author) |
+| --- | --- | --- | --- | --- |
+| `main` | everything | 0 / 0 | the main line; changes only by pull request | 2026-11-29, merge of TS11–TS20 |
+| `dev/bird-audio-geolocation` | `bird-locate/` (new), one line in `ruff.toml`, this page, `README.md` | ahead only | this page's branch: the bird-sound location cue with its tests, test cases and results; pull request to open | 2026-11-29, Shubhanshu Pokharel |
+| `dev/quiet-check-heard-aircraft` | `walkthrough/oyster_bay/us/` | 2 / 10 | open as PR #14: a "heard" mode for the quiet check and a proposal to use silence twice | 2026-11-29, lukeM2405 |
+| `research/jet-aircraft-feasibility` | `jet-feasibility/` (new) | 3 / 15 | open as PR #9; its README and REPO_MAP edits predate this page and need a merge of `main` | 2026-11-28, Shubhanshu Pokharel |
+| `research/seismic-enf-step0-mains-hum-dating` | `seismic-enf/` (new), `walkthrough/oyster_bay/` (step 0) | 8 / 34 | no pull request yet: grid frequency from public seismometers and mains-hum dating | 2026-11-28, Shubhanshu Pokharel |
+| `experiment/harmonic` | `experiments/harmonic_sequence/` (new), `walkthrough/oyster_bay/us/`, `test-suite/runs/` | 10 / 26 | its authors decide. Not mergeable as it stands: it carries graded run records (answer material) and pipeline v3 code that v3.1 replaced; a pull request should take only its own changes, rebased onto `main` | 2026-11-29, Shubhanshu Pokharel and nesosdev |
+| `timestampaudioclipeval` | `walkthrough/oyster_bay/us/` (pipeline v4), `test-suite/tools/`, `test-suite/runs/`, `test-suite/regression/` (new) | 14 / 0 | no pull request yet. The name does not follow the rules below: push it as `dev/<topic>` before its pull request | 2026-11-29, a Claude session |
 
-| Branch | Last commit (date, author, subject) | Ahead / behind | Merged | What it holds | Class | Reason |
-| --- | --- | --- | --- | --- | --- | --- |
-| `main` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the main line | KEEP | only long-lived branch |
-| `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | `main` is the default since 2026-11-29 and PR #5 was retargeted and merged |
-| `blind/ts01-pipeline-v2` | 2026-11-28, Shubhanshu Pokharel, TS01 grading: H1 failed on a mid-pass power change | 3 / 0 | no | blind run TS01 on pipeline v2: verdict commit, then grading | ARCHIVE as tag `blind/ts01-pipeline-v2` | frozen run record; tags are the home for blind records |
-| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01 on pipeline v3.1: no clock … and true start given … | 10 / 11 (against `main` at `9a4cbfc`) | code yes, via PR #8 | the 3 TS01 commits above, then pipeline v3 and v3.1 and the TS01 dev runs | ARCHIVE as tag `archive/claude/compassionate-dijkstra-4i1agn` | its v3.1 code reached `main` through PR #8; the tag keeps its TS01 v3 and v3.1 run records, which exist nowhere else (see "compassionate-dijkstra after PR #8") |
-| `experiment/harmonic` | 2026-11-28, nesosdev, Add harmonic diagnostics and shared-clock TS01 reranking | 6 / 14 (against `main` at `23abd23`) | no | one new commit (`7b47d5d`: `experiments/harmonic_sequence/` with harmonic diagnostics and a shared-clock TS01 re-ranking, small changes to `common.py`, steps 1 and 4, plus its own `AGENTS.md` and REPO_MAP) on top of the first 5 commits of compassionate-dijkstra (TS01 blind run and grading, pipeline v3) | KEEP (its author decides) | someone else's open experiment; not mergeable as it stands: it carries TS01 answer material (`GRADED.md`, `holdout.json` with near-site finalists) and v3 code that v3.1 replaced. A PR should take only `7b47d5d`'s own changes, rebased onto `main` |
-| `research/jet-aircraft-feasibility` | 2026-11-28, Shubhanshu Pokharel, List jet-feasibility in README and REPO_MAP | 3 / 3 (against `main` at `23abd23`) | no; open as PR #9 | `jet-feasibility/` (a report on locating from jets, an Oyster Bay jet check, hourly pass odds) and README/REPO_MAP entries | KEEP until PR #9 is decided | open pull request; its REPO_MAP edit was made before PR #10 and needs a rebase or a merge of `main` |
-| `claude/exciting-ramanujan-fsxi5j` | 2026-11-28, Shubhanshu Pokharel, Merge research/seismic-enf… | 8 / 8 | no | all of `research/seismic-enf-step0-mains-hum-dating` plus the Texas grid (`0786d3a`) | MERGE, via the research branch | superset of the research branch; fast-forward the research branch to it, then delete it |
-| `research/seismic-enf-step0-mains-hum-dating` | 2026-11-28, Shubhanshu Pokharel, Slides: also write each deck as one self-contained HTML file | 6 / 8 | no | `seismic-enf/` (grid frequency from public seismometers), pipeline step 0 (mains-hum dating), Oyster Bay ENF data | MERGE (later PR) | not a main line: it was never merged and is 8 commits behind `main`; keep as `research/*` until its PR |
-| `eval/second-batch-us-wide-tools` | 2026-11-28, Shubhanshu Pokharel, Add DOPPLERGEIST and flyover-scrub reports… | 1 / 0 | yes, since PR #5 | three new evaluation reports and a SUMMARY update | DELETE | merged into `main` through PR #5 |
-| `claude/charming-hamilton-0v01ta` | 2026-11-28, Claude, TS01 known-start run frozen | 4 / 0 | no | a known-start option for pipeline v2 (`start_utc`) and a TS01 known-start dev run | ARCHIVE | superseded by v3.1's given-clock option on compassionate-dijkstra; a second implementation of the same idea |
-| `walkthrough/first-draft-us-search-from-dopplertrack-fits` | 2026-11-28, Claude, Add the Oyster Bay walkthrough: US-wide flight-first search | 1 / 25 | no | an earlier design at `walkthrough/oyster_bay/` (step1-4, `terrain.py`) | ARCHIVE | superseded by `walkthrough/oyster_bay/us/`; none of its files are on `main` |
-| `eval/four-tools-on-oyster-bay-and-camera-audio-survey` | 2026-11-28, Shubhanshu Pokharel, Add the four-project Oyster Bay evaluation… | 1 / 24 | no | 7 evaluation files: 5 identical to `main`, 2 earlier drafts of what PR #1 merged later | ARCHIVE | nothing current, but the drafts are not in `main`'s history |
-| `add-test-suite` | 2026-11-28, Omer Aydas, Add a 10-clip test suite… | 1 / 24 | no | an earlier copy of PR #3 cut before Git LFS: README, key, build tools and grader byte-identical to PR #3, FLACs as plain blobs | DELETE | nothing unique; also one more ref holding the plaintext key and big non-LFS blobs |
-| `data/test-suite-ten-real-recordings` | 2026-11-28, Omer Aydas, Add a 10-clip test suite… | 0 / 19 | yes | PR #3 head | DELETE | merged |
-| `chore/git-lfs-for-audio-and-data` | 2026-11-28, Shubhanshu Pokharel, Track audio and binary data with Git LFS | 0 / 21 | yes | PR #2 head | DELETE | merged |
-| `eval/oyster-bay-evaluations-maps-and-setup` | 2026-11-28, Shubhanshu Pokharel, Add Oyster Bay evaluations, deep research… | 0 / 23 | yes | PR #1 head | DELETE | merged |
-| `merge/walkthrough-into-base` | 2026-11-28, Omer Aydas, Merge the US-wide walkthrough (pipeline v2)… | 0 / 1 | yes | PR #4 head | DELETE | merged |
-| `walkthrough/real-audio-us-search-blind-test-and-slides` | 2026-11-28, Shubhanshu Pokharel, Slides: name a tied finalist correctly… | 0 / 8 | yes | pipeline v2 and blind test 1, merged through PR #4 | DELETE | merged |
-| `add-doppler-flyover` | 2026-11-27, Omer Aydas, Add the Oyster Bay challenge recording | 0 / 24 | yes | the first commits | already gone | deleted on GitHub; old clones only hold a stale `origin/` ref (`git fetch --prune`) |
-| `refs/claude-teleport/b2f7625fcc7eaf68` (not a branch) | 2026-11-28, Shubhanshu Pokharel, WIP: uncommitted changes, moved to the cloud | 1 / 24 | no | a session hand-off snapshot of the evaluation files that became `eval/four-tools-…` | DELETE | a leftover ref; nothing that is not in the branch above |
-| `chore/repo-cleanup-and-sealing` | 2026-11-29 | | yes, since PR #6 | REPO_MAP, answers out of the tree, guard, grader update | DELETE | merged |
-| `chore/record-no-encryption-decision` | 2026-11-29 | | yes, since PR #7 | this page's "no encryption" decision | DELETE | merged |
-| `dev/pipeline-v3.1-to-main` | 2026-11-29, Shubhanshu Pokharel, Bring pipeline v3.1 to main: code only | 1 / 0 | yes, since PR #8 (`9a4cbfc`) | pipeline v3.1 code only | DELETE (done) | merged |
-| `chore/v3.1-docs-and-slides` | 2026-11-29, Shubhanshu Pokharel, Deck tested on existing runs; luck slide reads v3 outputs too | 2 / 0 | yes, since PR #10 (`23abd23`) | v3.1 docs, REPO_MAP after PR #8, clock and other-search slides | DELETE (done) | merged |
-| `chore/repo-map-after-pr10` | 2026-11-29 | | | this update of the branch table | DELETE once merged | |
+Tags (permanent, never moved):
 
-### compassionate-dijkstra after PR #8
+| Tag | Keeps |
+| --- | --- |
+| `blind/ts01-pipeline-v2` | the TS01 blind run on pipeline v2: verdict commit, then grading |
+| `archive/claude/compassionate-dijkstra-4i1agn` | pipeline v3 and v3.1 development and the TS01 dev runs. The v3.1 code reached `main` through PR #8; the run records on the tag hold TS01 answers and stay off `main`. Do not merge the tag |
+| `archive/claude/charming-hamilton-0v01ta` | a known-start option for pipeline v2, superseded by v3.1's given-clock option |
+| `archive/walkthrough/first-draft-us-search-from-dopplertrack-fits` | an earlier walkthrough design, superseded by `walkthrough/oyster_bay/us/` |
+| `archive/eval/four-tools-on-oyster-bay-and-camera-audio-survey` | earlier drafts of two evaluation reports |
 
-Its pipeline v3.1 code is on `main`: PR #8 (`9a4cbfc`) took the eight pipeline files from `f61c6f8`, with TS01's
-start time and hold-out aircraft replaced by neutral values in examples and docstrings, plus a v3/v3.1 section in
-`walkthrough/oyster_bay/us/BLIND.md`. Left out, and to stay off `main`: the TS01 run records
-(`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json`, `ranked_top50.json`, `TS01_pipeline-v3*/`), the
-TS01 picker outputs (`walkthrough/oyster_bay/us/recordings/TS01*/`, including `TS01_v31_clock/config.json`, which
-holds TS01's true start), and that branch's `grade.py` change (`main` keeps its rewritten grader). Do not merge the
-branch itself.
+Branches that merged or were deleted are not listed. The full table of every branch up to PR #11, with what became
+of each, is in this page's history: `git show 06de84a:REPO_MAP.md`. GitHub's "Automatically delete head branches"
+setting (General, Pull Requests) removes each branch when its pull request merges; `git fetch --prune` drops the
+stale `origin/*` refs from a clone.
 
-### Commands for the owner
+## Folder structure
 
-What is left (run from any clone with push rights; sessions' git proxy refuses tag pushes and branch deletions):
-```bash
-# archive compassionate-dijkstra: keep its TS01 v3/v3.1 run records as a tag, then delete the branch
-git fetch origin claude/compassionate-dijkstra-4i1agn
-git tag -a archive/claude/compassionate-dijkstra-4i1agn origin/claude/compassionate-dijkstra-4i1agn \
-    -m "Pipeline v3/v3.1 development and TS01 dev runs; v3.1 code merged into main by PR #8"
-git push origin archive/claude/compassionate-dijkstra-4i1agn
-git push origin --delete claude/compassionate-dijkstra-4i1agn
-git push origin --delete chore/repo-map-after-pr10      # once this page's PR is merged, if GitHub has not already
-git fetch --prune                                       # drop stale origin/* refs
+`main` plus this branch. Folders that exist only on another branch are at the bottom, with that branch's name.
+
 ```
-Turning on "Automatically delete head branches" in the repository's GitHub settings (General, Pull Requests) deletes
-each branch when its PR merges.
+.
+├── README.md                     what the repo is, requirements, quick start
+├── REPO_MAP.md                   this page
+├── requirements.txt  ruff.toml  third_party.json  .gitattributes  .gitignore
+├── audio/                        Oyster Bay clip (Git LFS) and clips.json: source, checksum, public answer
+├── audio-flyover-geolocation/    pipeline 1: agent skill with the afg package
+│   ├── skills/en/  skills/zh-CN/ the skill, its references and scripts/afg/
+│   ├── tests/                    its unit tests
+│   └── docs/  examples/  tools/
+├── flyover-locate/               pipeline 2: flyloc, a command-line aircraft-Doppler locator
+│   └── flyloc/
+├── walkthrough/oyster_bay/       pipeline 3 (current line): the US-wide search
+│   ├── truth_check.py  adsb/     Oyster Bay truth check against the real aircraft's tracks
+│   └── us/                       steps 1-5, fly-over picker, BLIND.md (protocol), slides
+│       └── recordings/<name>/    dev recordings and their runs
+├── bird-locate/                  bird-sound location cue: birdloc
+│   ├── birdloc/                  the package: identify, range model, GBIF source, score, grade, cases, cli
+│   │   └── data/                 CONUS outline (US Census, public domain) and how it was made
+│   ├── cases/                    14 real test recordings: cases.json (sources, checksums, licences) and
+│   │                             truth.json (true places, read by the grader only)
+│   ├── tests/                    unit tests; data/ holds small frozen real tables with provenance
+│   └── results/<version>/        RUN.md, summary, per-case verdicts, gradings, a few figures
+├── test-suite/                   20 real recordings (TS01-TS20) for blind tests of any locator
+│   ├── clips/  clips.json        the audio (Git LFS) and its public manifest
+│   ├── tools/                    blind_check.sh (first command of a blind run), grade.py
+│   ├── runs/                     blind run records and redacted summaries
+│   └── sealed/                   MANIFEST.tsv: fingerprints of the answer files, which are not in the tree
+├── evaluations/                  reports on outside tools, SUMMARY.md, RESEARCH.md
+├── regression/                   notes on finding more recordings with known places
+├── scripts/                      setup, data download, opening maps, cloning outside projects
+└── viz/                          map layers for QGIS and Google Earth Pro, web viewer
+
+On other branches only:
+    jet-feasibility/                  research/jet-aircraft-feasibility (PR #9)
+    seismic-enf/                      research/seismic-enf-step0-mains-hum-dating
+    experiments/harmonic_sequence/    experiment/harmonic
+    test-suite/regression/            timestampaudioclipeval
+```
+
+Outside the repo, under `$FLYOVER_DATA` (default `~/flyover-data`): `adsb/`, `adsb_us/`, `audio/` (with
+`audio/birdloc/` for the bird test recordings), `birdloc/models/` and `birdloc/cache/`, `repos/`, `viz/`, and
+`work/<tool>/` for each tool's run outputs.
 
 ## Branch layout from now on
 
@@ -123,6 +110,9 @@ Rules:
 | --- | --- |
 | Current pipeline (US-wide walkthrough) | `walkthrough/oyster_bay/us/` (protocol: `BLIND.md`) |
 | Other pipelines | `audio-flyover-geolocation/`, `flyover-locate/` |
+| Bird-sound location cue | `bird-locate/` (package `birdloc/`, `tests/`; method and limits in its README) |
+| Bird cue test cases | `bird-locate/cases/` (`cases.json`, the public manifest; `truth.json`, for the grader only) |
+| Bird cue run records | `bird-locate/results/<version>/` (`RUN.md`, `summary.md`; verdicts are committed before gradings) |
 | Oyster Bay step-by-step and truth check | `walkthrough/oyster_bay/` |
 | Dev recordings and their runs | `walkthrough/oyster_bay/us/recordings/<name>/` (Oyster Bay, blind test 1) |
 | Test-suite clips and metadata | `test-suite/clips/TS01.flac` … `TS20.flac` (Git LFS), `test-suite/clips.json` |
@@ -133,7 +123,33 @@ Rules:
 | Evaluations of outside tools | `evaluations/` |
 | Research | `research/*` branches until merged; `seismic-enf/` once merged |
 | Map and setup tools | `viz/`, `scripts/` |
-| Big data (ADS-B days, WAVs, map layers) | `$FLYOVER_DATA` (default `~/flyover-data`), never the repo |
+| Big data (ADS-B days, WAVs, map layers, bird models and test recordings) | `$FLYOVER_DATA` (default `~/flyover-data`), never the repo |
+
+## TS11–TS20 audio addition
+
+This change is prepared on `codex/ts11-ts20-lfs`, based on main at `0a02681` (PR #12), for publication through
+a pull request. It is independent of `experiment/harmonic`; none of that branch's code or answer material is
+included.
+
+| Path | Responsibility |
+| --- | --- |
+| `test-suite/clips/TS11.flac` … `TS20.flac` | Ten additional 40-minute clips, tracked by the existing Git LFS `*.flac` rule |
+| `test-suite/clips.json` | Public manifest for TS01–TS20; dates, durations, audio format and SHA-256 only |
+| `test-suite/README.md` | Twenty-clip layout, selective LFS download, evaluation boundaries and public credits |
+| `test-suite/sealed/MANIFEST.tsv` | Existing historical fingerprints plus opaque fingerprints of external TS11–TS20 curator artifacts; no new answer contents |
+| `test-suite/tools/grade.py` | Existing grading entry point; TS11–TS20 use a curator-provided compatible key outside the repo |
+| `test-suite/tools/blind_check.sh` | Existing guard; legacy answer history still requires an explicit `--allow-known-history` acknowledgement |
+
+TS11–TS20 add 6 hours 40 minutes; the twenty-clip collection totals 13 hours 20 minutes. New audio occupies
+435.4 MiB. The source recordings and extracted intervals are distinct from TS01–TS10. Acquisition intermediates,
+source identities, precise coordinates/timestamps, aircraft labels, annotated spectra, keys and build records
+remain in the curator's external data directory. No answer-bearing source-to-clip mapping is published.
+
+Validation for this addition checks final audio hashes and 40-minute FLAC headers, canonical LFS pointers in
+the index, the allowlisted public manifest, and absence of the new private artifact hashes from reachable git
+objects. Detailed audio-screening results remain outside git. This addition contains no new locator run or
+grading results. TS01 and the TS02–TS06 known-start runs from PR #12 are development data; a session that curated
+TS11–TS20 is answer-exposed and cannot evaluate them blindly.
 
 ## Answer-bearing paths
 
