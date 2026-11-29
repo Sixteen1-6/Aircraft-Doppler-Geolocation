@@ -138,8 +138,8 @@ def test_a_circling_plane_is_tested_on_every_orbit():
 
 
 def test_each_pass_has_its_own_speed_check():
-    """The second pass is flown at 130 m/s, outside HOLD_V (15-120 m/s): it is not tested."""
-    S, X, tree = _day(_out_and_back(0, 40, 1000.0, 1800.0, gs2=130.0))
+    """The second pass is flown at 200 m/s, outside HOLD_V (15-186 m/s since v3.1.1 4b): it is not tested."""
+    S, X, tree = _day(_out_and_back(0, 40, 1000.0, 1800.0, gs2=200.0))
     heard, _ = _heard_minima(S, X, 0)
     fly = [_fly(heard[0]), _fly(heard[1])]
     r = _spot(ids=[0, 1])
@@ -203,7 +203,8 @@ def test_pass_samples_are_the_minima_the_diagnostics_count():
 # ---- the luck null is the same code as the test -----------------------------------------------------------------
 
 def _random_day(seed, n=30):
-    """Straight, out-and-back, circling and landing pieces in random places, times and speeds (some too fast)."""
+    """Straight, out-and-back, circling and landing pieces in random places, times and speeds (some too fast for
+    HOLD_V's 186 m/s, some between v3.1's 120 m/s and it)."""
     g = np.random.default_rng(seed)
     pieces = []
     for f in range(n):
@@ -212,13 +213,13 @@ def _random_day(seed, n=30):
         if kind == 0:
             p = _out_and_back(f, 100 + f, t1, t1 + g.uniform(150.0, 1500.0), v=g.uniform(30.0, 90.0),
                               side=g.uniform(-6000.0, 6000.0), h1=g.uniform(200.0, 900.0), h2=g.uniform(200.0, 900.0),
-                              gs2=g.choice([None, 130.0]))
+                              gs2=g.choice([None, 200.0]))
         elif kind == 1:
             p = _circle(f, 100 + f, t1, t1 + g.uniform(300.0, 2500.0), cx=g.uniform(-6000.0, 6000.0),
                         cy=g.uniform(-6000.0, 6000.0), radius=g.uniform(600.0, 3000.0), v=g.uniform(30.0, 80.0))
         else:
             t = np.arange(t1 - g.uniform(100.0, 900.0), t1 + g.uniform(100.0, 900.0), DT)
-            v = g.uniform(20.0, 140.0)
+            v = g.uniform(20.0, 220.0)
             p = _track(f, 100 + f, t, v * (t - t1), np.full(t.size, g.uniform(-9000.0, 9000.0)),
                        g.uniform(150.0, 1500.0), v)
         pieces.append(p)

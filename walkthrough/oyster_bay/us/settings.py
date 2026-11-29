@@ -21,6 +21,10 @@ CONUS = (24.0, -125.0, 50.0, -66.0)      # lat_min, lon_min, lat_max, lon_max
 GEOID_N = -30.0                          # geoid height, m (CONUS -8..-50): ADS-B GNSS heights are ellipsoidal
 V_MAX = 150.0                            # m/s, fastest usable fly-over: afg physics.plausibility's v_max default, so a
                                          # faster fit is flagged implausible and the picker drops it
+V_WINDOW = 1.24                          # afg's narrowest speed window, relative: afg/physics.py search_constraints
+                                         # gives a fit at v the window up to v + dv, dv >= v x (v_rel_margin 0.20 +
+                                         # c_rel_uncert 0.04, its defaults), so >= 1.24 v. Reused, not fitted to any
+                                         # clip (PLAN_v3.2 4b)
 
 # ---- the picker (pick_events.py) ----------------------------------------------------------------------------
 MAX_TRY = 25                             # every falling detection up to this many: faint real passes rank low
@@ -48,10 +52,11 @@ QUIET_R = {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}   # afg's thresho
 GUARD = 25.0                             # prop tone and are not counted (as in dopplertrack and doppler-locate)
 HOLD_HALF = 100.0                        # s, audible half-span assumed around a hold-out fly-over
 DET_PAD = 30.0                           # s, around every detection box: something tonal was heard there
-UNKNOWN_JET_GS = V_MAX * 1.24            # m/s: heard mode leaves out "unknown" aircraft whose median ground speed is
+UNKNOWN_JET_GS = V_MAX * V_WINDOW        # m/s: heard mode leaves out "unknown" aircraft whose median ground speed is
                                          # above this (jets with no type code). V_MAX = afg's plausibility v_max (the
                                          # fastest fit the picker keeps), 1.24 = afg's search-window floor (20 % +
-                                         # 4 %): PLAN_v3.2.md 4b's bound, reused, not fitted to any clip
+                                         # 4 %): PLAN_v3.2.md 4b's bound (step 5's HOLD_V[1]), reused, not fitted to any
+                                         # clip
 # Defaults of the heard check's experiment settings (QUIET.md); common.py reads each from the environment with
 # these defaults (common._env), and a blind run refuses any override.
 QUIET_DEFAULTS = {
@@ -79,7 +84,13 @@ TOP_PAIRS = 100                          # pairs refined by afg's fine pass (v3:
                                          # coarse rank 37, inside v2's cut by 3)
 
 # ---- step 5: hold-outs and the verdict ----------------------------------------------------------------------
-HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)   # s, m, m/s: a hold-out's match (time, range, speed)
+HOLD_TOL, HOLD_R = 15.0, 10000.0         # s, m: a hold-out's match (heard within this time, plane within this range)
+HOLD_V = (15.0, V_MAX * V_WINDOW)        # m/s, the matched plane's ADS-B ground speed. The bottom, 15 m/s (v1-v3.1),
+                                         # keeps slow helicopters. v3.1.1 (PLAN_v3.2 4b): the top was 120 m/s (v1-v3.1),
+                                         # below the 150 m/s fits the picker keeps, so a turboprop-speed hold-out could
+                                         # never confirm; it is now V_MAX x V_WINDOW = 186 m/s, where afg's own search
+                                         # window for a fit at V_MAX ends at its narrowest. The luck null uses the
+                                         # same window, so a hold-out's q pays for the wider one
 D_MAX = HOLD_R                           # m, v3: farthest usable fly-over (= step 5's match radius; v1-v2: 15 km)
 N_CHECK = 25                             # top distinct pairs per search given the hold-out check (v3: 15 -> 25)
 CLOCK_SLACK = 4.0                        # s, ADS-B samples are 4 s apart (step 2) / afg's clock refinement

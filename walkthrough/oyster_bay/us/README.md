@@ -68,7 +68,7 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
-### What v3.1.1 changes (PLAN_v3.2 PR-4a)
+### What v3.1.1 changes (PLAN_v3.2 PR-4a, 4b)
 
 - **5, every pass is tested.** v3.1 matched each ADS-B piece only at its closest sample, so a plane that flew a
   circuit and came back was tested on the wrong pass. Step 5 now tests every local range minimum of each piece
@@ -79,6 +79,10 @@ numbers above are from v2 and have not been re-run for this page.
   still tested (its curve check can differ: the pitch step's centre moved, and a plane's ADS-B window widens with its
   extra passes). `WORK/VERSION`
   says v3.1.1, so a v3.1 work folder is refused: use a new `WALK_DATA`.
+- **5, fast hold-outs can confirm (4b).** Step 5 matched only planes flying 15-120 m/s, but the picker keeps fits up
+  to 150 m/s, so a hold-out at turboprop speed could never confirm. The top is now 186 m/s: 150 m/s × 1.24, where
+  1.24 is the narrowest speed window afg's own search gives a fit (20 % + 4 %). The luck check uses the same window,
+  so the luck rates rise with it. The bottom stays 15 m/s, for helicopters.
 
 ## The top of the ranking (v2)
 

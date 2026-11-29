@@ -82,7 +82,7 @@ def _day(*pieces):
 def test_pass1_times_each_piece_at_its_closest_sample():
     assert s5.REC_LEN == 2400.0                                        # the fixture recording (conftest)
     S, X, tree = _day(_piece(0, 40, 1000.0, 60.0, 800.0),                # heard near H (1000 s + range / c)
-                      _piece(1, 41, 1000.0, 130.0, 900.0),               # too fast for HOLD_V (15-120 m/s): skipped
+                      _piece(1, 41, 1000.0, 200.0, 900.0),               # too fast for HOLD_V (15-186 m/s): skipped
                       _piece(2, 42, 2000.0 + s5.SHIFTS[3], 50.0, 1200.0),   # at H2 moved by luck shift 3
                       _piece(3, 43, 1000.0, 60.0, 30000.0))              # beyond HOLD_R
     r = {"lat": LAT, "lon": LON, "elev": 30.0 - 2.0, "rec_start_utc": REC0, "holdout_ids": [0, 1]}   # spot at h 0

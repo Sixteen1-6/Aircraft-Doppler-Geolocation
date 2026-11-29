@@ -71,6 +71,7 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     UNKNOWN_JET_GS,
     V_MAX,
     V_MIN,
+    V_WINDOW,
     C,
 )
 
