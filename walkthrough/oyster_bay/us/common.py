@@ -288,17 +288,35 @@ def v2_masks():
 
 # ---- flights ------------------------------------------------------------------------------------------
 
-def heights(p):
-    """Ellipsoidal height (m) for raw flyloc points (cols t, lat, lon, baro_ft, geom_ft, gs_kt, trk, vr, flags)."""
+def heights(p, ref=None, msl=False):
+    """Ellipsoidal height (m) for raw flyloc points (cols t, lat, lon, baro_ft, geom_ft, gs_kt, trk, vr, flags).
+    The rule: geometric (GNSS, ellipsoidal) where present; else baro + the median geom - baro offset of the piece's
+    samples that have both, when it has at least 3; with fewer, NaN if the piece has any geometric height (the
+    sample is dropped), and baro + GEOID_N if it has none (baro read as height above sea level).
+    v3.1.1 (PLAN_v3.2 4d): one rule for every step. ref (default p) is the piece the offset and the branch are taken
+    from, so afg_tracks gives a window of a cache row the whole row's offset, as resample() does. msl=True returns
+    the same heights above sea level (HAE - GEOID_N), afg's datum: baro-only pieces are plain baro, as afg's own
+    finalize gives them, so they come out the same float (no + GEOID_N - GEOID_N round trip)."""
     from flyloc import geo
+    r = p if ref is None else ref
     baro, geom = p[:, 3], p[:, 4]
-    both = np.isfinite(baro) & np.isfinite(geom)
+    both = np.isfinite(r[:, 3]) & np.isfinite(r[:, 4])
     if both.sum() >= 3:
-        off = float(np.median(geom[both] - baro[both]))
-        return np.where(np.isfinite(geom), geom, baro + off) * geo.FT
-    if np.isfinite(geom).any():
-        return geom * geo.FT
-    return baro * geo.FT + GEOID_N
+        off = float(np.median(r[both, 4] - r[both, 3]))
+        h = np.where(np.isfinite(geom), geom, baro + off) * geo.FT
+    elif np.isfinite(r[:, 4]).any():
+        h = geom * geo.FT
+    else:
+        return baro * geo.FT if msl else baro * geo.FT + GEOID_N
+    return h - GEOID_N if msl else h
+
+
+def row_points(z, row):
+    """A cache row's raw points, time-sorted, with repeats (< 0.05 s after the previous one) dropped: the piece
+    resample() takes heights over."""
+    p = z["pts"][z["start"][row]: z["start"][row] + z["length"][row]]
+    p = p[np.argsort(p[:, 0], kind="stable")]
+    return p[np.concatenate([[True], np.diff(p[:, 0]) > 0.05])] if len(p) else p
 
 
 def load_cache():
@@ -314,13 +332,10 @@ def resample(z, cls, classes, dt=4.0):
     """Flights of the given classes as samples every dt s (gaps > 45 s split a flight into pieces):
     piece id, time, lat, lon, ellipsoidal height, ground speed, heading. 'src' maps piece -> cache row."""
     from flyloc import geo
-    start, length, pts = z["start"], z["length"], z["pts"]
     cols = {k: [] for k in ("fid", "t", "lat", "lon", "h", "gs", "trk")}
     src = []
     for k in np.flatnonzero(np.isin(cls, classes)):
-        p = pts[start[k]: start[k] + length[k]]
-        p = p[np.argsort(p[:, 0], kind="stable")]
-        p = p[np.concatenate([[True], np.diff(p[:, 0]) > 0.05])]
+        p = row_points(z, k)
         h = heights(p)
         ok = np.isfinite(h) & np.isfinite(p[:, 5]) & np.isfinite(p[:, 6])
         p, h = p[ok], h[ok]
@@ -349,18 +364,27 @@ def resample(z, cls, classes, dt=4.0):
 
 def afg_tracks(z, cls, windows, path):
     """Write the cache rows in `windows` ({row: (t0, t1)}) as an afg tracks.npz, so afg's own
-    resampling and curve model run on them. Returns {afg fid: (row, t_first, t_last)}."""
+    resampling and curve model run on them. Returns {afg fid: (row, t_first, t_last)}.
+    v3.1.1 (PLAN_v3.2 4d): the heights follow heights()'s rule over the whole cache row, as in steps 2, 3 and 5's
+    pass 1, written above sea level (msl=True), the datum afg's Resampled and curve model use with the microphone
+    at elev + 2 m. v3.1 called afg's finalize(acc, "auto", 1013.25, GEOID_N): the same float where a sample has a
+    geometric height or its row has none, but a baro-only sample of a row with geometric heights got baro at
+    standard pressure, without the row's geom - baro offset (a 1000 hPa day: about 13 hPa x 8.3 m/hPa = 110 m;
+    8.3 is afg's HPA_TO_M); and where the row has fewer than 3 samples with both, such a sample, which steps 2 and
+    3 drop, is now dropped here too. finalize's other step, dropping samples with no height or position, is kept."""
     from afg import adsb as aadsb
     from afg.common import FPM, FT, KT
     acc = aadsb._Acc()
-    owner = []
+    owner, hs = [], []
     for row, (t0, t1) in sorted(windows.items()):
+        full = row_points(z, row)
         p = z["pts"][z["start"][row]: z["start"][row] + z["length"][row]]
         p = p[np.argsort(p[:, 0], kind="stable")]
         p = p[(p[:, 0] >= t0) & (p[:, 0] <= t1)]
         p = p[np.concatenate([[True], np.diff(p[:, 0]) > 0.05])] if len(p) else p
         if len(p) < 3:
             continue
+        h = heights(p, ref=full, msl=True)
         flags = p[:, 8].astype(int)
         seg = {"t": p[:, 0], "lat": p[:, 1], "lon": p[:, 2], "alt_baro": p[:, 3] * FT, "alt_geom": p[:, 4] * FT,
                "gs": p[:, 5] * KT, "trk": p[:, 6], "vr": p[:, 7] * FPM}
@@ -371,7 +395,11 @@ def afg_tracks(z, cls, windows, path):
             acc.add_segment(dict(meta), {k: v[s:e] for k, v in seg.items()})
             if len(acc.flights) > n0:
                 owner.append((int(row), float(seg["t"][s]), float(seg["t"][e - 1])))
-    cols, flights = aadsb.finalize(acc, "auto", 1013.25, GEOID_N)
+                hs.append(h[s:e])                # _Acc.finish concatenates the segments in this same order
+    cols, flights = acc.finish()
+    cols["h"] = np.concatenate(hs)
+    ok = np.isfinite(cols["h"]) & np.isfinite(cols["lat"]) & np.isfinite(cols["lon"])     # as finalize
+    cols = {k: v[ok] for k, v in cols.items()}
     aadsb.save_tracks(path, cols, flights, {"source": "flyloc cache", "geoid_n": GEOID_N})
     return dict(enumerate(owner))
 

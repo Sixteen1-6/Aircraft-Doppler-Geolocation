@@ -68,7 +68,7 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
-### What v3.1.1 changes (PLAN_v3.2 PR-4a, 4b, 4c)
+### What v3.1.1 changes (PLAN_v3.2 PR-4a, 4b, 4c, 4d)
 
 - **5, every pass is tested.** v3.1 matched each ADS-B piece only at its closest sample, so a plane that flew a
   circuit and came back was tested on the wrong pass. Step 5 now tests every local range minimum of each piece
@@ -95,6 +95,14 @@ numbers above are from v2 and have not been re-run for this page.
   failed download is tried twice more. A first run downloads up to about 4,000 zoom-9 tiles (estimate: the CONUS
   box holds 4,080, a day's traffic touches fewer) at about 68 kB each (measured on 63 tiles), so up to about
   280 MB, once for every recording.
+- **4 and 5, one height rule (4d).** Steps 2, 3 and 5's timing test give a sample with only a barometric altitude
+  its aircraft's median geometric - barometric offset, but the afg tracks of step 4 and step 5's curve check took
+  such a sample at standard pressure without it: on a 1000 hPa day about 110 m too high (13 hPa × 8.3 m/hPa, afg's
+  pressure-altitude rate). They now use the same rule, written above sea level as afg expects (the microphone at
+  elevation + 2 m). A sample with a geometric height, and every sample of a plane that broadcasts no geometric
+  height, keep v3.1's height exactly; a baro-only sample of a plane with fewer than 3 samples carrying both, which
+  steps 2 and 3 already dropped, is dropped here too. Only `tracks_pairs.npz`, `tracks_holdout.npz` and the step 4
+  and 5 scores that read them can change.
 
 ## The top of the ranking (v2)
 
