@@ -312,12 +312,13 @@ def blank_own(WL, curves):
     return out
 
 
-def profile(WL2, ratio, ck, split):
+def profile(WL2, usable2, ratio, ck, split):
     """Best-f0 mean brightness of one curve shape with closest approach at every time column (circular).
     WL2: the spectrogram laid twice side by side, so that a rolled range of columns is a plain slice.
+    usable2: this candidate's usable frames (its own search stretches masked, 5 in the header), laid twice too.
     ratio: the curve at the sample offsets ck (columns; negative = before closest approach).
     Returns (S per column, NaN where too few points fall on usable frames; best f0 row per column)."""
-    lnr, n_real, usable2 = G["lnr"], G["n_real"], G["usable2"]
+    lnr, n_real = G["lnr"], G["n_real"]
     b0, n0 = G["b0"], G["n0"]
     nt = WL2.shape[1] // 2
     r2 = int(round(np.log(2.0) / lnr))
@@ -393,13 +394,24 @@ def tpm_z(T, n):
     T = np.asarray(T, float)
     out = np.zeros(T.shape)
     m = T > 0
-    if n == 0 or not m.any():
+    if n <= 0 or not m.any():
         return out
     a = np.log(1.0 / TRUNC)
     P = np.zeros(int(m.sum()))
     for k in range(1, n + 1):
         P += comb(n, k) * TRUNC ** k * (1 - TRUNC) ** (n - k) * gamma.sf(np.maximum(T[m] - k * a, 0.0), k)
     out[m] = -np.log(np.clip(P, 1e-300, 1.0))
+    return out
+
+
+def tpm_z_shifts(T, n):
+    """tpm_z at every shift with that shift's own number of tests: Z[tau] = tpm_z(T[tau], n[tau]). One call per
+    distinct n."""
+    T, n = np.asarray(T, float), np.asarray(n, int)
+    out = np.zeros(T.shape)
+    for k in np.unique(n):
+        m = n == k
+        out[m] = tpm_z(T[m], max(int(k), 0))
     return out
 
 
@@ -423,6 +435,16 @@ def check(i):
         own.append((tr[:, 0], tr[:, 1]))                     # model sit a few Hz off them
     WL = blank_own(G["WL"], own)
     nt = WL.shape[1]
+    # and the stretches of audio of its own two search fly-overs (the time it hears each plane closest, +- that
+    # fly-over's traced half-span) are unusable for this candidate: the same frames at every placement, so a pass
+    # laid there at any shift, 0 included, is read on its clear part only, or not at all (S = NaN, p = 1)
+    us = G["usable"].copy()
+    tj = t0 + hop * np.arange(nt)                            # time of each column
+    for t_rx, hs in zip(r["t_cpa_rx"], G["own_half"][r["search"]]):
+        own_t = float(t_rx) - rec0
+        us[(tj >= own_t - hs) & (tj <= own_t + hs)] = False
+    WL[:, ~us] = 0.0
+    usable2 = np.concatenate([us, us]).astype(np.float32)
     nr = nt - G["pad"]                                       # the recording's own columns: the clock shifts go round
     WL2 = np.concatenate([WL, WL], axis=1)                   # these, so no shift puts a pass in the padding
     out = []
@@ -449,14 +471,14 @@ def check(i):
         if ok.mean() < 0.8:
             continue                                         # the track does not cover the curve
         split = power_change(R.t[a:b], R.vel[a:b], up, te)
-        S, row = profile(WL2, rr[ok], ck[ok], split)        # (unusable audio at the predicted moment: p = 1 there,
-        p = tail_p(S)                                      # as at any other placement; the pass still counts)
+        S, row = profile(WL2, usable2, rr[ok], ck[ok], split)   # (unusable audio at a placement: p = 1 there, as
+        p = tail_p(S)                                      # at any other; the pass is not live there, see below)
         if p is None:
             continue
         out.append({"label": label, "icao": icao, "cls": cls_, "heard_s": heard, "dist_m": float(rng[k]), "gs": v,
                     "fid": int(fid), "te": float(R.t[a + k]),
                     "half_s": half, "split": split, "j0": j0, "p": p, "S": S, "row": row})
-    res = {"i": i, "n_passes": len(out), "n_tests": 0, "passes": [], "T": None, "T2": None}
+    res = {"i": i, "n_passes": len(out), "n_clusters": 0, "n_tests": 0, "passes": [], "T": None, "T2": None}
     if not out:
         return res
     out.sort(key=lambda x: x["heard_s"])
@@ -471,15 +493,23 @@ def check(i):
     # evidence of each cluster at every rigid shift tau: column tau = all passes moved tau x hop later, circular
     # over the recording's own nr columns. (Round the padded length, a pass would sit in the padding, with p = 1,
     # at pad / nt of the shifts but never at shift 0, where the pass list keeps every pass inside the recording.)
+    # A cluster is live at shift tau when one of its members can be read there (finite S at column j0 + tau): a
+    # pass laid on audio it cannot be heard on (the masked own stretches, gated frames) is not a test at that shift.
+    # n(tau) = live clusters, the same rule at every shift, and Z(tau) is taken with that shift's own n(tau).
     E = np.zeros((len(clusters), nr), np.float32)
+    live = np.zeros((len(clusters), nr), bool)
     for c, cl in enumerate(clusters):
         pc = np.minimum(np.min([np.roll(x["p"][:nr], -x["j0"]) for x in cl], axis=0) * len(cl), 1.0)
-        E[c] = np.where(pc <= TRUNC, -np.log(pc), 0.0)
-    T = E.sum(axis=0)
-    T2 = T - E.max(axis=0)                                   # without the best pass at that shift
+        live[c] = np.any([np.roll(np.isfinite(x["S"][:nr]), -x["j0"]) for x in cl], axis=0)
+        E[c] = np.where(live[c] & (pc <= TRUNC), -np.log(pc), 0.0)
+    n_live = live.sum(axis=0)
+    T = E.sum(axis=0)                                        # live clusters only (E is 0 where a cluster is not live)
+    T2 = T - E.max(axis=0)                                   # without that shift's best live cluster
+    Z = tpm_z_shifts(T, n_live)
+    Z2 = tpm_z_shifts(T2, n_live - 1)
     w = int(round(CLOCK_TOL / hop))
     win = np.r_[np.arange(0, w + 1), np.arange(nr - w, nr)]              # shifts within +-CLOCK_TOL
-    tau = int(win[np.argmax(T[win])])
+    tau = int(win[np.argmax(Z[win])])                        # the shift that gives the candidate's value (main())
     shift = tau if tau <= w else tau - nr
     # sub-step clock: brightness of the confirmed passes around the best shift, parabola through three points
     conf = [c for c in range(len(clusters)) if E[c, tau] > 0]
@@ -498,9 +528,12 @@ def check(i):
                       "dist_m": round(x["dist_m"]), "gs": round(x["gs"], 1), "half_s": round(x["half_s"], 1),
                       "f0": round(float(f0), 1), "brightness": round(float(np.nan_to_num(x["S"][col])), 2),
                       "p": float(min(1.0, x["p"][col] * len(cl))), "pitch_step_allowed": x["split"],
-                      "fid": x["fid"], "te": x["te"],
+                      "fid": x["fid"], "te": x["te"], "live": bool(live[c, tau]),
                       "tracks_merged": len(cl), "confirmed": bool(E[c, tau] > 0)})
-    res.update(n_tests=len(clusters), T=T, T2=T2, tau=tau, shift_s=float((shift + fine) * hop), passes=plist)
+    # Zs, Z2s (every shift) are read and dropped by main(); float32 as T was, to keep the parent's memory
+    res.update(n_clusters=len(clusters), n_tests=int(n_live[tau]), T=float(T[tau]), T2=float(T2[win].max()),
+               Zs=Z.astype(np.float32), Z2s=Z2.astype(np.float32), tau=tau, shift_s=float((shift + fine) * hop),
+               passes=plist)
     return res
 
 
@@ -777,7 +810,7 @@ def main():
     S = resample(z, cls, tuple(QUIET_R))
     X = geo.ecef(S["lat"], S["lon"], S["h"])
     tree = cKDTree(X)
-    win, raw, own_raw, n_skipped, own_half = {}, [], [], [], {}
+    win, raw, own_raw, n_overlap, n_own_plane, own_half = {}, [], [], [], [], {}
 
     def want(row, t):
         a, b = win.get(row, (np.inf, -np.inf))
@@ -789,7 +822,7 @@ def main():
         if r["search"] not in own_half:                    # traced half-spans of the search's two fly-overs
             own_half[r["search"]] = [float(read_json(REC / f"{n}.json").get("half_span_s", 60.0))
                                      for n in r["search_events"]]
-        skipped = 0
+        own_plane = 0
         mine_own = []
         for hx, te, f0 in zip((r["hex1"], r["hex2"]), (r["t1_cpa"], r["t2_cpa"]), r["own_f0"]):
             if hx in row_of:
@@ -817,42 +850,45 @@ def main():
                 heard = S["t"][s_] + rng[k] / C - r["rec_start_utc"]
                 if not 0.0 <= heard <= REC_LEN:
                     continue
-                # Evidence must come from audio that did not choose the candidate: a pass is left out when its
-                # stretch of audio (+-half, as check() cuts it; here from the 4 s samples) overlaps the traced
-                # stretch of one of the candidate's own two search fly-overs. Any aircraft, the own two included;
-                # a later pass of an own plane that is clear of both stretches is tested like any other.
-                half = float(np.clip(np.sqrt(3.0) * rng[k] / max(float(S["gs"][s_]), 1.0), *HALF))
-                if any(abs(heard - t) <= half + h for t, h in zip(own_t, own_half[r["search"]])):
-                    skipped += 1
-                    continue
                 row = int(S["src"][S["fid"][s_]])
                 icao = str(z["icao"][row])
+                # The candidate's own two planes are not tested at all (5 in the header): their tracks and the
+                # clock were fitted together, so any other pass of theirs sits where that fit put it.
+                if icao in (r["hex1"], r["hex2"]):
+                    own_plane += 1
+                    continue
+                # Evidence must come from audio that did not choose the candidate. That is now a mask in check(),
+                # the same at every shift: the own stretches are unusable audio. No pass is left out for where it
+                # lies; the ones whose stretch (+-half, here from the 4 s samples) overlaps an own stretch are only
+                # counted, for the report (they are tested on their clear part).
+                half = float(np.clip(np.sqrt(3.0) * rng[k] / max(float(S["gs"][s_]), 1.0), *HALF))
+                overlap = any(abs(heard - t) <= half + h for t, h in zip(own_t, own_half[r["search"]]))
                 label = f"{z['reg'][row] or icao} {z['type'][row]}".strip()
-                mine.append((float(rng[k]), row, float(S["t"][s_]), label, icao, str(cls[row])))
+                mine.append((float(rng[k]), row, float(S["t"][s_]), label, icao, str(cls[row]), overlap))
         mine.sort()
         for _d, row, t, *_ in mine[:MAX_PASSES]:
             want(row, t)
         raw.append(mine[:MAX_PASSES])
-        n_skipped.append(skipped)
+        n_overlap.append(sum(1 for m in mine[:MAX_PASSES] if m[6]))
+        n_own_plane.append(own_plane)
     n_raw = sum(len(m) for m in raw)
     print(f"{n_raw} predicted passes within {TR_R / 1000:.0f} km of the candidates during the recording "
-          f"({time.time() - t_start:.0f} s)")
-    print(f"{sum(n_skipped)} others were left out, before the nearest {MAX_PASSES} per candidate were taken: their "
-          f"stretch of audio overlaps one of the candidate's own two search fly-overs (usually those two too)")
+          f"({time.time() - t_start:.0f} s); {sum(n_overlap)} of them overlap one of the candidate's own two search "
+          f"stretches and are tested on their clear part")
+    print(f"{sum(n_own_plane)} passes of the candidates' own two planes were not tested (those two fly-overs too)")
     owner = afg_tracks(z, cls, win, WORK / "tracks_traffic.npz")
     R = Resampled(Flights(WORK / "tracks_traffic.npz"), dt=1.0)
     by_row = {}
     for f, (rw, a, b) in owner.items():
         by_row.setdefault(rw, []).append((f, a, b))
     fid_at = lambda row, te: next((f for f, a, b in by_row.get(row, []) if a - 5 <= te <= b + 5), None)
-    passes = [[(fid_at(row, te), te, label, icao, c_) for _d, row, te, label, icao, c_ in mine
+    passes = [[(fid_at(row, te), te, label, icao, c_) for _d, row, te, label, icao, c_, _ov in mine
                if fid_at(row, te) is not None] for mine in raw]
     own = [[(fid_at(row, te), te, f0) for row, te, f0 in mine if fid_at(row, te) is not None] for mine in own_raw]
     del z, cls, S, X, tree
     lnr = L["lnr"]
-    usable = L["usable"].astype(np.float32)
-    G.update(WL=WL, usable2=np.concatenate([usable, usable]), lnr=lnr, n_real=L["n_real"], f_lo=L["f_lo"], hop=hop,
-             t0=L["t0"], pad=L["pad"], hyps=hyps, passes=passes, own=own, R=R,
+    G.update(WL=WL, usable=np.asarray(L["usable"], bool), own_half=own_half, lnr=lnr, n_real=L["n_real"],
+             f_lo=L["f_lo"], hop=hop, t0=L["t0"], pad=L["pad"], hyps=hyps, passes=passes, own=own, R=R,
              b0=int(round(np.log(F0_BAND[0] / L["f_lo"]) / lnr)),
              n0=int(round(np.log(F0_BAND[1] / F0_BAND[0]) / lnr)) + 1)
     with get_context("fork").Pool(4) as pool:              # the workers read G as it is now
