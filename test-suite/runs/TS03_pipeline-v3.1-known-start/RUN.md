@@ -27,13 +27,14 @@ history, unencrypted; see REPO_MAP.md, "History decision").
 | quiet | 0 min 21 s |
 | score | 0 min 16 s |
 | holdout | 0 min 01 s |
-| **total** | **2 min 22 s** |
+| trace (stopped here) | 0 min 13 s |
+| **total** | **2 min 35 s** |
 
 
 
 ## Counts
 
-- Picker: 17 detections tried, **2 fly-overs kept**: 2 search + 0 hold-out(s).
+- Picker: 20 detections tried, **2 fly-overs kept**: 2 search + 0 hold-out(s).
 
 | Search | Flight pairs (step 2) | of which strips | Quiet check survivors (step 3) | Spots | Fine hypotheses | Reproduce traced curves | Step-4 margin over next pair |
 | --- | --- | --- | --- | --- | --- | --- | --- |
