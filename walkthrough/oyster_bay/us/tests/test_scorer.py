@@ -249,3 +249,40 @@ def test_golden_close():
     assert golden.close_text("  finalist 1 score 20.000001", "  finalist 1 score 20.000002", 1e-5, 1e-9)
     assert not golden.close_text("  finalist 1 score 20.0", "  finalist 2 score 20.0", 1e-5, 1e-9)
     assert not golden.close_text("VERDICT: located", "VERDICT: ambiguous", 1e-5, 1e-9)
+
+
+def test_golden_close_compares_coordinates_and_times_absolutely():
+    """5e review: one relative tolerance let an hour of start time (1e-5 x 1.8e9 s) and tens of metres pass."""
+    import sys
+    sys.path.insert(0, str(US / "dev"))
+    import golden
+    a = {"rec_start_utc": 1.795e9, "lat": 40.7, "lon": -73.5, "total": 20.0, "t_cpa_rx": 300.0}
+    assert golden.close_values(a, dict(a, total=20.00003), 1e-5, 1e-9) == []
+    assert golden.close_values(a, dict(a, rec_start_utc=1.795e9 + 3600), 1e-5, 1e-9)
+    assert golden.close_values(a, dict(a, rec_start_utc=1.795e9 + 1e-4), 1e-5, 1e-9) == []
+    assert golden.close_values(a, dict(a, lat=40.70035), 1e-5, 1e-9)
+    assert golden.close_values(a, dict(a, t_cpa_rx=300.01), 1e-5, 1e-9)
+    assert golden.close_values({"finalists": [{"lat": 1.0}]}, {"finalists": [{"lat": 1.000001}]}, 1e-5, 1e-9)
+    assert golden.kind("hold_lat") == "coord" and golden.kind("clock_offset_s") == "time"
+    assert golden.kind("p_luck") == "value"
+    assert not golden.close_text("  finalist 40.70000, -73.50000", "  finalist 40.70035, -73.50060")
+    assert golden.close_text("p_luck 0.0005", "p_luck 0.0006")              # a rounding edge: one unit
+    assert not golden.close_text("p_luck 0.0005", "p_luck 0.0007")
+
+
+def test_golden_close_covers_the_kc_folders(tmp_path):
+    """5e review: close compared mode A's work folder only, while kt_score runs on the compiled scorer too."""
+    import json
+    import sys
+    sys.path.insert(0, str(US / "dev"))
+    import golden
+    for side, p in (("A", 0.001), ("B", 0.9)):
+        rd = tmp_path / side / "runs" / "X" / "k3"
+        (rd / "walk" / "us" / "rec1" / "K-0123456789ab").mkdir(parents=True)
+        (rd / "run.json").write_text(json.dumps({"clip": "X", "mode": "k3", "name": "rec1", "status": "done"}))
+        (rd / "walk" / "us" / "rec1" / "K-0123456789ab" / "result_k.json").write_text(json.dumps({"p_luck": p}))
+    diffs, n = golden.close_dev_outs(tmp_path / "A", tmp_path / "B", 1e-5, 1e-9)
+    assert n == 1 and any("K-<tag>" in d and "result_k.json" in d for d in diffs), diffs
+    (tmp_path / "B" / "runs" / "X" / "k3" / "walk" / "us" / "rec1" / "K-0123456789ab" / "result_k.json").write_text(
+        json.dumps({"p_luck": 0.001}))
+    assert golden.close_dev_outs(tmp_path / "A", tmp_path / "B", 1e-5, 1e-9)[0] == []

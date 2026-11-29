@@ -21,7 +21,9 @@ Grading comes afterwards, from DEV_TRUTH: a JSON file outside the repository, {c
   {"lat": deg, "lon": deg, "rec_start_utc": UTC s, "pair": [hex1, hex2], "heard": [{"t": s, "type": str, "v": m/s,
    "d": m}, ...]}
 (pair: the planes of the primary search's E1 and E2, in that order; heard: every pass audible in the recording,
-t = closest approach in recording seconds). Per run, into DEV_OUT/metrics.json:
+t = the RECEPTION time of closest approach in recording seconds, t_emit + d/c, as afg's t_cpa_rx: the (fit - truth) /
+sigma pulls divide by sigma_t, often below 1 s, so an emission time would bias every t pull by d/(c sigma_t); v is
+the ADS-B ground speed, so v pulls include the wind). Per run, into DEV_OUT/metrics.json:
 - picker recall: heard passes with a kept fit within HOLD_TOL = 15 s (the pipeline's own match rule); precision:
   kept fits with a heard pass within 15 s;
 - where the true pair got to: step 2 kept, step 3 kept, coarse rank, fine rank (traced-curve-consistent

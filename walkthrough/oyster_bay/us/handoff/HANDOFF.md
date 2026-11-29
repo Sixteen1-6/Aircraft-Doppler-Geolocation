@@ -20,7 +20,9 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-a` | 5a: `inputs.json`, mode dispatch, mode C | reviewed |
 | `dev/v32-b` | 5b: K seeds, hold-out admission, scoring | reviewed |
 | `dev/v32-c` | 5c: K/C evidence, decoys, wrong-input checks, verdict | reviewed |
-| `dev/v32-d` | 5d: K-only picker (plain re-trace (afg edit), physical merge, σ-aware seed guard) | **implemented, NOT reviewed** |
+| `dev/v32-d` | 5d: K-only picker (plain re-trace (afg edit), physical merge, seed guard on afg's windows) | reviewed |
+| `dev/v32-fast` | PR #16 (compiled step 4 scorer) merged in, extended to modes C and K | reviewed |
+| `dev/v32-e` | 5e: regress K/C and wrong-input runs, selftest_shift, K/C reports, V3.2.md, pulls | reviewed |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
 `harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
@@ -28,22 +30,27 @@ from `SCRATCH` and `REPO` (the shell scripts) or from their own location (the Py
 
 ## Still to do (in order)
 
-1. **Review and fix 5d** (`dev/v32-d`): two reviewers (statistics and correctness; mode-A identity, completeness and
-   rules), then fixes.
-2. **5e** (`dev/v32-e`, not started):
-   - `regress.py` runs K and C at τ ∈ {3, 15, 60} plus the `--wrong-time` and `--wrong-date` options;
-   - `dev/selftest_shift.py`;
-   - a K/C section in `trace_report.py` and `slides.py`, with mode-A HTML unchanged;
-   - `us/V3.2.md` (every setting with its source, plus the real-data checks owed);
-   - `regress.py` grading reports (fit − truth)/σ for v, d and t_cpa of K's measured fits and of the picker's fits,
-     from `DEV_TRUTH`, as a check and never as a setting (PLAN PR-5; 5d review). Only aggregates may be committed.
-3. **PR-6 blind protocol** (plan §2 PR-6, §4): a grader tool for opaque-label `inputs.json` with a salted commitment,
-   pre-registered rules in BLIND.md, a machine check in `blind_check.sh`, the batch script, and a dress rehearsal.
+Done since this hand-off was first written (2026-11-29, later):
+- **5d reviewed and fixed** (`dev/v32-d`, `d895d29`; `pr/dev_v32-d.md`).
+- **PR #16, the compiled step 4 scorer, merged into the stack** (`dev/v32-fast`, after 5d; `pr/dev_v32-fast.md`),
+  extended to modes C and K. `STEP4_MODE=reference` reproduces v3.1.1 bit for bit; the compiled default changes
+  scores in about the 7th digit with the same ranking.
+- **5e built and reviewed** (`dev/v32-e`; `pr/dev_v32-e.md`):
+  - regress K/C (k3, k15, c60), `--wrong-time`, `--wrong-date` and the (fit − truth)/σ pulls;
+  - `dev/selftest_shift.py`;
+  - the K/C report sections;
+  - `us/V3.2.md`.
+- **PR-6 (the blind protocol) is dropped**, at the user's request. See V3.2.md.
+- **The real-data checks below are the user's own.** The user runs them, with PR #16's faster step 4. This session
+  ran none.
+
+Left:
 4. **On a machine with the data (≥ 15 GB RAM, ffmpeg, about 10 GB disk for two ADS-B days):**
    - **Step 0:** reproduce the committed v3.1 records on `main`, tag `pipeline-v3.1`, then check determinism with
      `us/dev/golden.py`.
    - **Hash gates:** `golden.py` compare on every dev clip for each no-result-change branch (PR-0, PR-1, PR-1b, PR-2,
-     PR-3, and 5a-5d's mode A).
+     PR-3, and 5a-5d's mode A). From `dev/v32-fast` on, run them with `STEP4_MODE=reference`, and compare the compiled
+     default with `golden.py close`.
    - **v3.1.1 diffs:** each 4a-4d per-clip diff, redacted, with the gates: TS03 byte-identical; TS05 and TS02's
      1,523 km finalist never located; no "located" more than 5 km off.
    - **K/C on dev clips:** the self-tests and the runtime. Re-decide the 19 decoys after timing a run on Oyster Bay.
@@ -59,4 +66,5 @@ from `SCRATCH` and `REPO` (the shell scripts) or from their own location (the Py
 
    The user decides between v4 and v3.2.
 
-**Do not run TS07-TS20** until v3.2 is frozen and PR-6 exists. The blind batch spends all fourteen at once (plan §4).
+**Do not run TS07-TS20** until v3.2 is frozen. PR-6 is dropped, so how those clips are run blind is the user's to decide
+(plan §4 assumed PR-6's custody tooling).

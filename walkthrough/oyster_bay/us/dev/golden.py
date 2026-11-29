@@ -25,9 +25,12 @@ can differ for that reason alone; 'compare' prints both.
     python dev/golden.py record --name NAME --walk WALK_DATA --rec RECORDINGS/NAME --out FILE   one run.sh run
     ... record --name NAME ... --mode TAG     v3.2: that run's K/C outputs (WORK/TAG/, the log NAME.TAG.holdout.log)
     python dev/golden.py compare A.json B.json                 exit 1 if any output differs
-    python dev/golden.py close DEV_OUT_A DEV_OUT_B [--rtol 1e-5]   PR #16: equal up to a float tolerance (exit 1 if
-                                                               not); for STEP4_MODE=reference against the compiled
-                                                               scorer, whose scores differ in about the 7th digit
+    python dev/golden.py close DEV_OUT_A DEV_OUT_B [--rtol 1e-5]   PR #16: equal up to a tolerance (exit 1 if not),
+                                                               K/C folders included; for STEP4_MODE=reference against
+                                                               the compiled scorer (scores differ in about the 7th
+                                                               digit): scores within rtol, coordinates within 1e-7 deg,
+                                                               times within 1e-3 s, printed lines within one unit of
+                                                               their last place, integers, strings and order exact
 
 v3.2 (PR-5a): a K/C run's outputs sit in WORK/<mode>-<hash>/ (modes.work_dir). A mode A record leaves those folders
 out, so a K/C run beside mode A changes no mode A hash (no such folder existed before v3.2); --mode TAG records them.
@@ -66,6 +69,8 @@ from settings import CONUS  # v3.2 PR-3: no I/O, unlike common.py, which reads a
 
 SKIP_DIRS = {"terrain", "report", "tiles", "__pycache__"}
 KC_DIR = re.compile(r"^[KC]-[0-9a-f]{12}$")   # v3.2: a K/C run's folder in WORK (modes.work_dir, modes.HASH_LEN)
+SCORER_ENV = ("STEP4_MODE", "STEP4_WORKERS")   # PR #16: which step 4 / kt_score scorer ran (with numba's version:
+                                               # without numba "fast" falls back to "reference")
 KC_SKIP = ("inputs.json",)               # v3.2 5e: not hashed in a K/C folder (the docstring: low-entropy input)
 DIAG_FILES = ("*_diag.json",)            # v3.2 PR-2 diagnostics sidecars: hashed under "diag", never compared
 BLAS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS",
@@ -288,8 +293,9 @@ def data_files(data, dates):
 def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=REPO, salts=()):
     env = {"python": sys.version, "executable": sys.executable, "platform": platform.platform(),
            "machine": platform.machine(), "cpus": os.cpu_count(),
-           "versions": {m: _version(m) for m in ("numpy", "scipy", "matplotlib", "PIL")},
-           "blas": _blas(), "env": {k: os.environ.get(k) for k in (*BLAS_ENV, "PYTHONHASHSEED")}, "git": _git(git_at),
+           "versions": {m: _version(m) for m in ("numpy", "scipy", "matplotlib", "PIL", "numba")},
+           "blas": _blas(), "env": {k: os.environ.get(k) for k in (*BLAS_ENV, "PYTHONHASHSEED", *SCORER_ENV)},
+           "git": _git(git_at),
            "inputs": data_files(data, dates)}
     for p in sorted(set(map(str, audio))):
         env["inputs"]["audio:" + Path(p).name] = _maybe_sha(p)
@@ -388,44 +394,77 @@ def env_diff(a, b):
 
 
 
-# ---- close: same outputs up to a relative tolerance (PR #16's compiled scorer) -----------------------------------
+# ---- close: same outputs up to a tolerance (PR #16's compiled scorer) ----------------------------------------------
 
 NUM = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+COORD_ATOL = 1e-7     # deg (about 1 cm): latitudes and longitudes, absolutely (choice; the compiled scorer computes no
+                      # coordinate, so a site on the same node is bit for bit the same)
+TIME_ATOL = 1e-3      # s: times and offsets in seconds, absolutely (choice: an epoch near 1.8e9 s times a relative
+                      # 1e-5 would allow hours)
 
 
-def _close_num(x, y, rtol, atol):
+def kind(name):
+    """How a value named name (a JSON key or npz array name) is compared: "coord" (lat, lon, ..._lat, ..._lon),
+    "time" (t, t_..., ..._t, ..._utc, ..._s, anything with "start"), else "value" (scores, totals, evidence:
+    relative)."""
+    n = (name or "").lower()
+    if n in ("lat", "lon") or n.endswith(("_lat", "_lon")):
+        return "coord"
+    if n == "t" or n.startswith("t_") or n.endswith(("_t", "_utc", "_s")) or "start" in n:
+        return "time"
+    return "value"
+
+
+def _close_num(x, y, rtol, atol, how="value"):
     if isinstance(x, bool) or isinstance(y, bool) or (isinstance(x, int) and isinstance(y, int)):
         return x == y                                  # counts, ranks, indices, flags: exact
     x, y = float(x), float(y)
     if x == y or (np.isnan(x) and np.isnan(y)):
         return True
-    return bool(np.isfinite(x) and np.isfinite(y) and abs(x - y) <= atol + rtol * max(abs(x), abs(y)))
+    if not (np.isfinite(x) and np.isfinite(y)):
+        return False
+    tol = COORD_ATOL if how == "coord" else TIME_ATOL if how == "time" else atol + rtol * max(abs(x), abs(y))
+    return bool(abs(x - y) <= tol)
 
 
-def close_values(x, y, rtol, atol, path=""):
+def close_values(x, y, rtol, atol, path="", key=""):
     """Differences between two JSON values: same structure, list order and keys; strings and integers equal; floats
-    within atol + rtol * max(|x|, |y|). Returns [path: what], [] when close."""
+    by kind (kind(): coordinates within COORD_ATOL, times within TIME_ATOL, other values within atol + rtol *
+    max(|x|, |y|)). Returns [path: what], [] when close."""
     if isinstance(x, dict) and isinstance(y, dict):
         if x.keys() != y.keys():
             return [f"{path}: keys {sorted(set(x) ^ set(y))} in one only"]
-        return [d for k in sorted(x) for d in close_values(x[k], y[k], rtol, atol, f"{path}.{k}")]
+        return [d for k in sorted(x) for d in close_values(x[k], y[k], rtol, atol, f"{path}.{k}", str(k))]
     if isinstance(x, list) and isinstance(y, list):
         if len(x) != len(y):
             return [f"{path}: length {len(x)} -> {len(y)}"]
-        return [d for i, (a, b) in enumerate(zip(x, y)) for d in close_values(a, b, rtol, atol, f"{path}[{i}]")]
+        return [d for i, (a, b) in enumerate(zip(x, y)) for d in close_values(a, b, rtol, atol, f"{path}[{i}]", key)]
     if isinstance(x, (int, float)) and isinstance(y, (int, float)):
-        return [] if _close_num(x, y, rtol, atol) else [f"{path}: {x!r} -> {y!r}"]
+        return [] if _close_num(x, y, rtol, atol, kind(key)) else [f"{path}: {x!r} -> {y!r}"]
     return [] if x == y else [f"{path}: {x!r} -> {y!r}"]
 
 
-def close_text(a, b, rtol, atol):
-    """Two printed lines with their numbers compared within the tolerance and the rest of the text equal."""
+def close_text(a, b, rtol=None, atol=None):
+    """Two printed lines (VERDICT and finalist lines): the text equal and each printed number within one unit of
+    its last printed place (a value that crosses a rounding edge moves one unit); whole numbers exactly. Printed
+    lines carry coordinates and times, so no relative tolerance applies here (rtol, atol: unused)."""
     if NUM.sub("#", a) != NUM.sub("#", b):
         return False
     xa, xb = NUM.findall(a), NUM.findall(b)
-    return len(xa) == len(xb) and all(
-        (u == v) if ("." not in u + v and "e" not in (u + v).lower()) else _close_num(float(u), float(v), rtol, atol)
-        for u, v in zip(xa, xb))
+    if len(xa) != len(xb):
+        return False
+    for u, v in zip(xa, xb):
+        if "e" in (u + v).lower():
+            if not _close_num(float(u), float(v), 1e-9, 0.0):
+                return False
+            continue
+        dec = max(len(w.split(".")[1]) if "." in w else 0 for w in (u, v))
+        if dec == 0:
+            if u != v:
+                return False
+        elif abs(float(u) - float(v)) > 10.0 ** -dec * (1 + 1e-9):
+            return False
+    return True
 
 
 def close_npz(pa, pb, rtol, atol):
@@ -438,8 +477,10 @@ def close_npz(pa, pb, rtol, atol):
             if x.dtype != y.dtype or x.shape != y.shape:
                 out.append(f"{k}: {x.dtype}{x.shape} -> {y.dtype}{y.shape}")
             elif x.dtype.kind == "f":
+                how = kind(k)
+                r, t = (0.0, COORD_ATOL) if how == "coord" else (0.0, TIME_ATOL) if how == "time" else (rtol, atol)
                 same_nan = np.array_equal(np.isnan(x), np.isnan(y))
-                ok = np.isclose(x, y, rtol=rtol, atol=atol, equal_nan=True) | (x == y)
+                ok = np.isclose(x, y, rtol=r, atol=t, equal_nan=True) | (x == y)
                 if not (same_nan and ok.all()):
                     out.append(f"{k}: {int((~ok).sum())} value(s) beyond the tolerance")
             elif not np.array_equal(x, y):
@@ -447,22 +488,23 @@ def close_npz(pa, pb, rtol, atol):
         return out
 
 
-def run_files(work, rec):
-    """The files run_hashes hashes (diagnostics sidecars left out, as compare does): {key: path}."""
+def run_files(work, rec, skip=()):
+    """The files run_hashes hashes (diagnostics sidecars and skip names left out, as compare does): {key: path}."""
     files = {}
     if Path(work).is_dir():
         for p in _files(work, ("*.npz", "*.json")):
-            if not any(p.match(x) for x in DIAG_FILES):
+            if p.name not in skip and not any(p.match(x) for x in DIAG_FILES):
                 files["work/" + p.relative_to(work).as_posix()] = p
-    if Path(rec).is_dir():
+    if rec is not None and Path(rec).is_dir():
         for p in rec_files(rec):
             files["rec/" + p.relative_to(rec).as_posix()] = p
     return files
 
 
-def close_runs(wa, ra, la, wb, rb, lb, rtol, atol, roots=()):
-    """Differences between two runs (work folder, recording folder, step 5 log each) up to the tolerance."""
-    fa, fb = run_files(wa, ra), run_files(wb, rb)
+def close_runs(wa, ra, la, wb, rb, lb, rtol, atol, roots=(), skip=()):
+    """Differences between two runs (work folder, recording folder or None, verdict log each) up to the tolerance."""
+    roots = tuple(str(r) for r in roots if r)
+    fa, fb = run_files(wa, ra, skip), run_files(wb, rb, skip)
     out = [f"{f} only in {'B' if f not in fa else 'A'}" for f in sorted(set(fa) ^ set(fb))]
     for f in sorted(set(fa) & set(fb)):
         pa, pb = fa[f], fb[f]
@@ -476,29 +518,51 @@ def close_runs(wa, ra, la, wb, rb, lb, rtol, atol, roots=()):
         elif sha256_file(pa) != sha256_file(pb):
             out.append(f"{f}: bytes differ")
     va, vb = verdict_lines(la), verdict_lines(lb)
-    if len(va) != len(vb) or not all(close_text(x, y, rtol, atol) for x, y in zip(va, vb)):
+    if len(va) != len(vb) or not all(close_text(x, y) for x, y in zip(va, vb)):
         out.append("verdict or finalist lines differ beyond the tolerance")
     return out
 
 
+def kc_folders(work):
+    """A run's K/C folders keyed as kc_hashes keys them ("K-<tag>", "K-<tag>#2", ...: the tag is salted)."""
+    work = Path(work)
+    out, seen = {}, {}
+    for d in sorted(p for p in work.iterdir() if p.is_dir() and KC_DIR.match(p.name)) if work.is_dir() else []:
+        key = f"{d.name[0]}-<tag>"
+        seen[key] = seen.get(key, 0) + 1
+        out[key + (f"#{seen[key]}" if seen[key] > 1 else "")] = d
+    return out
+
+
 def close_dev_outs(a, b, rtol, atol):
-    """close_runs over every run the two DEV_OUTs share (and the runs only one has)."""
+    """close_runs over every run the two DEV_OUTs share (and the runs only one has): mode A's work folder, recording
+    and step 5 lines, and each K/C folder (kt_score runs through the compiled scorer too; inputs.json skipped as
+    record does, the VERDICT (K|C) line of its verdict log)."""
     def runs(d):
         d = Path(d).resolve()
         out = {}
         for m in sorted((d / "runs").glob("*/*/run.json")):
             man = json.loads(m.read_text())
-            if man.get("status") != "skipped":
+            if man.get("status") not in ("skipped", "refused"):
                 rd, n = m.parent, man["name"]
-                out[f"{man['clip']}/{man['mode']}"] = (rd / "walk" / "us" / n, rd / "rec" / n,
-                                                       rd / "walk" / f"{n}.holdout.log", (str(d), str(rd)))
+                out[f"{man['clip']}/{man['mode']}"] = (rd / "walk", n, rd / "rec" / n, (str(d), str(rd)))
         return out
     A, B = runs(a), runs(b)
     out = [f"{k}: only in {'B' if k not in A else 'A'}" for k in sorted(set(A) ^ set(B))]
     for k in sorted(set(A) & set(B)):
-        (wa, ra, la, ta), (wb, rb, lb, tb) = A[k], B[k]
-        out += [f"{k}: {d}" for d in close_runs(wa, ra, la, wb, rb, lb, rtol, atol, ta + tb)]
+        (wa, n, ra, ta), (wb, _, rb, tb) = A[k], B[k]
+        work_a, work_b = wa / "us" / n, wb / "us" / n
+        out += [f"{k}: {d}" for d in close_runs(work_a, ra, wa / f"{n}.holdout.log", work_b, rb,
+                                                wb / f"{n}.holdout.log", rtol, atol, ta + tb)]
+        ka, kb = kc_folders(work_a), kc_folders(work_b)
+        out += [f"{k} {x}: only in {'B' if x not in ka else 'A'}" for x in sorted(set(ka) ^ set(kb))]
+        for x in sorted(set(ka) & set(kb)):
+            da, db = ka[x], kb[x]
+            out += [f"{k} {x}: {d}" for d in close_runs(
+                da, None, wa / f"{n}.{da.name}.verdict.log", db, None, wb / f"{n}.{db.name}.verdict.log", rtol, atol,
+                ta + tb + (da.name, db.name), skip=KC_SKIP)]
     return out, len(set(A) & set(B))
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -517,9 +581,10 @@ def main(argv=None):
     k = sub.add_parser("close", help="PR #16: two DEV_OUTs' outputs equal up to a relative tolerance (exit 1 if not)")
     k.add_argument("a", help="DEV_OUT A (e.g. STEP4_MODE=reference)")
     k.add_argument("b", help="DEV_OUT B (e.g. the compiled default)")
-    k.add_argument("--rtol", type=float, default=1e-5, help="relative tolerance on floats (default 1e-5: PR #16 "
-                   "measured 2e-6 on totals near 20; choice, 5x that)")
-    k.add_argument("--atol", type=float, default=1e-9, help="absolute tolerance on floats (default 1e-9)")
+    k.add_argument("--rtol", type=float, default=1e-5, help="relative tolerance on scores, totals and other values "
+                   "(default 1e-5, choice: PR #16 measured totals within 2e-6 of about 20, about 1e-7 relative; "
+                   "coordinates and times are compared absolutely, COORD_ATOL and TIME_ATOL)")
+    k.add_argument("--atol", type=float, default=1e-9, help="absolute tolerance added on those values (default 1e-9)")
     a = ap.parse_args(argv)
     if a.cmd == "close":
         diffs, n = close_dev_outs(a.a, a.b, a.rtol, a.atol)

@@ -173,7 +173,8 @@ K_MERGE_RISE_HZ, K_MERGE_RISE_REL = 3.0, 0.03   # the later piece starts at most
                                          # here 3 % of the earlier piece's last point against the next one's first
                                          # (detect: 3 % of its 5 s smoothed ridge's median, on smoothed turning points)
 K_MERGE_JUMP_HZ_S = 10.0                 # Hz/s: across the gap the pitch moves at most 10 Hz/s x gap ...: afg trace's
-                                         # and detect's ridge jump limit (max_jump_hz = 10 x hop per frame)
+                                         # and detect's ridge jump limit (max_jump_hz = max(10 x hop, 2 df) per
+                                         # frame: 10 Hz/s, unless a frequency bin is coarser)
 K_MERGE_JUMP_HZ = 2.0                    # ... + 2 Hz (choice, PLAN_v3.2 PR-5d: the pieces' end points are a frame and
                                          # a refined bin each off the curve)
 K_MERGE_SMOOTH_S = 5.0                   # s, a chain's total fall is read from the median pitch of its first and last

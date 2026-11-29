@@ -134,8 +134,10 @@ the fine pass keeps v3.1's four groups per window whatever `STEP4_WORKERS` is.
 - `STEP4_MODE=reference` is afg's own scorer, serially: every output is v3.1.1's bit for bit, so `dev/golden.py`
   hash gates against records made before PR #16 run with it. The compiled default sums float32 samples in float64
   where afg sums them in float32, so its scores (and `coarse.npz`, `ranked.json`, `ranked_k.json`) differ in about
-  the 7th digit; compare such runs with `dev/golden.py compare --rtol 1e-5`, which also requires the same order and
-  every integer and string equal.
+  the 7th digit; compare such runs with `dev/golden.py close REF_DEV_OUT FAST_DEV_OUT` (K/C folders included):
+  scores within `--rtol` (1e-5), coordinates within 1e-7 deg, times within 1e-3 s, printed lines within one unit of
+  their last place, integers, strings and order exact. `golden.py record` notes `STEP4_MODE`, `STEP4_WORKERS` and
+  numba's version, so `compare` says when two records come from different scorers.
 - `STEP4_PRUNE` changes results: a blind run (`FROZEN=1`) and `blind_check.sh` refuse it, and `dev/regress.py`
   strips it.
 - Windows: the heard test's process pools (`step3_quiet.py` with `QUIET_MODE=heard`, `kt_evidence.py`) need fork,

@@ -79,9 +79,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 US = HERE.parent
 sys.path.insert(0, str(US))
+from modes import HASH_LEN
+from settings import KC_DECOYS
 
-RUN_DIR_RE = re.compile(r"[KC]-[0-9a-f]{12}")    # modes.work_dir's tag folder: <mode>-<12 hex> (common._has_outputs)
-EXCH = 0.05                                       # 1/(KC_DECOYS + 1) with KC_DECOYS = 19 (PLAN_v3.2 §5.4: p <= 1/20)
+RUN_DIR_RE = re.compile(rf"[KC]-[0-9a-f]{{{HASH_LEN}}}")   # modes.work_dir's tag folder: <mode>-<HASH_LEN hex>
+EXCH = 1.0 / (KC_DECOYS + 1)                      # 1/(KC_DECOYS + 1): 1/20 with KC_DECOYS = 19 (PLAN_v3.2 §5.4)
 SIGMAS = 3.0                                      # test_kt_evidence's shift-as-truth tolerance: 3 binomial sigmas
 
 
@@ -273,9 +275,10 @@ def summarize(reports):
     return {"runs": len(reports), "n_rotated": n, "n_located": k, "rate": (k / n) if n else None,
             "n_clear": nc, "n_located_clear": kc, "rate_clear": (kc / nc) if nc else None, "bound_clear": bc,
             "within_bound_clear": None if bc is None else bool(kc / nc <= bc),
-            "expected_if_given_wrong": f"<= {EXCH:g} (1/20, exchangeable starts)",
+            "expected_if_given_wrong": f"<= {EXCH:g} (1/{KC_DECOYS + 1}, exchangeable starts)",
             "expected_if_given_true": "about 0 (the given start beats every rotated one)",
-            "bound": b, "bound_rule": f"1/20 + {SIGMAS:g} sigma, sigma = sqrt(0.05 0.95 / N) (report only)",
+            "bound": b, "bound_rule": f"1/{KC_DECOYS + 1} + {SIGMAS:g} sigma, sigma = sqrt({EXCH:g} "
+                                      f"{1 - EXCH:g} / N) (report only)",
             "within_bound": None if b is None else bool(k / n <= b),
             "given_located": sum(r["given"]["located"] for r in reports)}
 
