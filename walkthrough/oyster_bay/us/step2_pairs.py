@@ -20,8 +20,8 @@ counts the piece pairs with valid crossings outside the part of the map step 4 s
 
 v3.1.1 (PLAN_v3.2 4c): a plane's height is its height above the ground under it (common.Terrain, in step 3's datum),
 not above sea level (v3.1: h + 30), which at a site above about 1 km wrongly rejected or misplaced passes. The
-terrain is sampled only for samples that pass pick()'s other tests (prefilter); at sea-level ground it gives v3.1's
-number exactly (heights_above_ground).
+terrain is sampled only for samples that pass pick()'s other tests (prefilter) and could clear its 30 m floor; at
+sea-level ground it gives v3.1's number exactly (heights_above_ground).
 """
 import time
 
@@ -81,6 +81,18 @@ def pick(S, e, hagl, pre):
     m, d_nom = pre
     idx = np.flatnonzero(m & (hagl > 30) & (hagl < e["d_max"]))
     return idx, S["t"][idx] + d_nom[idx] / C
+
+
+def needs_terrain(S, *pres):
+    """v3.1.1 (PLAN_v3.2 4c): the samples whose height above the ground pick() can use: in some fly-over's prefilter
+    (pres: prefilter's results) and able to clear pick()'s 30 m floor. Terrain is never below sea level (0 m), so
+    hagl = h - (elevation + GEOID_N) <= h - GEOID_N, also in floating point (both steps are monotone); a sample with
+    h - GEOID_N <= 30 (v3.1's own hagl > 30 test) fails the floor whatever the ground under it, and is not looked up.
+    The picks are the same as with every prefiltered sample looked up."""
+    m = np.zeros(S["h"].shape, bool)
+    for p in pres:
+        m |= p[0]
+    return m & (S["h"] - GEOID_N > 30)
 
 
 def heights_above_ground(S, need, ter=None):
@@ -186,7 +198,7 @@ def main():
           f"({time.time() - t0:.0f} s)")
     X = geo.ecef(S["lat"], S["lon"], np.zeros_like(S["h"]))      # ground point under the plane
     pre1, pre2 = prefilter(S, e1), prefilter(S, e2)
-    hagl, n_ter, n_tiles, dt = heights_above_ground(S, pre1[0] | pre2[0])   # v3.1.1 (4c): above the ground
+    hagl, n_ter, n_tiles, dt = heights_above_ground(S, needs_terrain(S, pre1, pre2))   # v3.1.1 (4c): above ground
     print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
     ia, ha = pick(S, e1, hagl, pre1)
     ib, hb = pick(S, e2, hagl, pre2)

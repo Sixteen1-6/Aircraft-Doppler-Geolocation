@@ -18,6 +18,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
@@ -388,6 +389,8 @@ class Terrain:
     tile, uses it and drops it instead of holding every tile of the country in memory."""
     ZOOM = 9
     URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+    TRIES = 3                        # choice (v3.1.1, 4c): downloads per tile before giving up, 1 s then 2 s apart;
+                                     # step 2 now fetches thousands of tiles, v3.1 tens. Changes no height.
 
     def __init__(self, shared=None, local=None):
         self.cache = {}
@@ -408,11 +411,19 @@ class Terrain:
         return x, (1.0 - np.log(np.tan(lr) + 1 / np.cos(lr)) / math.pi) / 2.0 * n
 
     def _fetch(self, key):
-        """The tile's file, downloaded first when it is in neither folder."""
+        """The tile's file, downloaded first when it is in neither folder (a failed download is tried again, up to
+        TRIES times in all, so one dropped connection does not stop a step)."""
         p = self.path(key)
         if not p.exists():
             url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
-            data = urllib.request.urlopen(url, timeout=60).read()
+            for n in range(self.TRIES):
+                try:
+                    data = urllib.request.urlopen(url, timeout=60).read()
+                    break
+                except OSError:                      # URLError, HTTPError and timeouts are all OSErrors
+                    if n == self.TRIES - 1:
+                        raise
+                    time.sleep(2.0 ** n)
             tmp = p.with_name(f"{p.name}.{os.getpid()}.part")     # whole tiles only: runs share the cache
             tmp.write_bytes(data)
             os.replace(tmp, p)

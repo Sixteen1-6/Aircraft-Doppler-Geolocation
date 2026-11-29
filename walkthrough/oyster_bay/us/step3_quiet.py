@@ -25,6 +25,7 @@ from scipy.spatial import cKDTree
 import quiet_heard as qh
 from common import (
     EVENT_EXEMPT_S,
+    GEOID_N,
     GUARD,
     HEARD_INJECT_DB,
     HEARD_MIN_S,
@@ -111,7 +112,7 @@ def v2_violations(P, evs, quiet, t0, say=print):
     ter = Terrain()
     ter.prefetch(P["lat"], P["lon"])
     elev = ter.sample(P["lat"], P["lon"])
-    mic = geo.ecef(P["lat"], P["lon"], elev - 30.0 + 2.0)          # sea level -> ellipsoid, plus microphone
+    mic = geo.ecef(P["lat"], P["lon"], elev + GEOID_N + 2.0)       # sea level -> ellipsoid, plus microphone
     rec0 = P["t_a"] + P["d_a"] / C - evs[0]["t_rec"]               # UTC of recording t = 0, per pair
     thr = np.array([QUIET_R[c] for c in rcls])
     viol = np.zeros(n, int)
@@ -231,7 +232,7 @@ def main_heard():
     ter = Terrain()
     ter.prefetch(P["lat"], P["lon"])
     elev = ter.sample(P["lat"], P["lon"])
-    mic = geo.ecef(P["lat"], P["lon"], elev - 30.0 + 2.0)          # sea level -> ellipsoid, plus microphone
+    mic = geo.ecef(P["lat"], P["lon"], elev + GEOID_N + 2.0)       # sea level -> ellipsoid, plus microphone
     rec0 = P["t_a"] + P["d_a"] / C - evs[0]["t_rec"]               # UTC of recording t = 0, per pair
     hm = load_map()
     tc = hm.t0 + hm.dt * np.arange(len(hm.ok))

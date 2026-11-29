@@ -90,8 +90,11 @@ numbers above are from v2 and have not been re-run for this page.
   of reach, or placed with the wrong slant distances. It now subtracts the terrain under each plane (the same tiles
   and datum as step 3: ground at elevation - 30 m ellipsoidal). Over sea-level ground the numbers are v3.1's
   exactly, but the search covers the whole country, so pairs over high ground anywhere change, and with them
-  `pairs.npz` and every later step. The terrain is looked up only for samples fast enough for a fly-over; the tiles
-  go into the shared terrain folder (a first run downloads a few thousand, about 70 kB each).
+  `pairs.npz` and every later step. The terrain is looked up only for samples that could be a fly-over (speed,
+  slant and clock tests, and high enough to clear the 30 m floor); the tiles go into the shared terrain folder, and a
+  failed download is tried twice more. A first run downloads up to about 4,000 zoom-9 tiles (estimate: the CONUS
+  box holds 4,080, a day's traffic touches fewer) at about 68 kB each (measured on 63 tiles), so up to about
+  280 MB, once for every recording.
 
 ## The top of the ranking (v2)
 
@@ -136,8 +139,8 @@ release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by o
 `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
 With `WALK_DATA` unset, the steps and `run.sh` use `$FLYOVER_DATA` (the project's data folder, outside the repo,
 same `adsb/` layout; with neither set, the steps use `us/data` as before and `run.sh` stops). Terrain tiles are
-cached once in `$WALK_DATA/terrain/` for every recording (a tile already in an older run's
-`$WALK_DATA/us/NAME/terrain/` is read from there). `$WALK_DATA/us/NAME/VERSION` names the pipeline version that made
+cached once in `$WALK_DATA/terrain/` for every recording (up to about 280 MB from v3.1.1; a tile already in an
+older run's `$WALK_DATA/us/NAME/terrain/` is read from there). `$WALK_DATA/us/NAME/VERSION` names the pipeline version that made
 the folder (`settings.PIPELINE_VERSION`, with the git commit); a step stops on a folder made by another version, so
 use a new `WALK_DATA` (or delete the folder) after a version change. A folder made before VERSION existed is
 labelled v3.1. The picker's `recordings/NAME/` files carry no VERSION: `run.sh` reuses them whenever `config.json`

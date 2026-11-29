@@ -78,14 +78,19 @@ def test_height_above_ground_falls_by_the_elevation():
 
 
 def test_datum_is_step3s():
-    # step 3 puts the microphone at ellipsoidal height elevation - 30 + 2 (step3_quiet.py); a plane H m above that
-    # microphone is H + 2 m above the ground under it, at any elevation
+    # step 3 puts the microphone at ellipsoidal height elevation + GEOID_N + 2 (step3_quiet.py); a plane H m above
+    # that microphone is H + 2 m above the ground under it, at any elevation
     for elev in (0.0, 450.0, 1600.0, 3000.0):
-        mic = elev - 30.0 + 2.0
+        mic = elev + common.GEOID_N + 2.0
         S = {"lat": np.array([LAT]), "lon": np.array([LON]), "h": np.array([mic + 500.0])}
         hagl, *_ = s2.heights_above_ground(S, np.array([True]), Ground(elev))
         assert hagl[0] == pytest.approx(502.0)
-    assert s2.GEOID_N == -30.0                                  # the -30 step 3 writes out
+    # one geoid height for steps 2, 3 and 5 and quiet_audit (v3.1 wrote -30 out in steps 3 and 5; the same float:
+    # x + -30.0 is x - 30.0), so none can drift from the others
+    assert s2.GEOID_N == -30.0
+    for name in ("step3_quiet.py", "step5_holdout.py", "quiet_audit.py"):
+        src = (common.HERE / name).read_text()
+        assert "GEOID_N + 2.0" in src and "- 30.0 + 2.0" not in src, name
 
 
 def test_terrain_only_where_the_prefilter_passes():
@@ -113,6 +118,30 @@ def test_pick_at_sea_level_is_v31s(monkeypatch, clock):
         idx, heard = s2.pick(S, e, hagl, pre)
         idx0, heard0 = _pick_v31(S, e, clock)
         assert idx.size > 0 and np.array_equal(idx, idx0) and np.array_equal(heard, heard0)
+
+
+def test_skipping_samples_below_the_floor_changes_no_pick():
+    # needs_terrain leaves out prefiltered samples with h - GEOID_N <= 30; over any ground (here 0 m, 0.4 m, 900 m,
+    # and a mix with exact zeros) the picks equal those with every prefiltered sample looked up
+    S = _S(4000, seed=3)
+    S["h"][:50] = -30.0 + np.linspace(-1.0, 1.0, 50)              # around the bound itself
+    rng = np.random.default_rng(4)
+    n = S["h"].size
+    mixed = dict(zip(S["lat"].tolist(), np.where(rng.random(n) < 0.5, 0.0, rng.uniform(0.0, 2000.0, n))))
+
+    class Mixed(Ground):                                          # each sample's own ground, by its latitude
+        def sample(self, lat, lon, keep=True):
+            return np.array([mixed[a] for a in lat.tolist()])
+
+    for e in (_e(d=(100.0, 3000.0)), _e((15.0, 190.0), (0.5, 6.0), (50.0, 4000.0))):
+        pre = s2.prefilter(S, e)
+        need = s2.needs_terrain(S, pre)
+        assert 0 < need.sum() < pre[0].sum()
+        for g in (lambda: Ground(0.0), lambda: Ground(0.4), lambda: Ground(900.0), lambda: Mixed()):
+            all_, *_ = s2.heights_above_ground(S, pre[0], g())
+            some, *_ = s2.heights_above_ground(S, need, g())
+            want, got = s2.pick(S, e, all_, pre), s2.pick(S, e, some, pre)
+            assert np.array_equal(want[0], got[0]) and np.array_equal(want[1], got[1])
 
 
 def test_pick_keeps_a_low_pass_over_high_ground_and_drops_a_taxiing_plane():
@@ -167,9 +196,10 @@ def test_main_samples_terrain_only_for_prefiltered_samples(monkeypatch, tmp_path
     monkeypatch.setattr(s2, "CLOCK", None)
     s2.main()
     (e1, e2), _, _ = common.events()
-    need = s2.prefilter(S, e1)[0] | s2.prefilter(S, e2)[0]
+    pre = s2.prefilter(S, e1)[0] | s2.prefilter(S, e2)[0]
+    need = pre & (S["h"] + 30.0 > 30)                         # and above v3.1's floor: no ground lets the rest pass
     asked = np.concatenate(g.asked)
-    assert 0 < len(asked) == need.sum() < S["h"].size
+    assert 0 < len(asked) == need.sum() < pre.sum() < S["h"].size
     assert f"terrain under {need.sum()} samples (1 tiles," in capsys.readouterr().out
     assert (tmp_path / "pairs.npz").exists()
 
@@ -255,3 +285,35 @@ def test_keep_false_downloads_into_the_shared_cache(tiles, monkeypatch):
     assert len(list(shared.glob("*.png"))) == 1 and not list(shared.glob("*.part"))
     ter.sample(lat, lon, keep=False)
     assert len(got) == 1                                          # read from the shared cache, not downloaded again
+
+
+def test_a_failed_download_is_tried_again(tiles, monkeypatch):
+    # step 2 fetches thousands of tiles: one dropped connection is retried (Terrain.TRIES in all), not fatal
+    shared, root, (s, nth, w, e) = tiles
+    data = {p.name: p.read_bytes() for p in shared.glob("*.png")}
+    for p in shared.glob("*.png"):
+        p.unlink()
+    fails, waits = [2], []
+
+    class Reply:
+        def __init__(self, url):
+            if fails[0]:
+                fails[0] -= 1
+                raise common.urllib.error.URLError("dropped")
+            z, x, y = url.rsplit("/", 3)[1:]
+            self.data = data[f"{z}_{x}_{y}"]
+
+        def read(self):
+            return self.data
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", lambda url, timeout: Reply(url))
+    monkeypatch.setattr(common.time, "sleep", waits.append)
+    ter = common.Terrain(shared=shared, local=root / "work")
+    lat, lon = np.array([0.5 * (s + nth)]), np.array([0.5 * (w + e)])
+    assert ter.prefetch(lat, lon, keep=False) == 1 and waits == [1.0, 2.0] and len(list(shared.glob("*.png"))) == 1
+    for p in shared.glob("*.png"):
+        p.unlink()
+    fails[0] = common.Terrain.TRIES                               # down for good: the error stops the step
+    with pytest.raises(common.urllib.error.URLError):
+        common.Terrain(shared=shared, local=root / "work").prefetch(lat, lon, keep=False)
+    assert not list(shared.glob("*.part"))

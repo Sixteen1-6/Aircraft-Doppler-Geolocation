@@ -109,6 +109,7 @@ from common import (
     CLOCK,
     CLOCK_SLACK,
     F_REL,
+    GEOID_N,
     HOLD_R,
     HOLD_TOL,
     HOLD_V,
@@ -355,7 +356,7 @@ def pass1(hyps, fly, oks, S, X, tree):
     V = samples_view(S, X)
     timing, null, minima = [], [], []
     for i, r in enumerate(hyps):
-        o = geo.ecef(r["lat"], r["lon"], r["elev"] - 30.0 + 2.0)
+        o = geo.ecef(r["lat"], r["lon"], r["elev"] + GEOID_N + 2.0)    # as step 3: the microphone
         idx = np.asarray(tree.query_ball_point(o, HOLD_R), np.int64)
         n_hour = 0
         mrow = {"finalist": i, "pieces_in_reach": 0, "pieces": []}

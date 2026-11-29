@@ -31,7 +31,19 @@ import numpy as np
 from step3_quiet import BALL_MARGIN, heard_settings, load_map, load_tracks
 
 import quiet_heard as qh
-from common import GUARD, HERE, QUIET_R, REC_LEN, Terrain, check_env, events, quiet_intervals, truth, write_json
+from common import (
+    GEOID_N,
+    GUARD,
+    HERE,
+    QUIET_R,
+    REC_LEN,
+    Terrain,
+    check_env,
+    events,
+    quiet_intervals,
+    truth,
+    write_json,
+)
 
 from flyloc import geo
 
@@ -109,7 +121,7 @@ def main():
     tr, tree, label = load_tracks()
     if ground is None:
         ground = float(Terrain().sample(np.array([lat]), np.array([lon]))[0])
-    mic = geo.ecef(lat, lon, ground - 30.0 + 2.0)                 # as step 3: sea level -> ellipsoid, plus microphone
+    mic = geo.ecef(lat, lon, ground + GEOID_N + 2.0)              # as step 3: sea level -> ellipsoid, plus microphone
     hm = load_map()
     tc = hm.t0 + hm.dt * np.arange(len(hm.ok))
     spans = qh.event_spans(evs, GUARD)
