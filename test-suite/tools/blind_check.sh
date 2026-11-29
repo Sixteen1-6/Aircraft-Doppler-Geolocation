@@ -7,14 +7,14 @@
 #
 # Checks:
 #   1. paths in the working tree: test-suite/answers/, test-suite/tools/build/, any GRADED.md, any answer_key.json
-#      under test-suite/, a decrypted bundle (*.tar under test-suite/), the grader's site cache
-#      (~/.cache/flyover-test-suite/), and the ANSWER_KEY_FILE / AGE_IDENTITY variables;
-#   2. contents: every file in the working tree is hashed and compared with the sealed blobs listed in
+#      under test-suite/, an answer archive (*.tar under test-suite/), the grader's site cache
+#      (~/.cache/flyover-test-suite/), and the ANSWER_KEY_FILE variable;
+#   2. contents: every file in the working tree is hashed and compared with the answer blobs listed in
 #      test-suite/sealed/MANIFEST.tsv, so a copy under another name is caught too;
 #   3. history: any object reachable from any ref (branches, tags, remote-tracking refs, fetched PR refs) that is a
-#      sealed blob, and any commit on any ref that touches a sealed path.
+#      listed answer blob, and any commit on any ref that touches an answer path.
 #
-# The answers to TS01-TS10 were committed in plaintext before they were sealed, so every clone of `main` still
+# The answers to TS01-TS10 were committed in plaintext and remain in history (they are not encrypted), so every clone of `main` still
 # reaches them in history and fails check 3. --allow-known-history reports those hits without failing, for runs
 # whose operator accepts that the suite is only procedurally sealed (REPO_MAP.md, "History decision"). Checks 1 and
 # 2 always fail hard. A fully blind run starts from a fresh clone of a branch whose history never held plaintext
@@ -46,11 +46,10 @@ while IFS= read -r -d '' f; do fail "grading write-up in the working tree: ${f#.
   < <(find . -path ./.git -prune -o -name GRADED.md -print0)
 while IFS= read -r -d '' f; do fail "test-clip answer key in the working tree: ${f#./}"; done \
   < <(find test-suite -name answer_key.json -print0 2>/dev/null)
-while IFS= read -r -d '' f; do fail "decrypted bundle in the working tree: ${f#./}"; done \
+while IFS= read -r -d '' f; do fail "answer archive in the working tree: ${f#./}"; done \
   < <(find test-suite -name '*.tar' -print0 2>/dev/null)
 [ -e "$HOME/.cache/flyover-test-suite" ] && fail "grader's cache of true sites exists: ~/.cache/flyover-test-suite"
 [ -n "${ANSWER_KEY_FILE:-}" ] && fail "ANSWER_KEY_FILE is set in this environment"
-[ -n "${AGE_IDENTITY:-}" ] && fail "AGE_IDENTITY is set in this environment"
 
 # 2. contents -------------------------------------------------------------------------------------------------
 sealed_blobs=$(mktemp)
@@ -60,7 +59,7 @@ if [ -f "$manifest" ]; then
   n_sealed=$(wc -l < "$sealed_blobs")
   hits=$(find . -path ./.git -prune -o -type f -print0 \
          | xargs -0 -r git hash-object --no-filters -- 2>/dev/null | sort | comm -12 - "$sealed_blobs" | wc -l)
-  [ "$hits" -gt 0 ] && fail "$hits sealed answer file(s) have a byte-identical copy in the working tree"
+  [ "$hits" -gt 0 ] && fail "$hits answer file(s) have a byte-identical copy in the working tree"
 else
   fail "$manifest is missing, so the contents and history checks cannot run"
   n_sealed=0
@@ -70,11 +69,11 @@ fi
 hist() { if [ "$allow_history" -eq 1 ]; then warn "$* (allowed: --allow-known-history)"; else fail "$*"; fi; }
 if [ "$n_sealed" -gt 0 ]; then
   reach=$(git rev-list --objects --all 2>/dev/null | cut -d' ' -f1 | sort -u | comm -12 - "$sealed_blobs" | wc -l)
-  [ "$reach" -gt 0 ] && hist "$reach of $n_sealed sealed answer blobs are reachable from this clone's refs"
+  [ "$reach" -gt 0 ] && hist "$reach of $n_sealed listed answer blobs are reachable from this clone's refs"
 fi
 touching=$(git log --all --format=%h -- test-suite/answers test-suite/tools/build \
            ':(glob)**/GRADED.md' ':(glob)test-suite/**/answer_key.json' 2>/dev/null | wc -l)
-[ "$touching" -gt 0 ] && hist "$touching commit(s) on this clone's refs touch sealed answer paths"
+[ "$touching" -gt 0 ] && hist "$touching commit(s) on this clone's refs touch answer paths"
 pr_refs=$(git for-each-ref refs/pull refs/remotes/origin/pr 2>/dev/null | wc -l)
 [ "$pr_refs" -gt 0 ] && warn "$pr_refs pull-request ref(s) are fetched; drop them (git update-ref -d) for a blind run"
 [ "$(git rev-parse --is-shallow-repository)" = true ] \

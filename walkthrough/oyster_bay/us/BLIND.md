@@ -18,10 +18,10 @@ Start from a fresh clone, then run the guard from the repository root and stop i
 test-suite/tools/blind_check.sh
 ```
 It fails if the working tree holds a plaintext answer path, any `GRADED.md`, a test-clip `answer_key.json`, a
-decrypted answer bundle or the grader's site cache, or if any ref of the clone reaches a commit or blob holding
-them. Answers live encrypted in `test-suite/sealed/answers.tar.age` and only the grader holds the key; see
+answer archive or the grader's site cache, or if any ref of the clone reaches a commit or blob holding
+them. The answers are not in the tree and only the grader keeps a copy; see
 [test-suite/README.md](../../../test-suite/README.md). A clone of `main` still reaches the TS01-TS10 answers in
-history (they were committed before sealing): a run that accepts this uses `--allow-known-history` and records
+history (they are not encrypted): a run that accepts this uses `--allow-known-history` and records
 that in its write-up. Oyster Bay's own `answer_key.json` files are public and do not trip the guard.
 
 ## What runs

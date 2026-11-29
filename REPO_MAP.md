@@ -2,7 +2,7 @@
 
 `main` is the only long-lived branch. Everything else is short-lived and merges into it by pull request, or is
 kept as a tag. This page lists every branch as of 2026-11-29 and what becomes of it, the branch rules, where each
-kind of file lives, and how the test-suite answers are sealed.
+kind of file lives, and how the test-suite answers are kept.
 
 ## Branches
 
@@ -12,12 +12,12 @@ Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default
 | Branch | Last commit (date, author, subject) | Ahead / behind | Merged | What it holds | Class | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | `main` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the main line | KEEP | only long-lived branch |
-| `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | after `main` is the default and PR #5 is retargeted to `main` |
+| `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | `main` is the default since 2026-11-29 and PR #5 was retargeted and merged |
 | `blind/ts01-pipeline-v2` | 2026-11-28, Shubhanshu Pokharel, TS01 grading: H1 failed on a mid-pass power change | 3 / 0 | no | blind run TS01 on pipeline v2: verdict commit, then grading | ARCHIVE as tag `blind/ts01-pipeline-v2` | frozen run record; tags are the home for blind records |
 | `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01_v31: picker output for the no-clock v3.1 run | 9 / 0 | no | the 3 TS01 commits above, then pipeline v3 and v3.1 (power-change hold-out check, multi-pair search, given-clock option) and TS01 dev runs | MERGE (later PR, not this one) | the current pipeline work; see "Before merging compassionate-dijkstra" |
 | `claude/exciting-ramanujan-fsxi5j` | 2026-11-28, Shubhanshu Pokharel, Merge research/seismic-enf… | 8 / 8 | no | all of `research/seismic-enf-step0-mains-hum-dating` plus the Texas grid (`0786d3a`) | MERGE, via the research branch | superset of the research branch; fast-forward the research branch to it, then delete it |
 | `research/seismic-enf-step0-mains-hum-dating` | 2026-11-28, Shubhanshu Pokharel, Slides: also write each deck as one self-contained HTML file | 6 / 8 | no | `seismic-enf/` (grid frequency from public seismometers), pipeline step 0 (mains-hum dating), Oyster Bay ENF data | MERGE (later PR) | not a main line: it was never merged and is 8 commits behind `main`; keep as `research/*` until its PR |
-| `eval/second-batch-us-wide-tools` | 2026-11-28, Shubhanshu Pokharel, Add DOPPLERGEIST and flyover-scrub reports… | 1 / 0 | no | three new evaluation reports and a SUMMARY update; open PR #5 into the old default branch | MERGE (PR #5) | retarget PR #5 to `main` before the old default branch is deleted, or deleting it closes the PR |
+| `eval/second-batch-us-wide-tools` | 2026-11-28, Shubhanshu Pokharel, Add DOPPLERGEIST and flyover-scrub reports… | 1 / 0 | yes, since PR #5 | three new evaluation reports and a SUMMARY update | DELETE | merged into `main` through PR #5 |
 | `claude/charming-hamilton-0v01ta` | 2026-11-28, Claude, TS01 known-start run frozen | 4 / 0 | no | a known-start option for pipeline v2 (`start_utc`) and a TS01 known-start dev run | ARCHIVE | superseded by v3.1's given-clock option on compassionate-dijkstra; a second implementation of the same idea |
 | `walkthrough/first-draft-us-search-from-dopplertrack-fits` | 2026-11-28, Claude, Add the Oyster Bay walkthrough: US-wide flight-first search | 1 / 25 | no | an earlier design at `walkthrough/oyster_bay/` (step1-4, `terrain.py`) | ARCHIVE | superseded by `walkthrough/oyster_bay/us/`; none of its files are on `main` |
 | `eval/four-tools-on-oyster-bay-and-camera-audio-survey` | 2026-11-28, Shubhanshu Pokharel, Add the four-project Oyster Bay evaluation… | 1 / 24 | no | 7 evaluation files: 5 identical to `main`, 2 earlier drafts of what PR #1 merged later | ARCHIVE | nothing current, but the drafts are not in `main`'s history |
@@ -29,13 +29,14 @@ Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default
 | `walkthrough/real-audio-us-search-blind-test-and-slides` | 2026-11-28, Shubhanshu Pokharel, Slides: name a tied finalist correctly… | 0 / 8 | yes | pipeline v2 and blind test 1, merged through PR #4 | DELETE | merged |
 | `add-doppler-flyover` | 2026-11-27, Omer Aydas, Add the Oyster Bay challenge recording | 0 / 24 | yes | the first commits | already gone | deleted on GitHub; old clones only hold a stale `origin/` ref (`git fetch --prune`) |
 | `refs/claude-teleport/b2f7625fcc7eaf68` (not a branch) | 2026-11-28, Shubhanshu Pokharel, WIP: uncommitted changes, moved to the cloud | 1 / 24 | no | a session hand-off snapshot of the evaluation files that became `eval/four-tools-…` | DELETE | a leftover ref; nothing that is not in the branch above |
-| `chore/repo-cleanup-and-sealing` | this change | | | REPO_MAP, sealing, guard, grader update | MERGE (this PR) | |
+| `chore/repo-cleanup-and-sealing` | 2026-11-29 | | yes, since PR #6 | REPO_MAP, answers out of the tree, guard, grader update | DELETE | merged |
+| `chore/record-no-encryption-decision` | 2026-11-29 | | | this page's "no encryption" decision | DELETE once merged | |
 
 ### Before merging compassionate-dijkstra
 
 It carries TS01 answer material that must not land in `main` as plaintext:
-`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json` and `ranked_top50.json` (already in the sealed
-bundle), and run inputs that were given TS01's true start time: `walkthrough/oyster_bay/us/recordings/TS01_v31_clock/config.json`
+`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json` and `ranked_top50.json` (kept on the
+`blind/ts01-pipeline-v2` tag), and run inputs that were given TS01's true start time: `walkthrough/oyster_bay/us/recordings/TS01_v31_clock/config.json`
 (and, on charming-hamilton, `recordings/ts01_known_start/config.json`). Drop those in the merge PR and run
 `test-suite/tools/blind_check.sh --allow-known-history` on the result: it fails on any `GRADED.md` in the tree.
 
@@ -56,7 +57,7 @@ Rules:
   rename a session branch to its kind before its PR, or push it under the right name.
 - Merge with a PR; delete the branch when the PR merges. Never rewrite `main` or a `blind/*` tag.
 - A blind run's verdict is committed before grading; its tag points at the verdict commit or at the grading commit
-  that follows it, whose write-up goes into the sealed bundle, not the tree.
+  that follows it. The grading write-up itself stays outside the repo.
 - A pipeline version is frozen at the commit a blind run names. Any later fix is a new version and needs a new
   blind clip.
 
@@ -69,9 +70,9 @@ Rules:
 | Oyster Bay step-by-step and truth check | `walkthrough/oyster_bay/` |
 | Dev recordings and their runs | `walkthrough/oyster_bay/us/recordings/<name>/` (Oyster Bay, blind test 1) |
 | Test-suite clips and metadata | `test-suite/clips/`, `test-suite/clips.json` |
-| Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`, `seal.py`) |
+| Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`) |
 | Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
-| Test-suite answers, build tools, gradings | `test-suite/sealed/answers.tar.age` (encrypted) |
+| Test-suite answers, build tools, gradings | not in the tree: git history (listed in `test-suite/sealed/MANIFEST.tsv`) and the grader's own copy |
 | Evaluations of outside tools | `evaluations/` |
 | Research | `research/*` branches until merged; `seismic-enf/` once merged |
 | Map and setup tools | `viz/`, `scripts/` |
@@ -89,52 +90,56 @@ them. Blob ids are in [`test-suite/sealed/MANIFEST.tsv`](test-suite/sealed/MANIF
 
 | Path | Where | Kind | Now |
 | --- | --- | --- | --- |
-| `test-suite/answers/answer_key.json` | suite branches | test-suite key | sealed; removed from `main`'s tree |
-| `test-suite/answers/figures/TS01.png` … `TS10.png` | suite branches | test-suite key | sealed; removed |
+| `test-suite/answers/answer_key.json` | suite branches | test-suite key | removed from `main`'s tree; history only |
+| `test-suite/answers/figures/TS01.png` … `TS10.png` | suite branches | test-suite key | removed; history only |
 | `test-suite/tools/build/*.py` (13 files: site search, near sites, passes, verify, …) | suite branches | test-suite key (builds and verifies the sites) | sealed; removed |
-| `test-suite/README.md` (original) | suite branches | treated as answer-bearing, unread | sealed; replaced by a new public README |
-| `test-suite/runs/TS01_pipeline-v2/GRADED.md` (2 versions) | `blind/ts01-pipeline-v2`, `compassionate-dijkstra` | derived run result | sealed; never on `main` |
-| `test-suite/runs/TS01_pipeline-v2/holdout.json`, `ranked_top50.json` | same | derived run result (finalists near the true site) | sealed; never on `main` |
+| `test-suite/README.md` (original) | suite branches | treated as answer-bearing, unread | removed (history only); replaced by a new public README |
+| `test-suite/runs/TS01_pipeline-v2/GRADED.md` (2 versions) | `blind/ts01-pipeline-v2`, `compassionate-dijkstra` | derived run result | on the `blind/ts01-pipeline-v2` tag and compassionate-dijkstra; never on `main` |
+| `test-suite/runs/TS01_pipeline-v2/holdout.json`, `ranked_top50.json` | same | derived run result (finalists near the true site) | same; never on `main` |
 | `walkthrough/oyster_bay/us/recordings/TS01_v31_clock/config.json` | `compassionate-dijkstra` | derived run input (true start time given) | stays on that branch; drop before merging |
 | `walkthrough/oyster_bay/us/recordings/ts01_known_start/config.json` | `charming-hamilton` | derived run input (true start time given) | archived with the branch |
-| `walkthrough/oyster_bay/us/recordings/blind1/GRADED.md` (2 versions) | `main` and most branches | dev recording key (blind test 1, graded) | sealed; removed from `main`'s tree |
+| `walkthrough/oyster_bay/us/recordings/blind1/GRADED.md` (2 versions) | `main` and most branches | dev recording key (blind test 1, graded) | removed from `main`'s tree; history only |
 | `walkthrough/oyster_bay/us/recordings/oyster_bay*/answer_key.json`, `walkthrough/oyster_bay/truth_check.py`, `truth_curves.png`, `audio/clips.json` | `main` | dev recording key, Oyster Bay | **stay**: the Oyster Bay answer is public (given in colsto's video) and intentionally known |
 
 Run records that hold only a blind verdict stay in the tree: `recordings/blind1*/` results and logs, and for the
 test suite `RUN.md`, `result.json` and logs.
 
-## Sealing design
+## How the answers are kept (decision: no encryption)
 
-**Chosen: an encrypted bundle in the repo.** `test-suite/sealed/answers.tar.age` holds every sealed file,
-encrypted with [age](https://age-encryption.org) to public keys in `test-suite/sealed/recipients.txt`. Only the
-grader holds the private identity, on their own machine.
+Decided on 2026-11-29: the test-suite answers are **not encrypted**. They are kept out of the working tree and
+guarded by procedure, which is enough for this repo because TS01-TS10's answers were already readable in git
+history (see "History decision"). An encrypted bundle (age) was considered and dropped.
 
-- `test-suite/tools/seal.py` builds the bundle straight from the git blobs listed in `MANIFEST.tsv` (read with
-  `git cat-file`, tarred in memory, piped into `age`): no plaintext touches the disk.
-- `test-suite/tools/grade.py` reads the key from `--key` / `ANSWER_KEY_FILE` (plaintext outside the repo) or
-  decrypts the bundle in memory with `--identity` / `AGE_IDENTITY`.
+- The answer files (key, figures, the suite's build tools and original README, gradings) are not in `main`'s tree.
+  They remain in git history; every one of them is listed by blob id in
+  [`test-suite/sealed/MANIFEST.tsv`](test-suite/sealed/MANIFEST.tsv).
 - `test-suite/tools/blind_check.sh` is the first command of every blind run (see `walkthrough/oyster_bay/us/BLIND.md`
-  and `test-suite/README.md`). It fails on plaintext answer paths, any `GRADED.md`, any test-clip `answer_key.json`,
-  a decrypted bundle, the grader's site cache or key variables, any file byte-identical to a sealed blob, and any
-  ref that reaches a sealed blob or a commit touching a sealed path.
+  and `test-suite/README.md`). It fails on plaintext answer paths, any `GRADED.md`, any test-clip
+  `answer_key.json`, an answer archive, the grader's site cache or `ANSWER_KEY_FILE`, any file byte-identical to
+  a listed blob, and (unless `--allow-known-history`) any ref that reaches a listed blob or a commit touching an
+  answer path.
 - `.gitignore` keeps `test-suite/answers/`, `GRADED.md` and `*.tar` out of commits.
+- Gradings are written outside the repo by the grader. They are not committed.
 
-**Status: not sealed yet.** No age public key was given in this session, so `recipients.txt` holds a placeholder
-and `answers.tar.age` does not exist. Steps: [`test-suite/sealed/README.md`](test-suite/sealed/README.md), "First
-seal". Until then the answers exist only in git history, which is where they already were.
+**What this protects against:** answers landing back in the tree, and a blind run starting in a clone or session
+that holds them in its files. **What it does not:** anyone with repo access can still read the TS01-TS10 answers in
+history on purpose. Results on TS02-TS10 are therefore "procedurally blind".
 
-Trade-offs:
+### Grading
 
-| | Encrypted bundle in the repo (chosen) | Separate private answers repo (fallback) |
-| --- | --- | --- |
-| Who can read | holders of the age identity | people and sessions granted that repo |
-| Leaks if a session reads everything | nothing: the session has ciphertext only | nothing, as long as the session is never granted the repo |
-| Versioned with the clips | yes, same commit | no; two repos to keep in step |
-| Failure mode | identity file copied somewhere a session can read; losing it loses the key (keep a backup) | someone grants the repo to a pipeline session; repo access is coarse and easy to widen by accident |
-| Grading | one command, key decrypted in memory | clone the private repo, point `--key` at it |
-| Tooling | needs `age` | none |
+The grader keeps a copy of the key outside the repo and passes it to the grader script:
+```bash
+python test-suite/tools/grade.py results.json --key ~/flyover-answers/answer_key.json
+```
+(or set `ANSWER_KEY_FILE`). To make that copy, take `test-suite/answers/answer_key.json` from the commit that
+added the suite (`31262c6`) with `git show`, into a folder outside the repo, on the grader's own machine. Never do
+this in a session or clone that will run a blind test, and never commit it back.
 
-Neither design protects anything that is already in plaintext history.
+### If encryption is wanted later
+
+For a new suite meant to be strictly blind, the next step up is to keep its answers out of git entirely (a
+private location the pipeline sessions are never given), or to encrypt them with age to the grader's public key
+and commit only the ciphertext.
 
 ## History decision
 
@@ -143,19 +148,19 @@ the history of `main` and every branch cut since, and in GitHub's `refs/pull/3/h
 which you cannot delete or rewrite yourself. Deleting the files from the tree does not remove them. This change
 rewrites nothing.
 
-**(a) Recommended: accept that TS01-TS10 are only procedurally sealed, and seal the next suite properly.**
+**(a) Chosen: accept that TS01-TS10 are only procedurally sealed; keep the next suite out of git from the start.**
 - TS01 is graded and is development data now. TS02-TS10 have not been run, but any session with repo access could
   have read their answers (and several sessions cut branches holding them). Treat any result on them as
   "procedurally blind": run them with `blind_check.sh --allow-known-history` and say so in each `RUN.md`.
-- Build a fresh suite for real blind tests: choose and build it outside the repo (build tools and notes in the
-  bundle or a private place), commit only clips, public metadata, `MANIFEST.tsv` and `answers.tar.age`. Its
-  plaintext never enters git, so `blind_check.sh` can pass strictly on a fresh clone for it. Add its manifest rows
-  the way `test-suite/sealed/README.md` describes, and give the guard a per-suite manifest if TS01-TS10's
-  history hits get in the way.
+- For real blind tests, build a fresh suite outside the repo (build tools, notes and key in a private place) and
+  commit only clips and public metadata. Its answers never enter git, so `blind_check.sh` can pass strictly on a
+  fresh clone for it. Add its files' blob ids (`git hash-object --no-filters FILE`, run outside the repo) to
+  `MANIFEST.tsv` so the guard knows them, and give the guard a per-suite manifest if TS01-TS10's history hits get
+  in the way.
 
 **(b) Purge history.** Only worth it if the repo will be made public, and it cannot un-expose what earlier
 sessions and clones already read.
-1. Seal first (`seal.py` reads the blobs from history), and make a backup mirror: `git clone --mirror`.
+1. Copy the answer files out of history to a private place first, and make a backup mirror: `git clone --mirror`.
 2. In a fresh mirror clone: `git filter-repo --invert-paths --path test-suite/answers/ --path test-suite/tools/build/
    --path test-suite/README.md --path-glob '*GRADED.md' --path test-suite/runs/TS01_pipeline-v2/holdout.json
    --path test-suite/runs/TS01_pipeline-v2/ranked_top50.json` (then put the new public `test-suite/README.md` back).
@@ -166,7 +171,7 @@ sessions and clones already read.
 
 What (b) breaks: every commit id after `31262c6` changes, so the commits named in `BLIND.md`, run records and
 `RUN.md` files ("pipeline v2 (f0eae27)") no longer resolve; the `blind/*` tags must be rebuilt and no longer
-prove what ran; PR #5 and every other open branch must be rebased onto the new history; any existing clone or
+prove what ran; every open branch must be rebased onto the new history; any existing clone or
 fork still has the answers; it needs a support ticket and a freeze while it happens.
 
 ## Outside this repo (for the user to handle)
