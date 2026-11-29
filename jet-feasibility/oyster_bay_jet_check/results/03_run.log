@@ -1,0 +1,26 @@
+envelope: 84378 frames, dt 42.7 ms, dur 3600.2 s, 10.9 s
+jet_le2km      n=  7 b50_200     excess  3.79 dB (null  1.88+-0.70) z= 2.71 ge=  2/118 | bump z= 0.79 ge= 26 | peakmatch 0.57 vs 0.23+-0.19 z= 1.79 ge= 10 | fine peak at -4 s
+jet_le2km      n=  7 b200_2000   excess  9.65 dB (null  2.53+-1.36) z= 5.26 ge=  0/118 | bump z= 2.15 ge=  0 | peakmatch 0.86 vs 0.23+-0.19 z= 3.34 ge=  1 | fine peak at +0 s
+jet_le2km      n=  7 b500_2000   excess  9.37 dB (null  2.04+-1.18) z= 6.22 ge=  0/118 | bump z= 2.66 ge=  1 | peakmatch 0.86 vs 0.21+-0.18 z= 3.54 ge=  1 | fine peak at +1 s
+jet_le2km      n=  7 b2000_6000  excess  4.97 dB (null  1.77+-0.86) z= 3.71 ge=  0/118 | bump z= 1.08 ge= 16 | peakmatch 0.86 vs 0.48+-0.21 z= 1.79 ge=  3 | fine peak at +2 s
+jet_le3.5km    n= 16 b50_200     excess  3.26 dB (null  1.81+-0.36) z= 4.06 ge=  0/118 | bump z= 2.16 ge=  2 | peakmatch 0.50 vs 0.24+-0.14 z= 1.92 ge=  5 | fine peak at +3 s
+jet_le3.5km    n= 16 b200_2000   excess  6.60 dB (null  2.36+-0.83) z= 5.14 ge=  0/118 | bump z= 2.18 ge=  0 | peakmatch 0.75 vs 0.22+-0.12 z= 4.27 ge=  0 | fine peak at +1 s
+jet_le3.5km    n= 16 b500_2000   excess  5.79 dB (null  2.00+-0.79) z= 4.80 ge=  0/118 | bump z= 1.73 ge=  6 | peakmatch 0.75 vs 0.20+-0.12 z= 4.67 ge=  0 | fine peak at +1 s
+jet_le3.5km    n= 16 b2000_6000  excess  3.42 dB (null  1.78+-0.57) z= 2.87 ge=  0/118 | bump z= 1.01 ge= 14 | peakmatch 0.69 vs 0.44+-0.10 z= 2.41 ge=  1 | fine peak at -1 s
+jet_le5km      n= 18 b50_200     excess  2.98 dB (null  1.81+-0.34) z= 3.41 ge=  0/118 | bump z= 1.41 ge=  9 | peakmatch 0.44 vs 0.25+-0.13 z= 1.55 ge=  9 | fine peak at +3 s
+jet_le5km      n= 18 b200_2000   excess  6.04 dB (null  2.25+-0.79) z= 4.80 ge=  0/118 | bump z= 1.99 ge=  1 | peakmatch 0.67 vs 0.21+-0.12 z= 3.85 ge=  0 | fine peak at +1 s
+jet_le5km      n= 18 b500_2000   excess  5.29 dB (null  1.93+-0.75) z= 4.46 ge=  0/118 | bump z= 1.44 ge=  9 | peakmatch 0.67 vs 0.19+-0.11 z= 4.24 ge=  0 | fine peak at +1 s
+jet_le5km      n= 18 b2000_6000  excess  3.04 dB (null  1.76+-0.54) z= 2.36 ge=  2/118 | bump z= 0.44 ge= 43 | peakmatch 0.61 vs 0.43+-0.09 z= 1.95 ge=  2 | fine peak at -1 s
+jet_le10km     n= 42 b50_200     excess  2.45 dB (null  1.83+-0.28) z= 2.18 ge=  3/118 | bump z= 0.87 ge= 26 | peakmatch 0.29 vs 0.26+-0.08 z= 0.34 ge= 44 | fine peak at -14 s
+jet_le10km     n= 42 b200_2000   excess  3.79 dB (null  1.95+-0.45) z= 4.09 ge=  0/118 | bump z= 1.30 ge=  9 | peakmatch 0.38 vs 0.21+-0.07 z= 2.55 ge=  0 | fine peak at +1 s
+jet_le10km     n= 42 b500_2000   excess  3.26 dB (null  1.71+-0.42) z= 3.71 ge=  0/118 | bump z= 1.28 ge=  9 | peakmatch 0.38 vs 0.19+-0.07 z= 2.89 ge=  1 | fine peak at +1 s
+jet_le10km     n= 42 b2000_6000  excess  2.20 dB (null  1.70+-0.31) z= 1.61 ge=  8/118 | bump z= 0.58 ge= 27 | peakmatch 0.41 vs 0.36+-0.07 z= 0.61 ge= 35 | fine peak at +2 s
+jet_5to10km    n= 24 b50_200     excess  2.05 dB (null  1.84+-0.41) z= 0.51 ge= 29/118 | bump z= 0.30 ge= 44 | peakmatch 0.17 vs 0.27+-0.10 z=-1.04 ge=100 | fine peak at +59 s
+jet_5to10km    n= 24 b200_2000   excess  2.11 dB (null  1.75+-0.51) z= 0.70 ge= 31/118 | bump z=-0.11 ge= 67 | peakmatch 0.17 vs 0.21+-0.09 z=-0.48 ge= 79 | fine peak at +59 s
+jet_5to10km    n= 24 b500_2000   excess  1.74 dB (null  1.57+-0.47) z= 0.35 ge= 43/118 | bump z= 0.33 ge= 47 | peakmatch 0.17 vs 0.19+-0.09 z=-0.28 ge= 72 | fine peak at +74 s
+jet_5to10km    n= 24 b2000_6000  excess  1.58 dB (null  1.66+-0.40) z=-0.20 ge= 59/118 | bump z= 0.32 ge= 47 | peakmatch 0.25 vs 0.32+-0.10 z=-0.63 ge= 88 | fine peak at +26 s
+nonjet_le10km  n=  7 b50_200     excess  3.48 dB (null  1.73+-0.58) z= 3.01 ge=  0/118 | bump z= 1.82 ge=  4 | peakmatch 0.43 vs 0.25+-0.16 z= 1.13 ge= 24 | fine peak at -4 s
+nonjet_le10km  n=  7 b200_2000   excess  2.41 dB (null  1.85+-0.94) z= 0.60 ge= 26/118 | bump z= 0.61 ge= 31 | peakmatch 0.43 vs 0.20+-0.14 z= 1.59 ge= 13 | fine peak at -91 s
+nonjet_le10km  n=  7 b500_2000   excess  1.93 dB (null  1.65+-0.89) z= 0.32 ge= 34/118 | bump z= 0.60 ge= 30 | peakmatch 0.43 vs 0.19+-0.14 z= 1.68 ge= 11 | fine peak at -91 s
+nonjet_le10km  n=  7 b2000_6000  excess  1.75 dB (null  1.80+-0.76) z=-0.06 ge= 61/118 | bump z= 1.75 ge=  4 | peakmatch 0.43 vs 0.34+-0.18 z= 0.47 ge= 50 | fine peak at +26 s
+total 16.3 s

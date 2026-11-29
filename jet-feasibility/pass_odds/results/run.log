@@ -1,0 +1,42 @@
+[     0s] download https://www2.census.gov/geo/docs/reference/cenpop2020/tract/CenPop2020_Mean_TR.txt
+[     1s] download https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_tracts_national.zip
+[     2s] places {'pop_tracts': 83776, 'pop_total': 329260619.0, 'area_tracts': 83482, 'area_total_km2': 7654951.491942}
+[     8s] terrain tiles 286 (3328, 5632)
+[     8s] pts (53280600, 9) float64
+[    10s] time base 1788825600.0 first t 1788872965.68
+[    10s] flight 0 samples [309, 0, 0, 0]
+[    24s] flight 5000 samples [2387114, 151845, 233645, 2723326]
+[    38s] flight 10000 samples [4810964, 321656, 475156, 5315317]
+[    53s] flight 15000 samples [7175400, 461582, 764647, 7907327]
+[    68s] flight 20000 samples [9587646, 624230, 1010762, 10563801]
+[    84s] flight 25000 samples [12005730, 757219, 1247605, 13221422]
+[   100s] flight 30000 samples [14465511, 940641, 1458830, 15996813]
+[   116s] flight 35000 samples [17025204, 1118869, 1711699, 18696387]
+[   130s] flight 40000 samples [19476089, 1306992, 1922653, 21460334]
+[   145s] flight 45000 samples [21895571, 1471975, 2177785, 24084273]
+[   148s] streamed; aircraft with usable samples per class {'prop': 20259, 'unknown': 6422, 'rotor': 2728, 'jet': 12900} samples [22508305, 1501602, 2255228, 24788948] t span h 0.0 24.0
+[   160s] hour 0 done
+[   171s] hour 1 done
+[   186s] hour 2 done
+[   198s] hour 3 done
+[   207s] hour 4 done
+[   215s] hour 5 done
+[   222s] hour 6 done
+[   229s] hour 7 done
+[   235s] hour 8 done
+[   241s] hour 9 done
+[   250s] hour 10 done
+[   263s] hour 11 done
+[   280s] hour 12 done
+[   295s] hour 13 done
+[   315s] hour 14 done
+[   339s] hour 15 done
+[   363s] hour 16 done
+[   385s] hour 17 done
+[   409s] hour 18 done
+[   431s] hour 19 done
+[   446s] hour 20 done
+[   460s] hour 21 done
+[   477s] hour 22 done
+[   492s] hour 23 done
+[   499s] saved

@@ -1,0 +1,550 @@
+{
+ "population": {
+  "daytime_08_20_local": {
+   "prop": {
+    "within_1500m": 28.37,
+    "within_3000m": 51.54,
+    "within_6000m": 73.66
+   },
+   "prop+unknown": {
+    "within_1500m": 29.97,
+    "within_3000m": 53.95,
+    "within_6000m": 75.93
+   },
+   "prop+unknown+helicopter": {
+    "within_1500m": 36.11,
+    "within_3000m": 60.03,
+    "within_6000m": 79.51
+   },
+   "helicopter": {
+    "within_1500m": 10.91,
+    "within_3000m": 19.6,
+    "within_6000m": 32.7
+   },
+   "jet": {
+    "within_1500m": 14.85,
+    "within_3000m": 39.38,
+    "within_6000m": 67.93
+   },
+   "any_aircraft": {
+    "within_1500m": 43.17,
+    "within_3000m": 70.18,
+    "within_6000m": 86.42
+   },
+   "jet_but_no_tonal_within_3000m": 10.15,
+   "tonal_but_no_jet_within_3000m": 30.79,
+   "both_within_3000m": 29.23,
+   "neither_within_3000m": 29.82,
+   "jet_within_1500m_but_no_tonal_within_3000m": 3.59,
+   "two_or_more_distinct_prop_within_3000m": 29.83,
+   "one_or_more_distinct_prop_within_3000m_check": 51.53,
+   "two_or_more_distinct_prop+unknown_within_3000m": 32.28,
+   "one_or_more_distinct_prop+unknown_within_3000m_check": 53.94,
+   "two_or_more_distinct_prop+unknown+helicopter_within_3000m": 38.27,
+   "one_or_more_distinct_prop+unknown+helicopter_within_3000m_check": 60.02,
+   "two_or_more_distinct_jet_within_3000m": 25.98,
+   "one_or_more_distinct_jet_within_3000m_check": 39.37,
+   "two_or_more_distinct_tonal_or_jet_within_3000m": 53.38,
+   "mean_distinct_tonal_per_hour_3000m": 1.726,
+   "mean_distinct_jet_per_hour_3000m": 2.166
+  },
+  "night_20_08_local": {
+   "prop": {
+    "within_1500m": 6.27,
+    "within_3000m": 14.39,
+    "within_6000m": 25.61
+   },
+   "prop+unknown": {
+    "within_1500m": 6.77,
+    "within_3000m": 15.41,
+    "within_6000m": 27.19
+   },
+   "prop+unknown+helicopter": {
+    "within_1500m": 10.88,
+    "within_3000m": 21.57,
+    "within_6000m": 35.48
+   },
+   "helicopter": {
+    "within_1500m": 5.01,
+    "within_3000m": 9.29,
+    "within_6000m": 16.37
+   },
+   "jet": {
+    "within_1500m": 6.37,
+    "within_3000m": 18.69,
+    "within_6000m": 38.76
+   },
+   "any_aircraft": {
+    "within_1500m": 15.45,
+    "within_3000m": 32.16,
+    "within_6000m": 52.02
+   },
+   "jet_but_no_tonal_within_3000m": 10.59,
+   "tonal_but_no_jet_within_3000m": 13.47,
+   "both_within_3000m": 8.1,
+   "neither_within_3000m": 67.84,
+   "jet_within_1500m_but_no_tonal_within_3000m": 3.39,
+   "two_or_more_distinct_prop_within_3000m": 4.97,
+   "one_or_more_distinct_prop_within_3000m_check": 14.38,
+   "two_or_more_distinct_prop+unknown_within_3000m": 5.57,
+   "one_or_more_distinct_prop+unknown_within_3000m_check": 15.4,
+   "two_or_more_distinct_prop+unknown+helicopter_within_3000m": 8.27,
+   "one_or_more_distinct_prop+unknown+helicopter_within_3000m_check": 21.56,
+   "two_or_more_distinct_jet_within_3000m": 11.14,
+   "one_or_more_distinct_jet_within_3000m_check": 18.68,
+   "two_or_more_distinct_tonal_or_jet_within_3000m": 18.19,
+   "mean_distinct_tonal_per_hour_3000m": 0.395,
+   "mean_distinct_jet_per_hour_3000m": 0.826
+  },
+  "all_24h": {
+   "prop": {
+    "within_1500m": 17.32,
+    "within_3000m": 32.97,
+    "within_6000m": 49.63
+   },
+   "prop+unknown": {
+    "within_1500m": 18.37,
+    "within_3000m": 34.68,
+    "within_6000m": 51.56
+   },
+   "prop+unknown+helicopter": {
+    "within_1500m": 23.5,
+    "within_3000m": 40.8,
+    "within_6000m": 57.49
+   },
+   "helicopter": {
+    "within_1500m": 7.96,
+    "within_3000m": 14.44,
+    "within_6000m": 24.54
+   },
+   "jet": {
+    "within_1500m": 10.61,
+    "within_3000m": 29.04,
+    "within_6000m": 53.35
+   },
+   "any_aircraft": {
+    "within_1500m": 29.31,
+    "within_3000m": 51.17,
+    "within_6000m": 69.22
+   },
+   "jet_but_no_tonal_within_3000m": 10.37,
+   "tonal_but_no_jet_within_3000m": 22.13,
+   "both_within_3000m": 18.67,
+   "neither_within_3000m": 48.83,
+   "jet_within_1500m_but_no_tonal_within_3000m": 3.49,
+   "two_or_more_distinct_prop_within_3000m": 17.4,
+   "one_or_more_distinct_prop_within_3000m_check": 32.96,
+   "two_or_more_distinct_prop+unknown_within_3000m": 18.93,
+   "one_or_more_distinct_prop+unknown_within_3000m_check": 34.67,
+   "two_or_more_distinct_prop+unknown+helicopter_within_3000m": 23.27,
+   "one_or_more_distinct_prop+unknown+helicopter_within_3000m_check": 40.79,
+   "two_or_more_distinct_jet_within_3000m": 18.56,
+   "one_or_more_distinct_jet_within_3000m_check": 29.03,
+   "two_or_more_distinct_tonal_or_jet_within_3000m": 35.78,
+   "mean_distinct_tonal_per_hour_3000m": 1.061,
+   "mean_distinct_jet_per_hour_3000m": 1.496
+  },
+  "ten_minute_clip_daytime": {
+   "prop+unknown+helicopter_within_3000m": 26.21,
+   "jet_within_3000m": 18.97,
+   "jet_within_1500m": 5.94
+  },
+  "places_by_share_of_daytime_hours_with_tonal_within_3000m": {
+   "never_all_day": 7.93,
+   "under_25pct_of_hours": 9.12,
+   "25_to_75pct_of_hours": 37.9,
+   "75pct_or_more_of_hours": 45.04
+  },
+  "places_by_share_of_daytime_hours_with_jet_within_3000m": {
+   "never_all_day": 25.69,
+   "under_25pct_of_hours": 18.84,
+   "25_to_75pct_of_hours": 28.85,
+   "75pct_or_more_of_hours": 26.62
+  },
+  "places_with_no_tonal_and_no_jet_within_3000m_all_daytime": 7.03,
+  "places_with_jet_but_never_tonal_within_3000m_daytime": 0.91,
+  "by_local_hour_pct_[tonal,jet]_within_3000m": {
+   "0": [
+    14.6,
+    12.4
+   ],
+   "1": [
+    10.1,
+    7.7
+   ],
+   "2": [
+    9.4,
+    4.6
+   ],
+   "3": [
+    6.3,
+    3.5
+   ],
+   "4": [
+    6.1,
+    6.3
+   ],
+   "5": [
+    9.5,
+    15.6
+   ],
+   "6": [
+    26.2,
+    27.6
+   ],
+   "7": [
+    46.7,
+    33.7
+   ],
+   "8": [
+    56.2,
+    36.2
+   ],
+   "9": [
+    63.0,
+    40.4
+   ],
+   "10": [
+    65.1,
+    40.5
+   ],
+   "11": [
+    65.3,
+    41.1
+   ],
+   "12": [
+    63.4,
+    41.3
+   ],
+   "13": [
+    62.3,
+    40.0
+   ],
+   "14": [
+    61.9,
+    40.0
+   ],
+   "15": [
+    60.3,
+    41.3
+   ],
+   "16": [
+    59.5,
+    40.4
+   ],
+   "17": [
+    56.9,
+    39.0
+   ],
+   "18": [
+    55.5,
+    37.7
+   ],
+   "19": [
+    51.0,
+    34.8
+   ],
+   "20": [
+    40.5,
+    33.7
+   ],
+   "21": [
+    37.4,
+    30.9
+   ],
+   "22": [
+    30.1,
+    26.6
+   ],
+   "23": [
+    22.1,
+    21.7
+   ]
+  }
+ },
+ "land_area": {
+  "daytime_08_20_local": {
+   "prop": {
+    "within_1500m": 4.76,
+    "within_3000m": 12.79,
+    "within_6000m": 25.38
+   },
+   "prop+unknown": {
+    "within_1500m": 4.99,
+    "within_3000m": 13.33,
+    "within_6000m": 26.28
+   },
+   "prop+unknown+helicopter": {
+    "within_1500m": 5.51,
+    "within_3000m": 14.11,
+    "within_6000m": 27.18
+   },
+   "helicopter": {
+    "within_1500m": 0.77,
+    "within_3000m": 1.68,
+    "within_6000m": 3.46
+   },
+   "jet": {
+    "within_1500m": 1.07,
+    "within_3000m": 4.0,
+    "within_6000m": 15.3
+   },
+   "any_aircraft": {
+    "within_1500m": 6.13,
+    "within_3000m": 15.85,
+    "within_6000m": 32.81
+   },
+   "jet_but_no_tonal_within_3000m": 1.74,
+   "tonal_but_no_jet_within_3000m": 11.85,
+   "both_within_3000m": 2.27,
+   "neither_within_3000m": 84.15,
+   "jet_within_1500m_but_no_tonal_within_3000m": 0.37,
+   "two_or_more_distinct_prop_within_3000m": 4.37,
+   "one_or_more_distinct_prop_within_3000m_check": 12.79,
+   "two_or_more_distinct_prop+unknown_within_3000m": 4.73,
+   "one_or_more_distinct_prop+unknown_within_3000m_check": 13.32,
+   "two_or_more_distinct_prop+unknown+helicopter_within_3000m": 5.17,
+   "one_or_more_distinct_prop+unknown+helicopter_within_3000m_check": 14.1,
+   "two_or_more_distinct_jet_within_3000m": 1.66,
+   "one_or_more_distinct_jet_within_3000m_check": 4.0,
+   "two_or_more_distinct_tonal_or_jet_within_3000m": 6.69,
+   "mean_distinct_tonal_per_hour_3000m": 0.25,
+   "mean_distinct_jet_per_hour_3000m": 0.112
+  },
+  "night_20_08_local": {
+   "prop": {
+    "within_1500m": 0.78,
+    "within_3000m": 2.48,
+    "within_6000m": 5.96
+   },
+   "prop+unknown": {
+    "within_1500m": 0.83,
+    "within_3000m": 2.62,
+    "within_6000m": 6.23
+   },
+   "prop+unknown+helicopter": {
+    "within_1500m": 1.12,
+    "within_3000m": 3.18,
+    "within_6000m": 7.25
+   },
+   "helicopter": {
+    "within_1500m": 0.32,
+    "within_3000m": 0.68,
+    "within_6000m": 1.42
+   },
+   "jet": {
+    "within_1500m": 0.39,
+    "within_3000m": 1.51,
+    "within_6000m": 6.16
+   },
+   "any_aircraft": {
+    "within_1500m": 1.43,
+    "within_3000m": 4.27,
+    "within_6000m": 11.37
+   },
+   "jet_but_no_tonal_within_3000m": 1.09,
+   "tonal_but_no_jet_within_3000m": 2.76,
+   "both_within_3000m": 0.42,
+   "neither_within_3000m": 95.73,
+   "jet_within_1500m_but_no_tonal_within_3000m": 0.26,
+   "two_or_more_distinct_prop_within_3000m": 0.47,
+   "one_or_more_distinct_prop_within_3000m_check": 2.48,
+   "two_or_more_distinct_prop+unknown_within_3000m": 0.52,
+   "one_or_more_distinct_prop+unknown_within_3000m_check": 2.62,
+   "two_or_more_distinct_prop+unknown+helicopter_within_3000m": 0.62,
+   "one_or_more_distinct_prop+unknown+helicopter_within_3000m_check": 3.18,
+   "two_or_more_distinct_jet_within_3000m": 0.62,
+   "one_or_more_distinct_jet_within_3000m_check": 1.51,
+   "two_or_more_distinct_tonal_or_jet_within_3000m": 1.28,
+   "mean_distinct_tonal_per_hour_3000m": 0.043,
+   "mean_distinct_jet_per_hour_3000m": 0.04
+  },
+  "all_24h": {
+   "prop": {
+    "within_1500m": 2.77,
+    "within_3000m": 7.64,
+    "within_6000m": 15.67
+   },
+   "prop+unknown": {
+    "within_1500m": 2.91,
+    "within_3000m": 7.98,
+    "within_6000m": 16.25
+   },
+   "prop+unknown+helicopter": {
+    "within_1500m": 3.32,
+    "within_3000m": 8.65,
+    "within_6000m": 17.21
+   },
+   "helicopter": {
+    "within_1500m": 0.54,
+    "within_3000m": 1.18,
+    "within_6000m": 2.44
+   },
+   "jet": {
+    "within_1500m": 0.73,
+    "within_3000m": 2.76,
+    "within_6000m": 10.73
+   },
+   "any_aircraft": {
+    "within_1500m": 3.78,
+    "within_3000m": 10.06,
+    "within_6000m": 22.09
+   },
+   "jet_but_no_tonal_within_3000m": 1.42,
+   "tonal_but_no_jet_within_3000m": 7.3,
+   "both_within_3000m": 1.34,
+   "neither_within_3000m": 89.94,
+   "jet_within_1500m_but_no_tonal_within_3000m": 0.32,
+   "two_or_more_distinct_prop_within_3000m": 2.42,
+   "one_or_more_distinct_prop_within_3000m_check": 7.63,
+   "two_or_more_distinct_prop+unknown_within_3000m": 2.63,
+   "one_or_more_distinct_prop+unknown_within_3000m_check": 7.97,
+   "two_or_more_distinct_prop+unknown+helicopter_within_3000m": 2.9,
+   "one_or_more_distinct_prop+unknown+helicopter_within_3000m_check": 8.64,
+   "two_or_more_distinct_jet_within_3000m": 1.14,
+   "one_or_more_distinct_jet_within_3000m_check": 2.76,
+   "two_or_more_distinct_tonal_or_jet_within_3000m": 3.99,
+   "mean_distinct_tonal_per_hour_3000m": 0.146,
+   "mean_distinct_jet_per_hour_3000m": 0.076
+  },
+  "ten_minute_clip_daytime": {
+   "prop+unknown+helicopter_within_3000m": 4.2,
+   "jet_within_3000m": 1.3,
+   "jet_within_1500m": 0.32
+  },
+  "places_by_share_of_daytime_hours_with_tonal_within_3000m": {
+   "never_all_day": 55.35,
+   "under_25pct_of_hours": 21.33,
+   "25_to_75pct_of_hours": 18.37,
+   "75pct_or_more_of_hours": 4.95
+  },
+  "places_by_share_of_daytime_hours_with_jet_within_3000m": {
+   "never_all_day": 84.59,
+   "under_25pct_of_hours": 9.65,
+   "25_to_75pct_of_hours": 4.24,
+   "75pct_or_more_of_hours": 1.52
+  },
+  "places_with_no_tonal_and_no_jet_within_3000m_all_daytime": 53.62,
+  "places_with_jet_but_never_tonal_within_3000m_daytime": 1.74,
+  "by_local_hour_pct_[tonal,jet]_within_3000m": {
+   "0": [
+    1.6,
+    0.9
+   ],
+   "1": [
+    1.1,
+    0.4
+   ],
+   "2": [
+    0.9,
+    0.3
+   ],
+   "3": [
+    0.7,
+    0.2
+   ],
+   "4": [
+    0.7,
+    0.4
+   ],
+   "5": [
+    1.4,
+    1.1
+   ],
+   "6": [
+    4.7,
+    2.2
+   ],
+   "7": [
+    10.8,
+    3.0
+   ],
+   "8": [
+    14.2,
+    3.7
+   ],
+   "9": [
+    16.9,
+    4.3
+   ],
+   "10": [
+    17.0,
+    4.4
+   ],
+   "11": [
+    16.7,
+    4.7
+   ],
+   "12": [
+    15.3,
+    4.3
+   ],
+   "13": [
+    15.4,
+    4.3
+   ],
+   "14": [
+    14.7,
+    4.0
+   ],
+   "15": [
+    14.0,
+    4.3
+   ],
+   "16": [
+    13.2,
+    4.1
+   ],
+   "17": [
+    12.3,
+    3.7
+   ],
+   "18": [
+    11.0,
+    3.2
+   ],
+   "19": [
+    8.8,
+    3.1
+   ],
+   "20": [
+    5.6,
+    2.9
+   ],
+   "21": [
+    4.9,
+    2.6
+   ],
+   "22": [
+    3.3,
+    2.4
+   ],
+   "23": [
+    2.3,
+    1.8
+   ]
+  }
+ },
+ "run": {
+  "notes": {
+   "pop_tracts": 83776,
+   "pop_total": 329260619.0,
+   "area_tracts": 83482,
+   "area_total_km2": 7654951.491942
+  },
+  "aircraft_per_class": {
+   "prop": 20259,
+   "unknown": 6422,
+   "rotor": 2728,
+   "jet": 12900
+  },
+  "samples": [
+   22508305,
+   1501602,
+   2255228,
+   24788948
+  ],
+  "day0": 1788825600.0,
+  "seconds": 498.9486105442047
+ }
+}
