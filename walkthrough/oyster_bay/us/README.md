@@ -218,6 +218,8 @@ run it again.
 
 ### v3.2: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1)
 
+All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](V3.2.md).
+
 v3.2 adds modes that use a given start time. They are reached only through an `inputs.json`, which is never written
 into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before.
 
