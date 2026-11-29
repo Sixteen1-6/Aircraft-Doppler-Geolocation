@@ -20,6 +20,21 @@
    strength; each holds out every other fly-over. Search k >= 2 gets its own config in recordings/<name>/S<k>/.
    Every detection box is listed in the config, for step 3's quiet check.
 
+v4 (after TS02-TS06 on v3.1, whose graded runs showed the picker, not the search, losing the true pair: real
+passes dropped at 1.2-1.4 % residual or as "implausible" at 154 m/s, passes split over two or three boxes, and
+too few fly-overs to search). Step 6 now tests every candidate against all the traffic the archive predicts
+there, so a doubtful fly-over costs search time instead of risking a wrong answer, and the picker can keep more:
+- grade A: the v3 rule (residual <= 1 %, no afg warning). Grade B: residual up to RES_B (2 %); or a fitted
+  speed above afg's 150 m/s warning level but inside the picker's own 160 m/s limit (a King Air cruises near
+  150, and so does a misfit); or a union of touching boxes none of whose parts was usable alone. Grade A
+  fly-overs are always ranked ahead of grade B ones, so recordings with enough grade A fly-overs search the
+  same pairs as before.
+- searches: MAX_SEARCHES (3) pairs, the v2 primary pair first, then the pairs of best-ranked fly-overs. One wrong
+  or untracked fly-over among the best still leaves a pair of real ones. (v3.1 searched extra pairs only with
+  five or more fly-overs, because its verdict needed several hold-outs per search; step 6 does not.)
+- a search pair must be at least MIN_GAP (60 s) apart: step 2 allows the gap to be off by 12 s, so two
+  fly-overs a few seconds apart say almost nothing through their timing, and their ridges overlap.
+
 Writes recordings/<name>/config.json and the event files.
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
 """
@@ -42,8 +57,11 @@ PARTNER_GAP = 1200.0             # s, v2: the second search fly-over is the stro
 MERGE_GAP = 5.0                  # s, v3: touching boxes are also tried as one
 SAME_DT, SAME_DV = 8.0, 0.25     # v3: same pass = heard closest within 8 s, speeds within 25 %
 D_MAX = 10000.0                  # m, v3: farthest usable fly-over (= step 5's match radius)
-MAX_SEARCHES = 6                 # v3: pairs of fly-overs searched
-MIN_FLY_MULTI = 5                # v3.1: extra searches only with this many kept fly-overs (= common.py)
+MAX_SEARCHES = 3                 # pairs of fly-overs searched (v3: 6; v4: 3, each search takes ~10 min)
+MIN_GAP = 60.0                   # s, v4: a search pair's fly-overs are at least this far apart (5 x GAP_TOL)
+MIN_FLY_MULTI = 5                # v3.1: extra searches only with this many kept fly-overs (= common.py); unused in v4
+RES_A, RES_B = 0.01, 0.02        # v4: residual / pitch for grade A (the v3 rule) and grade B fly-overs
+V_RANGE = (30.0, 160.0)          # m/s, speeds of a usable fly-over
 
 
 sys.path.insert(0, str(CLI.parent))
@@ -132,17 +150,22 @@ def main():
         with open(csv) as fh:
             n = sum(1 for ln in fh if ln[:1] not in "#t" and ln.strip())
         why = []
-        if e.get("implausible"):
+        # v4: afg's speed warning (150 m/s) lowers the grade instead of dropping the fly-over; its other reasons
+        # (no curvature, poorly constrained speed or distance, too few inliers) still drop it
+        warn = e.get("implausible") or []
+        fast = [r for r in warn if r.startswith("v=") and f["v"] <= V_RANGE[1]]
+        if len(warn) > len(fast):
             why.append("implausible")
-        if f["rms_hz"] > 0.01 * f["f0"]:
+        if f["rms_hz"] > RES_B * f["f0"]:
             why.append(f"residual {f['rms_hz'] / f['f0'] * 100:.1f} %")
-        if not 30 <= f["v"] <= 160:
+        if not V_RANGE[0] <= f["v"] <= V_RANGE[1]:
             why.append(f"speed {f['v']:.0f} m/s")
         if not 150 <= f["d"] <= D_MAX:
             why.append(f"distance {f['d']:.0f} m")
         if n < 25:
             why.append(f"{n} points")
         e["_csv"], e["_tag"], e["_z"] = str(csv), tag, float(b["score_z"])
+        e["_grade"] = "A" if f["rms_hz"] <= RES_A * f["f0"] and not fast else "B"
         return e, why
 
     def same_pass(f, others):
@@ -153,7 +176,8 @@ def main():
         f = e["fit"]
         print(f"  {b['tag']} box {b['core_t0']:.0f}-{b['core_t1']:.0f} s, z {b['score_z']:.0f}: heard closest "
               f"{f['t_cpa_rx']:.1f} s, {f['v']:.0f} m/s, {f['d']:.0f} m, f0 {f['f0']:.1f} Hz, residual "
-              f"{f['rms_hz']:.2f} Hz -> {'KEEP' if not why else 'drop (' + ', '.join(why) + ')'}")
+              f"{f['rms_hz']:.2f} Hz -> "
+              f"{'KEEP (grade ' + e['_grade'] + ')' if not why else 'drop (' + ', '.join(why) + ')'}")
 
     for b in falling:
         e, why = measure(b)
@@ -174,13 +198,21 @@ def main():
             if max(b["core_t0"], o["core_t0"]) - min(b["core_t1"], o["core_t1"]) > MERGE_GAP:
                 continue
             parts = [k for k in kept if k["_tag"] in (b["tag"], o["tag"])]
-            if not parts:
-                continue
             m = {"tag": f"{b['tag']}+{o['tag']}", "score_z": max(b["score_z"], o["score_z"]),
                  **{k: min(b[k], o[k]) for k in ("t0", "core_t0", "fmin")},
                  **{k: max(b[k], o[k]) for k in ("t1", "core_t1", "fmax")}}
             e, why = measure(m)
             if e is None:
+                continue
+            if not parts:
+                # v4: neither part was usable alone (a pass cut at closest approach fits as two odd halves). The
+                # union is kept as a grade B fly-over if it is usable on its own.
+                e["_grade"] = "B"
+                if not why and same_pass(e["fit"], kept):
+                    why.append("same pass as a stronger one")
+                show(m, e, why)
+                if not why:
+                    kept.append(e)
                 continue
             best = min(parts, key=rel)
             if not why and rel(e) >= rel(best):
@@ -190,14 +222,20 @@ def main():
             show(m, e, why)
             if not why:
                 kept = [e if k is best else k for k in kept if k is best or k not in parts]
+    # v4: grade A ahead of grade B, each in order of detection strength (a stable sort keeps that order)
+    kept.sort(key=lambda e: e["_grade"])
     if len(kept) < 2:
         raise SystemExit(f"only {len(kept)} usable fly-over(s): two are needed to search without a known clock")
     # v2: the strongest fly-over and the strongest other one within PARTNER_GAP of it (the video's silence
     # rule only covers the time between the two, and a short gap leaves fewer passes to miss); if none is
     # that close, the second strongest
+    def gap(x, y):
+        return abs(x["fit"]["t_cpa_rx"] - y["fit"]["t_cpa_rx"])
+
     first = kept[0]
-    near = [e for e in kept[1:] if abs(e["fit"]["t_cpa_rx"] - first["fit"]["t_cpa_rx"]) <= PARTNER_GAP]
-    second = near[0] if near else kept[1]
+    apart = [e for e in kept[1:] if gap(e, first) >= MIN_GAP]              # v4: not a few seconds from the first
+    near = [e for e in apart if gap(e, first) <= PARTNER_GAP]
+    second = near[0] if near else (apart[0] if apart else kept[1])
     search = sorted([first, second], key=lambda e: e["fit"]["t_cpa_rx"])
     holdouts = [e for e in kept if e is not first and e is not second]
     for k, e in enumerate(search, 1):
@@ -230,10 +268,10 @@ def main():
     strength = {id(e): e["_z"] for e in kept}
     pairs = [(x, y) for i, x in enumerate(kept) for y in kept[i + 1:]]
     pairs = [p for p in pairs if {id(p[0]), id(p[1])} != {id(first), id(second)}]
-    if len(kept) < MIN_FLY_MULTI:                      # v3.1: too few fly-overs for extra searches to add evidence
-        print(f"{len(kept)} fly-overs (< {MIN_FLY_MULTI}): primary search only")
-        pairs = []
-    pairs.sort(key=lambda p: -(strength[id(p[0])] + strength[id(p[1])]))
+    # v4: the next pairs in order of rank (grade, then strength), at least MIN_GAP apart
+    pairs = [p for p in pairs if gap(*p) >= MIN_GAP]
+    rank = {id(e): i for i, e in enumerate(kept)}
+    pairs.sort(key=lambda p: (rank[id(p[0])] + rank[id(p[1])], -(strength[id(p[0])] + strength[id(p[1])])))
     searches = [{"dir": "", "events": ["E1", "E2"]}]
     for k, (x, y) in enumerate(pairs[:MAX_SEARCHES - 1], 2):
         ev = sorted([x, y], key=lambda e: e["fit"]["t_cpa_rx"])
@@ -244,13 +282,14 @@ def main():
         with open(sub / "config.json", "w") as fh:
             json.dump({"name": f"{a.name}/S{k}", **base, "events": [f"../{e['_name']}.json" for e in ev],
                        "holdouts": h, "holdout_s": [x["t"] for x in h],
-                       "note": f"pick_events.py v3: search {k} of the recording {a.name}"}, fh, indent=1)
+                       "note": f"pick_events.py v4: search {k} of the recording {a.name}"}, fh, indent=1)
         searches.append({"dir": f"S{k}", "events": [e["_name"] for e in ev]})
     flyovers = [{"name": e["_name"], "fit": f"{e['_name']}.json", "t": round(e["fit"]["t_cpa_rx"], 1),
-                 "z": round(e["_z"], 1)} for e in sorted(kept, key=lambda e: e["fit"]["t_cpa_rx"])]
+                 "z": round(e["_z"], 1), "grade": e["_grade"]}
+                for e in sorted(kept, key=lambda e: e["fit"]["t_cpa_rx"])]
     cfg = {"name": a.name, **base, "events": ["E1.json", "E2.json"], "holdouts": hol,
            "holdout_s": [h["t"] for h in hol], "flyovers": flyovers, "searches": searches,
-           "note": "picked by pick_events.py v3.1 (fixed rule)"}
+           "note": "picked by pick_events.py v4 (fixed rule)"}
     cfg = {k: cfg[k] for k in ("name", "date", "rec_len", "spec", "clock", "events", "holdouts", "holdout_s",
                                "flyovers", "searches", "detections", "note") if k in cfg}
     with open(rec / "config.json", "w") as fh:

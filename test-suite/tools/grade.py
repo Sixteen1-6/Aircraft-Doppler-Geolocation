@@ -73,8 +73,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("results")
     ap.add_argument("--key", help="plaintext answer_key.json outside the repo (or set ANSWER_KEY_FILE)")
+    ap.add_argument("--clips", help="grade only these clips (comma-separated); the others stay sealed")
+    ap.add_argument("--json", help="also write the graded table here: errors only, no coordinates or times")
     a = ap.parse_args()
     key = {c["clip"]: c for c in load_key(a.key)["clips"]}
+    if a.clips:
+        key = {c: key[c] for c in a.clips.split(",") if c in key}
+    table = []
     res = load_json(a.results)
     if isinstance(res, dict):
         res = [dict(v, clip=k) for k, v in res.items()]
@@ -84,13 +89,27 @@ def main():
         r = res.get(cid)
         if not r or r.get("lat") is None:
             print(f"{cid:<6} {k['difficulty']:<10} {'no answer':<12}")
+            table.append({"clip": cid, "difficulty": k["difficulty"], "verdict": "no answer",
+                          "detail": (r or {}).get("detail")})
             continue
         d = km((r["lat"], r["lon"]), site_coords(k["zenodo_record"]))
-        clock = ""
+        clock, clock_s = "", None
         if r.get("start_utc"):
-            clock = f"{(parse_t(r['start_utc']) - parse_t(k['true_start_utc'])).total_seconds():+.1f} s"
+            clock_s = (parse_t(r["start_utc"]) - parse_t(k["true_start_utc"])).total_seconds()
+            clock = f"{clock_s:+.1f} s"
         err = f"{d * 1000:.0f} m" if d < 10 else f"{d:.1f} km"
-        print(f"{cid:<6} {k['difficulty']:<10} {r.get('verdict', '')!s:<12} {err:>10} {clock:>12}")
+        verdict = str(r.get("verdict", ""))
+        abstained = verdict.startswith("not located")
+        table.append({"clip": cid, "difficulty": k["difficulty"], "verdict": verdict, "detail": r.get("detail"),
+                      "abstained": abstained, "error_km": round(d, 3), "clock_error_s": clock_s,
+                      "clock_uncertainty_s": k.get("clock_error_uncertainty_s")})
+        if abstained:                 # no answer was given; the top candidate is shown in brackets for information
+            print(f"{cid:<6} {k['difficulty']:<10} {'no answer':<12} {'[' + err + ']':>10} {clock:>12}")
+            continue
+        print(f"{cid:<6} {k['difficulty']:<10} {verdict:<12} {err:>10} {clock:>12}")
+    if a.json:
+        with open(a.json, "w") as f:
+            json.dump(table, f, indent=1)
 
 
 if __name__ == "__main__":
