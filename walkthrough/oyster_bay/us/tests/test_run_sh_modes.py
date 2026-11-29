@@ -23,6 +23,7 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${KC_DECOY:-}" >> "$FAKE_LOG"
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_FAIL:-}" ] && { echo "only 1 usable fly-over(s): the search needs two"
                                                                 exit 1; }
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_CRASH:-}" ] && { echo "RuntimeError: afg spectrogram failed"; exit 1; }
+[ "$2" = trace_report.py ] && [ -n "${FAKE_KC_REPORT_FAIL:-}" ] && [[ "$*" == *"--kc"*"K-abc"* ]] && exit 1
 exit 0
 """
 
@@ -224,3 +225,16 @@ def test_a_k_folder_from_another_state_of_the_recording_is_refused(tmp_path, set
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1", "FAKE_PLAN": "RUN K K-abc 1"})
     assert r.returncode == 1 and "from a config.json" in r.stderr
     assert [_step(c) for c in calls] == ["modes.py", "pick_events.py"]
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_failed_kc_report_does_not_skip_the_next_run(tmp_path, setup):
+    """PR-5e: K's report fails; its verdict stands, the C run still runs (its reports too), and run.sh ends with
+    exit 1 saying which report failed."""
+    py, _rec, inputs = setup
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_KC_REPORT_FAIL": "1",
+                                   "FAKE_PLAN": "RUN K K-abc 1\nRUN C C-abc 1"})
+    assert r.returncode == 1
+    assert "the K-abc reports failed" in r.stderr and "===== mode C done" in r.stdout
+    c_rep = [c for c in calls if "--kc" in c[3] and "C-abc" in c[3]]
+    assert [_step(c) for c in c_rep] == ["trace_report.py", "slides.py"]

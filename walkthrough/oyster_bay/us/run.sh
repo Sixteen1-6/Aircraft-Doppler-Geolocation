@@ -147,10 +147,13 @@ kc_reports() {
       run "$tag.trace" trace_report.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --kc "$W/$tag" \
           --out "$W/$tag/report/trace"
       run "$tag.slides" slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --kc "$W/$tag" \
-          --out "$W/$tag/report/slides" ) || exit 1
+          --out "$W/$tag/report/slides" ) || { echo "run.sh: the $tag reports failed (its verdict stands in" \
+          "$W/$tag/result_k.json); the other K/C runs go on, and run.sh ends with exit 1" >&2; KC_REPORTS_FAILED=1
+          return; }
     echo "slides: $W/$tag/report/slides/index.html"
     echo "trace:  $W/$tag/report/trace/index.html"
 }
+KC_REPORTS_FAILED=""
 
 # ---- v3.2 (PLAN_v3.2 §1, PR-5a): the K/C runs inputs.json selects ("RUN <mode> <tag> <windows>" from modes.py)
 while read -r _ MODE TAG NWIN; do
@@ -221,3 +224,4 @@ while read -r _ MODE TAG NWIN; do
     unset INPUTS INPUTS_MODE
     echo "===== mode $MODE done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json)"
 done <<< "$KC_RUNS"
+[ -z "$KC_REPORTS_FAILED" ] || exit 1      # v3.2 PR-5e: a K/C report failed (said above); every verdict is written
