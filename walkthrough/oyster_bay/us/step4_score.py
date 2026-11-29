@@ -27,10 +27,10 @@ import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")         # before numpy loads: one BLAS thread, the scoring threads do the work
 
-import time  # noqa: E402
-from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+import time
+from concurrent.futures import ThreadPoolExecutor
 
-import numpy as np  # noqa: E402
+import numpy as np
 
 from common import (
     CFG,
@@ -51,6 +51,7 @@ from common import (
 )
 
 from afg import audio
+from afg import scoring as afg_scoring
 from afg.geo import geodetic_to_ecef, offset_latlon
 from afg.scoring import (
     CurveModel,
@@ -61,7 +62,6 @@ from afg.scoring import (
     score_point,
     trace_check,
 )
-from afg import scoring as afg_scoring
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
