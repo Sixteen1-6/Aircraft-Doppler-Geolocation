@@ -16,6 +16,7 @@ Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's
 import os
 import time
 from multiprocessing import Pool
+from multiprocessing.pool import ThreadPool
 
 import numpy as np
 
@@ -54,6 +55,20 @@ from afg.tracks import Flights, Resampled
 G = {}
 
 
+def _init_worker(state):
+    """Windows spawn workers do not inherit the parent's populated globals."""
+    G.update(state)
+
+
+def _pool(workers):
+    backend = os.environ.get('SCORE_BACKEND', 'process')
+    if backend == 'thread':
+        return ThreadPool(workers)
+    if backend != 'process':
+        raise ValueError('SCORE_BACKEND must be process or thread')
+    return Pool(workers, initializer=_init_worker, initargs=(G,))
+
+
 def _coarse(chunk):
     model, spec, evs, cfg, cand = G["model"], G["spec"], G["evs"], G["cfg"], G["cand"]
     out = np.full(len(chunk), -np.inf)
@@ -74,6 +89,7 @@ def _fine(group):
 
 
 def main():
+    workers = max(1, int(os.environ.get('SCORE_WORKERS', '4')))
     evs, traces, fits = events()
     P = dict(np.load(WORK / "pairs_quiet.npz"))
     n = len(P["lat"])
@@ -136,7 +152,7 @@ def main():
     G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
     t0 = time.time()
     chunks = np.array_split(np.arange(len(cand)), max(1, len(cand) // 500))
-    with Pool(4) as pool:
+    with _pool(workers) as pool:
         cs = np.concatenate(pool.map(_coarse, chunks))
     print(f"coarse pass: {len(cand)} spots in {time.time() - t0:.0f} s")
     pbest = np.full(n, -np.inf)
@@ -146,10 +162,10 @@ def main():
 
     # fine pass on the best pairs (afg's own score_candidates: re-scores their spots, refines to 25 m)
     top = order[:TOP_PAIRS]
-    groups = [g for g in np.array_split(top, 4) if g.size]        # 4 processes, afg's score_candidates in each
+    groups = [g for g in np.array_split(top, workers) if g.size]
     G.update(R=R, ter=ter, pi=pi)
     t0 = time.time()
-    with Pool(len(groups)) as pool:
+    with _pool(len(groups)) as pool:
         ranked = sorted((r for part in pool.map(_fine, groups) for r in part), key=lambda r: -r["total"])
     trace_check(R, ranked, evs, traces, fits, C, 2.0, 60.0, F_REL)
     ranked = rank_consistent(ranked, 2)

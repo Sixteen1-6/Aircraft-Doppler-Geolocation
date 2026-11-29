@@ -12,6 +12,7 @@ import json
 import math
 import os
 import sys
+import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -144,8 +145,25 @@ def heights(p):
 
 def load_cache():
     from flyloc import adsb
-    with np.load(adsb.cache_path(DATE, CONUS), allow_pickle=False) as f:
-        z = {k: f[k] for k in f.files}           # read each array once (NpzFile decompresses on every access)
+    path = adsb.cache_path(DATE, CONUS)
+    arrays = path.with_suffix('.arrays')
+    if (arrays / 'COMPLETE').exists():
+        # Optional byte-identical expanded cache: avoid loading all aircraft
+        # points into RAM before filtering on a memory-constrained machine.
+        manifest = read_json(arrays / 'COMPLETE')
+        stat = path.stat()
+        source = dict(path=str(path.resolve()), size_bytes=stat.st_size, mtime_ns=stat.st_mtime_ns)
+        names = ('box', 'icao', 'reg', 'type', 'desc', 'cat', 'start', 'length', 'pts')
+        if manifest.get('source') != source:
+            raise RuntimeError(f'Expanded cache is stale: {arrays}')
+        for name in names:
+            item = arrays / f'{name}.npy'
+            if not item.exists() or item.stat().st_size != manifest['members'][name]['size_bytes']:
+                raise RuntimeError(f'Expanded cache is missing or truncated: {item}')
+        z = {name: np.load(arrays / f'{name}.npy', mmap_mode='r', allow_pickle=False) for name in names}
+    else:
+        with np.load(path, allow_pickle=False) as f:
+            z = {k: f[k] for k in f.files}
     table = adsb.type_table()
     cls = np.array([adsb.classify(str(t), str(c), table) for t, c in zip(z["type"], z["cat"])])
     return z, cls
@@ -219,6 +237,9 @@ def afg_tracks(z, cls, windows, path):
 
 # ---- terrain (AWS Terrarium tiles, ~250 m at zoom 9) ----------------------------------------------------
 
+_TILE_LOCKS = {}
+
+
 class Terrain:
     """Ground height above sea level; .sample(lat, lon) like afg's ElevationModel."""
     ZOOM = 9
@@ -235,6 +256,13 @@ class Terrain:
         return x, (1.0 - np.log(np.tan(lr) + 1 / np.cos(lr)) / math.pi) / 2.0 * n
 
     def _tile(self, key):
+        # Different tiles still download concurrently; a shared-memory scoring
+        # pool must not race while writing/reading the SAME lazily loaded tile.
+        lock = _TILE_LOCKS.setdefault((str(WORK), key), threading.RLock())
+        with lock:
+            return self._tile_locked(key)
+
+    def _tile_locked(self, key):
         if key not in self.cache:
             p = WORK / "terrain" / f"{self.ZOOM}_{key[0]}_{key[1]}.png"
             if not p.exists():
