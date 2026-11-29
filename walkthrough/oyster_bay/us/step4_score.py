@@ -7,17 +7,30 @@ measures how bright the spectrogram is under them, with one shared clock for bot
 (afg.scoring.score_point). The pitch of each tone may move by +-8 % (straight-line fits miss it
 by up to ~6 %) and the clock by afg's few seconds.
 
-1. Coarse pass on every spot of every pair (4 processes).
+1. Coarse pass on every spot of every pair.
 2. The best TOP_PAIRS pairs go through afg's score_candidates: fine pass and hill-climb to 25 m.
 3. afg's trace_check: does the winner's model curve actually follow the traced ridge points?
+
+Speed: score_point runs compiled (fastscore.py, same arithmetic) on STEP4_WORKERS threads (default 4) in this
+one process. No worker processes, so the 290 MB spectrogram and the tracks are not copied (Windows starts
+pool workers empty: the old Pool(4) version failed there with KeyError). BLAS/OpenMP are held to one thread
+so they do not fight the scoring threads. STEP4_MODE=reference runs afg's own score_point on one core instead.
+STEP4_PRUNE=N (default 0 = off) scores only the middle spots of each pair first (the 3 x 3 around the
+crossing; every other spot of a strip's centre line) and the full grid for the N best pairs only. That is
+far less work, but a pair whose best spot is off-centre can miss the fine pass, so it can change results
+and is a setting to fix before a test, not during one.
 
 Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
 """
 import os
-import time
-from multiprocessing import Pool
 
-import numpy as np
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")         # before numpy loads: one BLAS thread, the scoring threads do the work
+
+import time  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
+import numpy as np  # noqa: E402
 
 from common import (
     CFG,
@@ -48,32 +61,56 @@ from afg.scoring import (
     score_point,
     trace_check,
 )
+from afg import scoring as afg_scoring
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
-G = {}
+MODE = os.environ.get("STEP4_MODE", "fast")             # fast | reference (afg's score_point, one core)
+if MODE == "fast":
+    try:
+        import numba  # noqa: F401
+    except ImportError:
+        print("numba is not installed (pip install numba): using afg's own scorer on one core")
+        MODE = "reference"
+WORKERS = int(os.environ.get("STEP4_WORKERS", "4"))
+PRUNE = int(os.environ.get("STEP4_PRUNE", "0"))         # 0: every spot of every pair (the default)
 
 
-def _coarse(chunk):
-    model, spec, evs, cfg, cand = G["model"], G["spec"], G["evs"], G["cfg"], G["cand"]
-    out = np.full(len(chunk), -np.inf)
-    for j, i in enumerate(chunk):
-        cd = cand[i]
-        obs = geodetic_to_ecef(cd["lat"], cd["lon"], cd["elev"] + 2.0)
-        r = score_point(model, spec, evs, obs, [cd["fid1"], cd["fid2"]], [cd["t1_cpa"], cd["t2_cpa"]], cfg)
-        if r is not None:
-            out[j] = r["total"]
-    return out
+def coarse(model, spec, evs, cfg, cand, idx=None):
+    """Joint coarse score of cand[idx] (all spots when idx is None); -inf where a track is missing."""
+    cd = cand if idx is None else cand[idx]
+    if MODE == "reference":
+        out = np.full(len(cd), -np.inf)
+        for j, c in enumerate(cd):
+            obs = geodetic_to_ecef(c["lat"], c["lon"], c["elev"] + 2.0)
+            r = score_point(model, spec, evs, obs, [c["fid1"], c["fid2"]], [c["t1_cpa"], c["t2_cpa"]], cfg)
+            if r is not None:
+                out[j] = r["total"]
+        return out
+    import fastscore
+    obs = geodetic_to_ecef(cd["lat"], cd["lon"], cd["elev"] + 2.0)         # (n, 3)
+    return fastscore.score_spots(model, spec, evs, obs, np.c_[cd["fid1"], cd["fid2"]],
+                                 np.c_[cd["t1_cpa"], cd["t2_cpa"]], cfg)
 
 
-def _fine(group):
-    sub = G["cand"][np.isin(G["pi"], group)]
-    ranked, _, _ = score_candidates(sub, G["R"], G["spec"], G["evs"], G["ter"], C, 2.0, len(group), 4, 100.0, 1, None,
-                                    (1, 2), "joint", 60.0, 4.0, F_REL)
-    return ranked
+def fine(R, spec, evs, ter, cand, pi, top):
+    """afg's score_candidates on the top pairs, WORKERS groups at once (threads: the compiled scorer releases
+    the GIL). Returns every group's hypotheses, best first."""
+    if MODE != "reference":
+        import fastscore
+        afg_scoring.score_point = fastscore.score_point      # score_candidates looks it up at call time
+    groups = [g for g in np.array_split(top, 1 if MODE == "reference" else WORKERS) if g.size]
+
+    def run(group):
+        sub = cand[np.isin(pi, group)]
+        return score_candidates(sub, R, spec, evs, ter, C, 2.0, len(group), 4, 100.0, 1, None,
+                                (1, 2), "joint", 60.0, 4.0, F_REL)[0]
+    with ThreadPoolExecutor(len(groups)) as ex:
+        return sorted((r for part in ex.map(run, groups) for r in part), key=lambda r: -r["total"])
 
 
-def main():
+def prepare():
+    """Everything step 4 scores: the pairs' afg tracks, every spot on the ground, the spectrogram."""
     evs, traces, fits = events()
     P = dict(np.load(WORK / "pairs_quiet.npz"))
     n = len(P["lat"])
@@ -87,7 +124,7 @@ def main():
             win[r] = (min(a, t - 400.0), max(b, t + 400.0))
     owner = afg_tracks(z, cls, win, WORK / "tracks_pairs.npz")
     icao = z["icao"]
-    del z, cls                    # the whole day's positions (GBs) are not needed again; free them before forking
+    del z, cls                    # the whole day's positions (GBs) are not needed again
     fl = Flights(WORK / "tracks_pairs.npz")
     R = Resampled(fl, dt=1.0)
     print(f"{len(win)} aircraft, {len(owner)} afg track pieces, {R.n} samples at 1 s ({time.time() - t0:.0f} s)")
@@ -108,15 +145,18 @@ def main():
     k = np.arange(-NODE_HALF, NODE_HALF + 1) * NODE_STEP
     de0, dn0 = [a.ravel() for a in np.meshgrid(k, k)]
     strip = P.get("strip", np.zeros(n))
-    pis, des, dns = [], [], []
+    pis, des, dns, mids = [], [], [], []
     for i in np.flatnonzero(ok):
         if strip[i] > 0:
             ne, nn = P["strip_e"][i], P["strip_n"][i]            # unit vector along the strip (east, north)
             along = np.arange(-strip[i] - NODE_STEP, strip[i] + NODE_STEP + 1e-6, NODE_STEP)
             a2, c2 = [x.ravel() for x in np.meshgrid(along, np.arange(-2, 3) * NODE_STEP)]
             de_, dn_ = a2 * ne + c2 * nn, a2 * nn - c2 * ne
+            mid = (c2 == 0) & (np.round((a2 - along[0]) / NODE_STEP) % 2 == 0)   # STEP4_PRUNE's first look
         else:
             de_, dn_ = de0, dn0
+            mid = (np.abs(de_) <= NODE_STEP + 1) & (np.abs(dn_) <= NODE_STEP + 1)
+        mids.append(mid)
         pis.append(np.full(de_.size, i))
         des.append(de_)
         dns.append(dn_)
@@ -133,11 +173,33 @@ def main():
     spec = audio.steady_view(audio.load_spec(SPEC), score_steady)   # optional steady-tone view for scoring
     print(f"scoring on {SPEC.name}" + (f" with steady tones over {score_steady:g} s removed" if score_steady else ""))
     dmax = effective_delta_max(evs, 4.0)
-    G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
+    return dict(evs=evs, traces=traces, fits=fits, P=P, n=n, icao=icao, fl=fl, R=R, ter=ter, pi=pi, cand=cand,
+                mid=np.concatenate(mids), spec=spec, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)))
+
+
+def main():
+    S = prepare()
+    evs, traces, fits, n, icao, fl, R, ter, pi, cand, spec, cfg = (
+        S[k] for k in ("evs", "traces", "fits", "n", "icao", "fl", "R", "ter", "pi", "cand", "spec", "cfg"))
+    model = CurveModel(R, C)
+    if MODE != "reference":
+        import numba
+        numba.set_num_threads(WORKERS)
+    print(f"scorer: {MODE}" + ("" if MODE == "reference" else f", {WORKERS} threads")
+          + (f", prune: full grid for the best {PRUNE} pairs only" if PRUNE else ""))
     t0 = time.time()
-    chunks = np.array_split(np.arange(len(cand)), max(1, len(cand) // 500))
-    with Pool(4) as pool:
-        cs = np.concatenate(pool.map(_coarse, chunks))
+    if PRUNE:
+        mid = S["mid"]
+        cs = np.full(len(cand), -np.inf)
+        cs[mid] = coarse(model, spec, evs, cfg, cand, np.flatnonzero(mid))
+        first = np.full(n, -np.inf)
+        np.maximum.at(first, pi, cs)
+        full = np.argsort(-first)[:PRUNE]
+        rest = np.flatnonzero(~mid & np.isin(pi, full))
+        cs[rest] = coarse(model, spec, evs, cfg, cand, rest)
+        print(f"prune: {int(mid.sum())} middle spots, then {rest.size} more for the best {full.size} pairs")
+    else:
+        cs = coarse(model, spec, evs, cfg, cand)
     print(f"coarse pass: {len(cand)} spots in {time.time() - t0:.0f} s")
     pbest = np.full(n, -np.inf)
     np.maximum.at(pbest, pi, cs)
@@ -146,11 +208,8 @@ def main():
 
     # fine pass on the best pairs (afg's own score_candidates: re-scores their spots, refines to 25 m)
     top = order[:TOP_PAIRS]
-    groups = [g for g in np.array_split(top, 4) if g.size]        # 4 processes, afg's score_candidates in each
-    G.update(R=R, ter=ter, pi=pi)
     t0 = time.time()
-    with Pool(len(groups)) as pool:
-        ranked = sorted((r for part in pool.map(_fine, groups) for r in part), key=lambda r: -r["total"])
+    ranked = fine(R, spec, evs, ter, cand, pi, top)
     trace_check(R, ranked, evs, traces, fits, C, 2.0, 60.0, F_REL)
     ranked = rank_consistent(ranked, 2)
     print(f"fine pass: {len(ranked)} hypotheses from {len(top)} pairs in {time.time() - t0:.0f} s")
