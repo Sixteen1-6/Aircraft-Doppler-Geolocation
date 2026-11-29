@@ -163,12 +163,12 @@ def main():
                       f"{km(c) * 1000:.0f} m off, clock {c['rec_start_utc'] - t_true:+.2f} s, hold-outs "
                       f"{c['holdout_confirmed']}/{len(c['holdout_ids'])}, evidence {c['holdout_evidence']:.2f}")
             else:
-                better = sum(1 for o in cands if o["Z2"] > c["Z2"])
+                better = sum(1 for o in cands if o["Z"] > c["Z"])
                 conf = [q for q in c["passes"] if q["confirmed"]]
                 print(f"  true-site candidate #{i + 1} [{'+'.join(c['search_events'])} #{c['audio_rank']}]: "
                       f"{km(c) * 1000:.0f} m off, clock {c['rec_start_refined_utc'] - t_true:+.2f} s, "
-                      f"{len(conf)}/{c['n_tests']} passes found, Z2 {c['Z2']:.1f}, Z {c['Z']:.1f}, own-shift p "
-                      f"{c['p_own_shifts']:.3f} ({better} candidates have a larger Z2)")
+                      f"{len(conf)}/{c['n_tests']} passes found, Z {c['Z']:.1f}, Z2 {c['Z2']:.1f}, own-shift p "
+                      f"{c['p_own_shifts']:.3f} ({better} candidates have a larger Z)")
                 for q in c["passes"]:
                     print(f"      {q['heard_s']:7.1f} s {q['plane']:<16} {q['dist_m']:5d} m  brightness "
                           f"{q['brightness']:5.2f}  p {q['p']:.4f}  f0 {q['f0']:.0f} Hz"

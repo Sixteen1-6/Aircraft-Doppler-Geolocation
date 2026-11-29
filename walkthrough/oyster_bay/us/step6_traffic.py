@@ -6,8 +6,15 @@ propeller planes and helicopters passed that spot during the recording, when, an
 would draw there. This step looks for every one of those curves in the spectrogram itself. Nothing here uses
 the picker's traces, so a pass the picker missed, dropped or misfitted still counts.
 
-Candidates: every search's hypotheses that reproduce the traced curves (ranked.json): all the spots step 4 kept
-for each of the best N_PER_SEARCH flight pairs (a pair has up to three: both sides of a track, points of a strip).
+Candidates, from every search:
+- step 4's hypotheses that reproduce the traced curves (ranked.json): all the spots it kept for each of its best
+  N_PER_SEARCH flight pairs (a pair has up to three: both sides of a track, points of a strip);
+- and (v4.1) the next pairs down step 4's coarse ranking, to K_DEEP per search. Step 4 refines only its best 100
+  pairs, but brightness under two curves cannot order twenty thousand pairs that finely: a true pair has ranked
+  40th, 594th and worse. Each of these pairs' best coarse spot is refined here by a short hill-climb with step
+  4's own scorer (to 50 m), and kept if its curves follow the traced ridges (afg's trace_check, as in step 4).
+The traffic check then judges all of them alike. A larger family raises the bar for every candidate (the null is
+the best of all of them), which is the price of not trusting the audio ranking.
 
 For one candidate (lat, lon, clock) and one predicted pass:
   1. From the plane's real track (1 s samples), the exact curve shape a microphone there would hear:
@@ -31,25 +38,26 @@ For one candidate (lat, lon, clock) and one predicted pass:
      relatives) are blanked in the spectrogram first, and passes within SAME_DT of them are left out.
 
 Combining the passes of a candidate (truncated product, Zaykin et al. 2002): T = sum of ln(1/p) over the passes
-with p <= TRUNC. The verdict uses T2 = T without its largest term: one pass that happens to land on a loud
-fly-over of the recording can be worth more than several real ones, and an answer should not rest on one
-aircraft. Z2 = -ln P(T2 or more | N - 1 passes, luck) puts candidates with few and many passes on one scale
-(Z, from all N passes, is reported beside it). All passes share one clock, so T2 and Z2 are computed for the
-whole set of passes moved together by every shift tau of the recording (circular). The candidate's value is the
-best Z2 within +-CLOCK_TOL of its own clock.
+with p <= TRUNC; Z = -ln P(T or more | N passes, luck) puts candidates with few and many passes on one scale.
+All passes share one clock, so T and Z are computed for the whole set of passes moved together by every shift
+tau of the recording (circular). The candidate's value is the best Z within +-CLOCK_TOL of its own clock.
+Z2, the same without the candidate's single best pass, is reported beside it: it says whether the answer rests
+on one aircraft. (Z2 was tried as the verdict's statistic and dropped: on the development clips a true site
+with one clearly heard extra aircraft lost to wrong candidates with two faint chance matches.)
 
-Verdict (one test for the whole run, so trying many candidates is paid for). Candidates that agree (within
-MERGE_KM and MERGE_S) are one answer. M(tau) = the best Z2 of any candidate at shift tau. The observed M* is the
-best within +-CLOCK_TOL of shift 0; the null is the same maximum in every other block of shifts of that width.
-A wrong candidate's traffic has nothing to do with this recording, so shift 0 is just one more block:
-  p_fw = (1 + blocks whose maximum reaches M*) / (blocks + 1)
-  located      p_fw <= ALPHA; no rival (another answer that also beats the (1 - ALPHA) quantile of the null,
+Verdict (trying many candidates is paid for). Candidates that agree (within MERGE_KM and MERGE_S) are one
+answer. The candidates form two families: step 4's best pairs, and the pairs further down its coarse ranking.
+For each family, M(tau) = the best Z of any of its candidates at shift tau. The observed M* is the best within
++-CLOCK_TOL of shift 0; the null is the same maximum in every other block of shifts of that width. A wrong
+candidate's traffic has nothing to do with this recording, so shift 0 is just one more block:
+  p = (1 + blocks whose maximum reaches M*) / (blocks + 1)
+  p_fw = number of families x the smaller of their two p (Bonferroni)
+  located      p_fw <= ALPHA; no rival (another answer that also beats the same quantile of its family's null,
                unless it is an echo of the best: the same traffic heard from a spot within ECHO_KM on the same
                clock; echoes farther than MERGE_KM are reported as the answer's spread); the null passes its
                self-check (below); and the recording gives at least MIN_BLOCKS null blocks.
-  ambiguous    p_fw <= ALPHA_WEAK, or one of the conditions above fails, or the best candidate stands out only
-               when its single best pass is counted (p_fw of Z <= ALPHA): the best candidate is reported, flagged
-  not located  otherwise, or no candidate has two predicted passes to test
+  ambiguous    p_fw <= ALPHA_WEAK, or one of the conditions above fails: the best candidate is reported, flagged
+  not located  otherwise, or no candidate has a predicted pass to test
 Self-check: every answer away from the best is wrong, so the share of them whose own value at shift 0 beats
 95 % of their own other shifts must be about 5 %. More than the 99 % binomial bound means the null is leaking
 (something ties wrong candidates to shift 0), and "located" is withheld. It is a coarse alarm, not a proof: it
@@ -67,9 +75,10 @@ What the test does not cover (known limits):
   can show up in it.
 
 How the settings came about. Step 6 was written with TS01's answer known and after the graded TS02-TS06 runs of
-v3.1 (see BLIND.md); TS01 was used to debug it and to choose between variants (the saturation, the tail, the
-leave-best-out statistic). No setting was fitted numerically to an answer, but TS01-TS06 are development data
-for this step and only clips outside them measure it.
+v3.1 (see BLIND.md); TS01-TS03 were used to debug it and to choose between variants (the saturation, the tail,
+counting every pass or leaving out the best one, the second family of candidates). No setting was fitted
+numerically to an answer, but TS01-TS06 are development data for this step and only clips outside them
+measure it.
   TR_R = HOLD_R (10 km)        the reach step 5 uses for a hold-out fly-over
   TR_V 15-160 m/s              step 5's slow end, the picker's fast end (step 5 stops at 120 m/s)
   F0 band 40-400 Hz            afg detect's default band, the one the picker searches
@@ -80,6 +89,8 @@ for this step and only clips outside them measure it.
   MERGE_KM, MERGE_S            step 5's rule for candidates that are one answer
   REFIT_MAX 400 m              step 4's grid spacing
   N_PER_SEARCH 100             step 4's fine pass (TOP_PAIRS)
+  K_DEEP 1000                  chosen after TS02 (dev): its true pair was 594th of 20,673 on the coarse score;
+                               a round number above that, limited by run time (about 1 s of work per candidate)
   TRUNC 0.05, ALPHA 0.01, ALPHA_WEAK 0.10   conventional levels, fixed before the first run
   HALF, GUARD_S, COVER, SAT_Q, TAIL, MASK_*, PASS_GAP, MAX_PASSES, MIN_BLOCKS, ECHO_KM, REFIT_STEP/DT/F
                                chosen while writing the step, from the geometry or as round numbers; not swept
@@ -101,6 +112,7 @@ from common import (
     CFG,
     CLOCK,
     CLOCK_SLACK,
+    F_REL,
     HOLD_R,
     QUIET_R,
     REC,
@@ -123,7 +135,7 @@ from common import (
 from afg import audio
 from afg.geo import geodetic_to_ecef, offset_latlon
 from afg.physics import doppler_from_track
-from afg.scoring import CurveModel, make_cfg, score_point
+from afg.scoring import CurveModel, effective_delta_max, make_cfg, score_point, trace_check
 from afg.tracks import Flights, Resampled
 from flyloc import geo
 
@@ -138,7 +150,7 @@ MAX_PASSES = 40                # per candidate, the nearest ones
 F0_BAND = (40.0, 400.0)        # Hz, engine/propeller pitch tried (afg detect's band)
 F_TOP = 600.0                  # Hz, top of the spectrogram
 LOG_STEP = 0.004               # pitch grid: 0.4 % steps (0.3 Hz at 80 Hz; the 1 s window resolves ~1 Hz)
-HOP = 0.4                      # s, time grid of the search (two spectrogram frames)
+HOP = 0.8                      # s, time grid of the search (four frames; the analysis window is 1 s long)
 STEADY_S = 20.0                # steady tones removed, as the picker's detector does
 GUARD_S = 60.0                 # placements closer than this to the predicted one are not part of the null
 COVER = 0.6                    # share of a curve's points that must lie on usable frames
@@ -159,6 +171,9 @@ ECHO_KM = 2 * TR_R / 1000      # two spots can share an audible pass only inside
 REFIT_MAX = 400.0              # m, farthest the final fit may move the spot (NODE_STEP: step 4's grid spacing)
 REFIT_STEP = (100.0, 6.25)     # m, first and last step of the final fit's hill-climb
 REFIT_DT, REFIT_F = 0.05, 0.01 # s, clock grid of the final fit; pitch freedom around each pass's found pitch
+K_DEEP = 1000                  # pairs per search, down the coarse ranking, that reach the traffic check (v4.1)
+DEEP_STEP = (200.0, 50.0)      # m, first and last step of their quick refinement
+TIERS = ("step 4's best pairs", "pairs further down the coarse ranking")     # the two families of candidates
 N_PER_SEARCH = 100             # distinct pairs per search carried into the check (= TOP_PAIRS of the fine pass)
 
 G = {}
@@ -221,25 +236,27 @@ def blank_own(WL, curves):
     return out
 
 
-def profile(WL, ratio, ck, split):
+def profile(WL2, ratio, ck, split):
     """Best-f0 mean brightness of one curve shape with closest approach at every time column (circular).
+    WL2: the spectrogram laid twice side by side, so that a rolled range of columns is a plain slice.
     ratio: the curve at the sample offsets ck (columns; negative = before closest approach).
     Returns (S per column, NaN where too few points fall on usable frames; best f0 row per column)."""
-    lnr, n_real, usable = G["lnr"], G["n_real"], G["usable"]
+    lnr, n_real, usable2 = G["lnr"], G["n_real"], G["usable2"]
     b0, n0 = G["b0"], G["n0"]
-    nt = WL.shape[1]
+    nt = WL2.shape[1] // 2
     r2 = int(round(np.log(2.0) / lnr))
-    rk = np.clip(np.round(np.log(ratio) / lnr).astype(int), -b0, WL.shape[0] - b0 - n0 - r2)
+    rk = np.clip(np.round(np.log(ratio) / lnr).astype(int), -b0, WL2.shape[0] - b0 - n0 - r2)
     acc = np.zeros((2, n0, nt), np.float32)                # before / after closest approach
     cnt = np.zeros((2, nt), np.float32)                    # usable points of each half at every placement
-    both = (b0 + np.arange(n0) + rk.max() + r2) < n_real   # 2nd harmonic inside the spectrogram throughout
+    nb2 = int(np.clip(n_real - b0 - rk.max() - r2, 0, n0))  # rows whose 2nd harmonic stays inside the spectrogram
     for r, c in zip(rk, ck):
-        h = 0 if c < 0 else 1
-        # column j of the result reads spectrogram column j + c (rolled: placements go round the padded recording)
-        acc[h] += np.roll(WL[b0 + r: b0 + r + n0], -c, axis=1)
-        acc[h][both] += np.roll(WL[b0 + r + r2: b0 + r + r2 + n0][both], -c, axis=1)
-        cnt[h] += np.roll(usable, -c)
-    terms = np.where(both, 2.0, 1.0)[:, None]
+        h, cc = (0 if c < 0 else 1), int(c) % nt
+        # column j of the result reads spectrogram column j + c (placements go round the padded recording)
+        acc[h] += WL2[b0 + r: b0 + r + n0, cc: cc + nt]
+        acc[h][:nb2] += WL2[b0 + r + r2: b0 + r + r2 + nb2, cc: cc + nt]
+        cnt[h] += usable2[cc: cc + nt]
+    terms = np.ones((n0, 1), np.float32)
+    terms[:nb2] = 2.0
     mean = [acc[h] / (terms * np.maximum(cnt[h], 1.0)[None, :]) for h in (0, 1)]       # each half's own mean
     tot = np.maximum(cnt[0] + cnt[1], 1.0)[None, :]
     S = (cnt[0][None, :] * mean[0] + cnt[1][None, :] * mean[1]) / tot
@@ -330,6 +347,7 @@ def check(i):
         own.append((tr[:, 0], tr[:, 1]))                     # model sit a few Hz off them
     WL = blank_own(G["WL"], own)
     nt = WL.shape[1]
+    WL2 = np.concatenate([WL, WL], axis=1)
     out = []
     for fid, te, label, icao, cls_ in passes:
         a, b = R.flight_slice(fid, te - HALF[1] - 60, te + HALF[1] + 60)
@@ -354,7 +372,7 @@ def check(i):
         if ok.mean() < 0.8:
             continue                                         # the track does not cover the curve
         split = power_change(R.t[a:b], R.vel[a:b], up, te)
-        S, row = profile(WL, rr[ok], ck[ok], split)        # (unusable audio at the predicted moment: p = 1 there,
+        S, row = profile(WL2, rr[ok], ck[ok], split)        # (unusable audio at the predicted moment: p = 1 there,
         p = tail_p(S)                                      # as at any other placement; the pass still counts)
         if p is None:
             continue
@@ -483,10 +501,127 @@ def candidates():
                     continue
                 rank[key] = len(rank) + 1
             r.update(search=si, search_dir=s["dir"], search_events=list(s["events"]), audio_rank=rank[key],
-                     own_f0=[f0s[0] * r["scales"][0], f0s[1] * r["scales"][1]], own_traces=traces)
+                     source="fine", own_f0=[f0s[0] * r["scales"][0], f0s[1] * r["scales"][1]], own_traces=traces)
             hyps.append(r)
         print(f"  search {si + 1} ({' + '.join(s['events'])}): {len(hyps) - n0} candidates from {len(rank)} pairs")
     return hyps
+
+
+def events_of(names):
+    """A search's two fly-overs as step 4 reads them: constraints, traced points, straight-line fits."""
+    evs, traces, fits = [], [], []
+    for n in names:
+        e = read_json(REC / f"{n}.json")
+        c = dict(e["constraints"])
+        c["half_span_s"], c["name"] = e.get("half_span_s", 60.0), n
+        evs.append(c)
+        t, f = read_trace(REC / f"{n}.csv").T
+        traces.append((t, f))
+        fits.append(e["fit"])
+    return evs, traces, fits
+
+
+def _quick(job):
+    """Refine one pair's best coarse spot: a shrinking 3 x 3 hill-climb with step 4's scorer (afg score_point)."""
+    lat0, lon0, elev, fids, tcs = job
+    model, spec, evs, cfg = D["model"], D["spec"], D["evs"], D["cfg"]
+    seen = {}
+
+    def score(q):
+        if q not in seen:
+            la, lo = offset_latlon(lat0, lon0, q[0], q[1])
+            sc = score_point(model, spec, evs, geodetic_to_ecef(float(la), float(lo), elev + 2.0), fids, tcs, cfg)
+            seen[q] = (sc["total"] if sc else -np.inf, sc, float(la), float(lo))
+        return seen[q]
+
+    pos, step = (0.0, 0.0), DEEP_STEP[0]
+    while step >= DEEP_STEP[1]:
+        best = max(((pos[0] + a * step, pos[1] + b * step) for a in (-1, 0, 1) for b in (-1, 0, 1)),
+                   key=lambda q: score(q)[0])
+        if score(best)[0] > score(pos)[0] + 1e-9:
+            pos = best
+        else:
+            step /= 2.0
+    _tot, sc, la, lo = score(pos)
+    return None if sc is None else dict(sc, lat=la, lon=lo, elev=float(elev))
+
+
+D = {}
+
+
+def deep_candidates(z, searches, fine):
+    """v4.1: the pairs below step 4's fine pass, down to K_DEEP of its coarse ranking, each refined quickly at its
+    best coarse spot and kept if its curves follow the traced ridges. fine: {search index: pairs already in}."""
+    out = []
+    score_steady = float(CFG.get("score_steady", 0.0))
+    spec = audio.steady_view(audio.load_spec(SPEC), score_steady)      # what step 4 scored on
+    for si, s in enumerate(searches):
+        d = WORK / s["dir"] if s["dir"] else WORK
+        if not all((d / f).exists() for f in ("pairs_quiet.npz", "coarse.npz", "tracks_pairs.npz")):
+            continue
+        Q, Cz = np.load(d / "pairs_quiet.npz"), np.load(d / "coarse.npz")
+        order = Cz["order"][np.isfinite(Cz["pair_score"][Cz["order"]])][:K_DEEP]
+        fl = Flights(d / "tracks_pairs.npz")
+        first = np.full(fl.nflights, np.inf)
+        last = np.full(fl.nflights, -np.inf)
+        np.minimum.at(first, fl.fid, fl.t)
+        np.maximum.at(last, fl.fid, fl.t)
+        by_hex = {}
+        for f in range(fl.nflights):
+            by_hex.setdefault(str(fl.hex[f]), []).append(f)
+
+        def fid_of(row, t, by_hex=by_hex, first=first, last=last):
+            return next((f for f in by_hex.get(str(z["icao"][row]), []) if first[f] - 5 <= t <= last[f] + 5), None)
+
+        sp = np.flatnonzero(np.isin(Cz["pair"], order))                # the spots of those pairs
+        sp = sp[np.lexsort((-Cz["score"][sp], Cz["pair"][sp]))]
+        best_spot = dict(zip(Cz["pair"][sp][::-1].tolist(), sp[::-1].tolist()))   # per pair, its brightest spot
+        jobs, meta = [], []
+        for rank, i in enumerate(order.tolist(), 1):
+            fa, fb = fid_of(Q["row_a"][i], Q["t_a"][i]), fid_of(Q["row_b"][i], Q["t_b"][i])
+            if fa is None or fb is None or i not in best_spot:
+                continue
+            key = (str(fl.hex[fa]), str(fl.hex[fb]))
+            if key in fine.get(si, ()):
+                continue                                   # step 4's fine pass already gave this pair's spots
+            j = best_spot[i]
+            jobs.append((float(Cz["lat"][j]), float(Cz["lon"][j]), float(Q["elev"][i]), [fa, fb],
+                         [float(Q["t_a"][i]), float(Q["t_b"][i])]))
+            meta.append((rank, fa, fb, float(Cz["pair_score"][i])))
+        if not jobs:
+            continue
+        evs, traces, fits = events_of(s["events"])
+        R = Resampled(fl, dt=1.0, fids={f for m in meta for f in m[1:3]})
+        dmax = effective_delta_max(evs, CLOCK_TOL)
+        cfg = dict(make_cfg(False, 60.0, dmax, F_REL, (1, 2)), deltas=np.arange(-dmax, dmax + 1e-9, 0.5),
+                   scales=1 + np.linspace(-F_REL, F_REL, 13), harmonics=[1, 2])
+        D.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=cfg)
+        with get_context("fork").Pool(4) as pool:
+            got = pool.map(_quick, jobs, chunksize=8)
+        hyps = []
+        for r, job, (rank, fa, fb, cs) in zip(got, jobs, meta):
+            if r is None:
+                continue
+            r.update(fid1=int(fa), fid2=int(fb), t1_cpa=job[4][0], t2_cpa=job[4][1], coarse=cs,
+                     flight1=fl.label(fa), flight2=fl.label(fb), hex1=str(fl.hex[fa]), hex2=str(fl.hex[fb]))
+            hyps.append((r, rank))
+        trace_check(R, [h[0] for h in hyps], evs, traces, fits, C, 2.0, 60.0, F_REL)
+        f0s = [float(e["f0"]) for e in evs]
+        tr_arrays = [np.column_stack(t) for t in traces]
+        n0 = len(out)
+        for r, rank in hyps:
+            if r["trace_check"]["consistent"] is False:
+                continue
+            if CLOCK and abs(r["rec_start_utc"] - CLOCK["rec_start_utc"]) > CLOCK["tol_s"] + CLOCK_SLACK:
+                continue
+            r.update(search=si, search_dir=s["dir"], search_events=list(s["events"]), audio_rank=rank, source="coarse",
+                     own_f0=[f0s[0] * r["scales"][0], f0s[1] * r["scales"][1]], own_traces=tr_arrays)
+            out.append(r)
+        print(f"  search {si + 1} ({' + '.join(s['events'])}): {len(out) - n0} more candidates from the coarse "
+              f"ranking ({len(jobs)} pairs refined, to rank {len(order)})")
+        del R, fl
+    D.clear()
+    return out
 
 
 def code_version():
@@ -505,11 +640,6 @@ def code_version():
 def main():
     t_start = time.time()
     hyps = candidates()
-    if not hyps:
-        print("VERDICT: not located: no candidate reproduces the traced curves")
-        write_json(WORK / "traffic.json", {"verdict": "not located: no candidate reproduces the traced curves",
-                                           "answers": [], "candidates": [], "code": code_version()})
-        return
     L = log_spectrogram()
     WL, hop = L["WL"], L["hop"]
     nt = WL.shape[1]
@@ -517,6 +647,18 @@ def main():
           f"columns of {hop:.1f} s ({int((~L['usable']).sum())} unusable, the padding included), brightness "
           f"saturates at {L['sat']:.1f} dB")
     z, cls = load_cache()
+    searches = CFG.get("searches") or [{"dir": "", "events": [p.rsplit(".", 1)[0] for p in CFG["events"]]}]
+    fine = {}
+    for r in hyps:
+        fine.setdefault(r["search"], set()).add((r["hex1"], r["hex2"]))
+    hyps += deep_candidates(z, searches, fine)
+    G["hyps"] = hyps
+    print(f"{len(hyps)} candidates in all ({time.time() - t_start:.0f} s)")
+    if not hyps:
+        print("VERDICT: not located: no candidate reproduces the traced curves")
+        write_json(WORK / "traffic.json", {"verdict": "not located: no candidate reproduces the traced curves",
+                                           "answers": [], "candidates": [], "code": code_version()})
+        return
     row_of = {str(h): k for k, h in enumerate(z["icao"])}
     S = resample(z, cls, tuple(QUIET_R))
     X = geo.ecef(S["lat"], S["lon"], S["h"])
@@ -581,7 +723,8 @@ def main():
     own = [[(fid_at(row, te), te, f0) for row, te, f0 in mine if fid_at(row, te) is not None] for mine in own_raw]
     del z, cls, S, X, tree
     lnr = L["lnr"]
-    G.update(WL=WL, usable=L["usable"].astype(np.float32), lnr=lnr, n_real=L["n_real"], f_lo=L["f_lo"], hop=hop,
+    usable = L["usable"].astype(np.float32)
+    G.update(WL=WL, usable2=np.concatenate([usable, usable]), lnr=lnr, n_real=L["n_real"], f_lo=L["f_lo"], hop=hop,
              t0=L["t0"], hyps=hyps, passes=passes, own=own, R=R,
              b0=int(round(np.log(F0_BAND[0] / L["f_lo"]) / lnr)),
              n0=int(round(np.log(F0_BAND[1] / F0_BAND[0]) / lnr)) + 1)
@@ -599,44 +742,68 @@ def main():
         write_json(WORK / "traffic.json", {"verdict": verdict, "answers": [], "candidates": [], "code": code_version()})
         return
     win = np.r_[np.arange(0, w + 1), np.arange(nt - w, nt)]
-    Zobs, Z1obs = np.zeros(len(hyps)), np.zeros(len(hyps))    # leave-best-out (the verdict's) and all passes
+    Zobs, Z1obs = np.zeros(len(hyps)), np.zeros(len(hyps))    # all passes (the verdict's) and without the best one
     Zblk, Z1blk = np.zeros((len(hyps), nb)), np.zeros((len(hyps), nb))
     for i, x in enumerate(res):
         if x["T"] is None:
             continue
-        for T_, n_, obs_, blk_ in ((x["T2"], x["n_tests"] - 1, Zobs, Zblk), (x["T"], x["n_tests"], Z1obs, Z1blk)):
+        for T_, n_, obs_, blk_ in ((x["T"], x["n_tests"], Zobs, Zblk), (x["T2"], x["n_tests"] - 1, Z1obs, Z1blk)):
             Z = tpm_z(T_, n_)
             obs_[i] = Z[win].max()
             blk_[i] = Z[g: g + nb * (2 * w + 1)].reshape(nb, 2 * w + 1).max(axis=1)
         x["T"], x["T2"] = float(x["T"][x["tau"]]), float(x["T2"][win].max())
         x["p_own_shifts"] = float((1 + (Zblk[i] >= Zobs[i] - 1e-9).sum()) / (nb + 1.0)) if Zobs[i] > 0 else 1.0
+    # candidates that agree (within MERGE_KM and MERGE_S) are one answer: connected groups
     group = list(range(len(hyps)))
-    for i in range(len(hyps)):
-        for k in range(i):
-            a, b = hyps[i], hyps[k]
-            if abs(a["rec_start_utc"] - b["rec_start_utc"]) <= MERGE_S and \
-                    dist_m(a["lat"], a["lon"], b["lat"], b["lon"]) <= MERGE_KM * 1000:
-                old, new = group[i], group[k]
-                group = [new if q == old else q for q in group]
+
+    def root(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    xyz = np.array([geo.ecef(h["lat"], h["lon"], 0.0) for h in hyps]).reshape(-1, 3)
+    t0s = np.array([h["rec_start_utc"] for h in hyps])
+    for i, k in sorted(cKDTree(xyz).query_pairs(MERGE_KM * 1000)):
+        if abs(t0s[i] - t0s[k]) <= MERGE_S:
+            group[max(root(i), root(k))] = min(root(i), root(k))
+    group = [root(i) for i in range(len(hyps))]
     groups = sorted(set(group))
     best_of = {q: max((i for i in range(len(hyps)) if group[i] == q), key=lambda i: (Zobs[i], Z1obs[i], -i))
                for q in groups}
     order = sorted(groups, key=lambda q: (-Zobs[best_of[q]], -Z1obs[best_of[q]], best_of[q]))
-    Mblk = Zblk.max(axis=0)                                  # the null: best Z2 of ANY candidate, per block of shifts
-    b = best_of[order[0]]
-    m_star = float(Zobs[b])
-    p_fw = float((1 + (Mblk >= m_star - 1e-9).sum()) / (nb + 1.0)) if m_star > 0 else 1.0
-    m1_star = float(Z1obs.max())                             # the same test with every pass counted
-    p_fw1 = float((1 + (Z1blk.max(axis=0) >= m1_star - 1e-9).sum()) / (nb + 1.0)) if m1_star > 0 else 1.0
-    theta = float(np.quantile(Mblk, 1 - ALPHA))
-    theta_weak = float(np.quantile(Mblk, 1 - ALPHA_WEAK))
+    # Two families, tested separately and paid for together (Bonferroni): step 4's best pairs, and the pairs further
+    # down its coarse ranking. The second is ten times larger, and its null (the best of all its candidates) is
+    # higher; kept apart, it cannot hide an answer that step 4 already ranked near the top.
+    tier_of = np.array([0 if h.get("source", "fine") == "fine" else 1 for h in hyps])
+    tiers = [t for t in (0, 1) if (tier_of == t).any()]
+    alpha_t = ALPHA / len(tiers)
+    stat = {}
+    for t in tiers:
+        m = np.flatnonzero(tier_of == t)
+        blk, blk1 = Zblk[m].max(axis=0), Z1blk[m].max(axis=0)
+        ms, ms1 = float(Zobs[m].max()), float(Z1obs[m].max())
+        stat[t] = {"name": TIERS[t], "candidates": int(m.size), "Z_best": ms, "blk": blk,
+                   "p": float((1 + (blk >= ms - 1e-9).sum()) / (nb + 1.0)) if ms > 0 else 1.0,
+                   "theta": float(np.quantile(blk, 1 - alpha_t)), "best": int(m[np.argmax(Zobs[m])]),
+                   "Z_best_all": ms1, "best_all": int(m[np.argmax(Z1obs[m])]),
+                   "p_all": float((1 + (blk1 >= ms1 - 1e-9).sum()) / (nb + 1.0)) if ms1 > 0 else 1.0}
+    t_best = min(tiers, key=lambda t: (stat[t]["p"], -stat[t]["Z_best"], t))
+    b = best_of[group[stat[t_best]["best"]]]
+    Mblk, m_star = stat[t_best]["blk"], stat[t_best]["Z_best"]
+    p_fw = min(1.0, len(tiers) * stat[t_best]["p"])           # family-wise over both families
+    t1 = min(tiers, key=lambda t: (stat[t]["p_all"], t))      # the same test without each candidate's best pass
+    m1_star, p_fw1 = stat[t1]["Z_best_all"], min(1.0, len(tiers) * stat[t1]["p_all"])
+    theta = stat[t_best]["theta"]
+    theta_weak = float(np.quantile(Mblk, 1 - ALPHA_WEAK / len(tiers)))
 
     def echo(i):                                             # the same traffic seen from a nearby spot
         d = dist_m(hyps[i]["lat"], hyps[i]["lon"], hyps[b]["lat"], hyps[b]["lon"])
         return d <= ECHO_KM * 1000 and abs(hyps[i]["rec_start_utc"] - hyps[b]["rec_start_utc"]) <= MERGE_S + d / C
 
-    rivals = [best_of[q] for q in order[1:] if Zobs[best_of[q]] > theta and not echo(best_of[q])]
-    echoes = [best_of[q] for q in order[1:] if Zobs[best_of[q]] > theta and echo(best_of[q])]
+    above = [best_of[q] for q in order if q != group[b] and Zobs[best_of[q]] > stat[tier_of[best_of[q]]]["theta"]]
+    rivals = [i for i in above if not echo(i)]               # another answer beats its own family's null
+    echoes = [i for i in above if echo(i)]
     spread = max([dist_m(hyps[i]["lat"], hyps[i]["lon"], hyps[b]["lat"], hyps[b]["lon"]) / 1000 for i in echoes],
                  default=0.0)
     for i, x in enumerate(res):
@@ -645,7 +812,9 @@ def main():
                  rec_start_utc=r["rec_start_utc"], rec_start_refined_utc=r["rec_start_utc"] - x.get("shift_s", 0.0),
                  flight1=r["flight1"], flight2=r["flight2"], hex1=r["hex1"], hex2=r["hex2"],
                  search=r["search"], search_events=r["search_events"], audio_rank=r["audio_rank"],
-                 audio_score=r["total"], Z2=float(Zobs[i]), Z=float(Z1obs[i]), T=x["T"] or 0.0, T2=x["T2"] or 0.0)
+                 source=r.get("source", "fine"), fid1=r["fid1"], fid2=r["fid2"], t1_cpa=r["t1_cpa"],
+                 t2_cpa=r["t2_cpa"], scales=r["scales"], events=r.get("events"),
+                 audio_score=r["total"], Z=float(Zobs[i]), Z2=float(Z1obs[i]), T=x["T"] or 0.0, T2=x["T2"] or 0.0)
         x.setdefault("p_own_shifts", 1.0)
     for rank, q in enumerate(order[:12]):
         i = best_of[q]
@@ -655,31 +824,28 @@ def main():
                         f"p {p['p']:.1e}" for p in conf)
         print(f"  {rank + 1:2d}. #{i + 1} [{'+'.join(r['search_events'])} #{r['audio_rank']}] "
               f"{r['flight1']} + {r['flight2']}: {len(conf)} of {x['n_tests']} predicted passes found, "
-              f"Z2 {x['Z2']:.1f} (Z {x['Z']:.1f})" + (f" ({txt})" if txt else ""))
+              f"Z {x['Z']:.1f} (Z2 {x['Z2']:.1f})" + (f" ({txt})" if txt else ""))
     tested = sum(1 for q in groups if res[best_of[q]]["n_tests"] > 0)
     # the null checks itself: wrong answers' own-shift p must look uniform
     away = [best_of[q] for q in groups if not echo(best_of[q]) and res[best_of[q]]["n_tests"] > 0]
     lucky = sum(1 for i in away if res[i]["p_own_shifts"] <= 0.05)
     print(f"\n{len(hyps)} candidates form {len(groups)} distinct answers; {tested} have a predicted pass to test")
-    print(f"null: best Z2 of any candidate in {nb} other blocks of shifts: median {np.median(Mblk):.1f}, "
-          f"{100 * (1 - ALPHA_WEAK):.0f} % {theta_weak:.1f}, {100 * (1 - ALPHA):.0f} % {theta:.1f}, "
-          f"max {Mblk.max():.1f}")
-    print(f"observed best Z2 {m_star:.1f}; family-wise p {p_fw:.4f}; rivals above the {100 * (1 - ALPHA):.0f} % "
-          f"level: {len(rivals)}")
-    print(f"with every pass counted: best Z {m1_star:.1f}, family-wise p {p_fw1:.4f}")
+    for t in tiers:
+        st = stat[t]
+        print(f"{st['name']}: {st['candidates']} candidates, best Z {st['Z_best']:.1f}; null (best Z of any of them "
+              f"in {nb} other blocks of shifts) median {np.median(st['blk']):.1f}, {100 * (1 - alpha_t):.1f} % "
+              f"{st['theta']:.1f}, max {st['blk'].max():.1f}; p {st['p']:.4f}")
+    print(f"observed best Z {m_star:.1f} ({TIERS[t_best]}); family-wise p {p_fw:.4f} (over {len(tiers)} "
+          f"families); rivals above their family's null: {len(rivals)}")
+    print(f"without each candidate's best pass: best Z2 {m1_star:.1f}, family-wise p {p_fw1:.4f}")
     lucky_max = int(binom.ppf(0.99, len(away), 0.05)) if away else 0
     leak = lucky > lucky_max
     print(f"self-check: answers away from the best whose own-shift p is <= 0.05: {lucky} of {len(away)} "
           f"(about {0.05 * len(away):.0f} expected, {lucky_max} allowed){' -> the null is leaking' if leak else ''}")
-    if not tested or (m_star <= 0 and m1_star <= 0):
+    if not tested or m_star <= 0:
         verdict, fin = "not located: no candidate has a predicted pass in the recording", []
-    elif m_star <= 0 or p_fw > ALPHA_WEAK:
-        if p_fw1 <= ALPHA:
-            b = int(np.argmax(Z1obs))
-            verdict, fin = ("ambiguous: the best candidate stands out only through one predicted pass (family-wise p "
-                            f"{p_fw1:.4f} with it, {p_fw:.2f} without)"), [b]
-        else:
-            verdict, fin = f"not located: no answer stands out from luck (family-wise p {p_fw:.2f})", []
+    elif p_fw > ALPHA_WEAK:
+        verdict, fin = f"not located: no answer stands out from luck (family-wise p {p_fw:.2f})", []
     elif p_fw <= ALPHA and not rivals and not leak and nb >= MIN_BLOCKS:
         verdict = "located" if spread <= MERGE_KM else \
             f"located (region: echoes of the answer up to {spread:.1f} km away)"
@@ -691,6 +857,8 @@ def main():
         verdict, fin = f"ambiguous: {len(rivals) + 1} different answers stand out from luck", [b] + rivals
     else:
         verdict, fin = f"ambiguous: the best answer could be luck (family-wise p {p_fw:.3f})", [b]
+    if fin and Z1obs[b] <= 0:
+        verdict += " (the evidence is one aircraft)" if ":" in verdict else ": the evidence is one aircraft"
     print(f"VERDICT: {verdict}")
     for i in fin:
         x = res[i]
@@ -709,10 +877,13 @@ def main():
                  f"too few found passes for a final fit; clock moved {-x['shift_s']:+.2f} s by the found passes"))
     write_json(WORK / "traffic.json",
                {"verdict": verdict, "answers": fin, "best": b, "p_family": p_fw, "Z_best": m_star,
-                "p_family_all_passes": p_fw1, "Z_best_all_passes": m1_star, "n_answers": len(groups),
+                "p_family_without_best_pass": p_fw1, "Z2_best": m1_star, "n_answers": len(groups),
+                "rests_on_one_aircraft": bool(Z1obs[b] <= 0),
                 "code": code_version(), "clock_given": bool(CLOCK),
                 "null": {"blocks": int(nb), "median": float(np.median(Mblk)), "q_weak": theta_weak, "q_alpha": theta,
                          "max": float(Mblk.max()), "values": [round(float(v), 2) for v in Mblk]},
+                "families": [{k: v for k, v in stat[t].items() if k != "blk"} for t in tiers],
+                "family_of_best": TIERS[t_best],
                 "self_check": {"answers_away_from_best": len(away), "with_own_shift_p_le_0.05": lucky,
                                "allowed": lucky_max, "leak": bool(leak)},
                 "settings": {"TR_R": TR_R, "HALF": HALF, "F0_BAND": F0_BAND, "LOG_STEP": LOG_STEP, "HOP": hop,

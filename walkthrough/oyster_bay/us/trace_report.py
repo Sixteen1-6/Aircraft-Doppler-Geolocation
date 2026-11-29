@@ -335,8 +335,8 @@ def fig_traffic_null(T, figdir):
     hi = max(vals.max(), T["Z_best"]) * 1.08 + 0.5
     ax.hist(vals, bins=np.linspace(0, hi, 45), color="#8f8ca3")
     ax.axvline(T["null"]["q_alpha"], color="#2a6fdb", ls="--", lw=1.2, label="99 % of the null")
-    ax.axvline(T["Z_best"], color="#fb8761", lw=2.2, label=f"this run's best candidate: Z2 {T['Z_best']:.1f}")
-    ax.set_xlabel("best Z2 of any candidate, with every candidate's traffic moved to another time")
+    ax.axvline(T["Z_best"], color="#fb8761", lw=2.2, label=f"this run's best candidate: Z {T['Z_best']:.1f}")
+    ax.set_xlabel("best Z of any candidate of its family, with every candidate's traffic moved to another time")
     ax.set_ylabel("blocks of shifts")
     ax.set_title(f"is the best candidate better than luck? family-wise p {T['p_family']:.4f}")
     ax.legend(fontsize=8)
@@ -348,20 +348,19 @@ def fig_traffic_null(T, figdir):
 TRAFFIC_EQS = [
     r"S(\tau)=\max_{f_0}\ \frac1K\sum_{k=1}^{K}\min\!\big(W(t_k+\tau,\ f_0\,\rho(t_k)),\ W_{99}\big),"
     r"\qquad \rho(t)=\frac{1}{1+\dot r(t)/c}",
-    r"p=\frac{1+\#\{\tau':\ S(\tau')\ge S(\tau)\}}{1+\#\{\tau'\}},\qquad "
-    r"T_2=\sum_{p_j\le 0.05}\ln\frac1{p_j}-\max_j\ln\frac1{p_j},"
-    r"\qquad Z_2=-\ln P\big(T'\ge T_2\mid N-1\ \text{passes, luck}\big)",
-    r"p_\mathrm{fw}=\frac{1+\#\{\text{blocks } b:\ \max_c Z_{2,c}(b)\ \ge\ \max_c Z_{2,c}(0)\}}{1+\#\{\text{blocks}\}}"
-    r"\ \le\ 0.01\ \Rightarrow\ \text{located}"]
+    r"p=\frac{1+\#\{\tau':\ S(\tau')\ge S(\tau)\}}{1+\#\{\tau'\}},\qquad T=\sum_{p_j\le 0.05}\ln\frac1{p_j},"
+    r"\qquad Z=-\ln P\big(T'\ge T\mid N\ \text{passes, luck}\big)",
+    r"p=\frac{1+\#\{\text{blocks } b:\ \max_c Z_c(b)\ \ge\ \max_c Z_c(0)\}}{1+\#\{\text{blocks}\}},\qquad "
+    r"p_\mathrm{fw}=(\text{families})\times\min p\ \le\ 0.01\ \Rightarrow\ \text{located}"]
 TRAFFIC_PLAIN = (
     "A candidate is a spot and a recording clock. The flight archive then says which other propeller planes and "
     "helicopters passed within 10 km during the recording, when, and what Doppler curve each would draw at that "
     "spot. Step 6 looks for each of those curves in the spectrogram itself, with the engine pitch left free. The "
     "same curve laid at every other time of the recording shows how bright it gets by luck, which gives each pass "
-    "a p-value; the passes of a candidate are combined into one number, leaving out its single best pass so that "
-    "the answer never rests on one aircraft (Z2). Finally every candidate's whole set of passes is moved together "
-    "to every other time: if no shift gives any candidate a Z2 as good as the best one at its own clock, the best "
-    "candidate is not luck.")
+    "a p-value; the passes of a candidate are combined into one number Z. Finally every candidate's whole set of "
+    "passes is moved together to every other time: if no shift gives any candidate a Z as good as the best one at "
+    "its own clock, the best candidate is not luck. The candidates form two families (the pairs step 4 ranked "
+    "best, and the pairs further down its coarse ranking); each is tested on its own and both are paid for.")
 
 
 # ---------------------------------------------------------------- the report
@@ -679,12 +678,13 @@ def main():
                      ("best candidate", f"{tb['flight1']} + {tb['flight2']} (search "
                                         f"{'+'.join(tb['search_events'])}, audio rank {tb['audio_rank']})"),
                      ("its predicted passes", f"{sum(q['confirmed'] for q in tb['passes'])} of {tb['n_tests']} found, "
-                                              f"Z2 {tb['Z2']:.1f} without the best pass, Z {tb['Z']:.1f} with it"),
-                     ("null: best Z2 of any candidate at other shifts",
+                                              f"Z {tb['Z']:.1f} (without the best pass: Z2 {tb['Z2']:.1f})"),
+                     ("null: best Z of any candidate of its family at other shifts",
                       f"{nl['blocks']} blocks: median {nl['median']:.1f}, 99 % {nl['q_alpha']:.1f}, "
                       f"max {nl['max']:.1f}"),
-                     ("family-wise p", f"{T['p_family']:.4f} (with every pass counted: "
-                                       f"{T['p_family_all_passes']:.4f})")]
+                     ("family-wise p", f"{T['p_family']:.4f} over {len(T.get('families', [1]))} families "
+                                       f"(without each candidate's best pass: "
+                                       f"{T['p_family_without_best_pass']:.4f})")]
             rows += [(f"{q['plane']} at {q['heard_s']:.0f} s",
                       f"{q['dist_m'] / 1000:.1f} km, pitch {q['f0']:.0f} Hz, p {q['p']:.1e}"
                       f"{' (found)' if q['confirmed'] else ''}") for q in tb["passes"]]
@@ -697,7 +697,7 @@ def main():
                  "Each found pass: the spectrogram around the predicted moment, with the curve the plane's real "
                  "path draws at the candidate's spot and clock (cyan)."),
                 (fig_traffic_null(T, out / "fig"),
-                 "The one test of the run: the best Z2 of any candidate in every other block of shifts (grey), and "
+                 "The one test of the run: the best Z of any candidate in every other block of shifts (grey), and "
                  "the observed best (orange).")) if f]
         steps.append({"title": "Traffic check and verdict (step 6)", "plain": TRAFFIC_PLAIN,
                       "equations": TRAFFIC_EQS, "numbers": rows, "figures": figs,

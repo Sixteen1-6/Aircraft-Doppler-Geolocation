@@ -119,12 +119,14 @@ def record(data, clip, tag, version):
         nl, sc = T["null"], T["self_check"]
         c = cands[T["answers"][0] if T["answers"] else T["best"]]
         out += [f"- {len(cands)} candidates from all searches, {T['n_answers']} distinct answers.",
-                f"- Null (best Z2 of any candidate in {nl['blocks']} other blocks of clock shifts): median "
+                f"- Null of the best candidate's family (best Z of any of its candidates in {nl['blocks']} other "
+                f"blocks of clock shifts): median "
                 f"{nl['median']:.1f}, 99 % {nl['q_alpha']:.1f}, max {nl['max']:.1f}.",
                 f"- Best candidate: search {'+'.join(c['search_events'])}, audio rank {c['audio_rank']}; "
                 f"{sum(q['confirmed'] for q in c['passes'])} of {c['n_tests']} predicted passes found; "
-                f"Z2 {T['Z_best']:.1f}, **family-wise p {T['p_family']:.4f}** (with every pass counted: Z "
-                f"{T['Z_best_all_passes']:.1f}, p {T['p_family_all_passes']:.4f}).",
+                f"Z {T['Z_best']:.1f}, **family-wise p {T['p_family']:.4f}** over "
+                f"{len(T.get('families', [1]))} families of candidates (without each candidate's best pass: Z2 "
+                f"{T['Z2_best']:.1f}, p {T['p_family_without_best_pass']:.4f}).",
                 f"- Self-check: {sc['with_own_shift_p_le_0.05']} of {sc['answers_away_from_best']} other answers "
                 f"look lucky at their own clock ({sc.get('allowed', '?')} allowed)."]
         if c.get("refit"):
