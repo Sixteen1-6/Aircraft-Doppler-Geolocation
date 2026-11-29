@@ -186,7 +186,10 @@ def curve(R, scale_spec, ans, evs, k):
     cu0 = model.curve(int(ans["fid1"]), obs, float(ans["t1_cpa"]), 80.0)
     cu = cu0 if k == 0 else model.curve(int(ans["fid2"]), obs, float(ans["t2_cpa"]), 80.0)
     off0 = cu0["t_cpa_rx"] - evs[0]["t_rec"]
-    delta, sigma, f0 = float(ans["delta"]), float(ans["scales"][k]), float(evs[k]["f0"])
+    # A candidate read from an older traffic.json has no "delta". The scorer sets rec_start_utc = off0 + delta,
+    # so delta follows from the clock.
+    delta = float(ans["delta"]) if "delta" in ans else float(ans["rec_start_utc"]) - float(off0)
+    sigma, f0 = float(ans["scales"][k]), float(evs[k]["f0"])
     t0 = off0 + delta
     centre = evs[0]["t_rec"] if k == 0 else cu["t_cpa_rx"] - off0
     full = float(_event_scores(scale_spec, cu, off0, centre, f0, 60.0, 0.5, np.array([delta]), np.array([sigma]),

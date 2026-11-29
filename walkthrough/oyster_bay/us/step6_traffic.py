@@ -49,10 +49,10 @@ For one candidate (lat, lon, clock) and one predicted pass:
        |pass time - own fly-over time| <= h + half-span
      This holds for every aircraft, the candidate's own two planes included. A later pass of one of those two
      planes that is clear of both stretches is tested like any other. The rule is applied before the nearest
-     MAX_PASSES are taken, and the number left out is kept per candidate (n_overlap_skipped; it counts the two
-     fly-overs themselves too). The ridges of the two fly-overs (the traced points and the candidate's own model
-     curves for its two planes, with their harmonic relatives m/n up to 4) are also blanked in the spectrogram
-     first.
+     MAX_PASSES are taken, and the number left out is kept per candidate (n_overlap_skipped; it usually counts
+     the two fly-overs themselves too). The ridges of the two fly-overs (the traced points and the candidate's
+     own model curves for its two planes, with their harmonic relatives m/n up to 4) are also blanked in the
+     spectrogram first.
 
 Combining the passes of a candidate (truncated product, Zaykin et al. 2002): T = sum of ln(1/p) over the passes
 with p <= TRUNC; Z = -ln P(T or more | N passes, luck) puts candidates with few and many passes on one scale.
@@ -114,9 +114,10 @@ What the test does not cover (known limits):
   its own and stores it in traffic.json (step3_selection). The statistic is not corrected for it.
 - Rule 5 uses the traced half-span of each own fly-over. The fly-over can be audible beyond it, and step 4's
   brightness score reads 60 s either side of each fly-over whatever the traced span (on the development clips
-  the traced half-spans run from about 15 s to 150 s). A pass just outside the rule can therefore still touch
-  audio that helped to choose the candidate; there the own ridges are blanked only at the harmonic relatives
-  m/n up to 4. Passes that rule 5 leaves out are lost as evidence even when they are real (a cost in power).
+  the search fly-overs' traced half-spans run from about 25 s to 150 s). A pass just outside the rule can
+  still touch audio that helped to choose the candidate; there the own ridges are blanked only at the
+  harmonic relatives m/n up to 4. Passes that rule 5 leaves out are lost as evidence even when they are real
+  (a cost in power).
 - An echo is told by distance and clock only, not by shared aircraft. A wrong spot that keeps one true plane
   lies along that plane's track with its clock moved by distance / plane speed. At 50 m/s that is outside the
   echo rule beyond about 590 m, so such a spot counts as a different answer: it can turn "located" into
@@ -836,7 +837,7 @@ def main():
     print(f"{n_raw} predicted passes within {TR_R / 1000:.0f} km of the candidates during the recording "
           f"({time.time() - t_start:.0f} s)")
     print(f"{sum(n_skipped)} others were left out, before the nearest {MAX_PASSES} per candidate were taken: their "
-          f"stretch of audio overlaps one of the candidate's own two search fly-overs (those two themselves included)")
+          f"stretch of audio overlaps one of the candidate's own two search fly-overs (usually those two too)")
     owner = afg_tracks(z, cls, win, WORK / "tracks_traffic.npz")
     R = Resampled(Flights(WORK / "tracks_traffic.npz"), dt=1.0)
     by_row = {}
@@ -899,9 +900,9 @@ def main():
                for q in groups}
     order = sorted(groups, key=lambda q: (-Zobs[best_of[q]], -Z1obs[best_of[q]], best_of[q]))
     # Two families, tested separately and paid for together (Bonferroni): step 4's best pairs, and the pairs further
-    # down its coarse ranking. The second is often the larger (up to K_DEEP - N_PER_SEARCH more pairs per search, one
-    # spot each), and its null (the best of all its candidates) is then higher; kept apart, it cannot hide an
-    # answer that step 4 already ranked near the top.
+    # down its coarse ranking. The second is often the larger (up to K_DEEP pairs per search, less those that already
+    # have a step 4 candidate, one spot each), and its null (the best of all its candidates) is then higher; kept
+    # apart, it cannot hide an answer that step 4 already ranked near the top.
     tier_of = np.array([0 if h.get("source", "fine") == "fine" else 1 for h in hyps])
     tiers = [t for t in (0, 1) if (tier_of == t).any()]
     alpha_t = ALPHA / len(tiers)

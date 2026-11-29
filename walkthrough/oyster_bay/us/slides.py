@@ -399,6 +399,8 @@ def main():
             hyp = {k: tb[k] for k in ("lat", "lon", "elev", "rec_start_utc", "fid1", "fid2", "t1_cpa", "t2_cpa",
                                       "scales", "events", "flight1", "flight2", "hex1", "hex2")}
             hyp["total"] = tb["audio_score"]
+            if "delta" in tb:             # an older traffic.json has no "delta": by_hand.curve then derives it
+                hyp["delta"] = tb["delta"]
         ans_v = dict(hyp, search_dir=sdir, search_events=tb["search_events"])
         ans_v_name = ("answer" if located else "best candidate (flagged: could be luck)" if T["answers"]
                       else "best candidate (not confirmed)")
@@ -513,7 +515,8 @@ def main():
     deck.append(S("The funnel", "funnel.png", [
         "Each step throws out the plane pairs and places that cannot have made this recording.",
         "Geometry and timing do most of the work. The audio decides at the end: first by how bright the predicted "
-        "curves are, then by fly-overs the search never saw.",
+        "curves are, then " + ("by whether the other aircraft the archive predicts at each candidate are in the "
+                               "recording (step 6)." if T is not None else "by fly-overs the search never saw."),
         "" if located else ("<b>No confirmed answer:</b> the traffic check could not single out one candidate."
                             if T is not None else
                             "<b>No answer:</b> the hold-out check could not single out one finalist.")]))
@@ -673,7 +676,7 @@ def main():
         [("quiet stretches (s)", qs.group(1) if qs else "-"), ("pairs passing", f"{len(Q['lat']):,}")],
         reads=[D(WORK / "pairs.npz"), adsb_cache], writes=[D(WORK / "pairs_quiet.npz")],
         code=[tr.func_src(US / "common.py", "quiet_intervals"),
-              tr.block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+              tr.block_src(US / "step3_quiet.py", r"# the tree is asked for a block of pairs",
                            r"keep = viol == 0")],
         note='<img class="strip" src="fig/quiet.png" alt="timeline of the quiet stretches">'))
     deck.append(quiet_by_hand(cross, ans, evs))
@@ -809,12 +812,16 @@ def main():
             times = ", ".join(f"{fl[n]['t']:.0f} s" for n in sx["events"] if n in fl)
             rows.append((f"search {si + 1}: {' + '.join(sx['events'])} ({times})",
                          f"{len(cs)} candidates" + (f", best Z {best['Z']:.1f}" if best else "")))
-        deck.append(S("12 · More than one pair of fly-overs is searched", None, [
-            f"The picker kept {len(fl)} fly-overs. Steps 2-10 walked through the primary pair. The same steps run for "
-            "two more pairs of the best-ranked fly-overs, so one mismeasured or untracked fly-over cannot sink the "
-            "run: "
+        n_more = len(CFG["searches"]) - 1
+        deck.append(S("12b · More than one pair of fly-overs is searched", None, [
+            f"The picker kept {len(fl)} fly-overs. Slides 2-12 walked through the primary pair. The same steps run for "
+            f"{'one more pair' if n_more == 1 else f'{n_more} more pairs'} of the best-ranked fly-overs, so one "
+            "mismeasured or untracked fly-over cannot sink the run: "
             "any pair of two real, tracked fly-overs leads to the true spot.",
-            "Every search hands its candidates (spot, clock and two planes) to step 6, which treats them all alike."],
+            "Every search hands its candidates (spot, clock and two planes) to step 6. Step 6 scores them all the "
+            "same way, but tests them as two separate families: the pairs step 4 refined, and the further pairs "
+            f"down its coarse ranking, to rank {T.get('settings', {}).get('K_DEEP', 1000):,}, which step 6 refines "
+            "itself."],
             nums=rows + [(f"{n} at {f['t']:.0f} s", f"grade {f.get('grade', 'A')}, detection strength {f['z']:.0f}")
                          for n, f in fl.items()],
             reads=[Rp(REC / "config.json")], writes=[D(WORK) + "/S*/ranked.json"],
@@ -829,19 +836,28 @@ def main():
             "what curve each would draw there. Step 6 looks for every one of those curves in the spectrogram. It "
             "does not use the picker's traces, so a pass the picker missed or mismeasured still counts.",
             "For each predicted pass the engine pitch is unknown, so every pitch from 40 to 400 Hz is tried: S is the "
-            "best one's mean brightness along the curve, capped at the recording's own 99th percentile so that a "
-            "ridge has to run along the curve rather than be loud on a piece of it.",
-            "The same curve laid at every other time of the recording shows how bright it gets by luck: that turns S "
-            "into a p-value. The two fly-overs that produced the candidate are blanked first; they are not new "
-            "evidence. A candidate's passes are combined into one number Z; Z2, the same without its single best "
-            "pass, tells whether the answer rests on one aircraft."],
-            tr.TRAFFIC_EQS[:2],
+            "best one's mean brightness along the curve and its second harmonic, capped at the recording's own 99th "
+            "percentile so that a ridge has to run along the curve rather than be loud on a piece of it.",
+            "The same curve laid at every other time of the recording, more than 60 s from the predicted one, shows "
+            "how bright it gets by luck: that turns S into a p-value. The two fly-overs that produced the candidate "
+            "are not new evidence: their ridges are blanked first, and a predicted pass whose stretch of audio "
+            "overlaps either of them is not counted, whatever the aircraft. A candidate's passes are combined into "
+            "one number Z, the best within 4 s of its own clock; Z2, the same without its single best pass, tells "
+            "whether the answer rests on one aircraft."],
+            [e for q in tr.TRAFFIC_EQS[:2] for e in q.split(r",\qquad ")],
             [("candidates checked (all searches)",
               f"{len(T['candidates'])}, forming {T['n_answers']} distinct answers"),
-             (f"{ans_v_name}: predicted passes", f"{tb['n_tests']}, of which {len(found)} found"),
+             (f"{ans_v_name}: predicted passes", f"{tb['n_tests']}, of which {len(found)} found"
+              + (f" ({tb['n_overlap_skipped']} more left out: they overlap its own two fly-overs, those two "
+                 "included)" if "n_overlap_skipped" in tb else "")),
              ("their combined evidence",
               f"Z = {tb['Z']:.1f} (without its best pass: Z2 = {tb['Z2']:.1f})")],
-            reads=[D(WORK) + "/ranked.json (every search)", adsb_cache, Rp(REPO / CFG["spec"])],
+            reads=[D(WORK) + "/ranked.json, coarse.npz, pairs_quiet.npz, tracks_pairs.npz (every search)",
+                   adsb_cache,
+                   Rp(REPO / CFG["spec"].replace(".spec.npz", ".local.spec.npz")) + " (the traffic search)",
+                   Rp(REPO / CFG["spec"]) + " (the second family's refinement and the final fit; the traffic "
+                   "search too if the first is missing)",
+                   Rp(REC) + "/ (the search fly-overs' fits and traces)"],
             writes=[D(WORK / "traffic.json")],
             code=[tr.func_src(US / "step6_traffic.py", "profile"), tr.func_src(US / "step6_traffic.py", "tail_p"),
                   tr.func_src(US / "step6_traffic.py", "check")]))
@@ -857,27 +873,31 @@ def main():
             reads=[D(WORK / "tracks_traffic.npz"), D(WORK / "traffic.json")], stack=bool(fp)))
         fn = tr.fig_traffic_null(T, out / "fig")
         n_fam = len(T.get("families", [1]))
-        k_reach = int(round(T["p_family"] / n_fam * (nl["blocks"] + 1))) - 1
+        # the count of blocks that reach the best Z, from the best family's own p (p_family is capped at 1)
+        fam_b = next((f for f in T.get("families", []) if f.get("name") == T.get("family_of_best")), None)
+        p_b = fam_b["p"] if fam_b else T["p_family"] / n_fam
+        k_reach = max(int(round(p_b * (nl["blocks"] + 1))) - 1, 0)
+        sc = tr.self_check(T)
         deck.append(S("13 · One test for the whole run", fn, [
             "Many candidates were tried, so the best of them has to beat what the best of them would reach by luck. "
             "Every candidate's whole set of predicted passes is moved together to every other time of the recording. "
             "A wrong candidate's traffic has nothing to do with this recording, so for it the true clock is just one "
             "more shift.",
-            f"Grey: the best Z of any candidate in each of {nl['blocks']} other blocks of shifts. Orange: the best Z "
-            f"at the candidates' own clocks. {max(k_reach, 0)} blocks reach it."],
+            f"Grey: the best Z of any candidate of the same family ({html.escape(T.get('family_of_best', ''))}) in "
+            f"each of {nl['blocks']} other blocks of shifts. Orange: that family's best Z at the candidates' own "
+            f"clocks. {k_reach} blocks reach it."],
             tr.TRAFFIC_EQS[2].split(r",\qquad "),
             [("observed best Z", f"{T['Z_best']:.1f} ({T.get('family_of_best', '')})"),
              (f"null: median, {100 - 1.0 / n_fam:g} %, max",
               f"{nl['median']:.1f}, {nl['q_alpha']:.1f}, {nl['max']:.1f}"),
-             ("family-wise p", f"{n_fam} x (1 + {max(k_reach, 0)}) / (1 + {nl['blocks']}) = {T['p_family']:.4f}"),
+             ("family-wise p", (f"min(1, {n_fam} x (1 + {k_reach}) / (1 + {nl['blocks']}))" if n_fam > 1 else
+                                f"(1 + {k_reach}) / (1 + {nl['blocks']})") + f" = {T['p_family']:.4f}"),
              ("the same test without each candidate's best pass", f"Z2 {T['Z2_best']:.1f}, p "
-                                                                  f"{T['p_family_without_best_pass']:.4f}"),
-             ("self-check of the null", f"{T['self_check']['with_own_shift_p_le_0.05']} of "
-              f"{T['self_check']['answers_away_from_best']} other answers look lucky at their own clock "
-              f"(up to {T['self_check'].get('allowed', '?')} allowed)")],
+                                                                  f"{T['p_family_without_best_pass']:.4f}")]
+            + ([("self-check of the null", sc[0])] if sc else []),
             reads=[D(WORK / "traffic.json")],
             code=[tr.func_src(US / "step6_traffic.py", "tpm_z"),
-                  tr.block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate", r"def echo", 40)]))
+                  tr.block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate", r"def echo", 80)]))
         if tb.get("refit"):
             rf = tb["refit"]
             deck.append(S("13 · The final spot and start time", None, [
@@ -896,19 +916,31 @@ def main():
 
     # ---- verdict
     if T is not None:
+        nf = len(T.get("families", [1]))
+        lvl = f"{100 - 1.0 / nf:g}"
+        fam = ("The candidates form two families, each tested on its own: the pairs step 4 refined, and the further "
+               f"pairs down its coarse ranking, to rank {T.get('settings', {}).get('K_DEEP', 1000):,}. "
+               if nf > 1 else "")
+        sc = tr.self_check(T)
         deck.append(S("Verdict", None, [
             f"<b class='big'>{html.escape(verdict)}</b>",
             (f"{ans_v_name}: {final['lat']:.5f}, {final['lon']:.5f}; recording started "
              f"{utc_ms(final['rec_start_utc'])}; found by search {'+'.join(tb['search_events'])}."
              if tb is not None else "No candidate reached step 6."),
-            "Rule (v4): located only if no shift of the traffic gives any candidate a Z as good as the best one at "
-            "its own clock in more than 1 % of the blocks (counted over both families of candidates), no other "
-            "answer (other than an echo of the best within "
-            "20 km on the same clock) beats its own family's bar, and the null passes its self-check. Between 1 % and "
-            "10 % the best candidate is reported as ambiguous.",
+            "Rule (v4): " + fam + "A candidate's Z counts only the predicted passes that do not overlap its own two "
+            "fly-overs. For a family, p = (1 + the blocks of clock shifts in which one of its candidates reaches the "
+            "family's best Z at the candidates' own clocks) / (1 + blocks). Located only if "
+            + (f"{nf} x the smaller p" if nf > 1 else "p") + " is at most 0.01, no other answer has a candidate "
+            f"above the {lvl} % level of its own family's null (answers within 20 km of the best, on the same clock "
+            "once the sound's travel time is allowed for, hear the same traffic and are not counted), the null "
+            "passes its self-check and the recording gives at least 200 blocks. Otherwise, if that number is at most "
+            "0.10, the result is ambiguous and the best candidate is reported.",
+            ("Self-check: every answer away from the best is taken as wrong, so it should beat 95 % of its own "
+             "shifted clocks only by chance. " + sc[1]) if sc and sc[1] else "",
             f"Cross-check, step 5's hold-out rule (v3.1): {html.escape(H['verdict'])}."],
             nums=([("family-wise p", f"{T['p_family']:.4f}"), ("best Z", f"{T['Z_best']:.1f}"),
-                   ("the null's bar for this family", f"{T['null']['q_alpha']:.1f}")] if tb is not None else []),
+                   (f"{lvl} % level of this family's null", f"{T['null']['q_alpha']:.1f}")]
+                  + ([("self-check of the null", sc[0])] if sc else []) if tb is not None else []),
             reads=[D(WORK / "traffic.json"), D(WORK / "holdout.json")]))
     else:
         deck.append(S("Verdict", None, [
