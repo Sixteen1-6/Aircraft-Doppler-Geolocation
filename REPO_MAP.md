@@ -100,7 +100,10 @@ Rules:
   rename a session branch to its kind before its PR, or push it under the right name.
 - Merge with a PR; delete the branch when the PR merges. Never rewrite `main` or a `blind/*` tag.
 - A blind run's verdict is committed before grading; its tag points at the verdict commit or at the grading commit
-  that follows it. The grading write-up itself stays outside the repo.
+  that follows it. For the aircraft test suite (TS01-TS20) the grading write-up itself stays outside the repo. The
+  bird cue's cases are the exception: their true places are public at their sources, so `bird-locate/cases/truth.json`
+  and the gradings under `bird-locate/results/<version>/grading/` are committed, each grading in the commit after its
+  verdicts. Those 14 cases are therefore spent as a blind set; a new version needs new cases.
 - A pipeline version is frozen at the commit a blind run names. Any later fix is a new version and needs a new
   blind clip.
 
