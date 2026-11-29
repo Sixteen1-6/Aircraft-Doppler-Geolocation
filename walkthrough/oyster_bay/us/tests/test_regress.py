@@ -943,3 +943,32 @@ def test_mode_a_and_clock_runs_are_as_before(tmp_path, monkeypatch):
     ms = [regress.grade_run(man, None, None) for man in mans]
     assert not any("inputs" in m or "kc" in m for m in ms)
     assert len(regress.summary_pr_lines(ms)) == 4 and len(regress.summary_lines(ms)) == 4
+
+
+# ---- (fit - truth) / sigma (PLAN_v3.2 PR-5: a check, never a setting; 5d review) -----------------------------------
+
+def test_fit_pulls_match_by_hold_tol_and_divide_by_sigma():
+    fits = [("E1", {"t_cpa_rx": 100.0, "v": 62.0, "d": 1100.0, "n_eff": 30.0,
+                    "sigma": {"t_cpa_rx": 0.5, "v": 1.0, "d": 50.0}}),
+            ("E2", {"t_cpa_rx": 400.0, "v": 50.0, "d": 900.0, "sigma": {"t_cpa_rx": 0.5, "v": float("nan"), "d": 0.0}}),
+            ("c9", {"t_cpa_rx": 900.0, "v": 50.0, "d": 900.0, "sigma": {"t_cpa_rx": 1, "v": 1, "d": 1}})]
+    heard = [{"t": 101.0, "v": 60.0, "d": 1000.0}, {"t": 410.0, "v": 55.0}, {"t": 2000.0, "v": 1.0, "d": 1.0}]
+    rows = regress.fit_pulls(fits, heard)
+    assert [r["fit"] for r in rows] == ["E1", "E2"]                       # c9: no heard pass within HOLD_TOL
+    assert rows[0]["v"] == pytest.approx(2.0) and rows[0]["d"] == pytest.approx(2.0)
+    assert rows[0]["t"] == pytest.approx(-2.0)
+    assert rows[1]["v"] is None and rows[1]["d"] is None                    # no finite sigma / no truth value
+    sm = regress.pull_summary(rows)
+    assert sm["v"] == {"n": 1, "median_abs": pytest.approx(2.0), "share_beyond_3": 0.0}
+    assert sm["t"]["n"] == 2
+    lines = regress.pull_lines([{"clip": "X", "mode": "none", "pulls": {"picker": {"summary": sm}}}])
+    assert len(lines) == 3 and "picker" in lines[2] and "E1" not in "\n".join(lines)   # aggregates only
+
+
+def test_measured_fit_dicts_read_ks_usable_rows(tmp_path):
+    (tmp_path / "measure").mkdir()
+    rows = [{"tag": "c1", "status": "measured", "fit": {"v": 1}}, {"tag": "c2", "status": "replaced", "fit": {"v": 2}},
+            {"tag": "c2+c3", "status": "merged", "fit": {"v": 3}}, {"tag": "c4", "status": "failed"}]
+    (tmp_path / "measure" / "measure_k.json").write_text(json.dumps({"rows": rows}))
+    assert [t for t, _ in regress.measured_fit_dicts(tmp_path)] == ["c1", "c2+c3"]
+    assert regress.measured_fit_dicts(tmp_path / "none") == []

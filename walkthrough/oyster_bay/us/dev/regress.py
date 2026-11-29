@@ -338,6 +338,82 @@ def _read(path):
         return None
 
 
+
+# ---- (fit - truth) / sigma: is a fit's sigma calibrated? (PLAN_v3.2 PR-5: "reported as a check, never as a setting";
+# 5d review) -----------------------------------------------------------------------------------------------------
+
+PULL_KEYS = (("v", "v"), ("d", "d"), ("t_cpa_rx", "t"))    # fit key, DEV_TRUTH heard key
+PULL_BIG = 3.0                   # |pull| beyond 3: a 3 sigma miss (afg search_constraints' nsig), reported as a share
+
+
+def picker_fit_dicts(rec):
+    """(name, afg fit) of every kept fly-over with a fit file (config.json's events and hold-outs with "fit")."""
+    rec = Path(rec)
+    cfg = json.loads((rec / "config.json").read_text())
+    paths = list(cfg.get("events", [])) + [h["fit"] for h in cfg.get("holdouts") or [] if h.get("fit")]
+    out = []
+    for path in paths:
+        e = json.loads((rec / path).read_text())
+        out.append((Path(path).stem, e["fit"]))
+    return out
+
+
+def measured_fit_dicts(kc_folder):
+    """(tag, afg fit) of every K-measured row with a fit that K could use (measured or merged; kt_measure.py)."""
+    p = Path(kc_folder) / "measure" / "measure_k.json"
+    doc = _read(p) or {}
+    return [(r["tag"], r["fit"]) for r in doc.get("rows") or []
+            if r.get("status") in ("measured", "merged") and r.get("fit")]
+
+
+def fit_pulls(fits, heard, tol=HOLD_TOL):
+    """Each fit matched to the heard pass of DEV_TRUTH nearest its closest-approach time, within tol (HOLD_TOL, the
+    pipeline's own match rule): its pulls (fit - truth) / sigma for v, d and t (t: the fit's heard closest approach,
+    t_cpa_rx, against the truth's heard t, both in recording seconds). A quantity with no truth value or no finite
+    sigma has none. Rows hold no site, aircraft or absolute time."""
+    hs = [h for h in heard if isinstance(h.get("t"), (int, float))]
+    rows = []
+    for name, f in fits:
+        t = f.get("t_cpa_rx")
+        if not isinstance(t, (int, float)) or not hs:
+            continue
+        h = min(hs, key=lambda x: abs(float(x["t"]) - t))
+        if abs(float(h["t"]) - t) > tol:
+            continue
+        sig = f.get("sigma") or {}
+        row = {"fit": name, "n_eff": f.get("n_eff")}
+        for fk, hk in PULL_KEYS:
+            x, y, s = f.get(fk), h.get(hk), sig.get(fk)
+            ok = all(isinstance(z, (int, float)) and math.isfinite(z) for z in (x, y, s)) and s > 0
+            row[hk] = (float(x) - float(y)) / float(s) if ok else None
+        rows.append(row)
+    return rows
+
+
+def pull_summary(rows):
+    """Per quantity: how many pulls, their median |pull| and the share beyond PULL_BIG (for a calibrated sigma about
+    0.67 and 0.3 %). What may be committed: aggregates only."""
+    out = {}
+    for _, hk in PULL_KEYS:
+        xs = sorted(abs(r[hk]) for r in rows if r.get(hk) is not None)
+        out[hk] = {"n": len(xs), "median_abs": xs[len(xs) // 2] if xs else None,
+                   "share_beyond_3": sum(x > PULL_BIG for x in xs) / len(xs) if xs else None}
+    return out
+
+
+def pull_lines(metrics):
+    """DEV_OUT/pulls.txt: the aggregates per run and fit list (picker's, K's measured)."""
+    out = [f"{'clip':16s} {'mode':6s} {'fits':10s} " + " ".join(f"{k:>18s}" for _, k in PULL_KEYS),
+           f"{'':34s}" + " ".join(f"{'n  med|p|  >3':>18s}" for _ in PULL_KEYS)]
+    f = lambda x, fmt: (fmt % x) if isinstance(x, (int, float)) else "-"
+    for m in metrics:
+        for which, g in (m.get("pulls") or {}).items():
+            sm = g["summary"]
+            out.append(f"{m['clip']:16s} {m['mode']:6s} {which:10s} " + " ".join(
+                f"{sm[k]['n']:>3d} {f(sm[k]['median_abs'], '%6.2f'):>6s} {f(sm[k]['share_beyond_3'], '%6.2f'):>6s}"
+                for _, k in PULL_KEYS))
+    return out
+
 def kc_outcome(folder):
     """One K/C folder's outcome from its result_k.json (kt_verdict.py), or None when it has none: the K/C verdict
     (the text after "VERDICT (K): "), its row of PLAN_v3.2 §1.4's table, whether it is located, the decoy check
@@ -408,8 +484,18 @@ def grade_kc(man, truth, icao):
                 g["false_located"] = bool(g["located"]) and not g["weekly_regular"]
             if k["mode"] == "C" and not man.get("wrong") and icao is not None and truth.get("pair"):
                 g["true_pair"] = pair_stage(work / k["folder"], icao, truth["pair"])
+            if k["mode"] == "K" and not man.get("wrong"):    # K's measured fits: (fit - truth) / sigma, a check only
+                rows = fit_pulls(measured_fit_dicts(work / k["folder"]), truth.get("heard", []))
+                if rows:
+                    m.setdefault("pulls", {})["k_measured"] = {"rows": rows, "summary": pull_summary(rows)}
         kcs.append(g)
     m["kc"] = kcs
+    if truth is not None and man.get("kind") == "K" and not man.get("wrong"):
+        rec = rd / "rec" / man["name"]
+        if (rec / "config.json").exists():
+            rows = fit_pulls(picker_fit_dicts(rec), truth.get("heard", []))
+            if rows:
+                m.setdefault("pulls", {})["picker"] = {"rows": rows, "summary": pull_summary(rows)}
     p = next((g for g in kcs if g["mode"] == man.get("kind")), None)
     if p is not None:
         m.update({x: p.get(x) for x in ("row", "located", "n_answers", "n_finalists", "e_others", "best_p_luck",
@@ -440,6 +526,9 @@ def grade_run(man, truth, icao):
     rec = rd / "rec" / man["name"]
     if (rec / "config.json").exists():
         m["picker"] = picker_scores([t for _, t in kept_fits(rec)], [float(h["t"]) for h in truth.get("heard", [])])
+        rows = fit_pulls(picker_fit_dicts(rec), truth.get("heard", []))
+        if rows:                                   # (fit - truth) / sigma: a check, never a setting (PLAN PR-5)
+            m["pulls"] = {"picker": {"rows": rows, "summary": pull_summary(rows)}}
     if o and o["finalists"]:
         a = o["finalists"][0]
         m["error_km"] = haversine_km(truth["lat"], truth["lon"], a["lat"], a["lon"])
@@ -1034,6 +1123,8 @@ def main(argv=None):
     lines = summary_lines(metrics)
     (dev_out / "summary.txt").write_text("\n".join(lines) + "\n")
     (dev_out / "summary_pr.txt").write_text("\n".join(summary_pr_lines(metrics)) + "\n")
+    if any(m.get("pulls") for m in metrics):     # aggregates only: may be committed (per-fit rows stay in metrics.json)
+        (dev_out / "pulls.txt").write_text("\n".join(pull_lines(metrics)) + "\n")
     print("\n" + "\n".join(lines))
     print(f"\nfor a PR: {dev_out / 'summary_pr.txt'} (summary.txt and metrics.json stay in DEV_OUT)")
     print(f"\nmetrics: {dev_out / 'metrics.json'}" + ("" if truth else " (no DEV_TRUTH: verdicts only)"))
