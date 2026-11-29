@@ -17,6 +17,11 @@ v3.2 PR-2 (diagnostics only; pairs.npz and the printed lines are unchanged): $WA
 counts the piece pairs with valid crossings outside the part of the map step 4 scores around the one kept (its
 +-NODE_HALF x NODE_STEP = 1.6 km square grid; for a strip, its band +-(half-length + NODE_STEP) along and
 +-2 NODE_STEP across): another meeting of the same two planes (a circuit flown twice) that step 4 never scores.
+
+v3.1.1 (PLAN_v3.2 4c): a plane's height is its height above the ground under it (common.Terrain, in step 3's datum),
+not above sea level (v3.1: h + 30), which at a site above about 1 km wrongly rejected or misplaced passes. The
+terrain is sampled only for samples that pass pick()'s other tests (prefilter); at sea-level ground it gives v3.1's
+number exactly (heights_above_ground).
 """
 import time
 
@@ -28,6 +33,7 @@ from common import (
     CLOCK,
     CLOCK_SLACK,
     GAP_TOL,
+    GEOID_N,
     MIN_CROSS_DEG,
     NODE_HALF,
     NODE_STEP,
@@ -35,6 +41,7 @@ from common import (
     R_MAX,
     WORK,
     C,
+    Terrain,
     events,
     load_cache,
     resample,
@@ -49,11 +56,60 @@ ANOTHER_S = 120.0                    # s, v3.2 PR-2 diagnostics only: far crossi
                                      # another meeting of the two planes (see write_pairs_diag)
 
 
+def prefilter(S, e):
+    """pick()'s tests that need no height (v3.1.1, PLAN_v3.2 4c: split out so the terrain is sampled only where they
+    pass): ground speed in fly-over e's window, the nominal slant distance gs^2 / k_mid within 0.8 x d_min .. 1.2 x
+    d_max, and, with a given clock (v3.1), heard at a known UTC moment (any slant in the window). Returns (mask,
+    d_nom)."""
+    m = (S["gs"] >= e["v_min"]) & (S["gs"] <= e["v_max"])
+    k_mid = 0.5 * (e["k_min"] + e["k_max"])
+    d_nom = S["gs"] ** 2 / k_mid
+    m &= (d_nom > e["d_min"] * 0.8) & (d_nom < e["d_max"] * 1.2)
+    if CLOCK:
+        t_heard = CLOCK["rec_start_utc"] + e["t_rec"]
+        pad = CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK
+        m &= (S["t"] >= t_heard - pad - e["d_max"] / C) & (S["t"] <= t_heard + pad - e["d_min"] / C)
+    return m, d_nom
+
+
+def pick(S, e, hagl, pre):
+    """The samples that could be fly-over e: prefilter's (pre = its result), more than 30 m above the ground and less
+    than d_max (no slant in the window from higher up). Returns their indices and when each would be heard. The 30 m
+    is v1-v3.1's number (choice), where it was 30 m above sea level (h + 30 > 30); it now means 30 m above the
+    ground, so a plane on the ground or taxiing is not a fly-over. (v1-v3.1 made the same tests, in another order,
+    inside main().)"""
+    m, d_nom = pre
+    idx = np.flatnonzero(m & (hagl > 30) & (hagl < e["d_max"]))
+    return idx, S["t"][idx] + d_nom[idx] / C
+
+
+def heights_above_ground(S, need, ter=None):
+    """v3.1.1 (PLAN_v3.2 4c): each sample's height above the ground under it, for the samples in `need` (NaN for the
+    rest, which no test reads). The datum is step 3's: S["h"] is ellipsoidal (common.heights), the terrain is above
+    sea level, and sea level (the geoid) lies GEOID_N = -30 m above the ellipsoid, so the ground under the plane is
+    at ellipsoidal height elevation + GEOID_N = elevation - 30 (step 3's microphone is that + 2 m) and
+        hagl = h - (elevation + GEOID_N) = h + 30 - elevation.
+    At sea-level ground (elevation 0, which Terrain also gives over water) this is v3.1's h + 30, bit for bit
+    (h - (-30.0) is h + 30.0 in floating point). Tiles are downloaded in parallel into the shared cache and read one
+    at a time, not kept (Terrain keep=False). Returns (hagl, number of samples, number of tiles, seconds)."""
+    t0 = time.time()
+    hagl = np.full(S["h"].shape, np.nan)
+    i = np.flatnonzero(need)
+    n_tiles = 0
+    if i.size:
+        ter = ter or Terrain()
+        lat, lon = S["lat"][i], S["lon"][i]
+        n_tiles = ter.prefetch(lat, lon, keep=False)
+        hagl[i] = S["h"][i] - (ter.sample(lat, lon, keep=False) + GEOID_N)
+    return hagl, i.size, n_tiles, time.time() - t0
+
+
 def abeam_spots(S, X, hagl, a, b, e1, e2, gap):
     """Where a microphone hears plane A's sample a at closest approach for fly-over e1 and plane B's sample b for e2,
     gap s later (v3.2 PR-3: moved out of main() unchanged, so it can be tested). S: common.resample's samples, X
-    their ground points (ECEF), hagl their heights; a, b: index arrays of sample pairs. Both abeam lines, A's
-    perpendicular to its heading through it and B's through it, must hold the microphone:
+    their ground points (ECEF), hagl their heights above the ground (v3.1.1; v3.1: above sea level); a, b: index
+    arrays of sample pairs. Both abeam lines, A's perpendicular to its heading through it and B's through it, must
+    hold the microphone (taken at the height of the ground under each plane):
       (1) tracks that cross at MIN_CROSS_DEG or more: the one spot on both lines;
       (2) near-parallel tracks: a strip along A's line, bounded by both curves' steepness and distance windows
           (each of the four sides of A and B), with B within ALIGN_TOL of abeam on it.
@@ -129,22 +185,11 @@ def main():
     print(f"{len(S['src'])} propeller/unknown flight pieces over the US, {len(S['t'])} samples at 4 s "
           f"({time.time() - t0:.0f} s)")
     X = geo.ecef(S["lat"], S["lon"], np.zeros_like(S["h"]))      # ground point under the plane
-    hagl = S["h"] + 30.0                                          # ellipsoid -> roughly above sea level
-
-    def pick(e):
-        m = (S["gs"] >= e["v_min"]) & (S["gs"] <= e["v_max"]) & (hagl > 30)
-        k_mid = 0.5 * (e["k_min"] + e["k_max"])
-        d_nom = S["gs"] ** 2 / k_mid
-        m &= (hagl < e["d_max"]) & (d_nom > e["d_min"] * 0.8) & (d_nom < e["d_max"] * 1.2)
-        if CLOCK:                                         # v3.1: heard at a known UTC moment (any slant in the window)
-            t_heard = CLOCK["rec_start_utc"] + e["t_rec"]
-            pad = CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK
-            m &= (S["t"] >= t_heard - pad - e["d_max"] / C) & (S["t"] <= t_heard + pad - e["d_min"] / C)
-        idx = np.flatnonzero(m)
-        return idx, S["t"][idx] + d_nom[idx] / C              # when this sample would be heard
-
-    ia, ha = pick(e1)
-    ib, hb = pick(e2)
+    pre1, pre2 = prefilter(S, e1), prefilter(S, e2)
+    hagl, n_ter, n_tiles, dt = heights_above_ground(S, pre1[0] | pre2[0])   # v3.1.1 (4c): above the ground
+    print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
+    ia, ha = pick(S, e1, hagl, pre1)
+    ib, hb = pick(S, e2, hagl, pre2)
     print(f"fast enough: {len(ia)} samples ({np.unique(S['fid'][ia]).size} pieces) for E1, "
           f"{len(ib)} ({np.unique(S['fid'][ib]).size}) for E2")
     slack = GAP_TOL + (e1["d_max"] + e2["d_max"]) / C

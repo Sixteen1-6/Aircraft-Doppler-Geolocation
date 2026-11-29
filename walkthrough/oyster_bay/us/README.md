@@ -68,7 +68,7 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
-### What v3.1.1 changes (PLAN_v3.2 PR-4a, 4b)
+### What v3.1.1 changes (PLAN_v3.2 PR-4a, 4b, 4c)
 
 - **5, every pass is tested.** v3.1 matched each ADS-B piece only at its closest sample, so a plane that flew a
   circuit and came back was tested on the wrong pass. Step 5 now tests every local range minimum of each piece
@@ -85,6 +85,13 @@ numbers above are from v2 and have not been re-run for this page.
   so the luck rates rise with it, both the traced ones and the timing-only chance (`holdout_chance_each`, from
   `n_hour`). `holdout_diag.json`'s minima (the speed column) and `tracks_holdout.npz` follow the same window. The
   bottom stays 15 m/s, for helicopters.
+- **2, heights above the ground (4c).** Step 2 took a plane's height above sea level (h + 30) as its height above
+  the microphone, so over high ground it put planes too high: a low pass over a site at 1.5 km was dropped as out
+  of reach, or placed with the wrong slant distances. It now subtracts the terrain under each plane (the same tiles
+  and datum as step 3: ground at elevation - 30 m ellipsoidal). Over sea-level ground the numbers are v3.1's
+  exactly, but the search covers the whole country, so pairs over high ground anywhere change, and with them
+  `pairs.npz` and every later step. The terrain is looked up only for samples fast enough for a fly-over; the tiles
+  go into the shared terrain folder (a first run downloads a few thousand, about 70 kB each).
 
 ## The top of the ranking (v2)
 

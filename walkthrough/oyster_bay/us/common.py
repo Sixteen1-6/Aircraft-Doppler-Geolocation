@@ -20,6 +20,7 @@ import subprocess
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -381,7 +382,10 @@ class Terrain:
     v3.2 PR-3: tiles are cached once for every recording in DATA/terrain (v3.1: in each WORK/terrain, so every
     recording and search downloaded its own copies). A tile already in this WORK's terrain folder is read from there,
     so an old run reads the very files it read before; a missing tile is downloaded into DATA/terrain. A tile is
-    the same file wherever it is cached, so the heights are the same."""
+    the same file wherever it is cached, so the heights are the same.
+    v3.1.1 (PLAN_v3.2 4c): .sample looks each tile up once for all its points (v3.1: one Python call per point), with
+    the same pixel and the same height; keep=False (step 2, which samples a day of traffic across the US) reads a
+    tile, uses it and drops it instead of holding every tile of the country in memory."""
     ZOOM = 9
     URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
@@ -403,33 +407,50 @@ class Terrain:
         lr = np.radians(np.asarray(lat, float))
         return x, (1.0 - np.log(np.tan(lr) + 1 / np.cos(lr)) / math.pi) / 2.0 * n
 
-    def _tile(self, key):
-        if key not in self.cache:
-            p = self.path(key)
-            if not p.exists():
-                url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
-                data = urllib.request.urlopen(url, timeout=60).read()
-                tmp = p.with_name(f"{p.name}.{os.getpid()}.part")     # whole tiles only: runs share the cache
-                tmp.write_bytes(data)
-                os.replace(tmp, p)
-            import matplotlib.image as mi
-            a = np.round(mi.imread(p)[..., :3] * 255.0)
-            self.cache[key] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
-        return self.cache[key]
+    def _fetch(self, key):
+        """The tile's file, downloaded first when it is in neither folder."""
+        p = self.path(key)
+        if not p.exists():
+            url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
+            data = urllib.request.urlopen(url, timeout=60).read()
+            tmp = p.with_name(f"{p.name}.{os.getpid()}.part")     # whole tiles only: runs share the cache
+            tmp.write_bytes(data)
+            os.replace(tmp, p)
+        return p
 
-    def prefetch(self, lat, lon):
+    def _tile(self, key, keep=True):
+        if key in self.cache:
+            return self.cache[key]
+        import matplotlib.image as mi
+        a = np.round(mi.imread(self._fetch(key))[..., :3] * 255.0)
+        t = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+        if keep:
+            self.cache[key] = t
+        return t
+
+    def prefetch(self, lat, lon, keep=True):
+        """Download the missing tiles in parallel; keep=True also reads them into memory (keep=False: on disk only).
+        Returns the number of tiles under the points."""
         x, y = self._xy(lat, lon)
         keys = sorted({(int(a), int(b)) for a, b in zip(np.floor(np.ravel(x)), np.floor(np.ravel(y)))})
         with ThreadPoolExecutor(16) as ex:
-            list(ex.map(self._tile, keys))
+            list(ex.map(self._tile if keep else self._fetch, keys))
+        return len(keys)
 
-    def sample(self, lat, lon):
+    def sample(self, lat, lon, keep=True):
         x, y = self._xy(lat, lon)
         tx, ty = np.floor(x).astype(int), np.floor(y).astype(int)
         px = np.clip(((x - tx) * 256).astype(int), 0, 255)
         py = np.clip(((y - ty) * 256).astype(int), 0, 255)
-        out = np.array([self._tile((a, b))[d, c] for a, b, c, d in
-                        zip(np.ravel(tx), np.ravel(ty), np.ravel(px), np.ravel(py))], float)
+        tx, ty, px, py = np.ravel(tx), np.ravel(ty), np.ravel(px), np.ravel(py)
+        out = np.empty(tx.size)
+        if tx.size:                                  # the points of each tile together, the tiles in sorted order
+            order = np.lexsort((ty, tx))
+            sx, sy = tx[order], ty[order]
+            ends = np.flatnonzero(np.r_[True, (sx[1:] != sx[:-1]) | (sy[1:] != sy[:-1]), True])
+            for i0, i1 in pairwise(ends):
+                i = order[i0:i1]
+                out[i] = self._tile((int(sx[i0]), int(sy[i0])), keep)[py[i], px[i]]
         return np.maximum(out, 0.0).reshape(np.shape(x))     # water -> sea level
 
 
