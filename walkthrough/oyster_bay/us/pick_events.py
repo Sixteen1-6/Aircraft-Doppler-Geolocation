@@ -25,7 +25,7 @@ v3.2 (PR-2, diagnostics only): also work/<name>.candidates.json, next to boxes.j
 merged), with its box, fit (sigmas included), drop reasons, the share of its frames afg gated in the spectrogram,
 the traced and fitted slopes at both ends of its trace, and what became of it. It is written before the "needs two"
 stop too, so a recording that finds too few fly-overs can be audited. Nothing else the picker writes or prints
-changes.
+changes; an error in this bookkeeping prints one line on stderr (diagnostics.guarded) and the pick goes on.
     python pick_events.py AUDIO --name NAME --date YYYY-MM-DD
 """
 import argparse
@@ -58,7 +58,7 @@ sys.path.insert(0, str(CLI.parent))
 import afg_cli
 from afg import audio, physics
 
-from diagnostics import clean, gated_fraction, read_trace_csv, trace_end_slopes
+from diagnostics import candidate_rows, clean, gated_fraction, guarded, read_trace_csv, trace_end_slopes
 
 # afg's own commands run in this process; the spectrogram and its steady-tone view are loaded once and
 # reused (each trace used to reload ~300 MB per hour of audio and rebuild the view). Results are unchanged.
@@ -133,6 +133,7 @@ def main():
     desc = [b for b in boxes if b["trend"] == "descending"][:MAX_TRY]
     falling = [dict(b, tag=f"c{i + 1}") for i, b in enumerate(desc)]
     tried = []                                         # v3.2 PR-2: every box measured, for candidates.json
+    replaced_by = {}                                   # v3.2 PR-2: id(kept fit) -> tag of the merged box replacing it
 
     def measure(b):
         """Trace and fit one box; returns (fit json, reasons to drop) or (None, None) if the fit failed."""
@@ -168,38 +169,32 @@ def main():
 
     def candidate(b, e, why, error=None):
         """v3.2 PR-2: one box tried, for candidates.json. why is the picker's own list (later reasons, such as
-        "same pass", are appended to it after this call, so it is read when the file is written)."""
-        box = {k: b[k] for k in ("t0", "t1", "core_t0", "core_t1", "fmin", "fmax", "score_z") if k in b}
-        c = {"tag": b["tag"], "box": box, "error": error, "_e": e, "_why": why,
-             "gated_fraction_box": gated_fraction(_load_cached(spec), b["t0"], b["t1"]),
-             "gated_fraction_core": gated_fraction(_load_cached(spec), b["core_t0"], b["core_t1"])}
-        if e is not None:
-            f = e["fit"]
-            t, fr = read_trace_csv(e["_csv"])
-            c.update(fit=f, implausible=e.get("implausible"), notes=e.get("notes"), points=int(t.size),
-                     residual_share=f["rms_hz"] / f["f0"] if f["f0"] else None,
-                     end_slopes=trace_end_slopes(t, fr, lambda x: physics.doppler_linear(
-                         x, f["f0"], f["v"], f["d"], f["t_cpa_rx"], f.get("c", 343.0))))
+        "same pass", are appended to it after this call, so it is read when the file is written). Never raises:
+        what fails to build is left out, with the error under "diag_error"."""
+        c = {"tag": b.get("tag"), "error": error, "_e": e, "_why": why}
+        guarded(f"candidates.json ({b.get('tag')})", describe, c, b, e)
         return c
+
+    def describe(c, b, e):
+        try:
+            c["box"] = {k: b[k] for k in ("t0", "t1", "core_t0", "core_t1", "fmin", "fmax", "score_z") if k in b}
+            c["gated_fraction_box"] = gated_fraction(_load_cached(spec), b["t0"], b["t1"])
+            c["gated_fraction_core"] = gated_fraction(_load_cached(spec), b["core_t0"], b["core_t1"])
+            if e is not None:
+                f = e["fit"]
+                kw = {"c": f["c"]} if "c" in f else {}    # the fit's speed of sound; else afg's own default
+                c.update(fit=f, implausible=e.get("implausible"), notes=e.get("notes"),
+                         residual_share=f["rms_hz"] / f["f0"] if f["f0"] else None)
+                t, fr = read_trace_csv(e["_csv"])
+                c.update(points=int(t.size), end_slopes=trace_end_slopes(t, fr, lambda x: physics.doppler_linear(
+                    x, f["f0"], f["v"], f["d"], f["t_cpa_rx"], **kw)))
+        except Exception as err:                       # keep what was built; guarded() prints the error
+            c["diag_error"] = f"{type(err).__name__}: {err}"
+            raise
 
     def write_candidates(stage):
         """v3.2 PR-2: work/<name>.candidates.json, every box tried and what became of it (no result depends on it)."""
-        final = {id(k): k for k in kept}
-        out = []
-        for c in tried:
-            e = c["_e"]
-            d = {k: v for k, v in c.items() if not k.startswith("_")}
-            if e is None:
-                d["status"], d["drop"] = "failed", []
-            else:
-                d["drop"] = list(c["_why"])
-                if id(e) in final:
-                    d["status"], d["name"] = "kept", e.get("_name")
-                elif not c["_why"]:
-                    d["status"] = "replaced"                # kept, then replaced by a better-fitting merged box
-                else:
-                    d["status"] = "dropped"
-            out.append(d)
+        out = candidate_rows(tried, kept, replaced_by)
         with open(work / f"{a.name}.candidates.json", "w") as fh:
             json.dump(clean({"name": a.name, "stage": stage, "boxes": len(boxes), "falling": len(desc),
                              "max_try": MAX_TRY, "detect_status": diag.get("status"), "kept": len(kept),
@@ -249,8 +244,9 @@ def main():
                 why.append("same pass as a stronger one")
             show(m, e, why)
             if not why:
+                replaced_by.update({id(k): m["tag"] for k in parts})      # v3.2 PR-2 diagnostics only
                 kept = [e if k is best else k for k in kept if k is best or k not in parts]
-    write_candidates("measured")                      # v3.2 PR-2: also when the stop below ends the pick
+    guarded("candidates.json", write_candidates, "measured")    # v3.2 PR-2: also when the stop below ends the pick
     if len(kept) < 2:
         raise SystemExit(f"only {len(kept)} usable fly-over(s): the search needs two"
                          + (" (v3.1 also with a given clock)" if a.start_utc else ""))
@@ -317,7 +313,7 @@ def main():
                                "flyovers", "searches", "detections", "note") if k in cfg}
     with open(rec / "config.json", "w") as fh:
         json.dump(cfg, fh, indent=1)
-    write_candidates("picked")                        # v3.2 PR-2: with each kept fly-over's name (E1, H1, ...)
+    guarded("candidates.json", write_candidates, "picked")      # v3.2 PR-2: with the names E1, H1, ...
     print(f"search events: {[round(e['fit']['t_cpa_rx'], 1) for e in search]} s; hold-outs: {cfg['holdout_s']} s")
     for s_ in searches[1:]:
         print(f"search {s_['dir']}: {' + '.join(s_['events'])}")

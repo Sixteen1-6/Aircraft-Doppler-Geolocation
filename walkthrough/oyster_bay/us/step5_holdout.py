@@ -56,11 +56,15 @@ v3.1 (after reviewing v3 on TS01; still dev):
 v3.2 PR-2 (diagnostics only; holdout.json and every printed line are unchanged): WORK/holdout_diag.json holds
 - every curve check of a timed plane ("checks"): its rms, whether it confirms, its pitch step, which criterion of the
   power gate opened (climb-rate change "vz", fitted speed too high for the plane "speed", both, "closed", or "short"
-  when ADS-B has too few samples around closest approach), and the best rms with one pitch, so a count shows how
+  when ADS-B has too few samples around closest approach), and, over all the plane's pieces, the best rms with one
+  pitch and the best rms without the speed criterion (one pitch where only it opens the gate), so a count shows how
   many confirmations only the gate's speed criterion gives (PLAN_v3.2 4e);
-- every luck trial with a timed plane ("null"): the best rms over its planes and whether it confirmed;
+- every luck trial with a timed plane ("null"): the best rms over its planes, with and without the speed
+  criterion, and whether it confirmed each way (so 4e sees the luck q move too);
 - per finalist, its n_hour and the local range minima of each ADS-B piece within HOLD_R whose heard time falls in the
   n_hour window [-3600, length + 3600] s ("minima"): pass 1 keeps only each piece's closest sample (PLAN_v3.2 4a).
+Every diagnostics call goes through diagnostics.guarded: an error there prints one line on stderr and the verdict,
+holdout.json and the grade lines come out as in v3.1.
 """
 
 
@@ -101,7 +105,7 @@ from afg.physics import doppler_from_track
 from afg.tracks import Flights, Resampled
 from flyloc import geo
 
-from diagnostics import clean, gate_label, gate_summary, minima_per_piece, range_minima
+from diagnostics import clean, gate_label, gate_summary, guarded, minima_per_piece, range_minima
 
 CURVE_HALF = 60.0                       # s of trace either side of the hold-out compared with the model
 SHIFTS = np.random.default_rng(7).uniform(120, 900, 20) * np.random.default_rng(8).choice([-1, 1], 20)
@@ -215,9 +219,23 @@ def power_gate_why(R, a, b, obs, te, h):
     return out
 
 
+def _gate_diag(diag, fit, better, gate, R, a, b, obs, te, h, t_rx, ratio, rec0):
+    """v3.2 PR-2: curve_check's diagnostics for one piece (see there); fit, gate: what curve_check found for it."""
+    why = power_gate_why(R, a, b, obs, te, h)
+    one = curve_fits(t_rx, ratio, rec0, h)[0] if gate else fit[0]
+    no_speed = one if gate and not why["vz_open"] else fit[0]     # without the speed criterion the gate shuts
+    diag["rms_one_pitch_min"] = min(diag.get("rms_one_pitch_min", np.inf), one)
+    diag["rms_without_speed_min"] = min(diag.get("rms_without_speed_min", np.inf), no_speed)
+    if better:
+        diag.update(why, coverage=fit[1], rms_one_pitch=one)
+    return True
+
+
 def curve_check(R, owner, row, te, r, h, diag=None):
     """Best fit of this plane's real curve at candidate r to hold-out h's ridge: (robust rms, step, gated).
-    diag (v3.2 PR-2): a dict, filled with the best piece's power_gate_why and its best rms with one pitch."""
+    diag (v3.2 PR-2): an empty dict, filled with the best piece's power_gate_why, coverage and rms with one pitch,
+    and over all the plane's pieces the best rms with one pitch ("rms_one_pitch_min") and without the gate's speed
+    criterion ("rms_without_speed_min": one pitch where only the speed criterion opens the gate)."""
     obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
     best = (np.inf, 0.0, False)
     for f in [f for f, (rw, a, b) in owner.items() if rw == row and a - 30 <= te <= b + 30]:
@@ -227,12 +245,11 @@ def curve_check(R, owner, row, te, r, h, diag=None):
         t_rx, ratio, rng = doppler_from_track(R.t[a:b], R.ecef[a:b], R.vel[a:b], obs, 1.0, C)
         gate = power_gate(R, a, b, obs, te, h)
         fit = curve_fits(t_rx, ratio, r["rec_start_utc"], h, rng, gate)
+        if diag is not None:                           # diagnostics only: nothing here or above reads it
+            guarded("holdout_diag", _gate_diag, diag, fit, fit[0] < best[0], gate, R, a, b, obs, te, h, t_rx, ratio,
+                    r["rec_start_utc"])
         if fit[0] < best[0]:
             best = (fit[0], fit[2], gate)
-            if diag is not None:                       # diagnostics only: nothing above reads it
-                diag.clear()
-                diag.update(power_gate_why(R, a, b, obs, te, h), coverage=fit[1],
-                            rms_one_pitch=curve_fits(t_rx, ratio, r["rec_start_utc"], h)[0] if gate else fit[0])
     return best
 
 
@@ -278,7 +295,8 @@ def main():
     hyps = finalists()
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
-        write_json(WORK / "holdout_diag.json", {"finalists": 0, "checks": [], "null": [], "minima": []}, indent=1)
+        guarded("holdout_diag", write_json, WORK / "holdout_diag.json",
+                {"finalists": 0, "checks": [], "null": [], "minima": []}, indent=1)
         return
     # v3.1: luck shifts that would land a hold-out on another measured fly-over are not used
     OKS = [{q for q, sh in enumerate(SHIFTS)
@@ -304,12 +322,7 @@ def main():
         if idx.size:
             rng = np.linalg.norm(X[idx] - o, axis=1)
             fid = S["fid"][idx]
-            is_min, edge = range_minima(X, S["fid"], idx, rng, o)
-            heard_all = S["t"][idx] + rng / C - r["rec_start_utc"]
-            mrow["pieces_in_reach"] = int(np.unique(fid).size)
-            mrow["pieces"] = [[p, int(S["src"][p]), *rest] for p, *rest in minima_per_piece(
-                fid, is_min, edge, (heard_all >= -3600) & (heard_all <= REC_LEN + 3600),
-                (S["gs"][idx] >= HOLD_V[0]) & (S["gs"][idx] <= HOLD_V[1]))]
+            guarded("holdout_diag", minima_row, mrow, X, S, idx, rng, o, r["rec_start_utc"])
             order = np.lexsort((rng, fid))
             for k in order[np.concatenate([[True], np.diff(fid[order]) != 0])]:     # closest sample per piece
                 s_ = idx[k]
@@ -346,23 +359,18 @@ def main():
             label = f"{z['reg'][row] or z['icao'][row]} {z['type'][row]}"
             if h["trace"] is None:
                 conf.setdefault((i, j), []).append((label, rng, None, True, row, te, 0.0, False))
-                checks.append({"finalist": i, "flyover": h["name"], "row": int(row),
-                               "t_heard_s": te + rng / C - r["rec_start_utc"], "dist_m": rng,
-                               "rms_hz": None, "ok": True, "timing_only": True})
+                guarded("holdout_diag", add_check, checks, i, h, row, te, rng, r, None, None, None)
                 continue
             gd = {}
             rms, step, gate = curve_check(R, owner, row, te, r, h, gd)
             conf.setdefault((i, j), []).append((label, rng, rms, ok_rule(rms, h), row, te, step, gate))
-            checks.append({"finalist": i, "flyover": h["name"], "row": int(row),
-                           "t_heard_s": te + rng / C - r["rec_start_utc"], "dist_m": rng,
-                           "rms_hz": rms, "ok": ok_rule(rms, h), "pitch_step": step, "gate": gate_label(gd),
-                           "ok_one_pitch": ok_rule(gd["rms_one_pitch"], h) if gd else None, **gd})
+            guarded("holdout_diag", add_check, checks, i, h, row, te, rng, r, rms, step, gd)
         for i, j, q, row, te, _rng in null:
             r, h = hyps[i], FLY[j]
             hs = dict(h, trace=(h["trace"][0] + SHIFTS[q], h["trace"][1]), t=h["t"] + SHIFTS[q])
-            rms = curve_check(R, owner, row, te, r, hs)[0]
-            nb = null_best.setdefault((i, j, q), [np.inf, 0])
-            nb[0], nb[1] = min(nb[0], rms), nb[1] + 1
+            nd = {}
+            rms = curve_check(R, owner, row, te, r, hs, nd)[0]
+            guarded("holdout_diag", null_add, null_best, (i, j, q), rms, nd)
             if ok_rule(rms, h):
                 null_conf.add((i, j, q))
 
@@ -525,7 +533,7 @@ def main():
                          "tries_per_flyover": {FLY[j]["name"]: int(tries[j]) for j in range(nf) if held[j]},
                          "weight_per_flyover": {FLY[j]["name"]: float(w[j]) for j in range(nf) if held[j]}},
                 "candidates": hyps}, indent=1, default=float)
-    write_holdout_diag(hyps, checks, null_best, minima, tries, held, q)
+    guarded("holdout_diag", write_holdout_diag, hyps, checks, null_best, minima, tries, held, q)
     key = truth()
     if key is None:
         print("\nno answer key (blind): not graded")
@@ -536,13 +544,45 @@ def main():
         print(f"  {i + 1:3d}. {grade(r['lat'], r['lon']) / 1000:8.2f} km from the answer  {tag}")
 
 
+def minima_row(mrow, X, S, idx, rng, o, rec0):
+    """v3.2 PR-2: fill mrow with the range minima of each piece in reach (idx: its samples, rng: their ranges)."""
+    fid = S["fid"][idx]
+    is_min, edge = range_minima(X, S["fid"], idx, rng, o)
+    heard_all = S["t"][idx] + rng / C - rec0
+    mrow["pieces_in_reach"] = int(np.unique(fid).size)
+    mrow["pieces"] = [[p, int(S["src"][p]), *rest] for p, *rest in minima_per_piece(
+        fid, is_min, edge, (heard_all >= -3600) & (heard_all <= REC_LEN + 3600),
+        (S["gs"][idx] >= HOLD_V[0]) & (S["gs"][idx] <= HOLD_V[1]))]
+
+
+def add_check(checks, i, h, row, te, rng, r, rms, step, gd):
+    """v3.2 PR-2: one row of holdout_diag's "checks" (gd: curve_check's diag; rms None: a timing-only check)."""
+    c = {"finalist": i, "flyover": h["name"], "row": int(row), "t_heard_s": te + rng / C - r["rec_start_utc"],
+         "dist_m": rng}
+    if rms is None:
+        c.update(rms_hz=None, ok=True, timing_only=True)
+    else:
+        ok_of = lambda k: bool(ok_rule(gd[k], h)) if k in gd else None
+        c.update(rms_hz=rms, ok=bool(ok_rule(rms, h)), pitch_step=step, gate=gate_label(gd),
+                 ok_one_pitch=ok_of("rms_one_pitch_min"), ok_without_speed=ok_of("rms_without_speed_min"), **gd)
+    checks.append(c)
+    return True
+
+
+def null_add(null_best, key, rms, nd):
+    """v3.2 PR-2: one plane's luck check into its trial's [best rms, planes, best rms without the speed criterion]."""
+    nb = null_best.setdefault(key, [np.inf, 0, np.inf])
+    nb[0], nb[1], nb[2] = min(nb[0], rms), nb[1] + 1, min(nb[2], nd.get("rms_without_speed_min", rms))
+    return True
+
+
 def write_holdout_diag(hyps, checks, null_best, minima, tries, held, q):
     """v3.2 PR-2: WORK/holdout_diag.json (see the docstring). Finalists are indices into holdout.json's candidates;
     planes are cache rows, never names, and times are recording seconds (heard closest), never UTC. Nothing reads it
     back."""
     thr = {f["name"]: max(4 * f["rms"], f["rms"] + 1.0) for f in FLY if f["trace"] is not None}
-    null = [[i, FLY[j]["name"], q_, float(SHIFTS[q_]), nb[0], nb[1], bool(ok_rule(nb[0], FLY[j]))]
-            for (i, j, q_), nb in sorted(null_best.items())]
+    null = [[i, FLY[j]["name"], q_, float(SHIFTS[q_]), nb[0], nb[1], bool(ok_rule(nb[0], FLY[j])), nb[2],
+             bool(ok_rule(nb[2], FLY[j]))] for (i, j, q_), nb in sorted(null_best.items())]
     per_fly = {}
     for j, f in enumerate(FLY):
         if not held[j]:
@@ -550,14 +590,19 @@ def write_holdout_diag(hyps, checks, null_best, minima, tries, held, q):
         rows = [x for x in null if x[1] == f["name"]]
         rms = np.array([x[4] for x in rows], float)
         rms = rms[np.isfinite(rms)]
+        n_ns = sum(x[8] for x in rows)
         per_fly[f["name"]] = {"tries": int(tries[j]), "with_plane": len(rows), "confirmed": sum(x[6] for x in rows),
-                              "q": float(q[j]), "rms_threshold_hz": thr.get(f["name"]),
+                              "confirmed_without_speed": n_ns,
+                              "null_only_by_speed_gate": sum(x[6] and not x[8] for x in rows),
+                              "q": float(q[j]), "q_without_speed": (n_ns + 1) / (int(tries[j]) + 1),
+                              "rms_threshold_hz": thr.get(f["name"]),
                               "best_rms_hz_min": float(rms.min()) if rms.size else None,
                               "best_rms_hz_median": float(np.median(rms)) if rms.size else None}
     n_multi = [sum(1 for p in m["pieces"] if p[2] > 1) for m in minima]
     write_json(WORK / "holdout_diag.json", clean({
         "finalists": len(hyps),
-        "columns": {"null": ["finalist", "flyover", "shift", "shift_s", "best_rms_hz", "planes", "confirmed"],
+        "columns": {"null": ["finalist", "flyover", "shift", "shift_s", "best_rms_hz", "planes", "confirmed",
+                             "best_rms_without_speed_hz", "confirmed_without_speed"],
                     "minima.pieces": ["piece", "cache_row", "minima", "at_track_end", "at_matched_speed"]},
         "power_gate": gate_summary(checks),
         "minima_summary": {"pieces_with_minima": sum(len(m["pieces"]) for m in minima),
