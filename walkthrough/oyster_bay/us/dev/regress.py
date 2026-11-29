@@ -62,9 +62,12 @@ HERE = Path(__file__).resolve().parent
 US = HERE.parent
 REPO = US.parents[2]
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(US))
 
-HOLD_TOL = 15.0                    # s, = common.HOLD_TOL: a heard pass and a kept fit are the same pass within this
-CONUS = (24.0, -125.0, 50.0, -66.0)            # = common.CONUS (common is not imported: it reads a config at import)
+# HOLD_TOL (s): a heard pass and a kept fit are the same pass within this (step 5's match rule). Both come from
+# settings.py, which does no I/O (v3.2 PR-3; common.py is not imported: it reads a config at import)
+from settings import CONUS, HOLD_TOL
+
 WRONG_KM = 5.0                     # PLAN_v3.2.md: a "located" farther off than this is a confident wrong answer
 # Never passed to a dev run: the custody variables, and every override of what v3.1 reads by default
 STRIP_ENV = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "CLOCK_TOL", "SPEC", "RECORDING",
@@ -454,7 +457,10 @@ def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, p
     cfg = json.loads((rec / "config.json").read_text())
     man["spec"] = str(REPO / cfg["spec"]) if cfg.get("spec") else None
     walk = rd / "walk"
-    for sub in ["", *[p.parent.name for p in configs(rec)[1:]]]:  # terrain tiles: one cache for every run
+    # terrain tiles: one cache for every run, as WALK_DATA/terrain (v3.2 PR-3, where common.Terrain caches them)
+    # and as each WORK/terrain (v3.1's folder, which common.Terrain still reads first)
+    _link(cache / "terrain", walk / "terrain")
+    for sub in ["", *[p.parent.name for p in configs(rec)[1:]]]:
         _link(cache / "terrain", walk / "us" / name / sub / "terrain")
     _link(cache / "tiles", walk / "tiles")
     _link(cache / "vendor", walk / "vendor")                     # the reports' MathJax: fetched once, not per run

@@ -430,15 +430,15 @@ def main():
     steps.append({"title": "Find the fly-overs",
         "plain": "The detector looks for falling tones in 60 s windows. The picker then traces and fits each of the "
                  "strongest falling detections and keeps it if the fit looks like a plane: a small miss (at most 1 % "
-                 "of the pitch), a plane-like speed (30–160 m/s) and distance (150 m–10 km). The strongest kept "
+                 "of the pitch), a plane-like speed (30–150 m/s) and distance (150 m–10 km). The strongest kept "
                  "fly-over and the strongest other one within 20 min become the search events; the rest are hold-outs.",
-        "equations": [r"\text{keep if}\ \ \mathrm{rms}\le 0.01\,f_0,\quad 30\le v\le 160\ \mathrm{m/s},"
+        "equations": [r"\text{keep if}\ \ \mathrm{rms}\le 0.01\,f_0,\quad 30\le v\le 150\ \mathrm{m/s},"
                       r"\quad 150\le d\le 10\,000\ \mathrm m"],
         "numbers": [("detections", len(boxes)), ("tried (strongest falling)", len(verdicts)), ("kept", len(kept)),
                     ("search fly-overs (s)", ", ".join(f"{e['fit']['t_cpa_rx']:.1f}" for e, _ in ev_full)),
                     ("hold-outs (s)", ", ".join(f"{t:.1f}" for t in common.HOLDOUT_S) or "none")],
         "figures": [],
-        "code": [block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
+        "code": [block_src(US / "pick_events.py", r"^def measure\(", r"^def candidate\(", 120),
                  block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]})
 
     # 2 fitting each fly-over
@@ -503,7 +503,7 @@ def main():
         "figures": [("pairs.png", "Where each candidate pair puts the microphone."),
                     ("geometry.png", "The best-scoring candidate in local kilometres: both planes' real tracks "
                                      "and the lines to the microphone at closest approach.")],
-        "code": [block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"if not ok.any\(\)", 70)]})
+        "code": [block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"^    return a, b, na_", 70)]})
 
     # 4b (v3.1) the given clock, when the config has one
     clk = CFG.get("clock")
@@ -624,7 +624,8 @@ def main():
                        r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5")],
         "numbers": rows, "figures": figs,
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
-                 block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]})
+                 block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# finalists of different searches", 40),
+                 func_src(US / "step5_holdout.py", "p_luck")]})
 
     if key:
         g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000

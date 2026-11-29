@@ -49,6 +49,70 @@ ANOTHER_S = 120.0                    # s, v3.2 PR-2 diagnostics only: far crossi
                                      # another meeting of the two planes (see write_pairs_diag)
 
 
+def abeam_spots(S, X, hagl, a, b, e1, e2, gap):
+    """Where a microphone hears plane A's sample a at closest approach for fly-over e1 and plane B's sample b for e2,
+    gap s later (v3.2 PR-3: moved out of main() unchanged, so it can be tested). S: common.resample's samples, X
+    their ground points (ECEF), hagl their heights; a, b: index arrays of sample pairs. Both abeam lines, A's
+    perpendicular to its heading through it and B's through it, must hold the microphone:
+      (1) tracks that cross at MIN_CROSS_DEG or more: the one spot on both lines;
+      (2) near-parallel tracks: a strip along A's line, bounded by both curves' steepness and distance windows
+          (each of the four sides of A and B), with B within ALIGN_TOL of abeam on it.
+    Returns None when no pair gives a spot, else (a, b, na_, xm, half, ok, dA, dB, dgap) for every spot found
+    (a pair may give several): its pair's samples, A's unit abeam vector (east, north), the microphone east/north
+    of A, the strip half-length (0 for a crossing), whether the spot is inside both fly-overs' reach, steepness,
+    distance and gap windows, both slant distances and the heard gap's miss."""
+    e_, n_, _ = geo.enu_basis(S["lat"][a], S["lon"][a])
+    dXb = X[b] - X[a]
+    gb = np.column_stack([np.einsum("ij,ij->i", dXb, e_), np.einsum("ij,ij->i", dXb, n_)])
+    ua = np.column_stack([np.sin(S["trk"][a]), np.cos(S["trk"][a])])
+    ub = np.column_stack([np.sin(S["trk"][b]), np.cos(S["trk"][b])])
+    na = np.column_stack([-ua[:, 1], ua[:, 0]])
+    cross = np.abs(ua[:, 0] * ub[:, 1] - ua[:, 1] * ub[:, 0]) > np.sin(np.radians(MIN_CROSS_DEG))
+    ga, gp, nab = np.einsum("ij,ij->i", gb, ub), np.einsum("ij,ij->i", gb, na), np.einsum("ij,ij->i", na, ub)
+    found = []                                   # (index into a/b, s along na, strip half-length)
+    # (1) tracks that cross: the one spot where both planes are abeam
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sc = ga / nab
+    found.append((np.flatnonzero(cross), sc[cross], np.zeros(cross.sum())))
+    # (2) near-parallel tracks (v2): the abeam lines nearly coincide, so the spot is a strip along them,
+    # bounded by each curve's steepness and distance windows (|s| for A, |s - gp| for B)
+    par = np.flatnonzero(~cross)
+    if par.size:
+        def r_range(e, gs, h):
+            dlo = np.maximum(gs ** 2 / e["k_max"], e["d_min"])
+            dhi = np.minimum(gs ** 2 / e["k_min"], e["d_max"])
+            lo = np.sqrt(np.maximum(dlo ** 2 - h ** 2, 0.0))
+            hi = np.where(dhi > h, np.sqrt(np.maximum(dhi ** 2 - h ** 2, 0.0)), -1.0)
+            return lo, np.minimum(hi, R_MAX)
+        alo, ahi = r_range(e1, S["gs"][a[par]], hagl[a[par]])
+        blo, bhi = r_range(e2, S["gs"][b[par]], hagl[b[par]])
+        g = gp[par]
+        for sa in (1.0, -1.0):
+            for sb in (1.0, -1.0):
+                A0, A1 = (alo, ahi) if sa > 0 else (-ahi, -alo)
+                B0, B1 = (g + blo, g + bhi) if sb > 0 else (g - bhi, g - blo)
+                lo, hi = np.maximum(A0, B0), np.minimum(A1, B1)
+                m = (ahi >= alo) & (bhi >= blo) & (hi >= lo)
+                found.append((par[m], 0.5 * (lo[m] + hi[m]), 0.5 * (hi[m] - lo[m])))
+    idx = np.concatenate([f[0] for f in found])
+    sv = np.concatenate([f[1] for f in found])
+    half = np.concatenate([f[2] for f in found])
+    if idx.size == 0:
+        return None
+    a, b, na_, gb_ = a[idx], b[idx], na[idx], gb[idx]
+    xm = sv[:, None] * na_                                    # microphone, east/north of plane A
+    rA, rB = np.abs(sv), np.hypot(*(xm - gb_).T)
+    ok = (rA < R_MAX) & (rB < R_MAX)
+    ok &= np.abs(sv * nab[idx] - ga[idx]) <= np.where(half > 0, ALIGN_TOL, np.inf)   # B abeam on the strip
+    dA, dB = np.hypot(rA, hagl[a]), np.hypot(rB, hagl[b])
+    kA, kB = S["gs"][a] ** 2 / dA, S["gs"][b] ** 2 / dB
+    ok &= (kA >= e1["k_min"]) & (kA <= e1["k_max"]) & (dA >= e1["d_min"]) & (dA <= e1["d_max"])
+    ok &= (kB >= e2["k_min"]) & (kB <= e2["k_max"]) & (dB >= e2["d_min"]) & (dB <= e2["d_max"])
+    dgap = (S["t"][b] + dB / C) - (S["t"][a] + dA / C) - gap
+    ok &= np.abs(dgap) < GAP_TOL + 2 * half / C               # a strip spans a range of heard times
+    return a, b, na_, xm, half, ok, dA, dB, dgap
+
+
 def main():
     (e1, e2), _, _ = events()
     gap = e2["t_rec"] - e1["t_rec"]
@@ -98,55 +162,10 @@ def main():
         b_loc = np.concatenate([np.asarray(x, np.int64) for x in nb if len(x)])
         n_near += a_loc.size
         a, b = ia[a_loc], ib[b_loc]
-        e_, n_, _ = geo.enu_basis(S["lat"][a], S["lon"][a])
-        dXb = X[b] - X[a]
-        gb = np.column_stack([np.einsum("ij,ij->i", dXb, e_), np.einsum("ij,ij->i", dXb, n_)])
-        ua = np.column_stack([np.sin(S["trk"][a]), np.cos(S["trk"][a])])
-        ub = np.column_stack([np.sin(S["trk"][b]), np.cos(S["trk"][b])])
-        na = np.column_stack([-ua[:, 1], ua[:, 0]])
-        cross = np.abs(ua[:, 0] * ub[:, 1] - ua[:, 1] * ub[:, 0]) > np.sin(np.radians(MIN_CROSS_DEG))
-        ga, gp, nab = np.einsum("ij,ij->i", gb, ub), np.einsum("ij,ij->i", gb, na), np.einsum("ij,ij->i", na, ub)
-        found = []                                   # (index into a/b, s along na, strip half-length)
-        # (1) tracks that cross: the one spot where both planes are abeam
-        with np.errstate(divide="ignore", invalid="ignore"):
-            sc = ga / nab
-        found.append((np.flatnonzero(cross), sc[cross], np.zeros(cross.sum())))
-        # (2) near-parallel tracks (v2): the abeam lines nearly coincide, so the spot is a strip along them,
-        # bounded by each curve's steepness and distance windows (|s| for A, |s - gp| for B)
-        par = np.flatnonzero(~cross)
-        if par.size:
-            def r_range(e, gs, h):
-                dlo = np.maximum(gs ** 2 / e["k_max"], e["d_min"])
-                dhi = np.minimum(gs ** 2 / e["k_min"], e["d_max"])
-                lo = np.sqrt(np.maximum(dlo ** 2 - h ** 2, 0.0))
-                hi = np.where(dhi > h, np.sqrt(np.maximum(dhi ** 2 - h ** 2, 0.0)), -1.0)
-                return lo, np.minimum(hi, R_MAX)
-            alo, ahi = r_range(e1, S["gs"][a[par]], hagl[a[par]])
-            blo, bhi = r_range(e2, S["gs"][b[par]], hagl[b[par]])
-            g = gp[par]
-            for sa in (1.0, -1.0):
-                for sb in (1.0, -1.0):
-                    A0, A1 = (alo, ahi) if sa > 0 else (-ahi, -alo)
-                    B0, B1 = (g + blo, g + bhi) if sb > 0 else (g - bhi, g - blo)
-                    lo, hi = np.maximum(A0, B0), np.minimum(A1, B1)
-                    m = (ahi >= alo) & (bhi >= blo) & (hi >= lo)
-                    found.append((par[m], 0.5 * (lo[m] + hi[m]), 0.5 * (hi[m] - lo[m])))
-        idx = np.concatenate([f[0] for f in found])
-        sv = np.concatenate([f[1] for f in found])
-        half = np.concatenate([f[2] for f in found])
-        if idx.size == 0:
+        spots = abeam_spots(S, X, hagl, a, b, e1, e2, gap)
+        if spots is None:
             continue
-        a, b, na_, gb_ = a[idx], b[idx], na[idx], gb[idx]
-        xm = sv[:, None] * na_                                    # microphone, east/north of plane A
-        rA, rB = np.abs(sv), np.hypot(*(xm - gb_).T)
-        ok = (rA < R_MAX) & (rB < R_MAX)
-        ok &= np.abs(sv * nab[idx] - ga[idx]) <= np.where(half > 0, ALIGN_TOL, np.inf)   # B abeam on the strip
-        dA, dB = np.hypot(rA, hagl[a]), np.hypot(rB, hagl[b])
-        kA, kB = S["gs"][a] ** 2 / dA, S["gs"][b] ** 2 / dB
-        ok &= (kA >= e1["k_min"]) & (kA <= e1["k_max"]) & (dA >= e1["d_min"]) & (dA <= e1["d_max"])
-        ok &= (kB >= e2["k_min"]) & (kB <= e2["k_max"]) & (dB >= e2["d_min"]) & (dB <= e2["d_max"])
-        dgap = (S["t"][b] + dB / C) - (S["t"][a] + dA / C) - gap
-        ok &= np.abs(dgap) < GAP_TOL + 2 * half / C               # a strip spans a range of heard times
+        a, b, na_, xm, half, ok, dA, dB, dgap = spots
         if CLOCK:                                                 # v3.1: the pair's implied clock = the given one
             for pl, d_, e in ((a, dA, e1), (b, dB, e2)):
                 off = S["t"][pl] + d_ / C - e["t_rec"] - CLOCK["rec_start_utc"]

@@ -2,7 +2,7 @@
 # One recording, end to end: pick the fly-overs, steps 1-5, then the trace report and the slide deck.
 # v3: steps 2-4 run once per search (pairs of fly-overs); step 5 checks every search's finalists.
 #
-#   WALK_DATA=/folder/with/10GB ./run.sh NAME AUDIO DATE [ANSWER_KEY.json]
+#   WALK_DATA=/folder/with/10GB ./run.sh NAME AUDIO DATE [ANSWER_KEY.json]   (unset: FLYOVER_DATA)
 #   v3.1 option, when the start time is known: START_UTC=2024-01-01T12:00:00.0 [CLOCK_TOL=3] ./run.sh ...
 #   PYTHON=/path/to/python picks the interpreter (default python3); REC_ROOT=/folder reads and writes
 #   /folder/NAME/ instead of recordings/NAME/ (dev/regress.py runs on copies outside the tree)
@@ -24,7 +24,8 @@ if [ "${FROZEN:-}" = 1 ]; then              # the same names as common.frozen_ov
     [ -z "$OVR" ] || { echo "run.sh: FROZEN=1, but the environment overrides frozen settings: ${OVR}unset them" >&2
                        exit 2; }
 fi
-: "${WALK_DATA:?set WALK_DATA to a folder with ~10 GB free}"
+WALK_DATA=${WALK_DATA:-${FLYOVER_DATA:-}}   # v3.2 PR-3: unset, the repository's data folder (as common.py)
+: "${WALK_DATA:?set WALK_DATA (or FLYOVER_DATA) to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
 # REC_ROOT (optional): the folder that holds recordings/NAME/, e.g. outside the tree for dev/regress.py's copies
 RECS=${REC_ROOT:-$U/recordings}

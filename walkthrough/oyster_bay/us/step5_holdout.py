@@ -232,7 +232,9 @@ def _gate_diag(diag, fit, better, gate, R, a, b, obs, te, h, t_rx, ratio, rec0):
 
 
 def curve_check(R, owner, row, te, r, h, diag=None):
-    """Best fit of this plane's real curve at candidate r to hold-out h's ridge: (robust rms, step, gated).
+    """Best fit of this plane's real curve at candidate r to hold-out h's ridge: (robust rms, step, gated); rms is
+    np.inf when no piece of the plane is long enough near te (PLAN_v3.2's "curve_check returns its rms": it is the
+    tuple's first item, which every caller reads).
     diag (v3.2 PR-2): an empty dict, filled with the best piece's power_gate_why, coverage and rms with one pitch,
     and over all the plane's pieces the best rms with one pitch ("rms_one_pitch_min") and without the gate's speed
     criterion ("rms_without_speed_min": one pitch where only the speed criterion opens the gate)."""
@@ -251,6 +253,73 @@ def curve_check(R, owner, row, te, r, h, diag=None):
         if fit[0] < best[0]:
             best = (fit[0], fit[2], gate)
     return best
+
+
+def pass1(hyps, fly, oks, S, X, tree):
+    """Pass 1: timing matches, and traffic near each spot around the recording (v3.2 PR-3: a function of its own,
+    as it was in main()). For each finalist r of hyps, every ADS-B piece (S: common.resample's samples, X their
+    ECEF positions, tree a cKDTree on X) with a sample within HOLD_R of the spot gives its closest sample; at a
+    speed inside HOLD_V, it is a timing match of fly-over j (fly[j], one of r's hold-outs) when it is heard within
+    HOLD_TOL of it, and a luck trial when it is heard within HOLD_TOL of the fly-over moved by SHIFTS[q] (q in
+    oks[j], fly-overs with a trace only). Sets r["holdout_chance_each"] from the pieces heard within an hour of the
+    recording (n_hour). Returns (timing, null, minima):
+      timing  (candidate i, fly-over j, cache row, utc of the sample, range m)
+      null    (i, j, shift q, row, utc, range), at deliberately wrong times
+      minima  v3.2 PR-2 diagnostics: range minima per finalist and piece (holdout_diag.json)"""
+    timing, null, minima = [], [], []
+    for i, r in enumerate(hyps):
+        o = geo.ecef(r["lat"], r["lon"], r["elev"] - 30.0 + 2.0)
+        idx = np.asarray(tree.query_ball_point(o, HOLD_R), np.int64)
+        n_hour = 0
+        mrow = {"finalist": i, "pieces_in_reach": 0, "pieces": []}
+        if idx.size:
+            rng = np.linalg.norm(X[idx] - o, axis=1)
+            fid = S["fid"][idx]
+            guarded("holdout_diag", minima_row, mrow, X, S, idx, rng, o, r["rec_start_utc"])
+            order = np.lexsort((rng, fid))
+            for k in order[np.concatenate([[True], np.diff(fid[order]) != 0])]:     # closest sample per piece
+                s_ = idx[k]
+                if not HOLD_V[0] <= S["gs"][s_] <= HOLD_V[1]:
+                    continue
+                heard = S["t"][s_] + rng[k] / C - r["rec_start_utc"]
+                if -3600 <= heard <= REC_LEN + 3600:
+                    n_hour += 1
+                for j in r["holdout_ids"]:
+                    h = fly[j]
+                    if abs(heard - h["t"]) <= HOLD_TOL:
+                        timing.append((i, j, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
+                    if h["trace"] is not None:                 # luck check: the same hold-out at wrong times
+                        for q, sh in enumerate(SHIFTS):
+                            if q in oks[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
+                                null.append((i, j, q, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
+        r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
+        mrow["n_hour"] = n_hour
+        minima.append(mrow)
+    return timing, null, minima
+
+
+def p_luck(js, e_min, q, w):
+    """Chance that luck alone confirms a subset of hold-outs js worth at least e_min: each hold-out j confirms by
+    luck with chance q[j], independently, and is worth w[j] (v3.2 PR-3: module level, q and w passed in)."""
+    if e_min <= 0:
+        return 1.0
+    qq, ww = q[js], w[js]
+    p = 0.0
+    for mask in range(1, 2 ** len(js)):
+        sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
+        if ww[sel].sum() >= e_min - 1e-9:
+            p += float(np.prod(np.where(sel, qq, 1 - qq)))
+    return p
+
+
+def p_reach(js, p_star, q, w):
+    """Chance that luck alone gives an answer with hold-outs js a p_luck <= p_star."""
+    out = 0.0
+    for mask in range(1, 2 ** len(js)):
+        sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
+        if p_luck(js, float(w[js][sel].sum()), q, w) <= p_star + 1e-12:
+            out += float(np.prod(np.where(sel, q[js], 1 - q[js])))
+    return out
 
 
 def ok_rule(rms, h):
@@ -310,38 +379,7 @@ def main():
     X = geo.ecef(S["lat"], S["lon"], S["h"])
     tree = cKDTree(X)
 
-    # pass 1: timing matches, and traffic near each spot around the recording
-    timing = []                                        # (candidate i, fly-over j, cache row, utc heard, range m)
-    null = []                                          # (i, j, shift q, row, utc, range) at deliberately wrong times
-    minima = []                                        # v3.2 PR-2 diagnostics: range minima per finalist and piece
-    for i, r in enumerate(hyps):
-        o = geo.ecef(r["lat"], r["lon"], r["elev"] - 30.0 + 2.0)
-        idx = np.asarray(tree.query_ball_point(o, HOLD_R), np.int64)
-        n_hour = 0
-        mrow = {"finalist": i, "pieces_in_reach": 0, "pieces": []}
-        if idx.size:
-            rng = np.linalg.norm(X[idx] - o, axis=1)
-            fid = S["fid"][idx]
-            guarded("holdout_diag", minima_row, mrow, X, S, idx, rng, o, r["rec_start_utc"])
-            order = np.lexsort((rng, fid))
-            for k in order[np.concatenate([[True], np.diff(fid[order]) != 0])]:     # closest sample per piece
-                s_ = idx[k]
-                if not HOLD_V[0] <= S["gs"][s_] <= HOLD_V[1]:
-                    continue
-                heard = S["t"][s_] + rng[k] / C - r["rec_start_utc"]
-                if -3600 <= heard <= REC_LEN + 3600:
-                    n_hour += 1
-                for j in r["holdout_ids"]:
-                    h = FLY[j]
-                    if abs(heard - h["t"]) <= HOLD_TOL:
-                        timing.append((i, j, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
-                    if h["trace"] is not None:                 # luck check: the same hold-out at wrong times
-                        for q, sh in enumerate(SHIFTS):
-                            if q in OKS[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
-                                null.append((i, j, q, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
-        r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
-        mrow["n_hour"] = n_hour
-        minima.append(mrow)
+    timing, null, minima = pass1(hyps, FLY, OKS, S, X, tree)
 
     # pass 2: does the timed plane's real curve run along the hold-out's ridge?
     win = {}
@@ -438,27 +476,6 @@ def main():
         print(f"suspect fly-overs (confirmed only with a pitch step): {', '.join(sorted(suspect))}; "
               f"{len(hyps) - len(live)} finalists of searches built on them left out")
 
-    def p_luck(js, e_min):
-        """Chance that luck alone confirms a subset of hold-outs js worth at least e_min."""
-        if e_min <= 0:
-            return 1.0
-        qq, ww = q[js], w[js]
-        p = 0.0
-        for mask in range(1, 2 ** len(js)):
-            sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
-            if ww[sel].sum() >= e_min - 1e-9:
-                p += float(np.prod(np.where(sel, qq, 1 - qq)))
-        return p
-
-    def p_reach(js, p_star):
-        """Chance that luck alone gives an answer with hold-outs js a p_luck <= p_star."""
-        out = 0.0
-        for mask in range(1, 2 ** len(js)):
-            sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
-            if p_luck(js, float(w[js][sel].sum())) <= p_star + 1e-12:
-                out += float(np.prod(np.where(sel, q[js], 1 - q[js])))
-        return out
-
     # finalists of different searches that agree are one answer; v3.1: its evidence is the union of the fly-overs
     # its members confirmed (each once), over the union of their hold-out sets
     group = {i: i for i in live}
@@ -479,8 +496,8 @@ def main():
         conf_js = sorted({j for i in mem for j in np.flatnonzero(cmat[i])})
         e_g = float(w[conf_js].sum()) if conf_js else 0.0
         G[g] = {"members": mem, "holdouts": js, "confirmed": conf_js, "evidence": e_g,
-                "p": p_luck(js, e_g) if e_g > 0 else 1.0, "rep": min(mem, key=lambda i: hyps[i]["audio_rank"] + 1000 *
-                                                                     hyps[i]["search"])}
+                "p": p_luck(js, e_g, q, w) if e_g > 0 else 1.0,
+                "rep": min(mem, key=lambda i: hyps[i]["audio_rank"] + 1000 * hyps[i]["search"])}
     for g, d in G.items():
         for i in d["members"]:
             r = hyps[i]
@@ -495,7 +512,7 @@ def main():
     confirmed_g = [g for g in groups if G[g]["evidence"] > 0]
     p_star = min((G[g]["p"] for g in confirmed_g), default=1.0)
     fin_g = [g for g in confirmed_g if G[g]["p"] <= p_star + 1e-12]
-    others = sum(p_reach(G[g]["holdouts"], p_star) for g in groups if g not in fin_g[:1]) if confirmed_g else 0.0
+    others = sum(p_reach(G[g]["holdouts"], p_star, q, w) for g in groups if g not in fin_g[:1]) if confirmed_g else 0.0
     fin = [G[g]["rep"] for g in fin_g]
     if not any(held):
         verdict = "located (audio only)" if margin >= 0.10 else "not located: no hold-out and audio margin < 10 %"

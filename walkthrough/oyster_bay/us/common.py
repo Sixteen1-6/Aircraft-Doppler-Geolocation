@@ -4,13 +4,19 @@ The only facts given about a recording are its UTC date and its audio. The fligh
 aircraft adsb.lol saw over the continental US that day. Each recording has a folder
 (recordings/<name>/) with config.json (date, length, measured fly-overs, hold-out times) and,
 for grading only, answer_key.json. Choose it with RECORDING=<folder>; default oyster_bay.
-The settings below are frozen: change them only between tests, never during one.
+The settings are frozen: change them only between tests, never during one. v3.2 PR-3: they live in settings.py
+(no I/O, so the picker and dev/ can import them too) and are re-exported here, so `from common import X` still works.
+v3.2 PR-3 also: WALK_DATA falls back to FLYOVER_DATA (the repository's data folder, scripts/fetch_data.py); terrain
+tiles are cached once in $WALK_DATA/terrain for every recording (a tile already in a recording's WORK/terrain is
+still read from there); and WORK/VERSION names the pipeline version that made the folder, so a step never mixes
+outputs of two versions (check_version).
 """
 from __future__ import annotations
 
 import json
 import math
 import os
+import subprocess
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -24,8 +30,60 @@ AFG = REPO / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scri
 sys.path.insert(0, str(REPO / "flyover-locate"))
 sys.path.insert(0, str(AFG))
 
+from settings import (  # noqa: F401 (re-exported: every frozen setting is importable from common, as before)
+    ALIGN_TOL,
+    CLOCK_SLACK,
+    CONUS,
+    D_MAX,
+    D_MIN,
+    DET_PAD,
+    F_REL,
+    GAP_TOL,
+    GEOID_N,
+    GUARD,
+    HOLD_HALF,
+    HOLD_R,
+    HOLD_TOL,
+    HOLD_V,
+    KEEP_REL_RMS,
+    MAX_SEARCHES,
+    MAX_TRY,
+    MERGE_GAP,
+    MIN_CROSS_DEG,
+    MIN_FLY_MULTI,
+    MIN_POINTS,
+    N_CHECK,
+    NODE_HALF,
+    NODE_STEP,
+    PAIR_CLASSES,
+    PARTNER_GAP,
+    PIPELINE_VERSION,
+    QUIET_DEFAULTS,
+    QUIET_R,
+    R_MAX,
+    SAME_DT,
+    SAME_DV,
+    STEP_GATE_V,
+    STEP_GATE_VZ,
+    STEP_MAX,
+    TOP_PAIRS,
+    UNKNOWN_JET_GS,
+    V_MAX,
+    V_MIN,
+    C,
+)
+
+
 # Big files stay out of the repository: WALK_DATA holds the adsb.lol day (adsb/<tag>/*.tar.a?) and work files.
-DATA = Path(os.environ.get("WALK_DATA", HERE / "data")).resolve()
+# v3.2 PR-3: unset (or empty), it is FLYOVER_DATA, the folder scripts/fetch_data.py fills (same adsb/<tag>/ layout);
+# with neither, us/data as before.
+def data_dir(environ=None):
+    """The data folder: WALK_DATA, else FLYOVER_DATA, else us/data (an empty value counts as unset)."""
+    env = os.environ if environ is None else environ
+    return Path(env.get("WALK_DATA") or env.get("FLYOVER_DATA") or HERE / "data").resolve()
+
+
+DATA = data_dir()
 os.environ.setdefault("FLYLOC_DATA", str(DATA))
 REC = Path(os.environ.get("RECORDING", HERE / "recordings" / "oyster_bay")).resolve()
 
@@ -47,27 +105,47 @@ def read_trace(path, ncol=2):
     return np.array(rows, float)
 
 
+def _git_short(where=REPO):
+    """The repository's short commit hash, or "" when git or the repository is not there."""
+    try:
+        r = subprocess.run(["git", "-C", str(where), "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                           timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def check_version(work, version=PIPELINE_VERSION):
+    """v3.2 PR-3: work/VERSION names the pipeline version that made the folder ("v3.1 <git short hash>"). It is
+    written on first use; a folder whose VERSION names another version stops the step (SystemExit), so a re-run
+    never mixes, say, v3.1's pairs with v3.1.1's hold-out check. The commit hash is a note only: the same version at
+    another commit may reuse the folder. A folder that already holds outputs but no VERSION predates this check:
+    nothing says which version made it, so, as before, it is reused, and its VERSION says so. Returns the version
+    read or written."""
+    p = Path(work) / "VERSION"
+    if p.exists():
+        words = p.read_text().split()
+        found = words[0] if words else ""
+        if found != version:
+            raise SystemExit(f"{work} was made by pipeline {found or '(unnamed)'}, this is {version}: use another "
+                             f"WALK_DATA or remove the folder (its VERSION file says so)")
+        return found
+    old = any(x.name != "terrain" for x in Path(work).iterdir())
+    p.write_text(" ".join(x for x in (version, _git_short()) if x)
+                 + (" (folder made before VERSION existed)" if old else "") + "\n")
+    return version
+
+
 CFG = read_json(REC / "config.json")
 NAME = CFG["name"]
 WORK = DATA / "us" / NAME
 WORK.mkdir(parents=True, exist_ok=True)
+check_version(WORK)
 SPEC = Path(os.environ.get("SPEC", REPO / CFG.get("spec", f"work/{NAME}.spec.npz")))   # afg_cli.py spectrogram output
 KEY = Path(os.environ.get("ANSWER_KEY", REC / "answer_key.json"))   # grading only; absent while a test is blind
 
 DATE = CFG["date"]                       # given: UTC date of the recording
-CONUS = (24.0, -125.0, 50.0, -66.0)      # lat_min, lon_min, lat_max, lon_max
 REC_LEN = float(CFG["rec_len"])          # s
-C = 343.0
-GEOID_N = -30.0                          # geoid height, m (CONUS -8..-50): ADS-B GNSS heights are ellipsoidal
-
-# ---- fixed settings ---------------------------------------------------------------------------------
-PAIR_CLASSES = ("prop", "unknown")       # the two fly-overs are propeller tones
-GAP_TOL = 12.0                           # s, time between the two fly-overs (fit error + 4 s sampling)
-R_MAX = 9500.0                           # m, horizontal reach of a fly-over
-MIN_CROSS_DEG = 15.0                     # tracks crossing at less than this give a strip, not a point
-ALIGN_TOL = 400.0                        # m, near-parallel pairs: B within this of abeam on A's line (4 s samples)
-QUIET_R = {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}   # afg's thresholds; jets make no
-GUARD = 25.0                             # prop tone and are not counted (as in dopplertrack and doppler-locate)
 
 
 ENV_ERRORS = []                          # overrides _env could not read: step 3 and quiet_audit.py refuse to run
@@ -116,40 +194,25 @@ def frozen_overrides(environ=None):
 
 # The quiet check has two modes (QUIET.md). "v2" is the frozen baseline: time masks only. "heard" asks each
 # nearby aircraft whether its own tone is in the recording, so quiet time can be the whole recording again.
-QUIET_MODE = _env("QUIET_MODE", "v2")
-HEARD_Z = _env("HEARD_Z", 5.0)                  # "heard" = this many null sigmas above the wrong-time median
-HEARD_INJECT_DB = _env("HEARD_INJECT_DB", 8.0)  # dB of the test tone: the faintest firm heard passes were 6-9 dB
-                                                # (measured on dev clips, so not a blind setting yet: QUIET.md)
-HEARD_TONE = _env("HEARD_TONE", "whole")        # test tone over the whole pass; "halves" is stricter, "whole-z" looser
-HEARD_MIN_S = _env("HEARD_MIN_S", 20.0)         # s of usable curve needed: less is a glimpse, not a pass
-HEARD_STEADY_S = _env("HEARD_STEADY_S", 20.0)   # s, steady tones removed first (afg's curve-matching view); 0 = keep
-HEARD_SITE_OFFSETS = _env("HEARD_SITE_OFFSETS", "0:1,500:8,1000:8")   # radius_m:points; a pair's spot is 0.4-1.6 km off
-HEARD_MASK_BOXES = _env("HEARD_MASK_BOXES", False)   # True also masks hold-outs and boxes as v2 does (comparison only)
-EVENT_EXEMPT_S = _env("EVENT_EXEMPT_S", 180.0)  # an event aircraft is excused only this near its event: a return counts
-                                                # (unsourced choice: QUIET.md, "Where the numbers come from")
-QUIET_KEEP_V2 = _env("QUIET_KEEP_V2", True)     # heard mode also applies the v2 rule: it never passes a pair v2 rejects
-QUIET_MIN_UNHEARD = _env("QUIET_MIN_UNHEARD", 1)        # unheard airframes that reject a spot (1 = v2's hard veto)
-QUIET_MIN_ELEV_DEG = _env("QUIET_MIN_ELEV_DEG", 0.0)    # skip aircraft this low above the horizon (0 = off: unproven)
+# Their defaults, with what each means and where it comes from, are settings.QUIET_DEFAULTS.
+_Q = QUIET_DEFAULTS
+QUIET_MODE = _env("QUIET_MODE", _Q["QUIET_MODE"])
+HEARD_Z = _env("HEARD_Z", _Q["HEARD_Z"])
+HEARD_INJECT_DB = _env("HEARD_INJECT_DB", _Q["HEARD_INJECT_DB"])
+HEARD_TONE = _env("HEARD_TONE", _Q["HEARD_TONE"])
+HEARD_MIN_S = _env("HEARD_MIN_S", _Q["HEARD_MIN_S"])
+HEARD_STEADY_S = _env("HEARD_STEADY_S", _Q["HEARD_STEADY_S"])
+HEARD_SITE_OFFSETS = _env("HEARD_SITE_OFFSETS", _Q["HEARD_SITE_OFFSETS"])
+HEARD_MASK_BOXES = _env("HEARD_MASK_BOXES", _Q["HEARD_MASK_BOXES"])
+EVENT_EXEMPT_S = _env("EVENT_EXEMPT_S", _Q["EVENT_EXEMPT_S"])
+QUIET_KEEP_V2 = _env("QUIET_KEEP_V2", _Q["QUIET_KEEP_V2"])
+QUIET_MIN_UNHEARD = _env("QUIET_MIN_UNHEARD", _Q["QUIET_MIN_UNHEARD"])
+QUIET_MIN_ELEV_DEG = _env("QUIET_MIN_ELEV_DEG", _Q["QUIET_MIN_ELEV_DEG"])
 QUIET_WORKERS = _env("QUIET_WORKERS", min(8, os.cpu_count() or 1))   # processes; they share one small heard map
-UNKNOWN_JET_GS = 150.0 * 1.24            # m/s: heard mode leaves out "unknown" aircraft whose median ground speed is
-                                         # above this (jets with no type code). 150 = afg's plausibility v_max (the
-                                         # fastest fit the picker keeps), 1.24 = afg's search-window floor (20 % +
-                                         # 4 %): PLAN_v3.2.md 4b's bound, reused, not fitted to any clip
-NODE_STEP = 400.0                        # m, scoring grid around each pair's crossing point
-NODE_HALF = 4                            # +-4 steps = +-1.6 km (9 x 9 nodes)
-F_REL = 0.08                             # pitch sweep: straight-line fits miss f0 by up to ~6 % (doppler-locate)
-TOP_PAIRS = 100                          # pairs refined by afg's fine pass (v3: 40 -> 100; TS01's true pair was
-                                         # coarse rank 37, inside v2's cut by 3)
 HOLDOUTS = CFG.get("holdouts") or [{"t": float(x)} for x in CFG.get("holdout_s", [])]   # kept out of the search
 HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
 DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)
-HOLD_TOL, HOLD_R, HOLD_V = 15.0, 10000.0, (15.0, 120.0)
-N_CHECK = 25                             # top distinct pairs per search given the hold-out check (v3: 15 -> 25)
 CLOCK = CFG.get("clock")                 # v3.1 option: {"rec_start_utc": s, "tol_s": s} when the start is known
-CLOCK_SLACK = 4.0                        # s, ADS-B samples are 4 s apart (step 2) / afg's clock refinement
-STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed at closest approach (power change)
-STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
-                                         # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed
 
 
 def events():
@@ -168,9 +231,6 @@ def events():
         fits.append(e["fit"])
     return evs, traces, fits
 
-
-HOLD_HALF = 100.0                        # s, audible half-span assumed around a hold-out fly-over
-DET_PAD = 30.0                           # s, around every detection box: something tonal was heard there
 
 
 def quiet_intervals(evs, mode=None):
@@ -300,13 +360,25 @@ def afg_tracks(z, cls, windows, path):
 # ---- terrain (AWS Terrarium tiles, ~250 m at zoom 9) ----------------------------------------------------
 
 class Terrain:
-    """Ground height above sea level; .sample(lat, lon) like afg's ElevationModel."""
+    """Ground height above sea level; .sample(lat, lon) like afg's ElevationModel.
+    v3.2 PR-3: tiles are cached once for every recording in DATA/terrain (v3.1: in each WORK/terrain, so every
+    recording and search downloaded its own copies). A tile already in this WORK's terrain folder is read from there,
+    so an old run reads the very files it read before; a missing tile is downloaded into DATA/terrain. A tile is
+    the same file wherever it is cached, so the heights are the same."""
     ZOOM = 9
     URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
-    def __init__(self):
+    def __init__(self, shared=None, local=None):
         self.cache = {}
-        (WORK / "terrain").mkdir(exist_ok=True)
+        self.shared = Path(shared) if shared else DATA / "terrain"      # where new tiles go
+        self.local = Path(local) if local else WORK / "terrain"         # v3.1's folder: read when the tile is there
+        self.shared.mkdir(parents=True, exist_ok=True)
+
+    def path(self, key):
+        """The tile's file: the WORK copy when it exists, else the shared cache's."""
+        name = f"{self.ZOOM}_{key[0]}_{key[1]}.png"
+        p = self.local / name
+        return p if p.exists() else self.shared / name
 
     def _xy(self, lat, lon):
         n = 2 ** self.ZOOM
@@ -316,10 +388,13 @@ class Terrain:
 
     def _tile(self, key):
         if key not in self.cache:
-            p = WORK / "terrain" / f"{self.ZOOM}_{key[0]}_{key[1]}.png"
+            p = self.path(key)
             if not p.exists():
                 url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
-                p.write_bytes(urllib.request.urlopen(url, timeout=60).read())
+                data = urllib.request.urlopen(url, timeout=60).read()
+                tmp = p.with_name(f"{p.name}.{os.getpid()}.part")     # whole tiles only: runs share the cache
+                tmp.write_bytes(data)
+                os.replace(tmp, p)
             import matplotlib.image as mi
             a = np.round(mi.imread(p)[..., :3] * 255.0)
             self.cache[key] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768

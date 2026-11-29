@@ -45,7 +45,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 US = HERE.parent
 REPO = US.parents[2]
-CONUS = (24.0, -125.0, 50.0, -66.0)      # = common.CONUS (common is not imported: it reads a config at import)
+sys.path.insert(0, str(US))
+from settings import CONUS  # v3.2 PR-3: no I/O, unlike common.py, which reads a config at import
+
 SKIP_DIRS = {"terrain", "report", "tiles", "__pycache__"}
 DIAG_FILES = ("*_diag.json",)            # v3.2 PR-2 diagnostics sidecars: hashed under "diag", never compared
 BLAS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS",
@@ -197,6 +199,13 @@ def _blas():
         return {"error": f"{type(e).__name__}: {e}"}
 
 
+def _terrain(walk, name):
+    """One run's terrain tile folder: v3.2 PR-3's shared WALK_DATA/terrain, or v3.1's WORK/terrain when only it
+    exists (common.Terrain reads a tile from WORK/terrain first, else from the shared folder)."""
+    shared, old = Path(walk) / "terrain", Path(walk) / "us" / name / "terrain"
+    return old if old.is_dir() and not shared.is_dir() else shared
+
+
 def _git(where=REPO):
     """The commit of the checkout that holds `where` (this file's, or for one run.sh run, its recording's)."""
     try:
@@ -341,7 +350,7 @@ def main(argv=None):
             spec = Path(_git_top(rec) or REPO) / cfg["spec"] if cfg.get("spec") else None
             data = a.data or os.environ.get("FLYLOC_DATA") or str(walk)
             res = {"env": environment(data, [cfg["date"]], [], [spec] if spec else [],
-                                      walk / "us" / a.name / "terrain", git_at=rec),
+                                      _terrain(walk, a.name), git_at=rec),
                    "runs": {a.name: run_hashes(a.name, walk / "us" / a.name, rec, walk / f"{a.name}.holdout.log",
                                                roots=(walk,))}}
             out = Path(a.out)

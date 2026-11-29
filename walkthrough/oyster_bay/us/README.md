@@ -109,6 +109,12 @@ release `vYYYY.MM.DD-planes-readsb-prod-0`, about 4 GB) into `$WALK_DATA/adsb/` 
 a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
 release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by one, the spectrogram comes from
 `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
+With `WALK_DATA` unset, the steps and `run.sh` use `FLYOVER_DATA` (the repository's data folder, same `adsb/`
+layout). Terrain tiles are cached once in `$WALK_DATA/terrain/` for every recording (a tile already in an older
+run's `$WALK_DATA/us/NAME/terrain/` is read from there). `$WALK_DATA/us/NAME/VERSION` names the pipeline version
+that made the folder (`settings.PIPELINE_VERSION`, with the git commit); a step stops on a folder made by another
+version, so use a new `WALK_DATA` (or delete the folder) after a version change. The frozen settings are in
+`settings.py`.
 
 ```bash
 export WALK_DATA=/path/with/space SPEC=$PWD/work/oyster_bay.spec.npz

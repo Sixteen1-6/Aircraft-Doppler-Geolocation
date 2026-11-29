@@ -481,9 +481,9 @@ def main():
         "a straight, steady pass; a fit is kept if it looks like a plane.",
         f"Search pair: E1 at {evs[0]['t_rec']:.0f} s and E2 at {evs[1]['t_rec']:.0f} s. "
         f"Hold-outs, kept back to check the answer: {', '.join(f'{t:.0f}' for t in common.HOLDOUT_S)} s."],
-        [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le160\ \mathrm{m/s},\ \ 150\le d\le10000\ \mathrm m"],
+        [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le150\ \mathrm{m/s},\ \ 150\le d\le10000\ \mathrm m"],
         rows, reads=[Rp(REPO / CFG["spec"])], writes=[Rp(boxes_path)] + rec_files,
-        code=[tr.block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
+        code=[tr.block_src(US / "pick_events.py", r"^def measure\(", r"^def candidate\(", 120),
               tr.block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]))
 
     # ---- 3 the two search fly-overs
@@ -546,7 +546,7 @@ def main():
          ("E2 must have", e2.group(1).split(", ", 1)[1] if e2 else "-"),
          ("heard gap Δt", f"{evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s")],
         reads=rec_files[:1] + [adsb_cache], writes=[D(WORK / "pairs.npz")],
-        code=[tr.block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"if not ok.any\(\)", 70)]))
+        code=[tr.block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"^    return a, b, na_", 70)]))
     cross = by_hand.crossing(R, ans, evs)
     deck.append(H_(f"5 · Where the {ans_short}'s two abeam lines cross", cross,
                    reads=[D(WORK / "tracks_pairs.npz")], code=[tr.func_src(US / "by_hand.py", "crossing")]))
@@ -694,7 +694,8 @@ def main():
            for i, r in enumerate(finals) if r.get("holdout_evidence", 0) > 0 or i < 3],
         reads=[D(WORK / "ranked.json"), Rp(REC / "config.json") + " (hold-outs)"], writes=[D(WORK / "holdout.json")],
         code=[tr.func_src(US / "step5_holdout.py", "curve_fits"),
-              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]))
+              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# finalists of different searches", 40),
+              tr.func_src(US / "step5_holdout.py", "p_luck")]))
     deck.append(H_("11 · Luck rates, evidence and the verdict", by_hand.luck(H, finals),
                    reads=[D(WORK / "holdout.json")], code=[tr.func_src(US / "by_hand.py", "luck")]))
     for name, _, hit in hits:

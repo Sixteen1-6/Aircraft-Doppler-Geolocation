@@ -271,6 +271,7 @@ def test_run_one_runs_blind_on_a_copy(tmp_path, monkeypatch):
         seen["files"] = sorted(p.name for p in rec.iterdir())
         work = regress.Path(env["WALK_DATA"]) / "us" / "R"
         seen["terrain"] = (work / "terrain").resolve()
+        seen["shared_terrain"] = (regress.Path(env["WALK_DATA"]) / "terrain").resolve()   # v3.2 PR-3: DATA/terrain
         seen["vendor"] = (regress.Path(env["WALK_DATA"]) / "vendor").resolve()
         (work / "holdout.json").write_text(json.dumps({"verdict": "located", "finalists": [0], "candidates": [
             {"lat": 1.0, "lon": 2.0, "rec_start_utc": 3.0}], "expected_chance_others": 0.1}))
@@ -289,7 +290,7 @@ def test_run_one_runs_blind_on_a_copy(tmp_path, monkeypatch):
     assert seen["cmd"][:3] == ["bash", str(regress.US / "run.sh"), "R"]
     assert seen["cfg"]["clock"] == {"rec_start_utc": 946728000.5, "tol_s": 3.0}
     assert "answer_key.json" not in seen["files"]
-    assert seen["terrain"] == (cache / "terrain").resolve()
+    assert seen["terrain"] == seen["shared_terrain"] == (cache / "terrain").resolve()
     assert seen["vendor"] == (cache / "vendor").resolve()
     assert man["given_offset_s"] == 0.5
     assert man["status"] == "done" and man["verdict"] == "located" and man["reports_ok"] is False

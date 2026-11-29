@@ -41,7 +41,8 @@ if str(_AFG) not in sys.path:            # common.py puts afg on the path too; t
     sys.path.insert(0, str(_AFG))
 from afg.search import cpa_events
 
-C = 343.0
+from settings import C  # = common.C (v3.2 PR-3: one value, in settings.py)
+
 HEARD, MASKED, SKIPPED, UNHEARD = "heard", "masked", "skipped", "unheard"
 
 # Things that broadcast a position but make no propeller tone. Doc 8643 description codes: B = balloon or
