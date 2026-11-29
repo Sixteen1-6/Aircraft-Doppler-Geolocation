@@ -4,6 +4,9 @@ Work out where a recording was made from the Doppler shift of aircraft flying ov
 against public ADS-B flight tracks. Based on colsto's video
 [*I discovered a sound that leaks your exact location*](https://www.youtube.com/watch?v=UytYrhYLOKI) (no code released).
 
+`main` is the main line: every other branch is short-lived and merges into it by pull request. See
+[Where things are](#where-things-are).
+
 This repo holds two pipelines, an evaluation of them and eight outside projects on colsto's
 reference clip (Oyster Bay, NY), map tools to watch a search in QGIS and Google Earth Pro, and
 scripts that fetch everything else.
@@ -12,14 +15,31 @@ scripts that fetch everything else.
 | --- | --- |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) | Agent skill (English and Simplified Chinese) with a tested Python pipeline: detection, Doppler fitting, ADS-B search and scoring. MIT licensed; see its README. |
 | [`flyover-locate/`](flyover-locate/) | `flyloc`, a standalone command-line aircraft-Doppler geolocator (`python -m flyloc`). |
-| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker, blind test 1 and its grading. |
+| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker and blind test 1 (its grading is sealed with the test-suite answers). |
 | [`evaluations/`](evaluations/) | Results on the Oyster Bay clip. Start with [SUMMARY.md](evaluations/SUMMARY.md) and [RESEARCH.md](evaluations/RESEARCH.md). |
 | [`viz/`](viz/) | Exports flight tracks and results as map layers for QGIS and Google Earth Pro, optionally live. |
 | [`scripts/`](scripts/) | Setup, data download, opening the maps, cloning the outside projects. |
 | [`audio/clips.json`](audio/clips.json) | Test clips: source, checksum, date and answer key (grading only). |
 | [`third_party.json`](third_party.json) | Outside projects evaluated, pinned to the commits tested. |
 | [`regression/`](regression/) | Notes on finding more real recordings with known locations. |
-| [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with a sealed answer key and a grader, for testing any locator. |
+| [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with an encrypted answer key (`test-suite/sealed/`), a grader and the blind-run guard, for testing any locator. |
+
+## Where things are
+
+[REPO_MAP.md](REPO_MAP.md) lists every branch and what became of it, the branch and naming rules, where each kind
+of file lives, and how the test-suite answers are sealed.
+
+| Kind | Lives in |
+| --- | --- |
+| Pipeline (US-wide walkthrough, current line) | [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) |
+| Other pipelines | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) |
+| Dev recordings and their runs (Oyster Bay, blind test 1) | `walkthrough/oyster_bay/us/recordings/<name>/` |
+| Test-suite clips, tools, blind run records | [`test-suite/`](test-suite/) (`clips/`, `tools/`, `runs/`) |
+| Test-suite answers and gradings | `test-suite/sealed/answers.tar.age`, encrypted; grader only |
+| Evaluations of outside tools | [`evaluations/`](evaluations/) |
+| Research | `research/*` branches until merged (seismic-enf: mains-hum dating) |
+
+Blind runs start with `test-suite/tools/blind_check.sh` ([protocol](walkthrough/oyster_bay/us/BLIND.md)).
 
 ## Requirements
 
