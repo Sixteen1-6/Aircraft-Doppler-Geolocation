@@ -867,7 +867,8 @@ def main():
             f"at the candidates' own clocks. {max(k_reach, 0)} blocks reach it."],
             [tr.TRAFFIC_EQS[2]],
             [("observed best Z", f"{T['Z_best']:.1f} ({T.get('family_of_best', '')})"),
-             ("null: median, 99 %, max", f"{nl['median']:.1f}, {nl['q_alpha']:.1f}, {nl['max']:.1f}"),
+             (f"null: median, {100 - 1.0 / n_fam:g} %, max",
+              f"{nl['median']:.1f}, {nl['q_alpha']:.1f}, {nl['max']:.1f}"),
              ("family-wise p", f"{n_fam} x (1 + {max(k_reach, 0)}) / (1 + {nl['blocks']}) = {T['p_family']:.4f}"),
              ("the same test without each candidate's best pass", f"Z2 {T['Z2_best']:.1f}, p "
                                                                   f"{T['p_family_without_best_pass']:.4f}"),
@@ -903,11 +904,11 @@ def main():
             "Rule (v4): located only if no shift of the traffic gives any candidate a Z as good as the best one at "
             "its own clock in more than 1 % of the blocks (counted over both families of candidates), no other "
             "answer (other than an echo of the best within "
-            "20 km on the same clock) beats 99 % of the null, and the null passes its self-check. Between 1 % and "
+            "20 km on the same clock) beats its own family's bar, and the null passes its self-check. Between 1 % and "
             "10 % the best candidate is reported as ambiguous.",
             f"Cross-check, step 5's hold-out rule (v3.1): {html.escape(H['verdict'])}."],
             nums=([("family-wise p", f"{T['p_family']:.4f}"), ("best Z", f"{T['Z_best']:.1f}"),
-                   ("99 % of the null", f"{T['null']['q_alpha']:.1f}")] if tb is not None else []),
+                   ("the null's bar for this family", f"{T['null']['q_alpha']:.1f}")] if tb is not None else []),
             reads=[D(WORK / "traffic.json"), D(WORK / "holdout.json")]))
     else:
         deck.append(S("Verdict", None, [

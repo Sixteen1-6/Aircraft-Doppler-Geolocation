@@ -1,0 +1,74 @@
+{
+ "name": "E2",
+ "trace_csv": "E2.csv",
+ "fit": {
+  "f0": 119.48531031899553,
+  "v": 105.53882660124196,
+  "d": 2621.995347126669,
+  "t_cpa_rx": 796.0645256318676,
+  "sigma": {
+   "f0": 1.3875430971564096,
+   "v": 4.405121191082426,
+   "d": 331.9089858638477,
+   "t_cpa_rx": 1.3006177559695549
+  },
+  "rms_hz": 1.4023761748866461,
+  "rms_left_hz": 1.7435663338275897,
+  "rms_right_hz": 0.5076903267038237,
+  "n_points": 394,
+  "n_inliers": 394,
+  "resid_corr_time": 25.531392532776515,
+  "sigma_inflation": 5.052859837040457,
+  "n_eff": 15.431982391645635,
+  "corr_v_d": 0.969015869408562,
+  "f_hi_asym": 172.5901580154064,
+  "f_lo_asym": 91.3710452893533,
+  "cpa_slope_hz_s": -1.4798340016139253,
+  "c": 343.0
+ },
+ "fit_split": {
+  "f0": 116.85168972300795,
+  "v": 106.60653401777903,
+  "v_in": 111.21819960496565,
+  "v_out": 101.9948684305924,
+  "d": 2853.5611715855607,
+  "t_cpa_rx": 797.5873006938344,
+  "v_span": [
+   101.9948684305924,
+   111.21819960496565
+  ],
+  "sigma": {
+   "f0": 7.345792273333075,
+   "v": 14.341537797812379,
+   "v_in": 16.61335616806528,
+   "v_out": 10.133017801890844,
+   "d": 815.0457940858124,
+   "t_cpa_rx": 4.626842329734725
+  },
+  "rms_hz": 1.3963272557212558,
+  "n_inliers": 394,
+  "c": 343.0
+ },
+ "constraints": {
+  "v_min": 59.31765926363073,
+  "v_max": 153.89540877192732,
+  "k_min": 2.6285993507262204,
+  "k_max": 5.336853227232023,
+  "d_min": 294.2813424647011,
+  "d_max": 9010.044392857104,
+  "t_rec": 797.5873006938344,
+  "t_tol": 13.880526989204213,
+  "d_fit_min": 1626.2683895351258,
+  "d_fit_max": 3617.7223047182124,
+  "f0": 119.48531031899553,
+  "f0_rel_tol": 0.034838000423282674
+ },
+ "half_span_s": 49.56452563186758,
+ "notes": [
+  "left/right residual asymmetry: aircraft probably turned or changed speed - keep wide v/d margins; trajectory scoring will use the real path",
+  "approach/recede speeds differ (111 vs 102 m/s): speed or climb changed during the pass - v and d individually biased; k=v^2/d window still holds",
+  "residuals stay correlated over 26 points (a turn, a speed or power change, or a trace along a smooth wrong path): sigmas are widened x2.3 beyond the frame-overlap factor",
+  "search distance window 294-9010 m follows from the speed and k windows, not from the distance fit (1626-3618 m at 3 sigma), so the funnel restricts distance only loosely; if the aircraft flew steadily, a smaller --v-margin narrows it"
+ ],
+ "implausible": []
+}

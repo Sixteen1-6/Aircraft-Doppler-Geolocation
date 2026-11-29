@@ -334,7 +334,8 @@ def fig_traffic_null(T, figdir):
     fig, ax = plt.subplots(figsize=(6.4, 3.6))
     hi = max(vals.max(), T["Z_best"]) * 1.08 + 0.5
     ax.hist(vals, bins=np.linspace(0, hi, 45), color="#8f8ca3")
-    ax.axvline(T["null"]["q_alpha"], color="#2a6fdb", ls="--", lw=1.2, label="99 % of the null")
+    ax.axvline(T["null"]["q_alpha"], color="#2a6fdb", ls="--", lw=1.2,
+               label=f"{100 - 1.0 / len(T.get('families', [1])):g} % of the null")
     ax.axvline(T["Z_best"], color="#fb8761", lw=2.2, label=f"this run's best candidate: Z {T['Z_best']:.1f}")
     ax.set_xlabel("best Z of any candidate of its family, with every candidate's traffic moved to another time")
     ax.set_ylabel("blocks of shifts")
@@ -680,7 +681,7 @@ def main():
                      ("its predicted passes", f"{sum(q['confirmed'] for q in tb['passes'])} of {tb['n_tests']} found, "
                                               f"Z {tb['Z']:.1f} (without the best pass: Z2 {tb['Z2']:.1f})"),
                      ("null: best Z of any candidate of its family at other shifts",
-                      f"{nl['blocks']} blocks: median {nl['median']:.1f}, 99 % {nl['q_alpha']:.1f}, "
+                      f"{nl['blocks']} blocks: median {nl['median']:.1f}, its bar {nl['q_alpha']:.1f}, "
                       f"max {nl['max']:.1f}"),
                      ("family-wise p", f"{T['p_family']:.4f} over {len(T.get('families', [1]))} families "
                                        f"(without each candidate's best pass: "

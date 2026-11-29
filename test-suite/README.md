@@ -11,9 +11,16 @@ testing any aircraft-Doppler locator. This page is the suite's public side: what
 | [`tools/grade.py`](tools/grade.py) | grader; needs the answer key, which is not in the tree | the grader, after the verdict |
 | [`sealed/MANIFEST.tsv`](sealed/MANIFEST.tsv) | hash-only fingerprints of historical and externally held answer files | everyone; `blind_check.sh` uses it |
 | `runs/<clip>_<pipeline-version>/` | blind run records: `RUN.md`, `result.json`, logs | everyone, once committed |
+| [`tools/run_suite.sh`](tools/run_suite.sh) | runs the walkthrough pipeline on clips, audio and UTC date only | everyone |
+| [`tools/run_record.py`](tools/run_record.py), [`tools/run_table.py`](tools/run_table.py) | a clip's `RUN.md` and a results table from a run's own logs (no coordinates, aircraft or times) | everyone |
+| [`tools/regress.py`](tools/regress.py), [`regression/`](regression/) | regression check of the whole pipeline on these recordings, and its snapshots (hashes only) | everyone |
+| [`tools/collect_results.py`](tools/collect_results.py) | a run's answers in the grader's format (written outside the repo) | the grader |
+| [`tools/diagnose.py`](tools/diagnose.py) | follows a development clip's true site through a run; reads the key, refuses other clips | the grader, TS01-TS06 only |
 
 `TS01` is development data. `TS02`–`TS06` also have known-start development runs on main (PR #12);
 see their [redacted summary](runs/TS02-TS06_pipeline-v3.1-known-start_SUMMARY.md).
+`TS01`–`TS06` have development runs of pipeline v4 with and without a given start time; see their
+[redacted summary](runs/TS01-TS06_pipeline-v4_SUMMARY.md). `TS07`–`TS10` have not been run or graded.
 `TS11`–`TS20` were curated and screened for aircraft Doppler passes; this addition includes no locator verdicts.
 The curator session has seen their answers and must not be reused for blind evaluation.
 
@@ -52,6 +59,26 @@ only clip ID, filename, UTC date, duration, sample rate, channels, format and ha
 4. Commit the verdict (`RUN.md`, `result.json`, logs) to `runs/<clip>_<pipeline-version>/` before anyone grades it.
 5. The grader then grades on their own machine (below). The grading write-up stays outside the repo
    (`GRADED.md` is git-ignored and `blind_check.sh` fails on it).
+
+## Regression check (real recordings, every data point)
+
+`tools/regress.py` fingerprints everything a finished run wrote: the picker's fits, every flight pair of step 2,
+the survivors of step 3, the score of every spot and every ranked hypothesis of step 4, and every candidate,
+predicted pass and verdict of steps 5 and 6. Each table is stored as its row count, a SHA-256 of all its values
+and the sums of its score columns, in [`regression/`](regression/). No coordinates, aircraft or times are in a
+snapshot. The pipeline is deterministic, so the same code gives the same hashes.
+
+To test a change, run a clip again under a new tag and compare it with the recorded run:
+
+```bash
+WALK_DATA=/folder/with/10GB test-suite/tools/run_suite.sh mychange TS01 TS03
+WALK_DATA=/folder/with/10GB python test-suite/tools/regress.py check mychange TS01 TS03 --against v4
+```
+
+It names the first table that differs, step by step. If only hashes differ while counts and sums agree to 1e-6,
+it reports rounding (another machine or library version), not a changed result. A clip takes 15-50 minutes on
+four cores; TS03 is the quickest. After an intended change of results, record new snapshots with
+`regress.py snapshot TAG`.
 
 ## Grading (grader only)
 

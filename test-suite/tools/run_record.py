@@ -50,7 +50,7 @@ def ac_type(label):
     return parts[-1] if len(parts) > 1 else "unknown type"
 
 
-def record(data, clip, tag, version):
+def record(data, clip, tag, version, renamed=None):
     name = f"{clip}_{tag}"
     work, rec = data / "us" / name, REC / name
     L = {k: text(data / f"{name}.{k}.log") for k in ("run", "pick", "pairs", "quiet", "score", "holdout", "traffic")}
@@ -59,7 +59,10 @@ def record(data, clip, tag, version):
     out = [f"# {clip} on pipeline {version}: audio and UTC date only", ""]
     out += ["The pipeline was given the audio file and its UTC date (from `test-suite/clips.json`). No start time, no "
             "region, no answer key. This record is written from the run's own logs and outputs and reads no answer.",
-            "", f"- Code: commit `{code}` (branch `timestampaudioclipeval`), run from a clean checkout of that commit.",
+            "", f"- Code: commit `{(renamed or {}).get(code, code)}` (branch `timestampaudioclipeval`), run from a "
+            "clean checkout of that commit"
+            + (f" (the run recorded it as `{code}`: the same files, before the branch's commit messages were edited)."
+               if code in (renamed or {}) else "."),
             "- Command (through `test-suite/tools/run_suite.sh`, which strips start-time and key variables from the "
             "environment):",
             "  ```bash",
@@ -121,7 +124,8 @@ def record(data, clip, tag, version):
         out += [f"- {len(cands)} candidates from all searches, {T['n_answers']} distinct answers.",
                 f"- Null of the best candidate's family (best Z of any of its candidates in {nl['blocks']} other "
                 f"blocks of clock shifts): median "
-                f"{nl['median']:.1f}, 99 % {nl['q_alpha']:.1f}, max {nl['max']:.1f}.",
+                f"{nl['median']:.1f}, {100 - 1.0 / len(T.get('families', [1])):g} % {nl['q_alpha']:.1f}, max "
+                f"{nl['max']:.1f}.",
                 f"- Best candidate: search {'+'.join(c['search_events'])}, audio rank {c['audio_rank']}; "
                 f"{sum(q['confirmed'] for q in c['passes'])} of {c['n_tests']} predicted passes found; "
                 f"Z {T['Z_best']:.1f}, **family-wise p {T['p_family']:.4f}** over "
@@ -152,7 +156,10 @@ def main():
     ap.add_argument("tag")
     ap.add_argument("version")
     ap.add_argument("clips", nargs="*", default=CLIPS)
+    ap.add_argument("--renamed", action="append", default=[], metavar="OLD=NEW",
+                    help="a commit the run recorded under a hash that was later rewritten (same tree)")
     a = ap.parse_args()
+    renamed = dict(x.split("=", 1) for x in a.renamed)
     data = Path(os.environ["WALK_DATA"])
     for clip in a.clips:
         if not (data / f"{clip}_{a.tag}.run.log").exists():
@@ -160,7 +167,7 @@ def main():
             continue
         d = ROOT / "test-suite" / "runs" / f"{clip}_pipeline-{a.version}"
         d.mkdir(parents=True, exist_ok=True)
-        (d / "RUN.md").write_text(record(data, clip, a.tag, a.version))
+        (d / "RUN.md").write_text(record(data, clip, a.tag, a.version, renamed))
         print(d / "RUN.md")
     subprocess.run(["git", "-C", str(ROOT), "status", "--short", "test-suite/runs"], check=False)
 

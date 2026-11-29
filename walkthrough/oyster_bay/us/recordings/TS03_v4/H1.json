@@ -1,0 +1,73 @@
+{
+ "name": "H1",
+ "trace_csv": "H1.csv",
+ "fit": {
+  "f0": 228.62192404599224,
+  "v": 52.871969705066626,
+  "d": 492.28287822849717,
+  "t_cpa_rx": 1780.2351212111341,
+  "sigma": {
+   "f0": 1.1679869403086498,
+   "v": 1.9728596395982354,
+   "d": 59.55037029410058,
+   "t_cpa_rx": 0.5063112498601089
+  },
+  "rms_hz": 1.8322625546407865,
+  "rms_left_hz": 1.9209460588364382,
+  "rms_right_hz": 1.6150166446643026,
+  "n_points": 247,
+  "n_inliers": 247,
+  "resid_corr_time": 12.87874079756544,
+  "sigma_inflation": 3.588696253176833,
+  "n_eff": 19.17889364204707,
+  "corr_v_d": 0.9175006450688507,
+  "f_hi_asym": 270.28522500242116,
+  "f_lo_asym": 198.08757868408307,
+  "cpa_slope_hz_s": -3.7849487581291066,
+  "c": 343.0
+ },
+ "fit_split": {
+  "f0": 224.68643970404622,
+  "v": 53.6148535550239,
+  "v_in": 57.937115414777985,
+  "v_out": 49.29259169526981,
+  "d": 542.8775929991281,
+  "t_cpa_rx": 1781.0166139041933,
+  "v_span": [
+   49.29259169526981,
+   57.937115414777985
+  ],
+  "sigma": {
+   "f0": 6.587611927838373,
+   "v": 9.566214070925191,
+   "v_in": 8.77300083991496,
+   "v_out": 5.747225020393471,
+   "d": 125.01299008997253,
+   "t_cpa_rx": 1.5137390288201416
+  },
+  "rms_hz": 1.8076929318999624,
+  "n_inliers": 247,
+  "c": 343.0
+ },
+ "constraints": {
+  "v_min": 22.77161720004737,
+  "v_max": 84.45808991000042,
+  "k_min": 3.4947190468084797,
+  "k_max": 7.095338670792974,
+  "d_min": 73.08270597991631,
+  "d_max": 2041.1280150717744,
+  "t_rec": 1780.8964761008938,
+  "t_tol": 4.661354889759764,
+  "d_fit_min": 313.63176734619543,
+  "d_fit_max": 670.9339891107988,
+  "f0": 228.62192404599224,
+  "f0_rel_tol": 0.015326442709059925
+ },
+ "half_span_s": 50.13512121113422,
+ "notes": [
+  "approach/recede speeds differ (58 vs 49 m/s): speed or climb changed during the pass - v and d individually biased; k=v^2/d window still holds",
+  "residuals stay correlated over 13 points (a turn, a speed or power change, or a trace along a smooth wrong path): sigmas are widened x1.6 beyond the frame-overlap factor",
+  "search distance window 73-2041 m follows from the speed and k windows, not from the distance fit (314-671 m at 3 sigma), so the funnel restricts distance only loosely; if the aircraft flew steadily, a smaller --v-margin narrows it"
+ ],
+ "implausible": []
+}
