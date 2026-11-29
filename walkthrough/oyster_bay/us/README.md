@@ -206,10 +206,14 @@ INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio 
 
 Mode A runs first (or is reused): the K/C verdict is read alongside it. The K/C runs reuse mode A's picker output and
 write `$WALK_DATA/us/NAME/<mode>-<hash>/` (with their own `VERSION`, v3.2, and the inputs they were made from) and
-`$WALK_DATA/NAME.<mode>-<hash>.<step>.log`, never mode A's files. The hash names the inputs; it is unsalted, so keep
-these folder names out of git. In PR-5a mode C keeps v3.1.1's hold-out set and verdict rule; the extra hold-outs,
-decoys, the region and the K/C verdict come in PR-5c, and mode K in PR-5b. A `config.json` with a v3.1 `clock`
-cannot be combined with `INPUTS`.
+`$WALK_DATA/NAME.<mode>-<hash>.<step>.log`, never mode A's files. The hash names the inputs, salted by
+`$WALK_DATA/.kc_salt` (128 random bits, made on first use; never share or commit it). A start off the recording's
+UTC date (another day, an epoch in ms) is refused; an alternative whose window falls off that day (e.g. +4..+8 h
+past midnight) is not searched, with a note. In PR-5a mode C keeps v3.1.1's hold-out set and verdict rule, and its
+verdict is reported **unchecked**: a "located" reads `unchecked (...): v3.1.1's rule over the C finalists says
+located`, and `holdout.json` has `"verdict_checked": false`, until PR-5c adds the decoys, the offset scan and the
+comparison with mode A. Each C finalist line names the window it used. The extra hold-outs, the region and the K/C
+verdict come in PR-5c, and mode K in PR-5b. A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run

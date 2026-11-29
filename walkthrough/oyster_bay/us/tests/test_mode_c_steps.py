@@ -12,10 +12,11 @@ import modes
 import settings
 
 T0 = float(np.datetime64("2024-01-01T12:00:00", "s").astype("int64"))
+SALT = bytes(16)                         # a fixed test salt (kc_salt makes a random one per WALK_DATA)
 
 
 def _run(tol=60.0, alts=()):
-    return modes.select_run(modes.validate({"start_utc": T0, "tol_s": tol, "alternatives": list(alts)}))
+    return modes.select_run(modes.validate({"start_utc": T0, "tol_s": tol, "alternatives": list(alts)}), salt=SALT)
 
 
 @pytest.fixture
@@ -107,3 +108,101 @@ def test_pr5c_hook_is_a_marked_no_op(capsys):
     assert modes.pr5c_hook(_run(), hyps) is hyps
     assert "PR-5c" in capsys.readouterr().out
     assert "TODO(PLAN_v3.2 PR-5c)" in modes.pr5c_hook.__doc__
+
+
+# ---- step 4's main(), the scorer stubbed (no spectrogram, no ADS-B day) ---------------------------------------------
+
+class _Pool:
+    """multiprocessing.Pool's stand-in: the same calls, in this process (so the stubs see them)."""
+
+    def __init__(self, n):
+        assert 1 <= n <= 4
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def map(self, f, items):
+        return list(map(f, items))
+
+
+def _step4(monkeypatch, tmp_path, run, wins, win=None):
+    """step4_score.main() on three pairs, every afg call stubbed: returns (clock per coarse spot, pair of each spot,
+    [(pairs, clock)] per fine group). Plane A of pair 0 implies start T0 - 605 s, pair 1 T0, pair 2 T0 - 1220 s."""
+    from types import SimpleNamespace
+    evs = s4.events()[0]
+    off = np.array([-605.0, 0.0, -1220.0])
+    d = np.full(3, 1000.0)
+    t_a = T0 + evs[0]["t_rec"] - d / settings.C + off
+    P = {"row_a": np.array([0, 2, 4]), "row_b": np.array([1, 3, 5]), "t_a": t_a, "t_b": t_a + 900.0, "d_a": d,
+         "d_b": d, "lat": np.full(3, 38.0), "lon": np.full(3, -97.0), "strip": np.zeros(3), "strip_e": np.zeros(3),
+         "strip_n": np.zeros(3), "cost": np.zeros(3), "dgap": np.zeros(3)}
+    if win is not None:
+        P["win"] = np.asarray(win, np.int64)
+    np.savez(tmp_path / "pairs_quiet.npz", **P)
+    owner = {f: (f, P["t_a"][f // 2] - 500.0 if f % 2 == 0 else P["t_b"][f // 2] - 500.0,
+                 P["t_a"][f // 2] + 500.0 if f % 2 == 0 else P["t_b"][f // 2] + 500.0) for f in range(6)}
+    coarse, fine = [], []
+
+    def score_point(model, spec, evs_, obs, fids, tcs, cfg, *a):
+        coarse.append(cfg.get("clock"))
+        return {"total": 1.0 + fids[0]}
+
+    def score_candidates(sub, *a, **kw):
+        pairs = sorted({int(x) for x in s4.G["pi"][sub["node_id"]]})
+        fine.append((pairs, kw.get("clock")))
+        return [{"total": 1.0 + p, "trace_check": {"consistent": True}, "fid1": 2 * p, "fid2": 2 * p + 1,
+                 "rec_start_utc": T0, "lat": 38.0, "lon": -97.0, "scales": 1.0} for p in pairs], None, None
+
+    class Fl:
+        hex = np.array([f"h{k}" for k in range(6)])
+
+        def __init__(self, path):
+            pass
+
+        def label(self, f):
+            return f"F{f}"
+
+    ter = SimpleNamespace(prefetch=lambda la, lo: None, sample=lambda la, lo: np.zeros(np.shape(la)))
+    for k, v in {"WORK": tmp_path, "RUN": run, "WINDOWS": wins, "G": {}, "Pool": _Pool, "TOP_PAIRS": 10,
+                 "load_cache": lambda: ({"icao": np.array([f"i{k}" for k in range(6)])}, None),
+                 "afg_tracks": lambda z, cls, win_, path: owner, "Flights": Fl,
+                 "Resampled": lambda fl, dt: SimpleNamespace(n=0), "Terrain": lambda: ter,
+                 "audio": SimpleNamespace(load_spec=lambda p: None, steady_view=lambda s, x: s),
+                 "effective_delta_max": lambda evs_, x: 4.0, "CurveModel": lambda R, c: None,
+                 "score_point": score_point, "score_candidates": score_candidates,
+                 "trace_check": lambda *a: None, "rank_consistent": lambda r, n: r, "truth": lambda: None}.items():
+        monkeypatch.setattr(s4, k, v)
+    s4.main()
+    pi = np.load(tmp_path / "coarse.npz")["pair"]
+    return coarse, pi, fine
+
+
+def test_step4_main_mode_c_scores_each_pair_on_the_window_step2_gave_it(monkeypatch, tmp_path):
+    """Windows (T0, 600 s) and (T0 - 1220 s, 600 s): pair 0's plane A implies T0 - 605 s, nearest the given clock,
+    but step 2 found both planes fit the other window only (win 1). Step 4 scores it on that window's clock, in the
+    coarse pass and in its own fine group (a PR-5a review: plane A alone picked the given clock)."""
+    run = _run(tol=600.0, alts=[{"offset_s": -1220.0, "why": "x"}])
+    wins = modes.clock_windows(run)
+    clocks = modes.scorer_clocks(wins)                     # sorted by start: [the alternative's, the given one's]
+    assert clocks == [(T0 - 1220.0, 604.0), (T0, 604.0)]
+    coarse, pi, fine = _step4(monkeypatch, tmp_path, run, wins, win=[1, 0, 1])
+    want = {0: clocks[0], 1: clocks[1], 2: clocks[0]}
+    assert len(coarse) == pi.size == 3 * (2 * settings.NODE_HALF + 1) ** 2
+    assert all(c == want[int(p)] for c, p in zip(coarse, pi))
+    assert sorted(fine) == [([0], clocks[0]), ([1], clocks[1]), ([2], clocks[0])]   # per-clock groups, one pair each
+    assert json.loads((tmp_path / "ranked.json").read_text())[0]["flight1"] == "F4"
+
+
+def test_step4_main_mode_c_needs_steps_2_window_per_pair(monkeypatch, tmp_path):
+    run = _run()
+    with pytest.raises(SystemExit, match="re-run step 2"):
+        _step4(monkeypatch, tmp_path, run, modes.clock_windows(run))
+
+
+def test_step4_main_mode_a_passes_no_clock(monkeypatch, tmp_path):
+    coarse, _pi, fine = _step4(monkeypatch, tmp_path, None, ())
+    assert coarse and all(c is None for c in coarse)
+    assert [c for _, c in fine] == [None] * len(fine) and sorted(p for g, _ in fine for p in g) == [0, 1, 2]

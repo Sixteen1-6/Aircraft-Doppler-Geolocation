@@ -95,8 +95,10 @@ def test_union_keeps_the_true_pair_and_drops_pairs_outside_every_window(run):
     assert TRUE in pairs and LATER not in pairs and EARLIER not in pairs
     pairs, _ = run([(T0 + 3600.0, 60.0), (T0 + 7200.0, 30.0)], name="b")
     assert LATER in pairs and TRUE not in pairs and EARLIER not in pairs
-    pairs, _ = run([(T0 + 7200.0, 30.0), (T0 - 5400.0, 900.0), (T0, 20.0)], name="c")
+    pairs, c = run([(T0 + 7200.0, 30.0), (T0 - 5400.0, 900.0), (T0, 20.0)], name="c")
     assert {TRUE, LATER, EARLIER} <= pairs
+    win = {(int(a), int(b)): int(k) for a, b, k in zip(c["row_a"], c["row_b"], c["win"])}
+    assert (win[TRUE], win[LATER], win[EARLIER]) == (2, 0, 1)          # each pair's window, for step 4's clock
     pairs, _ = run([(T0 + 3600.0, 60.0), (T0 - 3600.0, 60.0)], name="d")      # whole hours off: nothing
     assert not pairs & {TRUE, LATER, EARLIER}
 
@@ -105,6 +107,7 @@ def test_kept_pairs_are_the_same_rows_as_without_a_clock(run):
     """The filter only drops pairs: a kept pair's row (spot, times, distances) is the one mode A finds."""
     _, a = run(name="a")
     _, c = run([(T0, 60.0), (T0 + 7200.0, 60.0)], name="c")
+    assert "win" not in a and "win" in c                               # mode A's pairs.npz is v3.1.1's
     key = lambda z: {(int(x), int(y)): i for i, (x, y) in enumerate(zip(z["row_a"], z["row_b"]))}
     ka, kc = key(a), key(c)
     assert set(kc) <= set(ka) and {TRUE, LATER} <= set(kc)
@@ -116,7 +119,8 @@ def test_kept_pairs_are_the_same_rows_as_without_a_clock(run):
 def test_one_window_is_v31s_config_clock_exactly(run):
     _, w = run([(T0, 60.0)], name="w")
     _, c = run(clock={"rec_start_utc": T0, "tol_s": 60.0}, name="c")
-    assert w.keys() == c.keys() and all(np.array_equal(w[k], c[k]) for k in w)
+    assert w.keys() - {"win"} == c.keys() and all(np.array_equal(w[k], c[k]) for k in c)
+    assert not w["win"].any()                                          # every pair: the one window
     assert {(int(a), int(b)) for a, b in zip(w["row_a"], w["row_b"])} == {TRUE}
 
 
@@ -124,7 +128,7 @@ def test_the_v31_clock_path_ignores_windows(run):
     """The config clock keeps v3.1's single-clock code: with both set (common.py refuses that), CLOCK decides."""
     _, c = run(clock={"rec_start_utc": T0 + 7200.0, "tol_s": 60.0}, name="c")
     _, both = run([(T0, 60.0)], clock={"rec_start_utc": T0 + 7200.0, "tol_s": 60.0}, name="both")
-    assert all(np.array_equal(c[k], both[k]) for k in c)
+    assert c.keys() == both.keys() and all(np.array_equal(c[k], both[k]) for k in c)
 
 
 def test_mode_c_prints_its_windows(run, capsys):

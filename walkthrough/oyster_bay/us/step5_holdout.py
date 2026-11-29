@@ -101,8 +101,11 @@ v3.2 mode C (PLAN_v3.2 §1.3, PR-5a; only with an inputs.json, common.RUN): the 
 hypotheses whose start lies in one of the run's clock windows (tol + CLOCK_SLACK each, v3.1's given-clock rule per
 window); each records the window it used ("clock_window": "given" or the alternative's offset and why), and
 holdout.json gains "run" (mode, version v3.2, windows). The hold-out set is v3.1.1's kept set (it also drives step 3's
-quiet windows) and the verdict is v3.1.1's rule. modes.pr5c_hook marks where PR-5c adds the extra hold-outs, decoys
-and the K/C verdict. Mode A has no RUN and runs as before.
+quiet windows) and the verdict is v3.1.1's rule, but reported UNCHECKED (modes.kc_verdict): until PR-5c adds the
+decoys, the offset scan and the comparison with mode A (PLAN_v3.2 §1.4), a "located..." becomes "unchecked (...):
+... says located...", holdout.json says "verdict_checked": false and keeps v3.1.1's text as "verdict_v311_rule", and
+each finalist line names its window. modes.pr5c_hook marks where PR-5c adds the rest. Mode A has no RUN and runs as
+before.
 """
 
 
@@ -149,7 +152,7 @@ from afg.tracks import Flights, Resampled
 from flyloc import geo
 
 from diagnostics import clean, gate_label, gate_summary, guarded, minima_per_piece, range_minima
-from modes import describe, pr5c_hook, window_of
+from modes import describe, kc_verdict, pr5c_hook, window_of
 
 CURVE_HALF = 60.0                       # s of trace either side of the hold-out compared with the model
 SHIFTS = np.random.default_rng(7).uniform(120, 900, 20) * np.random.default_rng(8).choice([-1, 1], 20)
@@ -635,6 +638,10 @@ def main():
         verdict = f"ambiguous: the evidence could be luck ({others:.2f} other finalists expected to reach it)"
     else:
         verdict = f"ambiguous: {len(fin)} candidates have the same hold-out evidence"
+    kc = {}
+    if RUN is not None:                                 # v3.2 K/C: never "located" before PR-5c's checks (§1.4)
+        kc = {"run": describe(RUN), "verdict_checked": False, "verdict_v311_rule": verdict}
+        verdict = kc_verdict(RUN, verdict)
     best_e = max((G[g]["evidence"] for g in fin_g), default=0.0)
     print(f"\n{len(hyps)} finalists from {len({r['search'] for r in hyps})} searches ({len(live)} kept) form "
           f"{len(groups)} distinct answers; {len(confirmed_g)} confirm at least one hold-out")
@@ -646,11 +653,11 @@ def main():
         print(f"  finalist (#{i + 1}, search {'+'.join(r['search_events'])}, audio #{r['audio_rank']}): "
               f"{r['lat']:.5f}, {r['lon']:.5f}, recording start "
               f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}; "
-              f"explains {', '.join(r['explains'])}; p_luck {r['answer_p_luck']:.4f}")
+              f"explains {', '.join(r['explains'])}; p_luck {r['answer_p_luck']:.4f}"
+              + ("" if RUN is None else f"; window {r.get('clock_window')}"))   # v3.2 K/C: the alternative used
     names = [f["name"] for f in FLY]
     prim_hold = [names.index((h.get("fit") or "").rsplit(".", 1)[0]) if (h.get("fit") or "").rsplit(".", 1)[0]
                  in names else -1 for h in HOLDOUTS]
-    kc = {} if RUN is None else {"run": describe(RUN)}  # v3.2 K/C only: mode, version, windows
     write_json(WORK / "holdout.json",
                {**kc, "verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
                 "best_p_luck": p_star, "suspect_flyovers": sorted(suspect),

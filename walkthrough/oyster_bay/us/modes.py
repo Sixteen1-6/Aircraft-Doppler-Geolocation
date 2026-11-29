@@ -25,17 +25,27 @@ tol_s <= 3600 s run (as K or C by that tol_s).
 
 K/C outputs go to WALK_DATA/us/NAME/<mode>-<hash>/ (work_dir), with their own VERSION (KC_VERSION, "v3.2"), so they
 never overwrite mode A's files and mode A keeps v3.1.1. The hash is over the normalised inputs (input_hash): the
-same inputs reuse a folder, other inputs get another. It is unsalted, a local folder name only: WALK_DATA is outside
-git, and the folder names must not be committed (a blind run's start could be recovered from them).
+same inputs reuse a folder, other inputs get another. It is salted (PLAN_v3.2: low-entropy answer-bearing data is
+never hashed unsalted; a start to the second and a few standard alternatives could be brute-forced from an unsalted
+hash): HMAC-SHA-256 keyed by a 128-bit random salt kept in WALK_DATA/.kc_salt (kc_salt: made on first use, never
+committed). So the tag in folder names, log names and run.sh's output says nothing about the start without that file,
+and holdout.json does not record the hash.
+
+A window must lie on the recording's ADS-B day (config "date": step 1 extracts that UTC day only): day_check refuses
+inputs whose given start does not (an epoch in ms, another date), and leaves out (with a note, "searched": false in
+holdout.json) an alternative whose window has no traffic to search (e.g. +4..+8 h past UTC midnight).
 
 This module does no I/O at import (like settings.py), so common.py, the steps and the tests can import it.
 """
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import math
+import os
 import re
+import secrets
 from pathlib import Path
 
 from settings import C_MAX_TOL, CLOCK_SLACK, K_MAX_TOL, KC_VERSION, C
@@ -43,9 +53,12 @@ from settings import C_MAX_TOL, CLOCK_SLACK, K_MAX_TOL, KC_VERSION, C
 TOP_KEYS = {"start_utc", "tol_s", "alternatives", "region", "source"}
 ALT_KEYS = {"offset_s", "why", "tol_s"}
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?$")   # UTC only: no +hh:mm offsets
-HASH_LEN = 12                            # hex digits of the inputs' SHA-256 in a folder name (choice: 48 bits keep
+HASH_LEN = 12                            # hex digits of the inputs' salted hash in a folder name (choice: 48 bits keep
                                          # the folders of one recording apart; a clash is also caught by
                                          # check_inputs_file, which compares the stored inputs)
+SALT_FILE = ".kc_salt"                   # in WALK_DATA: the run tags' salt (kc_salt), never committed
+SALT_BYTES = 16                          # 128 bits (PLAN_v3.2 PR-6: a >= 128-bit nonce)
+DAY_S = 86400.0
 
 
 class InputsError(ValueError):
@@ -69,7 +82,10 @@ def parse_start(x):
         if not ISO.match(x):
             raise InputsError(f"start_utc: {x!r} is not an ISO UTC time such as 2024-01-01T12:00:00Z (no offsets)")
         import numpy as np
-        return float(np.datetime64(x.rstrip("Z"), "ms").astype("int64")) / 1000.0
+        try:
+            return float(np.datetime64(x.rstrip("Z"), "ms").astype("int64")) / 1000.0
+        except ValueError as e:                      # e.g. month 13 or 30 February
+            raise InputsError(f"start_utc: {x!r} is not a valid date and time ({e})") from None
     return _number(x, "start_utc")
 
 
@@ -131,11 +147,40 @@ def load(path):
     return validate(raw)
 
 
-def input_hash(inp):
-    """SHA-256 (first HASH_LEN hex digits) of the normalised inputs, keys sorted: the same inputs, written in any
-    order or with the start as ISO or epoch, give the same hash."""
+def data_dir(environ=None):
+    """WALK_DATA, else FLYOVER_DATA, else us/data: common.data_dir's rule (common does I/O at import, so modes.py's
+    command line, which run.sh calls before any step, cannot import it; a test ties the two)."""
+    env = os.environ if environ is None else environ
+    return Path(env.get("WALK_DATA") or env.get("FLYOVER_DATA") or Path(__file__).resolve().parent / "data").resolve()
+
+
+def kc_salt(data):
+    """The run tags' salt: SALT_BYTES random bytes in data/.kc_salt (hex), made on first use (exclusive create, so
+    two steps starting together agree), read after. Never committed: WALK_DATA is outside git."""
+    p = Path(data) / SALT_FILE
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(fd, "w") as fh:
+                fh.write(secrets.token_hex(SALT_BYTES) + "\n")
+    salt = p.read_text().strip()
+    if len(salt) < 2 * SALT_BYTES:
+        raise SystemExit(f"{p}: not a salt of {SALT_BYTES} bytes (remove the file to make a new one)")
+    return bytes.fromhex(salt)
+
+
+def input_hash(inp, salt):
+    """HMAC-SHA-256 keyed by salt (first HASH_LEN hex digits) of the normalised inputs, keys sorted: the same inputs,
+    written in any order or with the start as ISO or epoch, give the same hash; without the salt it reveals nothing
+    of the start."""
+    if not salt:
+        raise ValueError("input_hash needs a salt (kc_salt): the inputs are low-entropy and answer-bearing")
     blob = json.dumps(inp, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    return hashlib.sha256(blob.encode()).hexdigest()[:HASH_LEN]
+    return hmac.new(bytes(salt), blob.encode(), hashlib.sha256).hexdigest()[:HASH_LEN]
 
 
 # ---- modes and runs -----------------------------------------------------------------------------------------------
@@ -162,11 +207,11 @@ def windows(inp):
     return out
 
 
-def plan(inp):
+def plan(inp, *, salt):
     """What the inputs select: {"primary": the given start's mode, "hash", "runs": [{"mode", "tag", "windows"}],
     "notes": [...]}. Mode A is never listed: it always runs. Windows whose tolerance selects A are dropped (A
-    covers them), with a note. Runs come K first, then C."""
-    h = input_hash(inp)
+    covers them), with a note. Runs come K first, then C. salt: kc_salt's, for the tag."""
+    h = input_hash(inp, salt)
     ws = windows(inp)
     notes = []
     if ws[0]["mode"] == "A":
@@ -183,10 +228,10 @@ def plan(inp):
     return {"primary": ws[0]["mode"], "hash": h, "runs": runs, "notes": notes}
 
 
-def select_run(inp, mode=None):
+def select_run(inp, mode=None, *, salt):
     """The one run a step serves: the run of the given mode ("K" or "C"), or the only run when mode is None.
     InputsError when there is none, or several and no mode."""
-    p = plan(inp)
+    p = plan(inp, salt=salt)
     runs = p["runs"]
     if mode:
         runs = [r for r in runs if r["mode"] == mode.upper()]
@@ -226,25 +271,64 @@ def stamp_minus_length(rec_len):
 
 def expand(*sets):
     """The product of alternative sets, offsets added (each set also contributes 'no offset'), without the given
-    start itself and without repeats (the first why kept). E.g. expand(stamp_minus_length(L), hour_set()) gives
-    {stamp, stamp - L} x the hour set, less the stamp."""
+    start itself and without repeats (an offset two combinations reach keeps both whys, joined by " or "). E.g.
+    expand(stamp_minus_length(L), hour_set()) gives {stamp, stamp - L} x the hour set, less the stamp."""
     combos = [(0.0, [])]
     for s in sets:
         combos = [(o + a["offset_s"], w + [a["why"]]) for o, w in combos for a in [{"offset_s": 0.0, "why": ""}, *s]]
-    out, seen = [], set()
+    out, seen = [], {}
     for o, w in combos:
-        if o == 0.0 or o in seen:
+        if o == 0.0:
             continue
-        seen.add(o)
-        out.append({"offset_s": o, "why": "; ".join(x for x in w if x)})
+        why = "; ".join(x for x in w if x)
+        if o in seen:                                # two mistakes give the same start: keep both reasons
+            a = out[seen[o]]
+            if why and why not in a["why"].split(" or "):
+                a["why"] = f"{a['why']} or {why}" if a["why"] else why
+            continue
+        seen[o] = len(out)
+        out.append({"offset_s": o, "why": why})
     return out
 
 
 # ---- mode C's clock windows ---------------------------------------------------------------------------------------
 
+def day_span(date):
+    """The UTC day of the ADS-B extract (config "date", YYYY-MM-DD) as [t0, t0 + 86400) in epoch s."""
+    import numpy as np
+    t0 = float(np.datetime64(date, "D").astype("datetime64[s]").astype("int64"))
+    return t0, t0 + DAY_S
+
+
+def day_check(run, date, rec_len):
+    """Marks each window of the run "searched" when [start - tol, start + rec_len + tol] overlaps the ADS-B day (the
+    only traffic step 1 extracts): a window off the day has nothing to search. Returns notes. InputsError when the
+    given start itself is off the day (an epoch in ms, another date: the inputs or the date are wrong), or when no
+    window of the run is on it (the run would search nothing, which is not a test of the inputs)."""
+    d0, d1 = day_span(date)
+    inp = run["inputs"]
+    lo, hi = inp["start_utc"] - inp["tol_s"], inp["start_utc"] + rec_len + inp["tol_s"]
+    if not (hi > d0 and lo < d1):
+        raise InputsError(f"start_utc {inp['start_utc']:.0f} (+- {inp['tol_s']:g} s) is not on the recording's ADS-B "
+                          f"day {date} (UTC): another date, or an epoch in ms? Give the start on that day, or "
+                          f"extract the right day")
+    notes = []
+    for w in run["windows"]:
+        lo, hi = w["start"] - w["tol"], w["start"] + rec_len + w["tol"]
+        w["searched"] = bool(hi > d0 and lo < d1)
+        if not w["searched"]:
+            notes.append(f"window {w['label']}: off the ADS-B day {date}, not searched (no traffic extracted)")
+        elif lo < d0 or hi > d1:
+            notes.append(f"window {w['label']}: partly off the ADS-B day {date}, searched on that day only")
+    if not any(w["searched"] for w in run["windows"]):
+        raise InputsError(f"no {run['mode']} window lies on the recording's ADS-B day {date}: nothing to search")
+    return notes
+
+
 def clock_windows(run):
-    """The run's windows as (start, tol) pairs, the given start first."""
-    return tuple((w["start"], w["tol"]) for w in run["windows"])
+    """The run's searched windows as (start, tol) pairs, the given start first (day_check leaves out a window off
+    the ADS-B day; without day_check every window)."""
+    return tuple((w["start"], w["tol"]) for w in run["windows"] if w.get("searched", True))
 
 
 def heard_in_windows(t, e, wins):
@@ -259,18 +343,29 @@ def heard_in_windows(t, e, wins):
     return m
 
 
-def pair_in_windows(ta, dA, e1, tb, dB, e2, half, wins):
-    """Step 2's pair clock test over the union of windows: the pair is kept when both planes' implied clocks fit
-    one window (one recording has one clock), each as v3.1's single-clock test (step2_pairs.main, `if CLOCK:`)."""
+def pair_window(ta, dA, e1, tb, dB, e2, half, wins):
+    """Step 2's pair clock test over the union of windows: the index (into wins) of the window both planes' implied
+    clocks fit (one recording has one clock), each as v3.1's single-clock test (step2_pairs.main, `if CLOCK:`); the
+    one whose start is nearest (the larger of the two planes' offsets) when several fit, -1 when none. Step 2 saves
+    it per pair (pairs.npz "win"): step 4 scores the pair on that window's clock."""
     import numpy as np
-    ok = np.zeros(np.shape(ta), bool)
-    for start, tol in wins:
+    best = np.full(np.shape(ta), -1, np.int64)
+    dist = np.full(np.shape(ta), np.inf)
+    for k, (start, tol) in enumerate(wins):
         w = np.ones(np.shape(ta), bool)
+        far = np.zeros(np.shape(ta))
         for t_, d_, e in ((ta, dA, e1), (tb, dB, e2)):
-            off = t_ + d_ / C - e["t_rec"] - start
-            w &= np.abs(off) <= tol + e.get("t_tol", 5.0) + CLOCK_SLACK + 2 * half / C
-        ok |= w
-    return ok
+            off = np.abs(t_ + d_ / C - e["t_rec"] - start)
+            w &= off <= tol + e.get("t_tol", 5.0) + CLOCK_SLACK + 2 * half / C
+            far = np.maximum(far, off)
+        take = w & (far < dist)
+        best[take], dist[take] = k, far[take]
+    return best
+
+
+def pair_in_windows(ta, dA, e1, tb, dB, e2, half, wins):
+    """pair_window(...) >= 0: the pair fits one window with both planes."""
+    return pair_window(ta, dA, e1, tb, dB, e2, half, wins) >= 0
 
 
 def merged_clocks(wins):
@@ -293,14 +388,13 @@ def scorer_clocks(wins):
     return [(0.5 * (lo + hi), 0.5 * (hi - lo) + CLOCK_SLACK) for lo, hi in merged_clocks(wins)]
 
 
-def nearest_clock(starts, clocks):
-    """For each implied start, the index of the scorer clock it lies in, or else the nearest one (step 2 lets a pair
-    through with t_tol and a strip's spread beyond tau, so its start may sit just outside)."""
+def window_spans(wins):
+    """For each window, the index of the merged span (merged_clocks, scorer_clocks) that holds it: step 4 maps a
+    pair's window (pairs.npz "win", from pair_window) to its scorer clock."""
     import numpy as np
-    s = np.asarray(starts, float)[:, None]
-    c = np.array([x[0] for x in clocks])[None, :]
-    tol = np.array([x[1] for x in clocks])[None, :]
-    return np.argmin(np.maximum(np.abs(s - c) - tol, 0.0) + 1e-9 * np.abs(s - c), axis=1)
+    spans = merged_clocks(wins)
+    return np.array([next(k for k, (lo, hi) in enumerate(spans) if lo <= s - t and s + t <= hi) for s, t in wins],
+                    np.int64)
 
 
 def window_of(rec_start, run):
@@ -308,6 +402,8 @@ def window_of(rec_start, run):
     the window the start falls in (the nearest one when several do), or None."""
     best = None
     for i, w in enumerate(run["windows"]):
+        if not w.get("searched", True):              # off the ADS-B day (day_check): no finalist can use it
+            continue
         d = abs(rec_start - w["start"])
         if d <= w["tol"] + CLOCK_SLACK and (best is None or d < best[0]):
             best = (d, i)
@@ -341,22 +437,41 @@ def pr5c_hook(run, hyps):
     windows, with the shared-shift null), the heard test at finalists (quiet_heard.py, PR-1b's role), per-finalist
     q, decoy start times, the offset scan, the region filter and the K/C verdict read alongside mode A's (§1.4).
     PR-5a: mode C keeps v3.1.1's kept set and v3.1.1's verdict rule over the C finalists; this hook only says so.
-    Returns the finalists unchanged."""
-    print(f"mode {run['mode']} ({KC_VERSION}): the verdict below is v3.1.1's rule over the {run['mode']} finalists; "
-          f"extra hold-outs, decoys and the K/C verdict come in PR-5c")
+    Returns the finalists unchanged. Until then kc_verdict marks the verdict unchecked."""
+    print(f"mode {run['mode']} ({KC_VERSION}): the verdict below is v3.1.1's rule over the {run['mode']} finalists, "
+          f"UNCHECKED: extra hold-outs, decoys, the offset scan and the K/C verdict come in PR-5c")
     return hyps
 
 
+UNCHECKED = "unchecked (PR-5a: no decoys, offset scan or mode A comparison until PR-5c)"
+
+
+def kc_verdict(run, verdict):
+    """The K/C verdict step 5 reports until PR-5c. PLAN_v3.2 §1.4: a given time is a hypothesis, and K/C is never
+    "located" without the decoys, the offset scan and the comparison with mode A. Without them a wrong given time can
+    drop the true pair and still leave a confident v3.1.1 "located" (the clock filter shrinks the finalist pool, so
+    E[others] falls), or a "located (audio only)" on the audio margin, which §1.2 keeps out of the K/C verdict. So a
+    "located..." becomes "unchecked (...): v3.1.1's rule over the C finalists: located..."; "not located" and
+    "ambiguous" are kept (they never claim a site)."""
+    if verdict.startswith("located"):
+        return f"{UNCHECKED}: v3.1.1's rule over the {run['mode']} finalists says {verdict}"
+    return verdict
+
+
 def describe(run):
-    """What holdout.json records about a K/C run: mode, version and windows (labels and tolerances)."""
-    return {"mode": run["mode"], "pipeline_version": KC_VERSION, "inputs_hash": run["hash"],
-            "windows": [{"label": w["label"], "offset_s": w["offset_s"], "tol_s": w["tol"]} for w in run["windows"]]}
+    """What holdout.json records about a K/C run: mode, version and windows (labels, tolerances, whether searched:
+    day_check). The run tag's hash is not recorded (it is salted, but holdout.json needs none of it)."""
+    return {"mode": run["mode"], "pipeline_version": KC_VERSION,
+            "windows": [{"label": w["label"], "offset_s": w["offset_s"], "tol_s": w["tol"],
+                         "searched": w.get("searched", True)} for w in run["windows"]]}
 
 
 # ---- command line: run.sh asks for the plan --------------------------------------------------------------------------
 
 def main(argv=None):
-    """python modes.py plan INPUTS        prints 'RUN <mode> <tag>' per K/C run, notes on stderr (exit 2: invalid)
+    """python modes.py plan INPUTS [--date YYYY-MM-DD]   prints 'RUN <mode> <tag> <n windows>' per K/C run, notes on
+        stderr (exit 2: invalid; with --date, also a given start more than a day off that UTC date: common.kc_run
+        checks each window against the day exactly). The tag's salt is WALK_DATA's (kc_salt)
     python modes.py hours [--pst] [--no-dst] [--no-local] [--stamp-minus-length L]   prints the alternatives (JSON)"""
     import argparse
     import sys
@@ -364,6 +479,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     p1 = sub.add_parser("plan")
     p1.add_argument("inputs")
+    p1.add_argument("--date", help="the recording's UTC date: refuse a given start not near it (epoch ms, a typo)")
     p2 = sub.add_parser("hours")
     p2.add_argument("--pst", action="store_true")
     p2.add_argument("--no-dst", action="store_true")
@@ -377,8 +493,14 @@ def main(argv=None):
         print(json.dumps(expand(*sets), indent=1))
         return 0
     try:
-        p = plan(load(a.inputs))
-    except (InputsError, OSError) as e:
+        inp = load(a.inputs)
+        if a.date:                       # an early, loose test (rec_len is not known before the picker): +- 1 day
+            d0, d1 = day_span(a.date)
+            if not (d0 - DAY_S <= inp["start_utc"] + inp["tol_s"] and inp["start_utc"] - inp["tol_s"] < d1):
+                raise InputsError(f"start_utc {inp['start_utc']:.0f} is not near the recording's date {a.date} (UTC): "
+                                  f"another date, or an epoch in ms?")
+        p = plan(inp, salt=kc_salt(data_dir()))
+    except (InputsError, OSError, ValueError) as e:
         print(f"inputs: {e}", file=sys.stderr)
         return 2
     print(f"inputs: the given start selects mode {p['primary']}; mode A runs too", file=sys.stderr)

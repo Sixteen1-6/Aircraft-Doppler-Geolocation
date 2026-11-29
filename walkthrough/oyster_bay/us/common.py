@@ -171,14 +171,20 @@ def kc_run(environ=None):
     when the inputs select both, and its work folder WALK_DATA/us/<recording>/<mode>-<hash>/[S<k>/]
     (modes.work_dir: beside mode A's files, never over them), stamped with
     KC_VERSION ("v3.2") and holding the normalised inputs. A config with a v3.1 clock (pick_events.py --start-utc)
-    is refused: that single-clock path and INPUTS would filter twice. Mode K is built in PR-5b. Returns (run, work);
-    SystemExit on bad inputs."""
+    is refused: that single-clock path and INPUTS would filter twice. Mode K is built in PR-5b. The run tag is
+    salted (modes.kc_salt, WALK_DATA/.kc_salt). Each window is checked against the ADS-B day (config "date",
+    modes.day_check): a given start off the day is refused, an alternative off it is not searched (a note). Returns
+    (run, work); SystemExit on bad inputs."""
     import modes
     env = os.environ if environ is None else environ
     try:
-        run = modes.select_run(modes.load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or None)
+        run = modes.select_run(modes.load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or None,
+                               salt=modes.kc_salt(DATA))
+        notes = modes.day_check(run, CFG["date"], float(CFG["rec_len"]))
     except (modes.InputsError, OSError) as e:
         raise SystemExit(f"INPUTS: {e}") from None
+    for n in notes:
+        print(f"INPUTS: {n}")
     if CFG.get("clock"):
         raise SystemExit("INPUTS: this recording's config.json has a v3.1 clock (pick_events.py --start-utc); give "
                          "the start in inputs.json only (re-pick without --start-utc)")

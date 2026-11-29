@@ -25,8 +25,9 @@ sea-level ground it gives v3.1's number exactly (heights_above_ground).
 
 v3.2 mode C (PLAN_v3.2 §1.3, only with an inputs.json: common.WINDOWS): v3.1's clock filter (the config "clock",
 one window, unchanged) is applied over the union of the given start's and its alternatives' windows
-(modes.heard_in_windows, modes.pair_in_windows: v3.1's test per window, OR'ed; a pair must fit one window with both
-planes). Mode A has no windows and runs as before.
+(modes.heard_in_windows, modes.pair_window: v3.1's test per window, OR'ed; a pair must fit one window with both
+planes). pairs.npz then also holds "win", the index (into common.WINDOWS) of the window the pair's kept spot fits,
+so step 4 scores it on that window's clock. Mode A has no windows, no "win", and runs as before.
 """
 import time
 
@@ -57,7 +58,7 @@ from common import (
 from flyloc import geo
 
 from diagnostics import CrossingCells, clean, far_crossings, guarded
-from modes import heard_in_windows, pair_in_windows
+from modes import heard_in_windows, pair_window
 
 ANOTHER_S = 120.0                    # s, v3.2 PR-2 diagnostics only: far crossings this far apart in time are
                                      # another meeting of the two planes (see write_pairs_diag)
@@ -222,6 +223,7 @@ def main():
     PA = np.column_stack([X[ia], (ha + gap) * tscale])
     rad = np.hypot(2 * R_MAX, 2 * R_MAX)
     best, n_near, t0 = {}, 0, time.time()
+    bwin = {}                                        # v3.2 mode C: the window of each pair's kept spot
     cells = guarded("pairs_diag", CrossingCells)     # v3.2 PR-2 diagnostics: the valid crossings, binned per pair
     for s in range(0, len(ia), 20000):
         nb = tree.query_ball_point(PA[s:s + 20000], rad)
@@ -235,16 +237,19 @@ def main():
         if spots is None:
             continue
         a, b, na_, xm, half, ok, dA, dB, dgap = spots
+        pwin = None
         if CLOCK:                                                 # v3.1: the pair's implied clock = the given one
             for pl, d_, e in ((a, dA, e1), (b, dB, e2)):
                 off = S["t"][pl] + d_ / C - e["t_rec"] - CLOCK["rec_start_utc"]
                 ok &= np.abs(off) <= CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK + 2 * half / C
         elif WINDOWS:                                             # v3.2 mode C: one of the windows' clocks
-            ok &= pair_in_windows(S["t"][a], dA, e1, S["t"][b], dB, e2, half, WINDOWS)
+            pwin = pair_window(S["t"][a], dA, e1, S["t"][b], dB, e2, half, WINDOWS)
+            ok &= pwin >= 0
         if not ok.any():
             continue
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])
         cost = (dgap[ok] / GAP_TOL) ** 2
+        wk = None if pwin is None else pwin[ok]
         if cells is not None and guarded("pairs_diag", cells.add, S["fid"][a][ok], S["fid"][b][ok], mlat, mlon,
                                          S["t"][a][ok]) is None:
             cells = None                                 # a diagnostics error: no pairs_diag.json, the rest as v3.1
@@ -253,13 +258,16 @@ def main():
             if key not in best or cost[j] < best[key][0]:
                 best[key] = (cost[j], mlat[j], mlon[j], S["t"][a][ok][j], S["t"][b][ok][j], dA[ok][j], dB[ok][j],
                              dgap[ok][j], half[ok][j], na_[ok][j, 0], na_[ok][j, 1])
+                if wk is not None:
+                    bwin[key] = int(wk[j])
     print(f"{n_near} nearby sample pairs checked, {len(best)} flight pairs survive ({time.time() - t0:.0f} s)")
     keys = np.array(list(best.keys()), np.int64).reshape(-1, 2)
     v = np.array(list(best.values())).reshape(-1, 11)
     print(f"  of which {int((v[:, 8] > 0).sum())} near-parallel pairs searched as strips")
     np.savez(WORK / "pairs.npz", row_a=S["src"][keys[:, 0]], row_b=S["src"][keys[:, 1]], cost=v[:, 0], lat=v[:, 1],
              lon=v[:, 2], t_a=v[:, 3], t_b=v[:, 4], d_a=v[:, 5], d_b=v[:, 6], dgap=v[:, 7], strip=v[:, 8],
-             strip_e=v[:, 9], strip_n=v[:, 10])
+             strip_e=v[:, 9], strip_n=v[:, 10],
+             **({"win": np.array([bwin[k] for k in best], np.int64)} if WINDOWS and not CLOCK else {}))
     print(f"wrote {WORK / 'pairs.npz'}")
     if cells is not None:
         guarded("pairs_diag", write_pairs_diag, keys, v, cells)

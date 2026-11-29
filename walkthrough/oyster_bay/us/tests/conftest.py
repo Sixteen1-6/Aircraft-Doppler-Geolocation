@@ -38,14 +38,15 @@ def write_event(rec, name, t, v, f0, rms, half=60.0):
     (rec / f"{name}.json").write_text(json.dumps(e, indent=1))
 
 
-def write_recording(root, name="fixture", form="v3"):
+def write_recording(root, name="fixture", form="v3", date="2024-04-06"):
     """A recording folder. form 'v3': the picker's config (holdouts with fits, flyovers, searches, detections);
-    'v2': events and hold-outs only; 'v2-times': hold-out times only (holdout_s, no fits)."""
+    'v2': events and hold-outs only; 'v2-times': hold-out times only (holdout_s, no fits). date: its UTC date (the
+    v3.2 mode tests use 2024-01-01, their synthetic start's day)."""
     rec = Path(root) / name
     rec.mkdir(parents=True, exist_ok=True)
     for f in FIXTURE:
         write_event(rec, *f)
-    cfg = {"name": name, "date": "2024-04-06", "rec_len": 2400.0, "spec": f"work/{name}.spec.npz",
+    cfg = {"name": name, "date": date, "rec_len": 2400.0, "spec": f"work/{name}.spec.npz",
            "events": ["E1.json", "E2.json"]}
     if form == "v2-times":
         cfg["holdout_s"] = [1000.0]

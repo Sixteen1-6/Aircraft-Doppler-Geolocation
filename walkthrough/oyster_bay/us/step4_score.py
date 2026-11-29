@@ -15,8 +15,9 @@ Output: $WALK_DATA/us/<name>/ranked.json (fine hypotheses) and coarse.npz (every
 
 v3.2 mode C (PLAN_v3.2 §1.3, only with an inputs.json): the given clock is passed into afg's scorer, cfg["clock"] =
 (start, tau + CLOCK_SLACK) for the coarse pass and score_candidates(clock=...) for the fine pass. With several
-alternatives each pair gets the clock of the window its implied start falls in (overlapping windows merged:
-modes.scorer_clocks, modes.nearest_clock). Mode A passes no clock, as before.
+alternatives each pair gets the clock of the window step 2 found both its planes fit (pairs.npz "win", from
+modes.pair_window; overlapping windows merged into one clock: modes.scorer_clocks, modes.window_spans). Mode A
+passes no clock, as before.
 """
 import os
 import time
@@ -58,7 +59,7 @@ from afg.scoring import (
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
-from modes import nearest_clock, scorer_clocks
+from modes import scorer_clocks, window_spans
 
 G = {}
 
@@ -155,7 +156,9 @@ def main():
     G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
     if RUN is not None:                  # v3.2 mode C (PLAN_v3.2 §1.3): the given clock into afg's scorer
         clocks = scorer_clocks(WINDOWS)  # (start, tau + CLOCK_SLACK) per window; overlapping windows merged
-        pair_clock = nearest_clock(P["t_a"] + P["d_a"] / C - evs[0]["t_rec"], clocks)
+        if "win" not in P:
+            raise SystemExit(f"{WORK / 'pairs_quiet.npz'} has no window per pair ('win'): re-run step 2 in this mode")
+        pair_clock = window_spans(WINDOWS)[P["win"]]     # the window both planes fit (step 2), as its scorer clock
         G.update(cfgs=[dict(G["cfg"], clock=ck) for ck in clocks], cwin=pair_clock[pi])
         print(f"mode C: {len(clocks)} scorer clock(s), half-widths "
               f"{', '.join(f'{ck[1]:g}' for ck in clocks)} s (tau + CLOCK_SLACK)")

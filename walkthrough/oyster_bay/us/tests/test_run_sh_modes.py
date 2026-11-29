@@ -13,6 +13,7 @@ FAKE = """#!/bin/bash
 # stands in for python: records each call with the K/C variables; answers modes.py's plan and run.sh's '-c'
 echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*" >> "$FAKE_LOG"
 [ "$1" = "-c" ] && echo "E1 + H1"
+[ "$2" = step5_holdout.py ] && [ -n "${INPUTS:-}" ] && echo "VERDICT: unchecked (stand-in)"
 [ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2; printf '%s\\n' "$FAKE_PLAN"; }
 exit 0
 """
@@ -31,13 +32,13 @@ def setup(tmp_path):
     return py, rec, inputs
 
 
-def _run(tmp_path, py, env_extra):
+def _run(tmp_path, py, env_extra, cwd=None):
     log = tmp_path / "calls.log"
     env = {k: v for k, v in os.environ.items() if k not in ("ANSWER_KEY", "REC_ROOT", "RECORDING", "INPUTS",
                                                             "INPUTS_MODE")}
     env.update(WALK_DATA=str(tmp_path / "walk"), PYTHON=str(py), FAKE_LOG=str(log), REC_ROOT="recs", **env_extra)
     (tmp_path / "walk").mkdir(exist_ok=True)
-    r = subprocess.run(["bash", str(US / "run.sh"), "R", "audio.flac", "2024-04-06"], env=env, cwd=tmp_path,
+    r = subprocess.run(["bash", str(US / "run.sh"), "R", "audio.flac", "2024-01-01"], env=env, cwd=cwd or tmp_path,
                        capture_output=True, text=True)
     calls = [ln.split("|") for ln in log.read_text().splitlines()] if log.exists() else []
     return r, calls
@@ -60,13 +61,14 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     c_steps = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "step2_pairs.py", "step3_quiet.py",
                "step4_score.py", "step5_holdout.py"]
     assert steps == ["modes.py"] + a_steps + c_steps               # the plan first, no pick (A's is reused)
-    assert calls[0][3] == f"modes.py plan {inputs}" and calls[0][1:3] == ["", ""]
+    assert calls[0][3] == f"modes.py plan {inputs} --date 2024-01-01" and calls[0][1:3] == ["", ""]
     n = 1 + len(a_steps)
     assert all(c[1:3] == ["", ""] for c in calls[1:n])             # mode A never sees INPUTS (nor INPUTS_MODE=K)
     assert all(c[1:3] == [str(inputs), "C"] for c in calls[n:])    # the C run: INPUTS and its mode
     assert [c[0] for c in calls[n:]] == [str(rec)] * 3 + [str(rec / "S2")] * 3 + [str(rec)]
     assert "mode K (K-abc): not built yet (PLAN_v3.2 PR-5b), skipped" in r.stdout
     assert "===== mode C (C-abc, 2 clock window(s))" in r.stdout
+    assert "[mode C, unchecked until PR-5c] VERDICT: unchecked (stand-in)" in r.stdout   # labelled, never bare
     logs = sorted(p.name for p in (tmp_path / "walk").glob("R.C-abc.*.log"))
     assert logs == ["R.C-abc.S2.pairs.log", "R.C-abc.S2.quiet.log", "R.C-abc.S2.score.log", "R.C-abc.holdout.log",
                     "R.C-abc.pairs.log", "R.C-abc.quiet.log", "R.C-abc.score.log"]
@@ -94,6 +96,18 @@ def test_bad_inputs_stop_before_mode_a(tmp_path, setup):
     assert r.returncode == 2 and [_step(c) for c in calls] == ["modes.py"]
     r, calls = _run(tmp_path, py, {"INPUTS": str(tmp_path / "missing" / "x.json"), "FAKE_PLAN": "RUN C C-abc 1"})
     assert r.returncode == 2
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_relative_inputs_path_is_the_callers(tmp_path, setup):
+    """INPUTS=in.json, run from the folder that holds it: read there, not from us/ (run.sh cds into us/)."""
+    py, _rec, inputs = setup
+    decoy = US / "in.json"
+    assert not decoy.exists()
+    r, calls = _run(tmp_path, py, {"INPUTS": inputs.name, "FAKE_PLAN": "RUN C C-abc 1"}, cwd=inputs.parent)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert calls[0][3] == f"modes.py plan {inputs} --date 2024-01-01"
+    assert {c[1] for c in calls if c[1]} == {str(inputs)}
 
 
 def test_run_sh_mode_a_lines_are_unchanged():

@@ -11,7 +11,9 @@
 #   v3.2 (PLAN_v3.2 §1): INPUTS=/path/inputs.json (what is known about the start: modes.py) adds the K/C runs it
 #   selects, after mode A (run or reused first: the K/C verdict is read alongside A's). They reuse mode A's picker
 #   output and write $WALK_DATA/us/NAME/<mode>-<hash>/ and $WALK_DATA/NAME.<mode>-<hash>.<step>.log, never A's
-#   files. Without INPUTS this script runs mode A exactly as before. Mode K is built in PR-5b (skipped until then)
+#   files (<hash>: salted by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the
+#   caller's folder. Until PR-5c a K/C verdict is printed as unchecked (no decoys, offset scan or comparison with A).
+#   Without INPUTS this script runs mode A exactly as before. Mode K is built in PR-5b (skipped until then)
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -38,11 +40,14 @@ case $RECS in /*) ;; *) RECS=$PWD/$RECS ;; esac
 [ -n "${REC_ROOT:-}" ] && export REC_ROOT=$RECS
 export WALK_DATA RECORDING=$RECS/$NAME
 [ -n "$KEY" ] && export ANSWER_KEY=$(realpath "$KEY")
+if [ -n "$KC" ]; then                       # v3.2: a relative INPUTS is the caller's, resolved before the cd below
+    KC=$(realpath "$KC") || exit 2
+fi
 W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
 cd "$U" || exit 9
 if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mode A spends its time
-    KC=$(realpath "$KC") && KC_RUNS=$("${PYTHON:-python3}" modes.py plan "$KC") || exit 2
+    KC_RUNS=$("${PYTHON:-python3}" modes.py plan "$KC" --date "$DATE") || exit 2
 fi
 
 run() {
@@ -105,7 +110,7 @@ while read -r _ MODE TAG NWIN; do
         export RECORDING=$MAIN_REC
     done
     [ -f "$W/$TAG/holdout.json" ] || run "$TAG.holdout" step5_holdout.py
-    grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log"
+    grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log" | sed "s/^/[mode $MODE, unchecked until PR-5c] /"
     unset INPUTS INPUTS_MODE
     echo "===== mode $MODE done $(date -u +%H:%M:%S) (reports: mode A's above; K/C reports come with PR-5c)"
 done <<< "$KC_RUNS"
