@@ -9,12 +9,18 @@ kind of file lives, and how the test-suite answers are kept.
 Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default branch
 `base/projects-and-oyster-bay-recording`). "Merged" means the branch tip is an ancestor of `main`.
 
+**Update, 2026-11-29 (after PR #8, merge `9a4cbfc`):** pipeline v3.1's code is on `main`. The branches classed
+DELETE or ARCHIVE below are gone from GitHub (the ARCHIVE ones as `archive/*` tags, TS01's blind record as the tag
+`blind/ts01-pipeline-v2`). Left on GitHub: `main`, `research/seismic-enf-step0-mains-hum-dating`,
+`claude/compassionate-dijkstra-4i1agn` and `dev/pipeline-v3.1-to-main`; what is still to do is in
+[Commands for the owner](#commands-for-the-owner).
+
 | Branch | Last commit (date, author, subject) | Ahead / behind | Merged | What it holds | Class | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | `main` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the main line | KEEP | only long-lived branch |
 | `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | `main` is the default since 2026-11-29 and PR #5 was retargeted and merged |
 | `blind/ts01-pipeline-v2` | 2026-11-28, Shubhanshu Pokharel, TS01 grading: H1 failed on a mid-pass power change | 3 / 0 | no | blind run TS01 on pipeline v2: verdict commit, then grading | ARCHIVE as tag `blind/ts01-pipeline-v2` | frozen run record; tags are the home for blind records |
-| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01_v31: picker output for the no-clock v3.1 run | 9 / 0 | no | the 3 TS01 commits above, then pipeline v3 and v3.1 (power-change hold-out check, multi-pair search, given-clock option) and TS01 dev runs | MERGE (later PR, not this one) | the current pipeline work; see "Before merging compassionate-dijkstra" |
+| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01 on pipeline v3.1: no clock … and true start given … | 10 / 11 (against `main` at `9a4cbfc`) | code yes, via PR #8 | the 3 TS01 commits above, then pipeline v3 and v3.1 and the TS01 dev runs | KEEP as a record (do not merge) | its v3.1 code reached `main` through PR #8; its TS01 run records stay here and on the `blind/ts01-pipeline-v2` tag (see "compassionate-dijkstra after PR #8") |
 | `claude/exciting-ramanujan-fsxi5j` | 2026-11-28, Shubhanshu Pokharel, Merge research/seismic-enf… | 8 / 8 | no | all of `research/seismic-enf-step0-mains-hum-dating` plus the Texas grid (`0786d3a`) | MERGE, via the research branch | superset of the research branch; fast-forward the research branch to it, then delete it |
 | `research/seismic-enf-step0-mains-hum-dating` | 2026-11-28, Shubhanshu Pokharel, Slides: also write each deck as one self-contained HTML file | 6 / 8 | no | `seismic-enf/` (grid frequency from public seismometers), pipeline step 0 (mains-hum dating), Oyster Bay ENF data | MERGE (later PR) | not a main line: it was never merged and is 8 commits behind `main`; keep as `research/*` until its PR |
 | `eval/second-batch-us-wide-tools` | 2026-11-28, Shubhanshu Pokharel, Add DOPPLERGEIST and flyover-scrub reports… | 1 / 0 | yes, since PR #5 | three new evaluation reports and a SUMMARY update | DELETE | merged into `main` through PR #5 |
@@ -30,15 +36,26 @@ Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default
 | `add-doppler-flyover` | 2026-11-27, Omer Aydas, Add the Oyster Bay challenge recording | 0 / 24 | yes | the first commits | already gone | deleted on GitHub; old clones only hold a stale `origin/` ref (`git fetch --prune`) |
 | `refs/claude-teleport/b2f7625fcc7eaf68` (not a branch) | 2026-11-28, Shubhanshu Pokharel, WIP: uncommitted changes, moved to the cloud | 1 / 24 | no | a session hand-off snapshot of the evaluation files that became `eval/four-tools-…` | DELETE | a leftover ref; nothing that is not in the branch above |
 | `chore/repo-cleanup-and-sealing` | 2026-11-29 | | yes, since PR #6 | REPO_MAP, answers out of the tree, guard, grader update | DELETE | merged |
-| `chore/record-no-encryption-decision` | 2026-11-29 | | | this page's "no encryption" decision | DELETE once merged | |
+| `chore/record-no-encryption-decision` | 2026-11-29 | | yes, since PR #7 | this page's "no encryption" decision | DELETE | merged |
+| `dev/pipeline-v3.1-to-main` | 2026-11-29, Shubhanshu Pokharel, Bring pipeline v3.1 to main: code only | 1 / 0 | yes, since PR #8 (`9a4cbfc`) | pipeline v3.1 code only | DELETE | merged |
 
-### Before merging compassionate-dijkstra
+### compassionate-dijkstra after PR #8
 
-It carries TS01 answer material that must not land in `main` as plaintext:
-`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json` and `ranked_top50.json` (kept on the
-`blind/ts01-pipeline-v2` tag), and run inputs that were given TS01's true start time: `walkthrough/oyster_bay/us/recordings/TS01_v31_clock/config.json`
-(and, on charming-hamilton, `recordings/ts01_known_start/config.json`). Drop those in the merge PR and run
-`test-suite/tools/blind_check.sh --allow-known-history` on the result: it fails on any `GRADED.md` in the tree.
+Its pipeline v3.1 code is on `main`: PR #8 (`9a4cbfc`) took the eight pipeline files from `f61c6f8`, with TS01's
+start time and hold-out aircraft replaced by neutral values in examples and docstrings, plus a v3/v3.1 section in
+`walkthrough/oyster_bay/us/BLIND.md`. Left out, and to stay off `main`: the TS01 run records
+(`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json`, `ranked_top50.json`, `TS01_pipeline-v3*/`), the
+TS01 picker outputs (`walkthrough/oyster_bay/us/recordings/TS01*/`, including `TS01_v31_clock/config.json`, which
+holds TS01's true start), and that branch's `grade.py` change (`main` keeps its rewritten grader). Do not merge the
+branch itself.
+
+### Commands for the owner
+
+What is left after the clean-up (run from any clone with push rights):
+```bash
+git push origin --delete dev/pipeline-v3.1-to-main      # merged as PR #8
+git fetch --prune                                       # drop stale origin/* refs of branches already deleted
+```
 
 ## Branch layout from now on
 
