@@ -445,12 +445,15 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   `[--json OUT]`): on finished K/C run folders (`<mode>-<hash>/` with `evidence_k.json`, `result_k.json` and every
   `D<kk>/evidence_k.json`, mode A's `holdout.json` one folder up), each random decoy in turn is treated as the given
   time and decided by `kt_verdict.decide` itself, with the given run as a random decoy in its pool. Every finalist is
-  then wrong, so any "located" is a false positive. Expected: at most 1/20 of rotated starts if the given time is
-  wrong too, and about 0 if it is true. The report prints the bound 1/20 + 3σ but does not pass or fail. Decoy runs
-  have no offset scan, so check 2 is not exercised. The luck-shift view is not available from the files
-  (`evidence_k.json` does not record which shifts were lucky), so the report gives only the lucky-trial rate
-  recovered from `q_own`. It needs no truth and no re-run, only reads the folders, and prints offsets in seconds,
-  never sites, aircraft or the given start. Exit 0, or 2 for an unreadable folder.
+  then wrong (when the given time is true), so any "located" is a false positive. Expected: at most 1/20 of rotated
+  starts if the given time is wrong too, and about 0 if it is true. The report prints the bound 1/20 + 3σ but does not
+  pass or fail. Two random decoys can sit closer than tol + tol + `KC_DECOY_GAP` (decoys are kept clear of the given
+  start only), and such a neighbour re-tests a rotated start's own traffic and biases the rate low: each rotation
+  counts its near neighbours, and the summary also gives the rate over the rotations with none. Decoy runs have no
+  offset scan, so check 2 is not exercised. The luck-shift view is not available from the files (`evidence_k.json`
+  does not record which shifts were lucky), so the report gives only the lucky-trial rate recovered from `q_own`. It
+  needs no truth and no re-run, only reads the folders, and prints offsets in seconds, never sites, aircraft or the
+  given start. Exit 0, or 2 for an unreadable folder.
 - **Deviations from the plan:** CI checks only that flyloc's CLI imports and parses: `flyloc selftest` needs a
   cached ADS-B day and terrain tiles, which CI does not have.
 

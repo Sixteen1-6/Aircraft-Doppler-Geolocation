@@ -90,6 +90,7 @@ def test_a_true_given_start_leaves_every_rotated_start_unlocated(tmp_path):
     assert all(x["failed"] and x["n_at_least_as_good"] >= 1 for x in r["rotated"])
     assert r["starts_located"] == 1 and not r["warnings"]
     assert r["check_2"].startswith("not exercised")
+    assert r["n_clear"] == 19 and all(x["n_near"] == 0 for x in r["rotated"])
 
 
 def test_exchangeable_equal_starts_are_never_located_ties_count_against():
@@ -169,6 +170,29 @@ def test_exchangeable_wrong_starts_are_located_about_one_time_in_20():
     assert s["bound"] == pytest.approx(0.05 + 3 * math.sqrt(0.05 * 0.95 / n)) and s["within_bound"]
 
 
+def test_near_neighbours_are_counted_and_left_out_of_the_clear_rate():
+    """Two random decoys 30 s apart (modes.decoys keeps decoys clear of the given start only, not of each other):
+    each, rotated, has the other in its pool within tol + tol + KC_DECOY_GAP (3 + 3 + 60 s), re-testing its own
+    traffic. Both strong and tied, neither is located (the bias the docstring names); the summary's clear rate
+    leaves both out. decide() still sees the whole pool."""
+    p = [0.5] * 19
+    p[0] = p[1] = 1e-6
+    run = _run_mem(1e-3, p)
+    run["decoys"][1]["offset_s"] = RANDOM[0] + 30.0
+    r = st.rotate(run)
+    near = {x["k"]: x["n_near"] for x in r["rotated"]}
+    assert near[1] == 1 and near[2] == 1 and sum(near.values()) == 2
+    assert r["n_located"] == 0 and r["n_clear"] == 17 and r["n_located_clear"] == 0
+    assert {x["k"]: x["row"] for x in r["rotated"]}[1] == 4
+    s = st.summarize([r])
+    assert s["n_clear"] == 17 and s["rate_clear"] == 0.0 and s["bound_clear"] == pytest.approx(st.bound(17))
+    assert "clear rotations only" in st.text([dict(r, dir="mem", mode="K", tau=3.0, luck_shift=st.luck_view(
+        run["ev"]))], [], s)
+    assert not st.near([{"offset_s": 0.0, "tol": 3.0}], 67.0, 0.0, 60.0)
+    assert st.near([{"offset_s": 0.0, "tol": 3.0}], 66.0, 0.0, 60.0)
+    assert st.near([{"offset_s": 0.0, "tol": 3.0}, {"offset_s": 3600.0, "tol": 3.0}], 3630.0, 0.0, 60.0)
+
+
 def test_the_luck_shift_view_says_what_the_file_holds():
     """No shift-as-truth re-score (which shifts were lucky is not written), but the lucky trials come back from q_own:
     (2 + 0 + 1) of (52 + 40 + 40) trials (q_own = (lucky + 1) / (shifts + 1))."""
@@ -229,6 +253,21 @@ def test_an_unfinished_run_folder_exits_2(tmp_path):
     with pytest.raises(st.RunError, match="cannot be read"):
         st.check_run(rd)
     assert st.main([str(tmp_path / "nowhere")]) == 2
+
+
+def test_a_file_without_the_keys_is_unreadable_not_a_crash(tmp_path):
+    """A decoy evidence or a result_k.json that is JSON but not kt_evidence's / kt_verdict's output: exit 2."""
+    rd = write_run(tmp_path, 1e-3, [0.5] * 19)
+    (rd / "D04" / "evidence_k.json").write_text("[]")
+    with pytest.raises(st.RunError, match="lacks"):
+        st.check_run(rd)
+    assert st.main([str(rd)]) == 2
+    (rd / "D04" / "evidence_k.json").write_text(json.dumps(_ev(0.5, RANDOM[3], decoy={"k": 4})))
+    res = json.loads((rd / "result_k.json").read_text())
+    del res["decoy_p_luck"][0]["p_luck"]
+    (rd / "result_k.json").write_text(json.dumps(res))
+    with pytest.raises(st.RunError, match="p_luck"):
+        st.check_run(rd)
 
 
 def test_a_stale_decoy_is_warned_about(tmp_path, capsys):

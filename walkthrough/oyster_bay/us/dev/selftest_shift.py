@@ -24,7 +24,18 @@ up (common.WORK_A; None when mode A has no result, as kt_verdict.main reads it).
    can be located: the rate is about 0. The report prints the rate over every rotated start with the bound
    1/20 + 3 binomial sigmas, sqrt(0.05 0.95 / N) (the tolerance of test_kt_evidence's shift-as-truth test), as a
    report, never a pass or fail on real data: the rotated starts of one run are not independent (at most one is
-   located), so the sigma is a guide only.
+   located), so the sigma is a guide only. A rotated "located" is a false positive when the given time is true
+   (every decoy is then at least 2 tau + KC_DECOY_GAP from it); with the given time wrong, a decoy may by chance
+   sit at the true time, and its "located" is then a find, not a false positive.
+   Near neighbours. modes.decoys keeps every decoy's windows clear of the given start's by tol + tol +
+   KC_DECOY_GAP (modes._decoy_ok), but not clear of each other: two random decoys can be closer, so a rotated
+   start's pool may hold a start whose windows overlap its own. That neighbour re-tests the rotated start's own
+   traffic, finds the same answer with about the same p_luck, and ties or beats it: a rotation with a near
+   neighbour is less likely to be located than the real procedure (which never has one), so the rate over every
+   rotation is biased low. Each rotated row counts its near neighbours ("n_near", the same rule as _decoy_ok:
+   any searched window of the neighbour within tol + tol + KC_DECOY_GAP of any of the rotated start's), and the
+   summary also gives the rate over the "clear" rotations (no near neighbour; chosen by the starts' offsets only,
+   never by an outcome, so they stay exchangeable). decide() is still called with the whole pool, as is.
 2. The luck-shift view (shifting the given run to each of kt_evidence.K_SHIFTS and re-scoring every answer there)
    is not available from the files: evidence_k.json keeps, per finalist and hold-out group, only how many shifts
    were lucky (q_own = (lucky + 1) / (shifts + 1)) and per group how many shifts were tried (group_shifts), not
@@ -103,17 +114,24 @@ def read_run(run_dir):
         raise RunError(f"{rd} is not a folder")
     ev = _read(rd / "evidence_k.json")
     res = _read(rd / "result_k.json")
+    _need(ev, rd / "evidence_k.json")
     warn = []
     try:
         mode = res["mode"]
-        tau = kv.given_tau({"windows": [{"tol": w["tol_s"], "searched": w.get("searched", True)}
-                                        for w in res["run"]["windows"]]})
+        wins = [{"offset_s": float(w["offset_s"]), "tol": float(w["tol_s"]), "searched": w.get("searched", True)}
+                for w in res["run"]["windows"]]
+        tau = kv.given_tau({"windows": wins})
         listed = res["decoy_p_luck"]
-    except (KeyError, TypeError, IndexError) as e:
+        for d in listed:                             # the keys read below, for every decoy
+            miss = [x for x in ("k", "kind", "offset_s", "p_luck") if x not in d]
+            if miss:
+                raise KeyError(f"decoy_p_luck[].{miss[0]}")
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError) as e:
         raise RunError(f"{rd / 'result_k.json'} lacks {e} (not kt_verdict.py's result)") from None
     decoys = []
     for d in listed:
-        dev = _read(rd / f"D{int(d['k']):02d}" / "evidence_k.json")
+        dev = _need(_read(rd / f"D{int(d['k']):02d}" / "evidence_k.json"),
+                    rd / f"D{int(d['k']):02d}" / "evidence_k.json")
         meta = (dev.get("run") or {}).get("decoy") or {}
         if meta and float(meta.get("offset_s", d["offset_s"])) != float(d["offset_s"]):
             warn.append(f"decoy {d['k']}: its evidence says offset {float(meta['offset_s']):+.0f} s, result_k.json "
@@ -129,8 +147,24 @@ def read_run(run_dir):
         warn.append(f"{n_d} D<kk> folder(s) but {len(decoys)} decoy(s) in result_k.json")
     hp = rd.parent / "holdout.json"
     hold_a = _read(hp) if hp.exists() else None
-    return {"dir": str(rd), "mode": mode, "tau": tau, "ev": ev, "result": res, "decoys": decoys, "hold_a": hold_a,
-            "warnings": warn}
+    return {"dir": str(rd), "mode": mode, "tau": tau, "windows": [w for w in wins if w["searched"]] or wins,
+            "ev": ev, "result": res, "decoys": decoys, "hold_a": hold_a, "warnings": warn}
+
+
+def _need(ev, path):
+    """An evidence_k.json with the keys decide() reads (RunError otherwise: not kt_evidence.py's output)."""
+    miss = [k for k in ("answers", "best", "best_p_luck", "verdict", "e_others") if not isinstance(ev, dict) or k
+            not in ev]
+    if miss:
+        raise RunError(f"{path} lacks {', '.join(miss)} (not kt_evidence.py's output)")
+    return ev
+
+
+def near(windows, d_off, j_off, gap):
+    """Does a start at offset d_off (from the given start) come within reach of one at j_off? modes._decoy_ok's rule
+    between two moved copies of the run's searched windows: any two within tol + tol + gap."""
+    return any(abs((w["offset_s"] + d_off) - (v["offset_s"] + j_off)) <= w["tol"] + v["tol"] + gap
+               for w in windows for v in windows)
 
 
 def _pool_entry(d, offset_s, label):
@@ -142,10 +176,15 @@ def rotate(run):
     """The decoy rotation (the docstring's 1.): per random decoy, kt_verdict.decide with it as the given start.
     Returns {"given" (the stored and the recomputed result of the given start), "rotated" (one row per random decoy:
     k, offset_s from the given start, its own verdict and best p_luck, row, located, p, failed, beaten,
-    n_at_least_as_good, verdict), "n_rotated", "n_located", "located" (the located rows), "rows" (count per row),
-    "starts_located" (given + rotated: at most 1 by construction), "check_2": "not exercised"}."""
+    n_at_least_as_good, n_near (pool starts within reach of it: near), verdict), "n_rotated", "n_located",
+    "located" (the located rows), "n_clear" and "n_located_clear" (the rotations with no near neighbour: the
+    docstring's "Near neighbours"), "rows" (count per row), "starts_located" (given + rotated: at most 1 by
+    construction), "check_2": "not exercised"}."""
     import kt_verdict as kv
+
+    from common import KC_DECOY_GAP
     mode, tau, ev, hold_a = run["mode"], run["tau"], run["ev"], run["hold_a"]
+    windows = run.get("windows") or [{"offset_s": 0.0, "tol": tau}]
     pool0 = [_pool_entry(d, d["offset_s"], d["label"]) for d in run["decoys"]]
     r0 = kv.decide(mode, ev, pool0, hold_a, tau)
     stored = run["result"]
@@ -168,11 +207,13 @@ def rotate(run):
                  for d in run["decoys"] if d["k"] != j["k"]]
         r = kv.decide(mode, dict(j["ev"], scan=None), pool, hold_a, tau)
         dc = r["decoys"]
+        n_near = sum(near(windows, q["offset_s"] + off, off, KC_DECOY_GAP) for q in pool)
         rows.append({"k": j["k"], "offset_s": off, "own_verdict": j["verdict"], "best_p_luck": j["p_luck"],
                      "row": r["row"], "located": r["row"] == 1, "p": dc["p"], "failed": dc["failed"],
-                     "beaten": dc["beaten"], "n_at_least_as_good": len(dc["at_least_as_good"]),
+                     "beaten": dc["beaten"], "n_at_least_as_good": len(dc["at_least_as_good"]), "n_near": n_near,
                      "verdict": r["verdict"]})
     loc = [x for x in rows if x["located"]]
+    clear = [x for x in rows if not x["n_near"]]
     starts = len(loc) + (r0["row"] == 1)
     if starts > 1:
         warn.append(f"{starts} starts located in one run: at most one can be (a strict winner); check decide()")
@@ -180,6 +221,7 @@ def rotate(run):
     for x in rows:
         hist[x["row"]] = hist.get(x["row"], 0) + 1
     return {"given": given, "rotated": rows, "n_rotated": len(rows), "n_located": len(loc), "located": loc,
+            "n_clear": len(clear), "n_located_clear": sum(x["located"] for x in clear),
             "rows": {str(k): v for k, v in sorted(hist.items())}, "starts_located": starts,
             "check_2": "not exercised: a decoy run runs no offset scan (kt_evidence.main), so scan is None",
             "warnings": warn}
@@ -225,7 +267,12 @@ def summarize(reports):
     n = sum(r["n_rotated"] for r in reports)
     k = sum(r["n_located"] for r in reports)
     b = bound(n)
+    nc = sum(r.get("n_clear", 0) for r in reports)
+    kc = sum(r.get("n_located_clear", 0) for r in reports)
+    bc = bound(nc)
     return {"runs": len(reports), "n_rotated": n, "n_located": k, "rate": (k / n) if n else None,
+            "n_clear": nc, "n_located_clear": kc, "rate_clear": (kc / nc) if nc else None, "bound_clear": bc,
+            "within_bound_clear": None if bc is None else bool(kc / nc <= bc),
             "expected_if_given_wrong": f"<= {EXCH:g} (1/20, exchangeable starts)",
             "expected_if_given_true": "about 0 (the given start beats every rotated one)",
             "bound": b, "bound_rule": f"1/20 + {SIGMAS:g} sigma, sigma = sqrt(0.05 0.95 / N) (report only)",
@@ -248,13 +295,14 @@ def text(reports, errors, summary):
                    f"{g['n_random']} random, {g['n_hour']} whole-hour, {g['n_length']} recording-length decoys; "
                    f"own verdict: {g['kc_verdict']}")
         out.append(f"  rotated {r['n_rotated']} random decoy start(s) as the given time ({r['check_2']}): "
-                   f"{r['n_located']} located (false positives); rows "
-                   + (", ".join(f"{k}: {v}" for k, v in r["rows"].items()) or "none"))
+                   f"{r['n_located']} located (false positives if the given time is true); rows "
+                   + (", ".join(f"{k}: {v}" for k, v in r["rows"].items()) or "none")
+                   + f"; {r['n_clear']} with no near neighbour in their pool, {r['n_located_clear']} of them located")
         if r["rotated"]:
-            out.append(f"    {'offset':>8}  {'p_luck':>9}  {'p':>6}  row  own verdict")
+            out.append(f"    {'offset':>8}  {'p_luck':>9}  {'p':>6}  row  near  own verdict")
             for x in sorted(r["rotated"], key=lambda x: x["offset_s"]):
                 out.append(f"    {x['offset_s']:+7.0f}s  {x['best_p_luck']:9.3g}  {x['p']:6.3f}  {x['row']:>3}  "
-                           f"{x['own_verdict'][:60]}" + ("   <- LOCATED" if x["located"] else ""))
+                           f"{x['n_near']:>4}  {x['own_verdict'][:60]}" + ("   <- LOCATED" if x["located"] else ""))
         for x in r["located"]:
             out.append(f"    located at offset {x['offset_s']:+.0f} s: {x['verdict']}")
         ls = r["luck_shift"]
@@ -274,6 +322,12 @@ def text(reports, errors, summary):
                   f"report bound {s['bound_rule']}: {s['bound']:.3f}"
                   f"{'' if s['within_bound'] else ', EXCEEDED'})")
                + f"; given starts located: {s['given_located']}")
+    if s["n_clear"] != s["n_rotated"]:
+        out.append(f"  clear rotations only (no pool start within tol + tol + KC_DECOY_GAP; near neighbours bias the "
+                   f"rate low): {s['n_located_clear']} of {s['n_clear']} located"
+                   + ("" if s["rate_clear"] is None else
+                      f" (rate {s['rate_clear']:.3f}, report bound {s['bound_clear']:.3f}"
+                      f"{'' if s['within_bound_clear'] else ', EXCEEDED'})"))
     return "\n".join(out)
 
 
