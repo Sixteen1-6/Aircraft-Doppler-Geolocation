@@ -1,5 +1,0 @@
-# age recipients (public keys) that can open answers.tar.age. One key per line; lines starting with # are ignored.
-# Only public keys go here. The matching identity (private key) stays on the grader's own machine, never in the repo.
-# Make one with:  age-keygen -o ~/.config/age/flyover-answers.txt   (it prints "Public key: age1...")
-# Then replace the placeholder line below with that age1... line and run:  python test-suite/tools/seal.py
-age1PLACEHOLDER-replace-with-your-public-key

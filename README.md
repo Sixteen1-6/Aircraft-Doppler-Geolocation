@@ -15,19 +15,19 @@ scripts that fetch everything else.
 | --- | --- |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) | Agent skill (English and Simplified Chinese) with a tested Python pipeline: detection, Doppler fitting, ADS-B search and scoring. MIT licensed; see its README. |
 | [`flyover-locate/`](flyover-locate/) | `flyloc`, a standalone command-line aircraft-Doppler geolocator (`python -m flyloc`). |
-| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker and blind test 1 (its grading is sealed with the test-suite answers). |
+| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker and blind test 1 (its grading is kept out of the tree with the test-suite answers). |
 | [`evaluations/`](evaluations/) | Results on the Oyster Bay clip. Start with [SUMMARY.md](evaluations/SUMMARY.md) and [RESEARCH.md](evaluations/RESEARCH.md). |
 | [`viz/`](viz/) | Exports flight tracks and results as map layers for QGIS and Google Earth Pro, optionally live. |
 | [`scripts/`](scripts/) | Setup, data download, opening the maps, cloning the outside projects. |
 | [`audio/clips.json`](audio/clips.json) | Test clips: source, checksum, date and answer key (grading only). |
 | [`third_party.json`](third_party.json) | Outside projects evaluated, pinned to the commits tested. |
 | [`regression/`](regression/) | Notes on finding more real recordings with known locations. |
-| [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with an encrypted answer key (`test-suite/sealed/`), a grader and the blind-run guard, for testing any locator. |
+| [`test-suite/`](test-suite/) | Ten real 40-minute recordings from 2024-04-06 (Eclipse Soundscapes) with the answer key kept out of the tree, a grader and the blind-run guard, for testing any locator. |
 
 ## Where things are
 
 [REPO_MAP.md](REPO_MAP.md) lists every branch and what became of it, the branch and naming rules, where each kind
-of file lives, and how the test-suite answers are sealed.
+of file lives, and how the test-suite answers are kept.
 
 | Kind | Lives in |
 | --- | --- |
@@ -35,7 +35,7 @@ of file lives, and how the test-suite answers are sealed.
 | Other pipelines | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) |
 | Dev recordings and their runs (Oyster Bay, blind test 1) | `walkthrough/oyster_bay/us/recordings/<name>/` |
 | Test-suite clips, tools, blind run records | [`test-suite/`](test-suite/) (`clips/`, `tools/`, `runs/`) |
-| Test-suite answers and gradings | `test-suite/sealed/answers.tar.age`, encrypted; grader only |
+| Test-suite answers and gradings | not in the tree (git history only; listed in `test-suite/sealed/MANIFEST.tsv`); grader only |
 | Evaluations of outside tools | [`evaluations/`](evaluations/) |
 | Research | `research/*` branches until merged (seismic-enf: mains-hum dating) |
 

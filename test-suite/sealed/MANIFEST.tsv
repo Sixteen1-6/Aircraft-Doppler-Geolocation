@@ -1,4 +1,4 @@
-# blob	kind	bundle_path	first_commit	branches_at_tip
+# blob	kind	path	first_commit	branches_at_tip
 dccb689b6c75199f353975f6bade4264a9198db0	suite-build	test-suite/README.md	11920a1	add-test-suite,base/projects-and-oyster-bay-recording,blind/ts01-pipeline-v2,claude/charming-hamilton-0v01ta,claude/compassionate-dijkstra-4i1agn,data/test-suite-ten-real-recordings,eval/second-batch-us-wide-tools,main,merge/walkthrough-into-base
 78bf7e06b30397e63b426e332935cd24f33c528f	suite-key	test-suite/answers/answer_key.json	11920a1	add-test-suite,base/projects-and-oyster-bay-recording,blind/ts01-pipeline-v2,claude/charming-hamilton-0v01ta,claude/compassionate-dijkstra-4i1agn,data/test-suite-ten-real-recordings,eval/second-batch-us-wide-tools,main,merge/walkthrough-into-base
 915544dd8b45ebe510b8af9cf1cfa349f178c2aa	suite-key	test-suite/answers/figures/TS01.png	11920a1	add-test-suite,base/projects-and-oyster-bay-recording,blind/ts01-pipeline-v2,claude/charming-hamilton-0v01ta,claude/compassionate-dijkstra-4i1agn,data/test-suite-ten-real-recordings,eval/second-batch-us-wide-tools,main,merge/walkthrough-into-base
