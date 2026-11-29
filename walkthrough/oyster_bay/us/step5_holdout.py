@@ -96,6 +96,13 @@ v3.1.1 (PLAN_v3.2 4b: step 5's speed window; found by reading the code, the pick
   which is relative to the air: a 150 m/s fit with a tailwind of more than 36 m/s would still be refused. The bottom
   stays 15 m/s, for helicopters. The luck null and n_hour (and holdout_diag's minima) use the same window, so each
   hold-out's q counts the faster planes too.
+
+v3.2 mode C (PLAN_v3.2 §1.3, PR-5a; only with an inputs.json, common.RUN): the finalists are the consistent
+hypotheses whose start lies in one of the run's clock windows (tol + CLOCK_SLACK each, v3.1's given-clock rule per
+window); each records the window it used ("clock_window": "given" or the alternative's offset and why), and
+holdout.json gains "run" (mode, version v3.2, windows). The hold-out set is v3.1.1's kept set (it also drives step 3's
+quiet windows) and the verdict is v3.1.1's rule. modes.pr5c_hook marks where PR-5c adds the extra hold-outs, decoys
+and the K/C verdict. Mode A has no RUN and runs as before.
 """
 
 
@@ -118,6 +125,7 @@ from common import (
     QUIET_R,
     REC,
     REC_LEN,
+    RUN,
     STEP_GATE_V,
     STEP_GATE_VZ,
     STEP_MAX,
@@ -141,6 +149,7 @@ from afg.tracks import Flights, Resampled
 from flyloc import geo
 
 from diagnostics import clean, gate_label, gate_summary, guarded, minima_per_piece, range_minima
+from modes import describe, pr5c_hook, window_of
 
 CURVE_HALF = 60.0                       # s of trace either side of the hold-out compared with the model
 SHIFTS = np.random.default_rng(7).uniform(120, 900, 20) * np.random.default_rng(8).choice([-1, 1], 20)
@@ -434,6 +443,14 @@ def finalists():
                       <= CLOCK["tol_s"] + CLOCK_SLACK]
             print(f"  search {si + 1}: {len(ranked)} of {n_all} consistent hypotheses start within "
                   f"{CLOCK['tol_s'] + CLOCK_SLACK:g} s of the given clock")
+        elif RUN is not None:                          # v3.2 mode C: within one of its windows (tol + CLOCK_SLACK)
+            n_all = len(ranked)
+            for r in ranked:
+                k = window_of(r["rec_start_utc"], RUN)
+                r["clock_window"] = None if k is None else RUN["windows"][k]["label"]   # which alternative it used
+            ranked = [r for r in ranked if r["clock_window"] is not None]
+            print(f"  search {si + 1}: {len(ranked)} of {n_all} consistent hypotheses start within one of the "
+                  f"{len(RUN['windows'])} clock window(s) (tol + {CLOCK_SLACK:g} s)")
         seen, n0 = set(), len(hyps)
         for r in ranked:                               # best hypothesis per distinct pair
             key = (r["hex1"], r["hex2"])
@@ -453,6 +470,8 @@ def main():
     global FLY
     FLY = flyovers()
     hyps = finalists()
+    if RUN is not None:
+        hyps = pr5c_hook(RUN, hyps)                    # v3.2: TODO(PR-5c) K/C's hold-outs, decoys and verdict
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
         guarded("holdout_diag", write_json, WORK / "holdout_diag.json",
@@ -631,8 +650,9 @@ def main():
     names = [f["name"] for f in FLY]
     prim_hold = [names.index((h.get("fit") or "").rsplit(".", 1)[0]) if (h.get("fit") or "").rsplit(".", 1)[0]
                  in names else -1 for h in HOLDOUTS]
+    kc = {} if RUN is None else {"run": describe(RUN)}  # v3.2 K/C only: mode, version, windows
     write_json(WORK / "holdout.json",
-               {"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+               {**kc, "verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
                 "best_p_luck": p_star, "suspect_flyovers": sorted(suspect),
                 "flyovers": [{"name": f["name"], "t": f["t"], "fit": f["fit"]} for f in FLY],
                 "luck": {"shifts": len(SHIFTS), "per_holdout": [float(q[j]) for j in prim_hold if j >= 0],

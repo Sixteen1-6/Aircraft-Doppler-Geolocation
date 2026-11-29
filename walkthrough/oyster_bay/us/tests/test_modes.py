@@ -1,0 +1,353 @@
+"""v3.2 PR-5a (modes.py): the inputs.json schema, mode selection at its boundaries, the alternative sets, the K/C
+work folder, and what common.py does with INPUTS. The times, offsets and tolerances here are synthetic (choice)."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+from conftest import US, write_recording
+
+import common
+
+import modes
+import settings
+
+T0 = float(np.datetime64("2024-01-01T12:00:00", "s").astype("int64"))
+ISO = "2024-01-01T12:00:00Z"
+
+
+def _inp(**kw):
+    return modes.validate({"start_utc": ISO, "tol_s": 60.0, **kw})
+
+
+# ---- the schema --------------------------------------------------------------------------------------------------
+
+def test_minimal_inputs_are_normalised():
+    assert _inp() == {"start_utc": T0, "tol_s": 60.0, "alternatives": [], "region": None, "source": ""}
+
+
+def test_start_as_iso_or_epoch_is_the_same_start():
+    for s in (ISO, "2024-01-01T12:00:00", "2024-01-01T12:00:00.000Z", "2024-01-01T12:00", T0, int(T0)):
+        assert modes.validate({"start_utc": s, "tol_s": 3})["start_utc"] == T0, s
+    assert modes.parse_start("2024-01-01T12:00:00.25Z") == T0 + 0.25
+
+
+@pytest.mark.parametrize("bad", ["2024-01-01 12:00:00", "2024-01-01T12:00:00+02:00", "2024-01-01", "noon", True,
+                                 float("nan"), float("inf"), None, [T0]])
+def test_bad_start_is_refused(bad):
+    with pytest.raises(modes.InputsError, match="start_utc"):
+        modes.validate({"start_utc": bad, "tol_s": 3})
+
+
+@pytest.mark.parametrize("raw, what", [
+    ({"tol_s": 3}, "start_utc is required"),
+    ({"start_utc": ISO}, "tol_s is required"),
+    ({"start_utc": ISO, "tol_s": -1}, "tol_s"),
+    ({"start_utc": ISO, "tol_s": "3"}, "tol_s"),
+    ({"start_utc": ISO, "tol_s": True}, "tol_s"),
+    ({"start_utc": ISO, "tol_s": 3, "clock": 1}, "unknown key"),
+    ({"start_utc": ISO, "tol_s": 3, "Region": None}, "unknown key"),
+    ({"start_utc": ISO, "tol_s": 3, "alternatives": {"offset_s": 1}}, "alternatives"),
+    ({"start_utc": ISO, "tol_s": 3, "alternatives": [3600]}, "alternatives\\[0\\]"),
+    ({"start_utc": ISO, "tol_s": 3, "alternatives": [{"why": "x"}]}, "offset_s is required"),
+    ({"start_utc": ISO, "tol_s": 3, "alternatives": [{"offset_s": 1, "note": "x"}]}, "unknown key"),
+    ({"start_utc": ISO, "tol_s": 3, "alternatives": [{"offset_s": 1, "why": 2}]}, "why"),
+    ({"start_utc": ISO, "tol_s": 3, "alternatives": [{"offset_s": 1, "tol_s": -2}]}, "tol_s"),
+    ({"start_utc": ISO, "tol_s": 3, "region": [40, -75, 39, -74]}, "region"),
+    ({"start_utc": ISO, "tol_s": 3, "region": [40, -75, 41]}, "region"),
+    ({"start_utc": ISO, "tol_s": 3, "region": [40, -200, 41, -74]}, "region"),
+    ({"start_utc": ISO, "tol_s": 3, "source": 5}, "source"),
+    ([ISO, 3], "one JSON object"),
+])
+def test_schema_refuses(raw, what):
+    with pytest.raises(modes.InputsError, match=what):
+        modes.validate(raw)
+
+
+def test_full_inputs():
+    inp = _inp(alternatives=[{"offset_s": 3600, "why": "DST"}, {"offset_s": -2400, "why": "", "tol_s": 5},
+                             {"offset_s": 7200, "tol_s": None}],
+               region=[38, -100, 42, -90], source="file stamp")
+    assert inp["alternatives"] == [{"offset_s": 3600.0, "why": "DST"}, {"offset_s": -2400.0, "why": "", "tol_s": 5.0},
+                                   {"offset_s": 7200.0, "why": ""}]
+    assert inp["region"] == [38.0, -100.0, 42.0, -90.0] and inp["source"] == "file stamp"
+    assert modes.validate({"start_utc": ISO, "tol_s": 60, "alternatives": None, "region": None})["alternatives"] == []
+
+
+def test_load_reads_a_file(tmp_path):
+    p = tmp_path / "inputs.json"
+    p.write_text(json.dumps({"start_utc": ISO, "tol_s": 60}))
+    assert modes.load(p) == _inp()
+    p.write_text("{nope")
+    with pytest.raises(modes.InputsError, match="not JSON"):
+        modes.load(p)
+
+
+def test_hash_ignores_how_the_inputs_are_written():
+    a = modes.validate({"tol_s": 60, "start_utc": ISO, "source": "x"})
+    b = modes.validate({"source": "x", "start_utc": T0, "tol_s": 60.0, "alternatives": [], "region": None})
+    assert modes.input_hash(a) == modes.input_hash(b) and len(modes.input_hash(a)) == modes.HASH_LEN
+    assert modes.input_hash(a) != modes.input_hash(modes.validate({"tol_s": 61, "start_utc": ISO, "source": "x"}))
+    assert modes.input_hash(a) != modes.input_hash(modes.validate({"tol_s": 60, "start_utc": T0 + 1, "source": "x"}))
+
+
+# ---- mode selection ----------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tol, mode", [(0.0, "K"), (3.0, "K"), (15.0, "K"), (15.000001, "C"), (60.0, "C"),
+                                       (3600.0, "C"), (3600.000001, "A"), (86400.0, "A")])
+def test_mode_boundaries(tol, mode):
+    assert modes.mode_of(tol) == mode
+    p = modes.plan(_inp(tol_s=tol))
+    assert p["primary"] == mode
+    assert [r["mode"] for r in p["runs"]] == ([] if mode == "A" else [mode])
+
+
+def test_boundaries_are_the_settings():
+    assert settings.K_MAX_TOL == 15.0 and settings.C_MAX_TOL == 3600.0 and settings.KC_VERSION == "v3.2"
+    assert settings.QUIET_R["prop"] / (2 * 100.0) == settings.K_MAX_TOL          # 2 v tau = QUIET_R at 100 m/s
+    assert settings.PIPELINE_VERSION == "v3.1.1"                                 # mode A keeps v3.1.1
+
+
+def test_no_inputs_is_mode_a():
+    """Without INPUTS, common.py reaches nothing of modes.py: no run, no windows, mode A's folder."""
+    assert common.RUN is None and common.WINDOWS == () and common.WORK == common.WORK_A == common.DATA / "us" / \
+        common.NAME
+
+
+def test_c_run_over_the_union_of_its_windows():
+    p = modes.plan(_inp(alternatives=[{"offset_s": 3600, "why": "DST"}, {"offset_s": -2400, "why": "stamp"}]))
+    (run,) = p["runs"]
+    assert run["mode"] == "C" and run["tag"] == f"C-{p['hash']}"
+    assert modes.clock_windows(run) == ((T0, 60.0), (T0 + 3600, 60.0), (T0 - 2400, 60.0))
+    assert [w["label"] for w in run["windows"]] == ["given", "+3600 s (DST)", "-2400 s (stamp)"]
+
+
+def test_alternatives_run_by_their_own_tolerance():
+    inp = _inp(alternatives=[{"offset_s": 3600, "why": "a", "tol_s": 3}, {"offset_s": 7200, "why": "b"},
+                             {"offset_s": -3600, "why": "c", "tol_s": 5000}])
+    p = modes.plan(inp)
+    assert [(r["mode"], len(r["windows"])) for r in p["runs"]] == [("K", 1), ("C", 2)]
+    assert any("tol 5000 s" in n for n in p["notes"])
+    with pytest.raises(modes.InputsError, match="INPUTS_MODE"):
+        modes.select_run(inp)
+    assert modes.select_run(inp, "c")["windows"][1]["offset_s"] == 7200.0
+    assert modes.select_run(inp, "K")["tag"].startswith("K-")
+
+
+def test_beyond_an_hour_a_runs_plus_the_explicit_alternatives():
+    inp = modes.validate({"start_utc": ISO, "tol_s": 7200, "alternatives": [
+        {"offset_s": 3600, "why": "DST", "tol_s": 60}, {"offset_s": 14400, "why": "EDT", "tol_s": 10},
+        {"offset_s": -3600, "why": "inherits 7200 s"}]})
+    p = modes.plan(inp)
+    assert p["primary"] == "A"
+    assert [(r["mode"], [w["offset_s"] for w in r["windows"]]) for r in p["runs"]] == [("K", [14400.0]),
+                                                                                       ("C", [3600.0])]
+    assert all(w["label"] != "given" for r in p["runs"] for w in r["windows"])
+    assert len(p["notes"]) == 2
+    with pytest.raises(modes.InputsError, match="no K/C run"):
+        modes.select_run(modes.validate({"start_utc": ISO, "tol_s": 7200}))
+
+
+# ---- the alternative sets ----------------------------------------------------------------------------------------
+
+def test_hour_set():
+    hs = modes.hour_set()
+    assert [a["offset_s"] / 3600 for a in hs] == [-1, 1, 4, 5, 6, 7]
+    assert [a["offset_s"] / 3600 for a in modes.hour_set(pst=True)][-1] == 8
+    assert modes.hour_set(dst=False, local_as_utc=False) == []
+    assert all(a["why"] for a in modes.hour_set(pst=True))
+
+
+def test_hour_set_undoes_the_blind_protocols_mistake():
+    """PLAN_v3.2 §4: 'local time entered as UTC, -k h': given = true - k h. One alternative is then the true start."""
+    true = T0
+    for k in (4, 5, 6, 7):
+        given = true - k * 3600
+        assert true in [given + a["offset_s"] for a in modes.hour_set()]
+    given = true + 2400.0                                          # the file's end time taken as its start
+    assert true in [given + a["offset_s"] for a in modes.stamp_minus_length(2400.0)]
+
+
+def test_expand_is_the_product_without_the_given_start():
+    alts = modes.expand(modes.stamp_minus_length(2400), modes.hour_set())
+    offs = [a["offset_s"] for a in alts]
+    want = {s + h for s in (0.0, -2400.0) for h in (0.0, -3600.0, 3600.0, 4 * 3600.0, 5 * 3600.0, 6 * 3600.0,
+                                                     7 * 3600.0)} - {0.0}
+    assert set(offs) == want and len(offs) == len(want) == 13
+    assert alts[0] == {"offset_s": -3600.0, "why": "DST, 1 h ahead"}
+    assert next(a for a in alts if a["offset_s"] == -2400 + 4 * 3600)["why"] == \
+        "stamp is the end of the recording; local time (UTC-4) read as UTC"
+    assert modes.expand([{"offset_s": 60.0, "why": "a"}], [{"offset_s": -60.0, "why": "b"}]) == \
+        [{"offset_s": -60.0, "why": "b"}, {"offset_s": 60.0, "why": "a"}]      # 60 - 60 = the given start: left out
+    modes.validate({"start_utc": ISO, "tol_s": 60, "alternatives": alts})     # the helper's output is valid input
+
+
+# ---- the windows, for steps 2, 4 and 5 ---------------------------------------------------------------------------
+
+E = {"t_rec": 600.0, "t_tol": 5.0, "d_min": 500.0, "d_max": 3000.0}
+
+
+def _v31_mask(t, e, start, tol):
+    """step2_pairs.prefilter's `if CLOCK:` test, as written there."""
+    t_heard = start + e["t_rec"]
+    pad = tol + e.get("t_tol", 5.0) + settings.CLOCK_SLACK
+    return (t >= t_heard - pad - e["d_max"] / settings.C) & (t <= t_heard + pad - e["d_min"] / settings.C)
+
+
+def test_one_window_is_v31s_clock_test_and_more_are_the_union():
+    t = T0 + np.random.default_rng(4).uniform(-9000, 9000, 20000)
+    one = modes.heard_in_windows(t, E, [(T0, 60.0)])
+    assert np.array_equal(one, _v31_mask(t, E, T0, 60.0)) and one.any()
+    wins = [(T0, 60.0), (T0 + 3600, 30.0), (T0 - 2400, 200.0)]
+    union = modes.heard_in_windows(t, E, wins)
+    assert np.array_equal(union, np.logical_or.reduce([_v31_mask(t, E, s, w) for s, w in wins]))
+    assert not modes.heard_in_windows(t, E, []).any()
+
+
+def test_a_pair_must_fit_one_window_with_both_planes():
+    e2 = dict(E, t_rec=1500.0)
+    dA, dB, half = np.full(3, 1000.0), np.full(3, 1500.0), np.zeros(3)
+    ta = T0 + E["t_rec"] - dA / settings.C + np.array([0.0, 0.0, 3600.0])       # A on the given clock, A, A + 1 h
+    tb = T0 + e2["t_rec"] - dB / settings.C + np.array([0.0, 3600.0, 3600.0])   # B on it, B + 1 h, B + 1 h
+    wins = [(T0, 20.0), (T0 + 3600, 20.0)]
+    assert modes.pair_in_windows(ta, dA, E, tb, dB, e2, half, wins).tolist() == [True, False, True]
+    assert modes.pair_in_windows(ta, dA, E, tb, dB, e2, half, wins[:1]).tolist() == [True, False, False]
+
+
+def test_scorer_clock_is_the_given_one_plus_slack():
+    assert modes.scorer_clocks([(T0, 60.0)]) == [(T0, 60.0 + settings.CLOCK_SLACK)]
+    wins = [(T0 + 3600, 60.0), (T0, 60.0), (T0 + 100, 60.0)]                # the last two overlap: one span
+    assert modes.merged_clocks(wins) == [(T0 - 60, T0 + 160), (T0 + 3540, T0 + 3660)]
+    clocks = modes.scorer_clocks(wins)
+    assert clocks == [(T0 + 50, 110.0 + settings.CLOCK_SLACK), (T0 + 3600, 60.0 + settings.CLOCK_SLACK)]
+    starts = [T0, T0 + 3610, T0 + 1000, T0 + 2500, T0 + 175]
+    assert modes.nearest_clock(starts, clocks).tolist() == [0, 1, 0, 1, 0]
+
+
+def test_window_of_a_finalist():
+    run = modes.select_run(_inp(alternatives=[{"offset_s": 3600, "why": "DST"}]))
+    slack = settings.CLOCK_SLACK
+    assert modes.window_of(T0 + 60 + slack, run) == 0
+    assert modes.window_of(T0 + 60 + slack + 0.01, run) is None
+    assert modes.window_of(T0 + 3600 - 30, run) == 1
+    assert modes.describe(run)["windows"][1] == {"label": "+3600 s (DST)", "offset_s": 3600.0, "tol_s": 60.0}
+    assert modes.describe(run)["pipeline_version"] == "v3.2"
+
+
+# ---- the K/C work folder and common.py ---------------------------------------------------------------------------
+
+def test_work_dir_sits_beside_mode_as_files(tmp_path):
+    assert modes.work_dir(tmp_path, "rec", "C-abc") == tmp_path / "us" / "rec" / "C-abc"
+    assert modes.work_dir(tmp_path, "rec/S2", "C-abc") == tmp_path / "us" / "rec" / "C-abc" / "S2"
+
+
+def test_inputs_file_guards_the_folder(tmp_path):
+    inp = _inp()
+    modes.check_inputs_file(tmp_path, inp)
+    modes.check_inputs_file(tmp_path, inp)                       # the same inputs reuse it
+    with pytest.raises(SystemExit, match="other inputs"):
+        modes.check_inputs_file(tmp_path, _inp(tol_s=61.0))
+
+
+def _write(tmp_path, **kw):
+    p = tmp_path / "inputs.json"
+    p.write_text(json.dumps({"start_utc": ISO, "tol_s": 60, **kw}))
+    return str(p)
+
+
+def test_kc_run_makes_its_own_versioned_folder(tmp_path):
+    run, work = common.kc_run({"INPUTS": _write(tmp_path)})
+    assert work == common.DATA / "us" / common.NAME / run["tag"] and run["mode"] == "C"
+    assert (work / "VERSION").read_text().split()[0] == "v3.2"
+    assert (common.WORK_A / "VERSION").read_text().split()[0] == "v3.1.1"           # mode A's stays v3.1.1
+    assert json.loads((work / "inputs.json").read_text()) == run["inputs"]
+    assert common.kc_run({"INPUTS": _write(tmp_path)})[1] == work                   # reused
+    shutil.rmtree(work)
+
+
+def test_kc_run_refusals(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="mode K"):
+        common.kc_run({"INPUTS": _write(tmp_path, tol_s=15)})
+    with pytest.raises(SystemExit, match="unknown key"):
+        common.kc_run({"INPUTS": _write(tmp_path, clock=1)})
+    with pytest.raises(SystemExit, match="INPUTS"):
+        common.kc_run({"INPUTS": str(tmp_path / "missing.json")})
+    with pytest.raises(SystemExit, match="INPUTS_MODE"):
+        common.kc_run({"INPUTS": _write(tmp_path, alternatives=[{"offset_s": 3600, "tol_s": 3}])})
+    monkeypatch.setitem(common.CFG, "clock", {"rec_start_utc": T0, "tol_s": 3})
+    with pytest.raises(SystemExit, match=r"v3\.1 clock"):
+        common.kc_run({"INPUTS": _write(tmp_path)})
+
+
+def test_common_with_inputs_reads_and_writes_the_c_folder(tmp_path):
+    """A fresh interpreter, as a step runs: with INPUTS, WORK is the C folder (v3.2) and WINDOWS its windows; the
+    S<k> searches go under it; mode A's folder keeps v3.1.1."""
+    rec = write_recording(tmp_path / "recs", "kc")
+    (rec / "S2").mkdir()
+    (rec / "S2" / "config.json").write_text(json.dumps({**json.loads((rec / "config.json").read_text()),
+                                                        "name": "kc/S2"}))
+    code = ("import common, json; print(json.dumps([str(common.WORK), str(common.WORK_A), common.WINDOWS, "
+            "common.RUN and common.RUN['mode']]))")
+    env = {k: v for k, v in os.environ.items() if k not in ("INPUTS", "INPUTS_MODE")}
+    env.update(WALK_DATA=str(tmp_path / "walk"), INPUTS=_write(tmp_path, alternatives=[{"offset_s": 3600}]))
+    out = {}
+    for r in (rec, rec / "S2"):
+        res = subprocess.run([sys.executable, "-c", code], env=dict(env, RECORDING=str(r)), cwd=US,
+                             capture_output=True, text=True, check=True)
+        out[r.name] = json.loads(res.stdout)
+    h = modes.input_hash(modes.load(env["INPUTS"]))
+    walk = (tmp_path / "walk").resolve()
+    assert out["kc"] == [str(walk / "us" / "kc" / f"C-{h}"), str(walk / "us" / "kc"), [[T0, 60.0], [T0 + 3600, 60.0]],
+                         "C"]
+    assert out["S2"][0] == str(walk / "us" / "kc" / f"C-{h}" / "S2") and out["S2"][1] == str(walk / "us" / "kc" / "S2")
+    assert (walk / "us" / "kc" / f"C-{h}" / "VERSION").read_text().startswith("v3.2")
+    assert (walk / "us" / "kc" / "VERSION").read_text().startswith("v3.1.1")
+    env.pop("INPUTS")
+    res = subprocess.run([sys.executable, "-c", code], env=dict(env, RECORDING=str(rec)), cwd=US,
+                         capture_output=True, text=True, check=True)
+    assert json.loads(res.stdout) == [str(walk / "us" / "kc"), str(walk / "us" / "kc"), [], None]
+
+
+def test_cli_plan(tmp_path):
+    p = _write(tmp_path, alternatives=[{"offset_s": 3600, "why": "a", "tol_s": 3}])
+    r = subprocess.run([sys.executable, "modes.py", "plan", p], cwd=US, capture_output=True, text=True)
+    h = modes.input_hash(modes.load(p))
+    assert r.returncode == 0 and r.stdout.splitlines() == [f"RUN K K-{h} 1", f"RUN C C-{h} 1"]
+    r = subprocess.run([sys.executable, "modes.py", "plan", _write(tmp_path, tol_s="x")], cwd=US,
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and r.stdout == "" and "tol_s" in r.stderr
+    r = subprocess.run([sys.executable, "modes.py", "hours", "--stamp-minus-length", "2400", "--pst"], cwd=US,
+                       capture_output=True, text=True, check=True)
+    assert len(json.loads(r.stdout)) == 15
+
+
+def test_modes_does_no_io_at_import():
+    code = ("import sys\nseen = []\n"
+            "sys.addaudithook(lambda ev, args: seen.append((ev, str(args[0])[:300] if args else '')))\n"
+            f"sys.path.insert(0, {str(US)!r})\nimport modes\n"
+            "bad = [s for s in seen if s[0] in ('open', 'subprocess.Popen', 'os.system', 'os.mkdir', 'socket.connect')"
+            " and not s[1].endswith(('.py', '.pyc', '__pycache__')) and 'python' not in s[1]]\nprint(bad)\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip()
+    assert out == "[]"
+
+
+def test_golden_keeps_kc_folders_out_of_mode_as_record(tmp_path):
+    """dev/golden.py: a K/C folder beside mode A's outputs changes no mode A hash; --mode records it alone."""
+    import golden
+    walk = tmp_path / "walk"
+    work = walk / "us" / "R"
+    tag = modes.select_run(_inp())["tag"]
+    assert golden.KC_DIR.match(tag) and golden.KC_DIR.match("K-" + tag[2:])
+    (work / "S2").mkdir(parents=True)
+    (work / "holdout.json").write_text("{}")
+    (work / "S2" / "ranked.json").write_text("[]")
+    before = golden.run_hashes("R", work, tmp_path / "none", walk / "R.holdout.log")
+    (work / tag / "S2").mkdir(parents=True)
+    (work / tag / "holdout.json").write_text('{"run": 1}')
+    (work / tag / "S2" / "ranked.json").write_text("[1]")
+    assert golden.run_hashes("R", work, tmp_path / "none", walk / "R.holdout.log") == before
+    assert sorted(golden.run_hashes("R", work / tag, tmp_path / "none", walk / "x.log")["files"]) == \
+        ["work/S2/ranked.json", "work/holdout.json"]

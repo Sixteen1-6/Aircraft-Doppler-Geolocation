@@ -34,6 +34,7 @@ sys.path.insert(0, str(AFG))
 
 from settings import (  # noqa: F401 (re-exported: every frozen setting is importable from common, as before)
     ALIGN_TOL,
+    C_MAX_TOL,
     CLOCK_SLACK,
     CONUS,
     D_MAX,
@@ -47,6 +48,8 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     HOLD_R,
     HOLD_TOL,
     HOLD_V,
+    K_MAX_TOL,
+    KC_VERSION,
     KEEP_REL_RMS,
     LEGACY_VERSION,
     MAX_SEARCHES,
@@ -160,6 +163,37 @@ NAME = CFG["name"]
 WORK = DATA / "us" / NAME
 WORK.mkdir(parents=True, exist_ok=True)
 check_version(WORK)
+WORK_A = WORK                            # v3.2: mode A's folder (a K/C run reads its old terrain tiles from there)
+
+
+def kc_run(environ=None):
+    """v3.2 PR-5a (modes.py): the K/C run INPUTS (the path of an inputs.json) selects, INPUTS_MODE (K or C) choosing
+    when the inputs select both, and its work folder WALK_DATA/us/<recording>/<mode>-<hash>/[S<k>/]
+    (modes.work_dir: beside mode A's files, never over them), stamped with
+    KC_VERSION ("v3.2") and holding the normalised inputs. A config with a v3.1 clock (pick_events.py --start-utc)
+    is refused: that single-clock path and INPUTS would filter twice. Mode K is built in PR-5b. Returns (run, work);
+    SystemExit on bad inputs."""
+    import modes
+    env = os.environ if environ is None else environ
+    try:
+        run = modes.select_run(modes.load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or None)
+    except (modes.InputsError, OSError) as e:
+        raise SystemExit(f"INPUTS: {e}") from None
+    if CFG.get("clock"):
+        raise SystemExit("INPUTS: this recording's config.json has a v3.1 clock (pick_events.py --start-utc); give "
+                         "the start in inputs.json only (re-pick without --start-utc)")
+    if run["mode"] == "K":
+        raise SystemExit("INPUTS: mode K (tol_s <= 15 s) is not built yet (PLAN_v3.2 PR-5b)")
+    work = modes.work_dir(DATA, NAME, run["tag"])
+    work.mkdir(parents=True, exist_ok=True)
+    check_version(work, run["version"])
+    modes.check_inputs_file(work, run["inputs"])
+    return run, work
+
+
+RUN = None                               # mode A: no inputs.json, nothing of modes.py is reached
+if os.environ.get("INPUTS", "").strip():
+    RUN, WORK = kc_run()                 # v3.2 K/C: every step reads and writes the K/C folder instead
 SPEC = Path(os.environ.get("SPEC", REPO / CFG.get("spec", f"work/{NAME}.spec.npz")))   # afg_cli.py spectrogram output
 KEY = Path(os.environ.get("ANSWER_KEY", REC / "answer_key.json"))   # grading only; absent while a test is blind
 
@@ -232,6 +266,10 @@ HOLDOUTS = CFG.get("holdouts") or [{"t": float(x)} for x in CFG.get("holdout_s",
 HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
 DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)
 CLOCK = CFG.get("clock")                 # v3.1 option: {"rec_start_utc": s, "tol_s": s} when the start is known
+WINDOWS = ()                             # v3.2 mode C: the clock windows ((start, tol), ...), the given start first
+if RUN is not None:
+    import modes
+    WINDOWS = modes.clock_windows(RUN)
 
 
 def events():
@@ -434,7 +472,8 @@ class Terrain:
     def __init__(self, shared=None, local=None):
         self.cache = {}
         self.shared = Path(shared) if shared else DATA / "terrain"      # where new tiles go
-        self.local = Path(local) if local else WORK / "terrain"         # v3.1's folder: read when the tile is there
+        self.local = Path(local) if local else WORK_A / "terrain"       # v3.1's folder: read when the tile is there
+                                                                        # (v3.2: mode A's, also in a K/C run)
         self.shared.mkdir(parents=True, exist_ok=True)
 
     def path(self, key):

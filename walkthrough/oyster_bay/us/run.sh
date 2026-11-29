@@ -8,6 +8,10 @@
 #   /folder/NAME/ instead of recordings/NAME/ (dev/regress.py runs on copies outside the tree)
 #   FROZEN=1 (a blind run) refuses to start while any quiet-check setting is overridden from the environment
 #   (QUIET_*, HEARD_*, EVENT_EXEMPT_S: the names common.frozen_overrides() returns)
+#   v3.2 (PLAN_v3.2 §1): INPUTS=/path/inputs.json (what is known about the start: modes.py) adds the K/C runs it
+#   selects, after mode A (run or reused first: the K/C verdict is read alongside A's). They reuse mode A's picker
+#   output and write $WALK_DATA/us/NAME/<mode>-<hash>/ and $WALK_DATA/NAME.<mode>-<hash>.<step>.log, never A's
+#   files. Without INPUTS this script runs mode A exactly as before. Mode K is built in PR-5b (skipped until then)
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -24,6 +28,7 @@ if [ "${FROZEN:-}" = 1 ]; then              # the same names as common.frozen_ov
     [ -z "$OVR" ] || { echo "run.sh: FROZEN=1, but the environment overrides frozen settings: ${OVR}unset them" >&2
                        exit 2; }
 fi
+KC=${INPUTS:-}; unset INPUTS INPUTS_MODE    # v3.2: mode A never reads inputs.json, only the K/C runs below do
 WALK_DATA=${WALK_DATA:-${FLYOVER_DATA:-}}   # v3.2 PR-3: unset, $FLYOVER_DATA (as common.py)
 : "${WALK_DATA:?set WALK_DATA (or FLYOVER_DATA) to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +41,9 @@ export WALK_DATA RECORDING=$RECS/$NAME
 W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
 cd "$U" || exit 9
+if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mode A spends its time
+    KC=$(realpath "$KC") && KC_RUNS=$("${PYTHON:-python3}" modes.py plan "$KC") || exit 2
+fi
 
 run() {
     local step=$1; shift
@@ -73,3 +81,31 @@ run slides slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/re
 echo "===== done $(date -u +%H:%M:%S)"
 echo "slides: $W/report/slides/index.html"
 echo "trace:  $W/report/trace/index.html"
+[ -n "$KC" ] || exit 0
+
+# ---- v3.2 (PLAN_v3.2 §1, PR-5a): the K/C runs inputs.json selects ("RUN <mode> <tag> <windows>" from modes.py)
+while read -r _ MODE TAG NWIN; do
+    [ -n "${MODE:-}" ] || continue
+    if [ "$MODE" = K ]; then echo "===== mode K ($TAG): not built yet (PLAN_v3.2 PR-5b), skipped"; continue; fi
+    echo "===== mode $MODE ($TAG, $NWIN clock window(s)): $W/$TAG/"
+    export INPUTS=$KC INPUTS_MODE=$MODE
+    [ -f "$W/$TAG/pairs.npz" ] || run "$TAG.pairs" step2_pairs.py
+    grep -E "survive|strips" "$L.$TAG.pairs.log"
+    [ -f "$W/$TAG/pairs_quiet.npz" ] || run "$TAG.quiet" step3_quiet.py
+    grep -E "pairs pass" "$L.$TAG.quiet.log"
+    [ -f "$W/$TAG/ranked.json" ] || run "$TAG.score" step4_score.py
+    grep -A3 "reproduce the traced" "$L.$TAG.score.log" | cut -c1-160
+    for SUB in "$RECORDING"/S*/; do
+        [ -f "$SUB/config.json" ] || continue
+        k=$(basename "$SUB"); MAIN_REC=$RECORDING; export RECORDING=${SUB%/}
+        echo "----- $TAG search $k"
+        [ -f "$W/$TAG/$k/pairs.npz" ] || run "$TAG.$k.pairs" step2_pairs.py
+        [ -f "$W/$TAG/$k/pairs_quiet.npz" ] || run "$TAG.$k.quiet" step3_quiet.py
+        [ -f "$W/$TAG/$k/ranked.json" ] || run "$TAG.$k.score" step4_score.py
+        export RECORDING=$MAIN_REC
+    done
+    [ -f "$W/$TAG/holdout.json" ] || run "$TAG.holdout" step5_holdout.py
+    grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log"
+    unset INPUTS INPUTS_MODE
+    echo "===== mode $MODE done $(date -u +%H:%M:%S) (reports: mode A's above; K/C reports come with PR-5c)"
+done <<< "$KC_RUNS"

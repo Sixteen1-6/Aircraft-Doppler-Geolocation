@@ -23,7 +23,11 @@ can differ for that reason alone; 'compare' prints both.
 
     python dev/golden.py record DEV_OUT [--out FILE]          every run dev/regress.py made under DEV_OUT/runs/
     python dev/golden.py record --name NAME --walk WALK_DATA --rec RECORDINGS/NAME --out FILE   one run.sh run
+    ... record --name NAME ... --mode TAG     v3.2: that run's K/C outputs (WORK/TAG/, the log NAME.TAG.holdout.log)
     python dev/golden.py compare A.json B.json                 exit 1 if any output differs
+
+v3.2 (PR-5a): a K/C run's outputs sit in WORK/<mode>-<hash>/ (modes.work_dir). A mode A record leaves those folders
+out, so a K/C run beside mode A changes no mode A hash (no such folder existed before v3.2); --mode TAG records them.
 
 Determinism: dev/determinism.sh runs the same matrix twice into two DEV_OUTs with different hash seeds and the
 same DEV_CACHE (so the terrain tiles are the same files), then compares the two records.
@@ -36,6 +40,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -49,6 +54,7 @@ sys.path.insert(0, str(US))
 from settings import CONUS  # v3.2 PR-3: no I/O, unlike common.py, which reads a config at import
 
 SKIP_DIRS = {"terrain", "report", "tiles", "__pycache__"}
+KC_DIR = re.compile(r"^[KC]-[0-9a-f]{12}$")   # v3.2: a K/C run's folder in WORK (modes.work_dir, modes.HASH_LEN)
 DIAG_FILES = ("*_diag.json",)            # v3.2 PR-2 diagnostics sidecars: hashed under "diag", never compared
 BLAS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS",
             "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "MKL_CBWR", "OPENBLAS_CORETYPE")
@@ -138,7 +144,8 @@ def _files(root, patterns):
     out = []
     for p in sorted(Path(root).rglob("*")):
         rel = p.relative_to(root)
-        if p.is_file() and not SKIP_DIRS & set(rel.parts) and any(p.match(x) for x in patterns):
+        if p.is_file() and not SKIP_DIRS & set(rel.parts) and any(p.match(x) for x in patterns) and \
+                not (len(rel.parts) > 1 and KC_DIR.match(rel.parts[0])):      # v3.2: K/C outputs are their own
             out.append(p)
     return out
 
@@ -340,6 +347,7 @@ def main(argv=None):
     r.add_argument("--walk", help="one run: its WALK_DATA")
     r.add_argument("--rec", help="one run: its recordings/NAME folder")
     r.add_argument("--data", help="one run: flyloc's data folder (default FLYLOC_DATA, else WALK_DATA)")
+    r.add_argument("--mode", help="one run: v3.2, hash its K/C folder WORK/TAG (e.g. C-0123456789ab) instead")
     c = sub.add_parser("compare", help="compare two records; exit 1 if any output differs")
     c.add_argument("a")
     c.add_argument("b")
@@ -355,8 +363,9 @@ def main(argv=None):
             data = a.data or os.environ.get("FLYLOC_DATA") or str(walk)
             res = {"env": environment(data, [cfg["date"]], [], [spec] if spec else [],
                                       _terrain(walk, a.name), git_at=rec),
-                   "runs": {a.name: run_hashes(a.name, walk / "us" / a.name, rec, walk / f"{a.name}.holdout.log",
-                                               roots=(walk,))}}
+                   "runs": {a.name: run_hashes(a.name, walk / "us" / a.name / (a.mode or ""), rec,
+                                               walk / (f"{a.name}.{a.mode}.holdout.log" if a.mode else
+                                                       f"{a.name}.holdout.log"), roots=(walk,))}}
             out = Path(a.out)
         else:
             if not a.dev_out:

@@ -14,6 +14,16 @@ PIPELINE_VERSION = "v3.1.1"              # written to WORK/VERSION; a step refus
 LEGACY_VERSION = "v3.1"                  # what made a WORK that has outputs but no VERSION: VERSION is new in v3.2
                                          # PR-3, so only v3.1 (or an earlier version) can have made it. A label, not
                                          # a setting: it stays "v3.1" when PIPELINE_VERSION is bumped
+KC_VERSION = "v3.2"                      # v3.2 PR-5: the version of mode K/C outputs (WORK/<mode>-<hash>/VERSION,
+                                         # holdout.json). Mode A (no inputs.json) keeps PIPELINE_VERSION. A label
+
+# ---- v3.2 modes (modes.py; PLAN_v3.2 §1, "Mode boundaries") --------------------------------------------------
+K_MAX_TOL = 15.0                         # s, largest start tolerance of mode K (inclusive): a known time fixes the
+                                         # site along a track while 2 v tau < QUIET_R = 3000 m; at v = 100 m/s (choice,
+                                         # a fast GA speed) tau = 3000 / (2 x 100) = 15 s
+C_MAX_TOL = 3600.0                       # s, largest start tolerance of mode C (inclusive); beyond it mode A runs, plus
+                                         # the explicit alternatives (choice, PLAN_v3.2 §1: C's clock filter keeps about
+                                         # 2 (tau + t_tol + 4 s) / 50,000 s of the wrong pairs, 1/7 at 1 h)
 
 # ---- physics and the map ------------------------------------------------------------------------------------
 C = 343.0                                # m/s, speed of sound (afg's default)

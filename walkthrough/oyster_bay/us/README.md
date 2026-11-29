@@ -181,6 +181,36 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
+### v3.2: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1)
+
+v3.2 adds modes that use a given start time. They are reached only through an `inputs.json`, which is never written
+into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before.
+
+```json
+{"start_utc": "2024-01-01T12:00:00Z", "tol_s": 60,
+ "alternatives": [{"offset_s": 3600, "why": "DST"}, {"offset_s": -2400, "why": "stamp is the end", "tol_s": 120}],
+ "region": null, "source": "file time stamp, floored to the minute"}
+```
+
+`start_utc` (ISO UTC or epoch seconds) and `tol_s` are required; `alternatives` (other starts the true one may be:
+given + `offset_s`, with their own optional `tol_s`), `region` (`[lat_min, lon_min, lat_max, lon_max]`) and `source`
+are optional; any other key is refused. Each start's tolerance picks its mode: up to 15 s (inclusive) **K**, a known
+time (PR-5b); up to 3600 s **C**, v3.1's pair search with the clock filter over the union of the windows and the
+clock passed into step 4's scorer (tolerance + 4 s); beyond 3600 s only mode A, plus the alternatives that have their
+own smaller `tol_s`. `python modes.py hours [--stamp-minus-length 2400] [--pst]` writes the usual alternatives: ±1 h
+(DST), +4..+7 h (CONUS daylight time written as UTC), +8 h (PST), and the stamp minus the length.
+
+```bash
+INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
+```
+
+Mode A runs first (or is reused): the K/C verdict is read alongside it. The K/C runs reuse mode A's picker output and
+write `$WALK_DATA/us/NAME/<mode>-<hash>/` (with their own `VERSION`, v3.2, and the inputs they were made from) and
+`$WALK_DATA/NAME.<mode>-<hash>.<step>.log`, never mode A's files. The hash names the inputs; it is unsalted, so keep
+these folder names out of git. In PR-5a mode C keeps v3.1.1's hold-out set and verdict rule; the extra hold-outs,
+decoys, the region and the K/C verdict come in PR-5c, and mode K in PR-5b. A `config.json` with a v3.1 `clock`
+cannot be combined with `INPUTS`.
+
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run
 on a fresh clone: `python dev/prepare.py TS02` (or `--config recordings/NAME/config.json --audio FILE`) rebuilds them

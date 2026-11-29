@@ -22,6 +22,11 @@ v3.1.1 (PLAN_v3.2 4c): a plane's height is its height above the ground under it 
 not above sea level (v3.1: h + 30), which at a site above about 1 km wrongly rejected or misplaced passes. The
 terrain is sampled only for samples that pass pick()'s other tests (prefilter) and could clear its 30 m floor; at
 sea-level ground it gives v3.1's number exactly (heights_above_ground).
+
+v3.2 mode C (PLAN_v3.2 §1.3, only with an inputs.json: common.WINDOWS): v3.1's clock filter (the config "clock",
+one window, unchanged) is applied over the union of the given start's and its alternatives' windows
+(modes.heard_in_windows, modes.pair_in_windows: v3.1's test per window, OR'ed; a pair must fit one window with both
+planes). Mode A has no windows and runs as before.
 """
 import time
 
@@ -39,6 +44,7 @@ from common import (
     NODE_STEP,
     PAIR_CLASSES,
     R_MAX,
+    WINDOWS,
     WORK,
     C,
     Terrain,
@@ -51,6 +57,7 @@ from common import (
 from flyloc import geo
 
 from diagnostics import CrossingCells, clean, far_crossings, guarded
+from modes import heard_in_windows, pair_in_windows
 
 ANOTHER_S = 120.0                    # s, v3.2 PR-2 diagnostics only: far crossings this far apart in time are
                                      # another meeting of the two planes (see write_pairs_diag)
@@ -69,6 +76,8 @@ def prefilter(S, e):
         t_heard = CLOCK["rec_start_utc"] + e["t_rec"]
         pad = CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK
         m &= (S["t"] >= t_heard - pad - e["d_max"] / C) & (S["t"] <= t_heard + pad - e["d_min"] / C)
+    elif WINDOWS:                                # v3.2 mode C: the same test over the union of its clock windows
+        m &= heard_in_windows(S["t"], e, WINDOWS)
     return m, d_nom
 
 
@@ -191,6 +200,9 @@ def main():
     if CLOCK:
         given = CLOCK.get("given", CLOCK["rec_start_utc"])
         print(f"clock given: recording t = 0 at UTC {given} +- {CLOCK['tol_s']:g} s")
+    elif WINDOWS:
+        print(f"mode C: {len(WINDOWS)} clock window(s), the union searched; tolerances "
+              f"{', '.join(f'{tol:g}' for _, tol in WINDOWS)} s")
     t0 = time.time()
     z, cls = load_cache()
     S = resample(z, cls, PAIR_CLASSES)
@@ -227,6 +239,8 @@ def main():
             for pl, d_, e in ((a, dA, e1), (b, dB, e2)):
                 off = S["t"][pl] + d_ / C - e["t_rec"] - CLOCK["rec_start_utc"]
                 ok &= np.abs(off) <= CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK + 2 * half / C
+        elif WINDOWS:                                             # v3.2 mode C: one of the windows' clocks
+            ok &= pair_in_windows(S["t"][a], dA, e1, S["t"][b], dB, e2, half, WINDOWS)
         if not ok.any():
             continue
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])

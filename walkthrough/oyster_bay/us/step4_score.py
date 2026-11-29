@@ -12,6 +12,11 @@ by up to ~6 %) and the clock by afg's few seconds.
 3. afg's trace_check: does the winner's model curve actually follow the traced ridge points?
 
 Output: $WALK_DATA/us/<name>/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
+
+v3.2 mode C (PLAN_v3.2 §1.3, only with an inputs.json): the given clock is passed into afg's scorer, cfg["clock"] =
+(start, tau + CLOCK_SLACK) for the coarse pass and score_candidates(clock=...) for the fine pass. With several
+alternatives each pair gets the clock of the window its implied start falls in (overlapping windows merged:
+modes.scorer_clocks, modes.nearest_clock). Mode A passes no clock, as before.
 """
 import os
 import time
@@ -24,8 +29,10 @@ from common import (
     F_REL,
     NODE_HALF,
     NODE_STEP,
+    RUN,
     SPEC,
     TOP_PAIRS,
+    WINDOWS,
     WORK,
     C,
     Terrain,
@@ -51,6 +58,8 @@ from afg.scoring import (
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
+from modes import nearest_clock, scorer_clocks
+
 G = {}
 
 
@@ -60,7 +69,8 @@ def _coarse(chunk):
     for j, i in enumerate(chunk):
         cd = cand[i]
         obs = geodetic_to_ecef(cd["lat"], cd["lon"], cd["elev"] + 2.0)
-        r = score_point(model, spec, evs, obs, [cd["fid1"], cd["fid2"]], [cd["t1_cpa"], cd["t2_cpa"]], cfg)
+        c = cfg if "cwin" not in G else G["cfgs"][G["cwin"][i]]     # v3.2 mode C: the pair's window's clock
+        r = score_point(model, spec, evs, obs, [cd["fid1"], cd["fid2"]], [cd["t1_cpa"], cd["t2_cpa"]], c)
         if r is not None:
             out[j] = r["total"]
     return out
@@ -70,6 +80,15 @@ def _fine(group):
     sub = G["cand"][np.isin(G["pi"], group)]
     ranked, _, _ = score_candidates(sub, G["R"], G["spec"], G["evs"], G["ter"], C, 2.0, len(group), 4, 100.0, 1, None,
                                     (1, 2), "joint", 60.0, 4.0, F_REL)
+    return ranked
+
+
+def _fine_clock(item):
+    """v3.2 mode C: _fine on a group of pairs of one clock window, the clock passed to afg's score_candidates."""
+    group, clock = item
+    sub = G["cand"][np.isin(G["pi"], group)]
+    ranked, _, _ = score_candidates(sub, G["R"], G["spec"], G["evs"], G["ter"], C, 2.0, len(group), 4, 100.0, 1, None,
+                                    (1, 2), "joint", 60.0, 4.0, F_REL, clock=clock)
     return ranked
 
 
@@ -134,6 +153,12 @@ def main():
     print(f"scoring on {SPEC.name}" + (f" with steady tones over {score_steady:g} s removed" if score_steady else ""))
     dmax = effective_delta_max(evs, 4.0)
     G.update(model=CurveModel(R, C), spec=spec, evs=evs, cfg=make_cfg(False, 60.0, dmax, F_REL, (1, 2)), cand=cand)
+    if RUN is not None:                  # v3.2 mode C (PLAN_v3.2 §1.3): the given clock into afg's scorer
+        clocks = scorer_clocks(WINDOWS)  # (start, tau + CLOCK_SLACK) per window; overlapping windows merged
+        pair_clock = nearest_clock(P["t_a"] + P["d_a"] / C - evs[0]["t_rec"], clocks)
+        G.update(cfgs=[dict(G["cfg"], clock=ck) for ck in clocks], cwin=pair_clock[pi])
+        print(f"mode C: {len(clocks)} scorer clock(s), half-widths "
+              f"{', '.join(f'{ck[1]:g}' for ck in clocks)} s (tau + CLOCK_SLACK)")
     t0 = time.time()
     chunks = np.array_split(np.arange(len(cand)), max(1, len(cand) // 500))
     with Pool(4) as pool:
@@ -147,10 +172,15 @@ def main():
     # fine pass on the best pairs (afg's own score_candidates: re-scores their spots, refines to 25 m)
     top = order[:TOP_PAIRS]
     groups = [g for g in np.array_split(top, 4) if g.size]        # 4 processes, afg's score_candidates in each
+    fine = _fine
+    if RUN is not None:                                            # v3.2 mode C: each window's pairs with its clock
+        groups = [(g, ck) for k, ck in enumerate(clocks) for g in np.array_split(top[pair_clock[top] == k], 4)
+                  if g.size]
+        fine = _fine_clock
     G.update(R=R, ter=ter, pi=pi)
     t0 = time.time()
-    with Pool(len(groups)) as pool:
-        ranked = sorted((r for part in pool.map(_fine, groups) for r in part), key=lambda r: -r["total"])
+    with Pool(min(4, len(groups))) as pool:
+        ranked = sorted((r for part in pool.map(fine, groups) for r in part), key=lambda r: -r["total"])
     trace_check(R, ranked, evs, traces, fits, C, 2.0, 60.0, F_REL)
     ranked = rank_consistent(ranked, 2)
     print(f"fine pass: {len(ranked)} hypotheses from {len(top)} pairs in {time.time() - t0:.0f} s")
