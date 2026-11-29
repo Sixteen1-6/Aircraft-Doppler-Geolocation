@@ -3,7 +3,8 @@
 Each seed (one fly-over fit) is its own search, scored with that one event and the given clock:
   1. afg's coarse pass (score_point, the spectrogram brightness under the curve the spot would hear from the plane's
      real ADS-B path) on every spot of every patch, with cfg["clock"] = (window start, tau + CLOCK_SLACK): a time
-     shift that puts the start outside it is not allowed (4 processes, as step 4);
+     shift that puts the start outside it is not allowed (scorer.py, as step 4: compiled on STEP4_WORKERS threads,
+     or afg's own with STEP4_MODE=reference);
   2. each window's planes, ranked by their best coarse score, go through afg's score_candidates with that one event
      (nev = 1) and clock= in batches of K_TOP_PLANES (step 4's TOP_PAIRS): the fine pass and the hill-climb to 25 m,
      both sides of a track kept. The next batch runs while the last one gave a finalist, so the trace-consistent
@@ -23,12 +24,16 @@ Output: WORK (the K folder)/ranked_k.json: the run, per seed and window the coun
 with its seed, group, window, plane, site, score, start, coarse rank and trace check. Mode K only.
 """
 import os
+
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")         # before numpy loads, as step 4: the scoring threads do the work
+
 import time
-from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 
+import scorer
 from common import (
     CFG,
     CLOCK_SLACK,
@@ -51,28 +56,14 @@ from common import (
 )
 
 from afg import audio
-from afg.geo import geodetic_to_ecef
-from afg.scoring import CurveModel, effective_delta_max, make_cfg, score_candidates, score_point, trace_check
+from afg.scoring import CurveModel, effective_delta_max, make_cfg, score_candidates, trace_check
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
 from kt_fits import in_region
 from modes import describe
 
-G = {}                                            # read-only state the worker processes inherit when they fork
-
-
-def _coarse(chunk):
-    """afg's coarse score of each spot in chunk, one event, the spot's window clock (G["cfgs"][G["cwin"][i]])."""
-    model, spec, evs, cand = G["model"], G["spec"], G["evs"], G["cand"]
-    out = np.full(len(chunk), -np.inf)
-    for j, i in enumerate(chunk):
-        cd = cand[i]
-        obs = geodetic_to_ecef(cd["lat"], cd["lon"], cd["elev"] + 2.0)
-        r = score_point(model, spec, evs, obs, [cd["fid1"]], [cd["t1_cpa"]], G["cfgs"][G["cwin"][i]])
-        if r is not None:
-            out[j] = r["total"]
-    return out
+G = {}                                            # read-only state of the scoring threads (scorer.py)
 
 
 def _fine(item):
@@ -164,11 +155,9 @@ def score_seed(s, fit, spots, wins, label, batch=K_TOP_PLANES):
     G.update(evs=evs, clocks=clocks,
              cfgs=[dict(make_cfg(False, 60.0, dmax, F_REL, (1, 2)), clock=ck) for ck in clocks])
     stats = {"seed": fit["name"], "group": fit.get("group"), "spots": int(spots.size)}
-    chunks = [c for c in np.array_split(spots, max(1, spots.size // 500)) if c.size] if spots.size else []
     cs = np.full(spots.size, -np.inf)
-    if chunks:
-        with Pool(4) as pool:
-            cs = np.concatenate(pool.map(_coarse, chunks))
+    if spots.size:                               # afg's coarse score of each spot, one event, its window's clock
+        cs = scorer.coarse(G["model"], G["spec"], evs, G["cand"], G["cfgs"], G["cwin"], spots, nev=1)
     cand = G["cand"]
     order = {}
     for w in range(len(clocks)):                 # each window's planes, best coarse score first
@@ -178,10 +167,9 @@ def score_seed(s, fit, spots, wins, label, batch=K_TOP_PLANES):
     sel[spots] = True
     G["seed_mask"] = sel                         # this seed's spots only: each seed is its own search
 
-    def run(planes):                             # one batch: afg's fine pass (4 processes), then the trace check
-        groups = [(g, w) for w, fw in planes.items() for g in np.array_split(np.asarray(fw, np.int64), 4) if g.size]
-        with Pool(min(4, len(groups))) as pool:
-            ranked = [r for part in pool.map(_fine, groups) for r in part]
+    def run(planes):                             # one batch: afg's fine pass (scorer.py), then the trace check
+        groups = [(g, w) for w, fw in planes.items() for g in scorer.groups(np.asarray(fw, np.int64))]
+        ranked = scorer.fine(groups, _fine)
         trace_check(G["R"], ranked, evs, [trace], [fit["fit"]], C, 2.0, 60.0, F_REL)
         return ranked
 
@@ -247,6 +235,7 @@ def main():
         print(f"scoring on {SPEC.name}"
               + (f" with steady tones over {score_steady:g} s removed" if score_steady else ""))
         G.update(model=CurveModel(R, C), spec=spec, cand=cand, cwin=P["win"], R=R, ter=ter)
+        scorer.start()
         for s, f in enumerate(fits):
             if not f.get("seed", True):          # v3.2 PR-5d: a hold-out only (kt_fits.seed_reasons), no search
                 out["seeds"].append({"seed": f["name"], "group": f.get("group"), "seed_refused": f.get("seed_why"),

@@ -10,7 +10,8 @@
 #      under test-suite/, an answer archive (*.tar under test-suite/), the grader's site cache
 #      (~/.cache/flyover-test-suite/), and the ANSWER_KEY_FILE and DEV_TRUTH variables (DEV_TRUTH: the dev
 #      harness's truth file, walkthrough/oyster_bay/us/dev/regress.py), and any quiet-check override (QUIET_*,
-#      HEARD_*, EVENT_EXEMPT_S: the names walkthrough/oyster_bay/us/common.py frozen_overrides() returns), which a
+#      HEARD_*, EVENT_EXEMPT_S, STEP4_PRUNE: the names walkthrough/oyster_bay/us/common.py frozen_overrides()
+#      returns), which a
 #      blind run never takes from the environment;
 #   2. contents: every file in the working tree is hashed and compared with the answer blobs listed in
 #      test-suite/sealed/MANIFEST.tsv, so a copy under another name is caught too;
@@ -28,7 +29,7 @@ allow_history=0
 for arg in "$@"; do
   case "$arg" in
     --allow-known-history) allow_history=1 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "blind_check: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
@@ -54,7 +55,7 @@ while IFS= read -r -d '' f; do fail "answer archive in the working tree: ${f#./}
 [ -e "$HOME/.cache/flyover-test-suite" ] && fail "grader's cache of true sites exists: ~/.cache/flyover-test-suite"
 [ -n "${ANSWER_KEY_FILE:-}" ] && fail "ANSWER_KEY_FILE is set in this environment"
 [ -n "${DEV_TRUTH:-}" ] && fail "DEV_TRUTH is set in this environment"
-ovr=$(compgen -e | grep -E '^(QUIET_|HEARD_)|^EVENT_EXEMPT_S$' | sort | tr '\n' ' ')
+ovr=$(compgen -e | grep -E '^(QUIET_|HEARD_)|^EVENT_EXEMPT_S$|^STEP4_PRUNE$' | sort | tr '\n' ' ')
 [ -n "$ovr" ] && fail "quiet-check settings are overridden from the environment (a blind run is frozen): ${ovr}"
 
 # 2. contents -------------------------------------------------------------------------------------------------

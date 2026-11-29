@@ -18,6 +18,7 @@ import math
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -290,13 +291,15 @@ def check_env():
 
 
 OVERRIDE_PREFIXES = ("QUIET_", "HEARD_")         # every quiet-check setting _env reads, and any misspelt one
-OVERRIDE_NAMES = ("EVENT_EXEMPT_S",)
+OVERRIDE_NAMES = ("EVENT_EXEMPT_S", "STEP4_PRUNE")  # STEP4_PRUNE (PR #16): which pairs reach the fine pass
 
 
 def frozen_overrides(environ=None):
     """Names of the environment variables that override a quiet-check setting (QUIET_*, HEARD_*, EVENT_EXEMPT_S),
-    sorted. Any name with those prefixes counts, read by _env or not: a misspelt override is also not a frozen
-    run. A blind run (FROZEN=1) refuses to start while any is set (run.sh matches the same names)."""
+    or step 4's STEP4_PRUNE (PR #16: it changes which pairs reach the fine pass; STEP4_MODE and STEP4_WORKERS do not
+    change the ranking and are not listed), sorted. Any name with those prefixes counts, read by _env or not: a
+    misspelt override is also not a frozen run. A blind run (FROZEN=1) refuses to start while any is set (run.sh
+    matches the same names)."""
     env = os.environ if environ is None else environ
     return sorted(k for k in env if k.startswith(OVERRIDE_PREFIXES) or k in OVERRIDE_NAMES)
 
@@ -558,7 +561,8 @@ class Terrain:
                     if n == self.TRIES - 1:
                         raise
                     time.sleep(2.0 ** n)
-            tmp = p.with_name(f"{p.name}.{os.getpid()}.part")     # whole tiles only: runs share the cache
+            tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.part")   # whole tiles only: runs (and
+                                                                  # the fine pass's threads, scorer.py) share the cache
             tmp.write_bytes(data)
             os.replace(tmp, p)
         return p

@@ -1,12 +1,14 @@
 """v3.2 PR-5a, mode C in steps 4 and 5: the given clock reaches afg's scorer (cfg["clock"] = (start, tau +
-CLOCK_SLACK)) only in mode C, and step 5 keeps the finalists inside the windows, says which one each used, and
-leaves the rest to PR-5c's hook. Mode A passes no clock and filters nothing. Values: choice."""
+CLOCK_SLACK)) only in mode C (through scorer.py since PR #16), and step 5 keeps the finalists inside the windows, says
+which one each used, and leaves the rest to PR-5c's hook. Mode A passes no clock and filters nothing. Values: choice."""
 import json
 
 import numpy as np
 import pytest
 import step4_score as s4
 import step5_holdout as s5
+
+import scorer
 
 import modes
 import settings
@@ -19,50 +21,48 @@ def _run(tol=60.0, alts=()):
     return modes.select_run(modes.validate({"start_utc": T0, "tol_s": tol, "alternatives": list(alts)}), salt=SALT)
 
 
+CFG = s4.make_cfg(False, 60.0, 4.0, settings.F_REL, (1, 2))
+
+
 @pytest.fixture
 def scored(monkeypatch):
+    """scorer.coarse in reference mode (afg's score_point spot by spot) with score_point stubbed: the cfgs it is
+    given. (PR #16: step 4 scores through scorer.py; its compiled path is checked against afg in test_scorer.py.)"""
     seen = []
 
     def fake_score_point(model, spec, evs, obs, fids, tcs, cfg, *a):
         seen.append(cfg)
         return {"total": 1.0}
-    monkeypatch.setattr(s4, "score_point", fake_score_point)
+    monkeypatch.setattr(scorer, "MODE", "reference")
+    monkeypatch.setattr(scorer, "AFG_SCORE_POINT", fake_score_point)
     cand = np.zeros(3, s4.CAND_DTYPE)
     cand["lat"], cand["lon"] = 38.0, -97.0
-    monkeypatch.setattr(s4, "G", {"model": None, "spec": None, "evs": [], "cand": cand,
-                                  "cfg": s4.make_cfg(False, 60.0, 4.0, settings.F_REL, (1, 2))})
-    return seen
+    return seen, cand
 
 
 def test_mode_a_coarse_pass_has_no_clock(scored):
-    s4._coarse([0, 1, 2])
-    assert all(c is s4.G["cfg"] for c in scored) and "clock" not in s4.G["cfg"]
+    seen, cand = scored
+    scorer.coarse(None, None, [], cand, [CFG])
+    assert len(seen) == 3 and all(c is CFG for c in seen) and "clock" not in CFG
 
 
 def test_mode_c_coarse_pass_scores_each_spot_on_its_windows_clock(scored):
+    seen, cand = scored
     run = _run(alts=[{"offset_s": 3600.0, "why": "DST"}])
     clocks = modes.scorer_clocks(modes.clock_windows(run))
     assert clocks == [(T0, 60.0 + settings.CLOCK_SLACK), (T0 + 3600.0, 60.0 + settings.CLOCK_SLACK)]
-    s4.G.update(cfgs=[dict(s4.G["cfg"], clock=c) for c in clocks], cwin=np.array([1, 0, 1]))
-    s4._coarse([0, 1, 2])
-    assert [c["clock"] for c in scored] == [clocks[1], clocks[0], clocks[1]]
-    assert all({k: v for k, v in c.items() if k != "clock"}.keys() == s4.G["cfg"].keys() for c in scored)
+    scorer.coarse(None, None, [], cand, [dict(CFG, clock=c) for c in clocks], np.array([1, 0, 1]))
+    assert [c["clock"] for c in seen] == [clocks[1], clocks[0], clocks[1]]
+    assert all({k: v for k, v in c.items() if k != "clock"}.keys() == CFG.keys() for c in seen)
 
 
-def test_mode_c_fine_pass_passes_the_clock(monkeypatch):
-    got = []
-
-    def fake(sub, *a, **kw):
-        got.append((len(sub), a[-1], kw))
-        return [], None, None
-    monkeypatch.setattr(s4, "score_candidates", fake)
-    cand = np.zeros(4, s4.CAND_DTYPE)
-    monkeypatch.setattr(s4, "G", {"cand": cand, "pi": np.array([0, 0, 1, 2]), "R": None, "spec": None, "evs": [],
-                                  "ter": None})
-    s4._fine_clock((np.array([0, 2]), (T0, 64.0)))
-    s4._fine(np.array([1]))
-    assert got[0] == (3, settings.F_REL, {"clock": (T0, 64.0)})
-    assert got[1] == (1, settings.F_REL, {})                  # mode A's call: no clock
+def test_mode_c_fine_groups_carry_the_clock():
+    top = np.array([0, 1, 2])
+    pc = np.array([0, 1, 0])
+    clocks = [(T0, 64.0), (T0 + 3600.0, 64.0)]
+    got = [(list(g), c) for g, c in s4.fine_groups(top, clocks, pc)]
+    assert got == [([0], clocks[0]), ([2], clocks[0]), ([1], clocks[1])]
+    assert [(list(g), c) for g, c in s4.fine_groups(top)] == [([0], None), ([1], None), ([2], None)]   # mode A
 
 
 # ---- step 5 ------------------------------------------------------------------------------------------------------
@@ -112,22 +112,6 @@ def test_pr5c_hook_is_a_marked_no_op(capsys):
 
 # ---- step 4's main(), the scorer stubbed (no spectrogram, no ADS-B day) ---------------------------------------------
 
-class _Pool:
-    """multiprocessing.Pool's stand-in: the same calls, in this process (so the stubs see them)."""
-
-    def __init__(self, n):
-        assert 1 <= n <= 4
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-    def map(self, f, items):
-        return list(map(f, items))
-
-
 def _step4(monkeypatch, tmp_path, run, wins, win=None):
     """step4_score.main() on three pairs, every afg call stubbed: returns (clock per coarse spot, pair of each spot,
     [(pairs, clock)] per fine group). Plane A of pair 0 implies start T0 - 605 s, pair 1 T0, pair 2 T0 - 1220 s."""
@@ -151,7 +135,7 @@ def _step4(monkeypatch, tmp_path, run, wins, win=None):
         return {"total": 1.0 + fids[0]}
 
     def score_candidates(sub, *a, **kw):
-        pairs = sorted({int(x) for x in s4.G["pi"][sub["node_id"]]})
+        pairs = sorted({int(x) // 2 for x in sub["fid1"]})          # pair p's plane A is track piece 2p
         fine.append((pairs, kw.get("clock")))
         return [{"total": 1.0 + p, "trace_check": {"consistent": True}, "fid1": 2 * p, "fid2": 2 * p + 1,
                  "rec_start_utc": T0, "lat": 38.0, "lon": -97.0, "scales": 1.0} for p in pairs], None, None
@@ -166,13 +150,15 @@ def _step4(monkeypatch, tmp_path, run, wins, win=None):
             return f"F{f}"
 
     ter = SimpleNamespace(prefetch=lambda la, lo: None, sample=lambda la, lo: np.zeros(np.shape(la)))
-    for k, v in {"WORK": tmp_path, "RUN": run, "WINDOWS": wins, "G": {}, "Pool": _Pool, "TOP_PAIRS": 10,
+    monkeypatch.setattr(scorer, "MODE", "reference")              # afg's own path, its score_point stubbed below
+    monkeypatch.setattr(scorer, "AFG_SCORE_POINT", score_point)
+    for k, v in {"WORK": tmp_path, "RUN": run, "WINDOWS": wins, "TOP_PAIRS": 10,
                  "load_cache": lambda: ({"icao": np.array([f"i{k}" for k in range(6)])}, None),
                  "afg_tracks": lambda z, cls, win_, path: owner, "Flights": Fl,
                  "Resampled": lambda fl, dt: SimpleNamespace(n=0), "Terrain": lambda: ter,
                  "audio": SimpleNamespace(load_spec=lambda p: None, steady_view=lambda s, x: s),
                  "effective_delta_max": lambda evs_, x: 4.0, "CurveModel": lambda R, c: None,
-                 "score_point": score_point, "score_candidates": score_candidates,
+                 "score_candidates": score_candidates,
                  "trace_check": lambda *a: None, "rank_consistent": lambda r, n: r, "truth": lambda: None}.items():
         monkeypatch.setattr(s4, k, v)
     s4.main()

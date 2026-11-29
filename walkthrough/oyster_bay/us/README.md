@@ -105,6 +105,41 @@ numbers above are from v2 and have not been re-run for this page.
   and 3 (so a track can lose samples or split into pieces, not only change height). Only `tracks_pairs.npz`,
   `tracks_holdout.npz` and every output downstream of them can change: the step 4 scores, step 5's curve check
   and so its confirmations, luck rates and verdicts in `holdout.json`, and the ranking built on them.
+### Step 4 speed (PR #16; the same ranking)
+
+Step 4 runs afg's scorer compiled with Numba (`fastscore.py`) on 4 threads in one process. Before, it ran in 4
+worker processes, which failed on Windows (the workers started empty: `KeyError: 'model'`) and would each have
+copied the 290 MB spectrogram. `check_fastscore.py` compares the two scorers on real spots.
+
+Measured on Oyster Bay (2,801 pairs, 180,329 spots, the real-audio spectrogram), on a Core Ultra 7 155H laptop.
+The old 4-process version could not run there, so its column is the 1-core time divided by 4, a best case:
+
+| | afg's scorer, 1 core (`STEP4_MODE=reference`, measured) | old 4 processes (estimate) | compiled, 4 threads (default, measured) |
+|---|---|---|---|
+| coarse pass | 517 s | ~130 s | 20 s |
+| fine pass (100 pairs) | 2,315 s | ~580 s | 46 s |
+| whole step (including 35-45 s loading tracks) | 2,892 s | ~750 s | 128 s |
+
+Against the 4-process estimate that is about 6x faster; on one core the compiled scorer alone is about 4x faster
+per coarse spot and 9x per fine spot.
+
+Both runs give the same ranking: identical pair order over all 2,801 pairs, the same 212 hypotheses (pairs,
+positions, clock shifts, pitch, trace check) in the same order, and totals within 2e-6. `STEP4_PRUNE=500` (off by
+default) scores the middle spots first and the full grid only for the best 500 pairs. It saves about 15 s more,
+but 10 of the 100 pairs sent to the fine pass change, so it is not used.
+
+In the v3.2 stack the same driver (`scorer.py`) serves step 4 in modes A and C and `kt_score.py` in mode K, decoy
+runs included: the per-window clock of modes C and K goes into the compiled coarse pass as one clock per spot, and
+the fine pass keeps v3.1's four groups per window whatever `STEP4_WORKERS` is.
+- `STEP4_MODE=reference` is afg's own scorer, serially: every output is v3.1.1's bit for bit, so `dev/golden.py`
+  hash gates against records made before PR #16 run with it. The compiled default sums float32 samples in float64
+  where afg sums them in float32, so its scores (and `coarse.npz`, `ranked.json`, `ranked_k.json`) differ in about
+  the 7th digit; compare such runs with `dev/golden.py compare --rtol 1e-5`, which also requires the same order and
+  every integer and string equal.
+- `STEP4_PRUNE` changes results: a blind run (`FROZEN=1`) and `blind_check.sh` refuse it, and `dev/regress.py`
+  strips it.
+- Windows: the heard test's process pools (`step3_quiet.py` with `QUIET_MODE=heard`, `kt_evidence.py`) need fork,
+  which Windows lacks; there they run in one process, with the same results.
 
 ## The top of the ranking (v2)
 

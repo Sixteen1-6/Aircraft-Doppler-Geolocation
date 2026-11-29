@@ -297,7 +297,7 @@ def heard_tests(specs, heard=None, workers=None):
     tr, tree, hm, st = load_heard() if heard is None else heard
     G.update(tr=tr, tree=tree, hm=hm, st=st, specs=specs)
     workers = QUIET_WORKERS if workers is None else workers
-    if workers > 1 and len(specs) > 1:
+    if workers > 1 and len(specs) > 1 and "fork" in mp.get_all_start_methods():   # Windows has no fork: one process
         with mp.get_context("fork").Pool(min(workers, len(specs))) as pool:
             res = dict(pool.imap_unordered(_heard_one, range(len(specs))))
     else:

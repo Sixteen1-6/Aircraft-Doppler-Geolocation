@@ -247,7 +247,7 @@ def main_heard():
              axes=[qh.enu_axes(a, b) for a, b in zip(P["lat"], P["lon"])], row_a=P["row_a"], row_b=P["row_b"],
              r_max=max(QUIET_R.values()))
     order = np.argsort(P["lat"] * 1000 + P["lon"])                 # neighbours together: they share tree pages
-    if QUIET_WORKERS > 1:
+    if QUIET_WORKERS > 1 and "fork" in mp.get_all_start_methods():     # Windows has no fork: one process there
         with mp.get_context("fork").Pool(QUIET_WORKERS) as pool:
             res = dict(pool.imap_unordered(_check, order, chunksize=16))
     else:

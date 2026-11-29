@@ -25,6 +25,9 @@ can differ for that reason alone; 'compare' prints both.
     python dev/golden.py record --name NAME --walk WALK_DATA --rec RECORDINGS/NAME --out FILE   one run.sh run
     ... record --name NAME ... --mode TAG     v3.2: that run's K/C outputs (WORK/TAG/, the log NAME.TAG.holdout.log)
     python dev/golden.py compare A.json B.json                 exit 1 if any output differs
+    python dev/golden.py close DEV_OUT_A DEV_OUT_B [--rtol 1e-5]   PR #16: equal up to a float tolerance (exit 1 if
+                                                               not); for STEP4_MODE=reference against the compiled
+                                                               scorer, whose scores differ in about the 7th digit
 
 v3.2 (PR-5a): a K/C run's outputs sit in WORK/<mode>-<hash>/ (modes.work_dir). A mode A record leaves those folders
 out, so a K/C run beside mode A changes no mode A hash (no such folder existed before v3.2); --mode TAG records them.
@@ -337,6 +340,119 @@ def env_diff(a, b):
     return out
 
 
+
+# ---- close: same outputs up to a relative tolerance (PR #16's compiled scorer) -----------------------------------
+
+NUM = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+
+
+def _close_num(x, y, rtol, atol):
+    if isinstance(x, bool) or isinstance(y, bool) or (isinstance(x, int) and isinstance(y, int)):
+        return x == y                                  # counts, ranks, indices, flags: exact
+    x, y = float(x), float(y)
+    if x == y or (np.isnan(x) and np.isnan(y)):
+        return True
+    return bool(np.isfinite(x) and np.isfinite(y) and abs(x - y) <= atol + rtol * max(abs(x), abs(y)))
+
+
+def close_values(x, y, rtol, atol, path=""):
+    """Differences between two JSON values: same structure, list order and keys; strings and integers equal; floats
+    within atol + rtol * max(|x|, |y|). Returns [path: what], [] when close."""
+    if isinstance(x, dict) and isinstance(y, dict):
+        if x.keys() != y.keys():
+            return [f"{path}: keys {sorted(set(x) ^ set(y))} in one only"]
+        return [d for k in sorted(x) for d in close_values(x[k], y[k], rtol, atol, f"{path}.{k}")]
+    if isinstance(x, list) and isinstance(y, list):
+        if len(x) != len(y):
+            return [f"{path}: length {len(x)} -> {len(y)}"]
+        return [d for i, (a, b) in enumerate(zip(x, y)) for d in close_values(a, b, rtol, atol, f"{path}[{i}]")]
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+        return [] if _close_num(x, y, rtol, atol) else [f"{path}: {x!r} -> {y!r}"]
+    return [] if x == y else [f"{path}: {x!r} -> {y!r}"]
+
+
+def close_text(a, b, rtol, atol):
+    """Two printed lines with their numbers compared within the tolerance and the rest of the text equal."""
+    if NUM.sub("#", a) != NUM.sub("#", b):
+        return False
+    xa, xb = NUM.findall(a), NUM.findall(b)
+    return len(xa) == len(xb) and all(
+        (u == v) if ("." not in u + v and "e" not in (u + v).lower()) else _close_num(float(u), float(v), rtol, atol)
+        for u, v in zip(xa, xb))
+
+
+def close_npz(pa, pb, rtol, atol):
+    with np.load(pa, allow_pickle=False) as A, np.load(pb, allow_pickle=False) as B:
+        if sorted(A.files) != sorted(B.files):
+            return [f"arrays {sorted(set(A.files) ^ set(B.files))} in one only"]
+        out = []
+        for k in sorted(A.files):
+            x, y = A[k], B[k]
+            if x.dtype != y.dtype or x.shape != y.shape:
+                out.append(f"{k}: {x.dtype}{x.shape} -> {y.dtype}{y.shape}")
+            elif x.dtype.kind == "f":
+                same_nan = np.array_equal(np.isnan(x), np.isnan(y))
+                ok = np.isclose(x, y, rtol=rtol, atol=atol, equal_nan=True) | (x == y)
+                if not (same_nan and ok.all()):
+                    out.append(f"{k}: {int((~ok).sum())} value(s) beyond the tolerance")
+            elif not np.array_equal(x, y):
+                out.append(f"{k}: differs (exact array)")
+        return out
+
+
+def run_files(work, rec):
+    """The files run_hashes hashes (diagnostics sidecars left out, as compare does): {key: path}."""
+    files = {}
+    if Path(work).is_dir():
+        for p in _files(work, ("*.npz", "*.json")):
+            if not any(p.match(x) for x in DIAG_FILES):
+                files["work/" + p.relative_to(work).as_posix()] = p
+    if Path(rec).is_dir():
+        for p in rec_files(rec):
+            files["rec/" + p.relative_to(rec).as_posix()] = p
+    return files
+
+
+def close_runs(wa, ra, la, wb, rb, lb, rtol, atol, roots=()):
+    """Differences between two runs (work folder, recording folder, step 5 log each) up to the tolerance."""
+    fa, fb = run_files(wa, ra), run_files(wb, rb)
+    out = [f"{f} only in {'B' if f not in fa else 'A'}" for f in sorted(set(fa) ^ set(fb))]
+    for f in sorted(set(fa) & set(fb)):
+        pa, pb = fa[f], fb[f]
+        if pa.suffix == ".npz":
+            out += [f"{f}: {d}" for d in close_npz(pa, pb, rtol, atol)]
+        elif pa.suffix == ".json":
+            ja = strip_paths(json.loads(pa.read_text(encoding="utf-8")), roots)
+            jb = strip_paths(json.loads(pb.read_text(encoding="utf-8")), roots)
+            d = close_values(ja, jb, rtol, atol)
+            out += [f"{f}{x}" for x in d[:5]] + ([f"{f}: ... {len(d) - 5} more"] if len(d) > 5 else [])
+        elif sha256_file(pa) != sha256_file(pb):
+            out.append(f"{f}: bytes differ")
+    va, vb = verdict_lines(la), verdict_lines(lb)
+    if len(va) != len(vb) or not all(close_text(x, y, rtol, atol) for x, y in zip(va, vb)):
+        out.append("verdict or finalist lines differ beyond the tolerance")
+    return out
+
+
+def close_dev_outs(a, b, rtol, atol):
+    """close_runs over every run the two DEV_OUTs share (and the runs only one has)."""
+    def runs(d):
+        d = Path(d).resolve()
+        out = {}
+        for m in sorted((d / "runs").glob("*/*/run.json")):
+            man = json.loads(m.read_text())
+            if man.get("status") != "skipped":
+                rd, n = m.parent, man["name"]
+                out[f"{man['clip']}/{man['mode']}"] = (rd / "walk" / "us" / n, rd / "rec" / n,
+                                                       rd / "walk" / f"{n}.holdout.log", (str(d), str(rd)))
+        return out
+    A, B = runs(a), runs(b)
+    out = [f"{k}: only in {'B' if k not in A else 'A'}" for k in sorted(set(A) ^ set(B))]
+    for k in sorted(set(A) & set(B)):
+        (wa, ra, la, ta), (wb, rb, lb, tb) = A[k], B[k]
+        out += [f"{k}: {d}" for d in close_runs(wa, ra, la, wb, rb, lb, rtol, atol, ta + tb)]
+    return out, len(set(A) & set(B))
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -351,7 +467,22 @@ def main(argv=None):
     c = sub.add_parser("compare", help="compare two records; exit 1 if any output differs")
     c.add_argument("a")
     c.add_argument("b")
+    k = sub.add_parser("close", help="PR #16: two DEV_OUTs' outputs equal up to a relative tolerance (exit 1 if not)")
+    k.add_argument("a", help="DEV_OUT A (e.g. STEP4_MODE=reference)")
+    k.add_argument("b", help="DEV_OUT B (e.g. the compiled default)")
+    k.add_argument("--rtol", type=float, default=1e-5, help="relative tolerance on floats (default 1e-5: PR #16 "
+                   "measured 2e-6 on totals near 20; choice, 5x that)")
+    k.add_argument("--atol", type=float, default=1e-9, help="absolute tolerance on floats (default 1e-9)")
     a = ap.parse_args(argv)
+    if a.cmd == "close":
+        diffs, n = close_dev_outs(a.a, a.b, a.rtol, a.atol)
+        if diffs:
+            print(f"{len(diffs)} difference(s) beyond rtol {a.rtol:g}, atol {a.atol:g}:")
+            for ln in diffs:
+                print("  " + ln)
+            return 1
+        print(f"close: {n} run(s), every output equal within rtol {a.rtol:g} (integers, strings and order exact)")
+        return 0
     if a.cmd == "record":
         if a.name:
             if not (a.walk and a.rec and a.out):
