@@ -117,7 +117,7 @@ def test_out_and_back_tests_both_passes():
     timing, null, minima = s5.pass1([r], fly, [set(), set()], S, X, tree)
     assert [(j, row) for _, j, row, *_ in timing] == [(0, 40), (1, 40)]
     assert [round(x[4], 6) for x in timing] == [round(x, 6) for x in d]
-    assert minima[0]["n_hour"] == 2                                 # both passes count as traffic
+    assert minima[0]["n_hour"] == 1                                 # n_hour prices timing-only tests: v3.1's count
     assert null == []                                               # no luck shift allowed
     old, _, old_n = _pass1_v31([_spot(ids=[0, 1])], fly, [set(), set()], S, X, tree)
     assert [x[1] for x in old] == [0] and old_n == [1]              # v3.1: the first pass only
@@ -132,13 +132,13 @@ def test_a_circling_plane_is_tested_on_every_orbit():
     r = _spot(ids=range(heard.size))
     timing, _, minima = s5.pass1([r], fly, [set()] * heard.size, S, X, tree)
     assert sorted({j for _, j, *_ in timing}) == list(range(heard.size))      # every orbit matches its own hold-out
-    assert minima[0]["n_hour"] == heard.size
+    assert minima[0]["n_hour"] == 1                                 # as v3.1: one closest sample per piece
     old, _, _ = _pass1_v31([_spot(ids=range(heard.size))], fly, [set()] * heard.size, S, X, tree)
     assert len({j for _, j, *_ in old}) == 1                        # v3.1: one sample, one orbit
 
 
 def test_each_pass_has_its_own_speed_check():
-    """The second pass is flown at 130 m/s, outside HOLD_V (15-120 m/s): it is neither tested nor counted."""
+    """The second pass is flown at 130 m/s, outside HOLD_V (15-120 m/s): it is not tested."""
     S, X, tree = _day(_out_and_back(0, 40, 1000.0, 1800.0, gs2=130.0))
     heard, _ = _heard_minima(S, X, 0)
     fly = [_fly(heard[0]), _fly(heard[1])]
@@ -166,7 +166,7 @@ def test_a_track_end_minimum_counts_for_a_traced_holdout_only():
     r = _spot(ids=[0, 1, 2])
     timing, _, minima = s5.pass1([r], fly, [set()] * 3, S, X, tree)
     assert [j for _, j, *_ in timing] == [2, 0]                     # by time: the pass (timing only), the track end
-    assert minima[0]["n_hour"] == 2
+    assert minima[0]["n_hour"] == 1                                 # the timing-only test it prices: the pass only
     old, _, _ = _pass1_v31([_spot(ids=[0, 1, 2])], fly, [set()] * 3, S, X, tree)
     assert [j for _, j, *_ in old] == [2]                           # timing only: exactly v3.1's one test
 
@@ -252,7 +252,7 @@ def test_null_trials_are_the_test_moved_in_time(seed):
 @pytest.mark.parametrize("seed", range(8))
 def test_every_v31_match_is_still_made(seed):
     """Old tuples are a subset of new ones (exactly, and on (row, heard time +-2 s)); timing-only hold-outs get
-    exactly v3.1's tuples; n_hour never falls; and v3.1.1 finds passes v3.1 never tested on these days."""
+    exactly v3.1's tuples, and n_hour (their q) is v3.1's; and v3.1.1 finds passes v3.1 never tested on these days."""
     S, X, tree = _random_day(seed)
     g = np.random.default_rng(200 + seed)
     hyps = []
@@ -271,7 +271,7 @@ def test_every_v31_match_is_still_made(seed):
         assert any(n[:3] == o[:3] and abs(heard(n) - heard(o)) <= 2.0 for n in new_t)
     only = lambda ts: sorted(x for x in ts if fly[x[1]]["trace"] is None)
     assert only(new_t) == only(old_t)
-    assert all(m["n_hour"] >= h for m, h in zip(minima, old_h))
+    assert [m["n_hour"] for m in minima] == old_h
     assert len(new_t) + len(new_n) > len(old_t) + len(old_n)
 
 

@@ -72,10 +72,13 @@ numbers above are from v2 and have not been re-run for this page.
 
 - **5, every pass is tested.** v3.1 matched each ADS-B piece only at its closest sample, so a plane that flew a
   circuit and came back was tested on the wrong pass. Step 5 now tests every local range minimum of each piece
-  (afg's `cpa_events`), in the timing test, the luck check and `n_hour` alike, so the extra chances also raise the
-  luck rate. Minima at a track end count for hold-outs with a trace; a hold-out without one keeps v3.1's one test per
-  piece. The curve check's pitch step sits at the closest approach of the pass being tested. Every v3.1 match is
-  still made. `WORK/VERSION` says v3.1.1, so a v3.1 work folder is refused: use a new `WALK_DATA`.
+  (afg's `cpa_events`), in the timing test and the luck check alike, so for a hold-out with a trace the extra chances
+  also raise its luck rate. Minima at a track end count for hold-outs with a trace; a hold-out without one keeps
+  v3.1's one test per piece, and its luck rate (`n_hour`) still counts only those tests, so it comes out as in v3.1.
+  The curve check's pitch step sits at the closest approach of the pass being tested. Every v3.1 timing match is
+  still tested (its curve check can differ: the pitch step's centre moved, and a plane's ADS-B window widens with its
+  extra passes). `WORK/VERSION`
+  says v3.1.1, so a v3.1 work folder is refused: use a new `WALK_DATA`.
 
 ## The top of the ranking (v2)
 

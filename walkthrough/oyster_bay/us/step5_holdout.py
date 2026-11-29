@@ -72,12 +72,17 @@ is heard closest within +-15 s of each of them", seen on one dev clip):
 - Pass 1 tests every local range minimum of each ADS-B piece within HOLD_R of the spot, not only the piece's closest
   sample: planes fly circuits and come back, so the day's closest approach is often not the pass that was heard. The
   minima are afg's cpa_events (the minima code of afg's own search and of the heard check) on a read-only view of
-  the 4 s samples, matched on the sample's own time and range (no parabola), so every v3.1 match is still made. The same
-  candidates feed the timing test, the luck null and n_hour, each with its own HOLD_V check and heard time, so the
-  extra chances are paid for in q. No new number: the n_hour window [-3600, length + 3600] s already bounds them.
+  the 4 s samples, matched on the sample's own time and range (no parabola), so every v3.1 timing tuple is still
+  made. The same candidates feed the timing test and the luck null, each with its own HOLD_V check and heard time,
+  so a traced hold-out's extra chances are paid for in its q (the null's). No new number: the n_hour window
+  [-3600, length + 3600] s already bounds them. On 4 s interpolated ADS-B a near-tangent pass or a holding pattern
+  can show neighbouring minima a few samples apart: each is tested, as afg's own search does, and the null sees them
+  the same way (it counts a trial (i, j, q) once).
 - A minimum at a track end is kept for a hold-out with a trace (the curve check's 50 % coverage rule rejects a pass
   that fell in an ADS-B gap). A hold-out without a trace keeps v3.1's one test per piece, its closest sample:
-  nothing could reject a track end at an airport.
+  nothing could reject a track end at an airport. n_hour, which prices only these timing-only hold-outs (their q,
+  holdout_chance_each), counts what they are tested on, as in v3.1: each piece's closest sample. So a timing-only
+  hold-out's tests, q and weight are v3.1's.
 - The curve check is centred on each minimum's own time (its window always was), and so is the pitch split: its
   closest approach is the 1 s range minimum nearest the matched sample, not the slice's closest sample, which on an
   out-and-back within +-(CURVE_HALF + 90) s can be the other pass.
@@ -310,7 +315,7 @@ def pass_samples(V, o, idx, rng, tree):
       samples  every local range minimum of each piece in reach (afg's cpa_events, its neighbours' ranges from the
                full arrays, so a minimum is the same however the ball cuts the piece; track ends included), at the
                4 s sample itself, plus each piece's closest sample (v3.1's one test). The closest sample is a
-               minimum except when it ties exactly with the next one; it is kept then too, so every v3.1 match stays.
+               minimum except when it ties exactly with the next one; it is kept then too, so every v3.1 tuple stays.
       closest  bool per sample: it is its piece's closest (v3.1's sample, chosen as v3.1 chose it)
     """
     fid = V.fid[idx]
@@ -330,8 +335,9 @@ def pass1(hyps, fly, oks, S, X, tree):
     speed inside HOLD_V is a timing match of fly-over j (fly[j], one of r's hold-outs) when it is heard within
     HOLD_TOL of it, and a luck trial when it is heard within HOLD_TOL of the fly-over moved by SHIFTS[q] (q in
     oks[j], fly-overs with a trace only). A fly-over without a trace is matched only by each piece's closest sample,
-    as in v3.1 (no curve can reject a track end at an airport). Sets r["holdout_chance_each"] from the passes heard
-    within an hour of the recording (n_hour: every pass, as the traced test and the luck null see them).
+    as in v3.1 (no curve can reject a track end at an airport). Sets r["holdout_chance_each"] from the pieces whose
+    closest sample is heard within an hour of the recording (n_hour, as v3.1): it is the q of a fly-over without a
+    trace only (a traced one's q is its luck null), so it counts the passes that fly-over is tested on.
     Returns (timing, null, minima):
       timing  (candidate i, fly-over j, cache row, utc of the sample, range m)
       null    (i, j, shift q, row, utc, range), at deliberately wrong times
@@ -352,7 +358,7 @@ def pass1(hyps, fly, oks, S, X, tree):
                 if not HOLD_V[0] <= S["gs"][s_] <= HOLD_V[1]:
                     continue
                 heard = S["t"][s_] + d_ / C - r["rec_start_utc"]
-                if -3600 <= heard <= REC_LEN + 3600:
+                if near and -3600 <= heard <= REC_LEN + 3600:   # what a timing-only hold-out is tested on
                     n_hour += 1
                 row = int(S["src"][S["fid"][s_]])
                 for j in r["holdout_ids"]:
