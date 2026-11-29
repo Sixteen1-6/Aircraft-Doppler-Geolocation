@@ -54,6 +54,7 @@ branch itself.
 What is left after the clean-up (run from any clone with push rights):
 ```bash
 git push origin --delete dev/pipeline-v3.1-to-main      # merged as PR #8
+git push origin --delete chore/v3.1-docs-and-slides     # merged as PR #10
 git fetch --prune                                       # drop stale origin/* refs of branches already deleted
 ```
 
