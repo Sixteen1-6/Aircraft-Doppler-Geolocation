@@ -26,13 +26,20 @@ only moved up or down, so one pass of slice additions scores all f0 and all wron
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from itertools import pairwise
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from numpy.lib.stride_tricks import as_strided
 from scipy.ndimage import maximum_filter1d, median_filter
-from scipy.signal import find_peaks
+
+_AFG = Path(__file__).resolve().parents[3] / "audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts"
+if str(_AFG) not in sys.path:            # common.py puts afg on the path too; this module is also imported on its own
+    sys.path.insert(0, str(_AFG))
+from afg.search import cpa_events
 
 C = 343.0
 HEARD, MASKED, SKIPPED, UNHEARD = "heard", "masked", "skipped", "unheard"
@@ -187,21 +194,43 @@ def _smooth(x, n):
     return np.convolve(np.pad(x, n // 2, mode="edge"), np.ones(n) / n, "valid")
 
 
-def passes(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=200.0):
-    """The interval test for one flight piece at one spot: every pass of it that counts.
+def range_minima(t, X, mic, radius, c=C):
+    """Every closest approach of a stretch of track (t UTC s, X ECEF, evenly spaced samples) to mic that is
+    within `radius`: afg.search.cpa_events, the minima code of step 2 and of step 5's matcher (PLAN_v3.2.md
+    4a), on this stretch alone. A closest approach is a sample whose range is no larger than the one before
+    and smaller than the one after, refined with a parabola on squared range (exact for straight flight); one
+    at the first or last sample is kept and flagged edge. No prominence and no new number: the samples are
+    searched out to half the longest step beyond the radius (the nearest sample is at most that much farther
+    than a closest approach that falls between samples), and only refined ranges inside it are kept.
+    Returns (t_cpa UTC, range m, edge) arrays, in time order."""
+    t, X = np.asarray(t, float), np.asarray(X, float)
+    n = len(t)
+    if n < 2:
+        return np.zeros(0), np.zeros(0), np.zeros(0, bool)
+    view = SimpleNamespace(ecef=X, t=t, dt=float(np.median(np.diff(t))), gs=np.zeros(n), fid=np.zeros(n, np.int32),
+                           has_prev=np.arange(n) > 0, has_next=np.arange(n) < n - 1)
+    reach = 0.5 * float(np.linalg.norm(np.diff(X, axis=0), axis=1).max())
+    ev = cpa_events(np.asarray(mic, float).reshape(1, 3), view, np.arange(n), radius + reach, c=c)
+    ev = np.sort(ev[ev["d"] <= radius], order="t_cpa")
+    return ev["t_cpa"], ev["d"].astype(float), ev["edge"].astype(bool)
 
-    t, X: the piece's samples (UTC s, ECEF m), a few seconds apart; mic: the spot (ECEF); rec0: UTC of
-    recording second 0; quiet: list of (a, b) in recording seconds; exempt: (t_rec, tolerance) pairs.
-    The track is interpolated every `step` s, so every instant is tested, not one sample in eight.
-    A "pass" is one local minimum of slant range inside the radius (a circling aircraft makes several; dips of
-    less than `prominence` metres are not separate passes). A pass counts if its closest approach is heard
-    (sound delay included) in quiet time, unless that is within the tolerance of an exempt time (the event this
-    airframe itself made). Returns every counting pass, closest first; if none counts but part of a stay is heard
-    in quiet time, the closest such pass alone, flagged hidden; [] if the piece is never heard inside the radius
-    in quiet time. Each pass is a dict:
+
+def passes(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5):
+    """The interval test for one stretch of a flight piece at one spot: every pass of it that counts.
+
+    t, X: the stretch's samples (UTC s, ECEF m), evenly spaced a few seconds apart; mic: the spot (ECEF);
+    rec0: UTC of recording second 0; quiet: list of (a, b) in recording seconds; exempt: (t_rec, tolerance) pairs.
+    A "pass" is one closest approach of range_minima (afg's cpa_events: every local range minimum inside the
+    radius, track ends included; a circling aircraft makes several). The track is also interpolated every
+    `step` s, so every instant of a stay inside the radius is tested, not one sample in eight. A pass counts if
+    its closest approach is heard (sound delay included) in quiet time, unless that is within the tolerance of an
+    exempt time (the event this airframe itself made). Returns every counting pass, closest first; if none counts
+    but part of a stay is heard in quiet time, the closest such pass alone, flagged hidden; [] if the piece is
+    never heard inside the radius in quiet time. Each pass is a dict:
       r, t_utc, heard  its closest approach: slant range, UTC, recording second it is heard (x: where)
-      edge             the closest approach is the first or last instant of the piece (the real one may be
-                       beyond the data, e.g. a landing or a coverage hole)
+      edge             the closest approach is the first or last sample of the stretch (the real one may be
+                       beyond the data, e.g. a landing or a coverage hole). It is tested like any other:
+                       judge_track's coverage rule skips it when too little curve is left.
       quiet_s          seconds of this stay inside the radius that are heard in quiet time
       hidden           True when no pass counts although part of a stay is heard in quiet time: the closest
                        approach itself fell in a search fly-over's span or outside the recording. Only the
@@ -209,6 +238,7 @@ def passes(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=
                        not a fair test (tones were lost within 20 s of a heard closest approach), so such a
                        pass is reported for the record and never judged.
     """
+    t, X = np.asarray(t, float), np.asarray(X, float)
     tq, Xq = densify(t, X, step)
     r = np.linalg.norm(Xq - mic, axis=1)
     heard = tq + r / c - rec0
@@ -217,28 +247,32 @@ def passes(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=
     if not inq.any():
         return []
     edges = np.flatnonzero(np.diff(np.concatenate([[False], inr, [False]]).astype(np.int8)))
+    stays = list(zip(edges[::2], edges[1::2]))                   # each stay inside the radius: [a, b) of tq
     counting, shadow = [], None
-    for a, b in zip(edges[::2], edges[1::2]):                      # each stay inside the radius: [a, b)
-        if not inq[a:b].any():
+    for tc, d, edge in zip(*range_minima(t, X, mic, radius, c)):
+        h = float(tc + d / c - rec0)
+        if any(abs(h - te) <= tol for te, tol in exempt):
             continue
-        pk, _ = find_peaks(-np.concatenate([[np.inf], r[a:b], [np.inf]]), prominence=prominence)
-        for j in a + pk - 1:
-            if any(abs(heard[j] - te) <= tol for te, tol in exempt):
-                continue
-            p = dict(r=float(r[j]), t_utc=float(tq[j]), heard=float(heard[j]), x=Xq[j], hidden=not inq[j],
-                     edge=bool(j == 0 or j == len(tq) - 1), quiet_s=float(inq[a:b].sum() * (tq[1] - tq[0])))
-            if inq[j]:
-                counting.append(p)
-            elif shadow is None or p["r"] < shadow["r"]:
-                shadow = p
+        j = int(np.clip(np.searchsorted(tq, tc), 0, len(tq) - 1))
+        a, b = next(((a, b) for a, b in stays if a - 1 <= j <= b), (j, j))   # a graze shorter than `step`: none
+        heard_in_q = bool(inside([h], quiet)[0])
+        if not (heard_in_q or inq[a:b].any()):                 # this stay is never heard in quiet time
+            continue
+        x = np.array([np.interp(tc, t, X[:, k]) for k in range(3)])
+        p = dict(r=float(d), t_utc=float(tc), heard=h, x=x, hidden=not heard_in_q, edge=bool(edge),
+                 quiet_s=float(inq[a:b].sum() * (tq[1] - tq[0])))
+        if heard_in_q:
+            counting.append(p)
+        elif shadow is None or p["r"] < shadow["r"]:
+            shadow = p
     if counting:
         return sorted(counting, key=lambda p: p["r"])
     return [shadow] if shadow is not None else []
 
 
-def closest_pass(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5, prominence=200.0):
+def closest_pass(t, X, mic, rec0, radius, quiet, exempt=(), c=C, step=0.5):
     """The closest counting pass of passes() (or its hidden one), or None: the first build's one pass per piece."""
-    lst = passes(t, X, mic, rec0, radius, quiet, exempt, c, step, prominence)
+    lst = passes(t, X, mic, rec0, radius, quiet, exempt, c, step)
     return lst[0] if lst else None
 
 
@@ -615,7 +649,7 @@ def curve_shifts(hm, col_c, rec0, t_rx, g, st):
     return shifts, on_track, t_rec, gg[0]
 
 
-def judge_track(hm, t, X, V, mics, rec0, heard_c, quiet, null_ok, st, detail=False):
+def judge_track(hm, t, X, V, mics, rec0, heard_c, quiet, null_ok, st, detail=False, own=None):
     """The whole heard test for one pass: track samples (UTC t, ECEF X and V) and the spots to try
     (mics[0] the nominal one) -> heard_test's dict. The window is centred on heard_c, the recording
     second the closest approach is heard; only frames in `quiet` count. SKIPPED when the track covers
@@ -626,7 +660,9 @@ def judge_track(hm, t, X, V, mics, rec0, heard_c, quiet, null_ok, st, detail=Fal
     would add the recording's clutter and little of the aircraft. A 1 km pass at 55 m/s is scored over
     about +-30 s, a 3 km pass over the whole +-60 s.
     Wrong-time blocks also avoid every second in which this aircraft is within st.self_r of the spot:
-    its own approach and departure tones would otherwise sit in its null and hide it."""
+    its own approach and departure tones would otherwise sit in its null and hide it. `own` lists the
+    airframe's samples near the spot as (t, X) stretches, every piece and every stretch between holes
+    (Tracks.own_stretches); default this pass's own track only. Its other passes are kept out of the null too."""
     near = np.abs(t - (rec0 + heard_c)) <= st.half_s + st.slack_s + 60.0       # the window plus sound delay
     if near.sum() < 3:
         return dict(verdict=SKIPPED, z=np.nan, f0=np.nan, part="", offset=0, usable_s=0.0, n_null=0,
@@ -640,9 +676,11 @@ def judge_track(hm, t, X, V, mics, rec0, heard_c, quiet, null_ok, st, detail=Fal
                     why="track too short around the closest approach")
     r_win = np.interp(rec0 + t_rec, t_rx[0], R[0])
     close = (r_win <= st.near_ratio * R[0].min()) | (np.abs(t_rec - heard_c) <= st.near_min_s)
-    r = np.linalg.norm(X - mics[0], axis=1)
     tc = hm.t0 + hm.dt * np.arange(len(hm.ok))
-    far = np.interp(tc, t + r / C - rec0, r, left=np.inf, right=np.inf) > st.self_r
+    far = np.ones(len(tc), bool)
+    for ts, Xs in [(t, X)] if own is None else own:           # each stretch alone: no range across a hole
+        r = np.linalg.norm(Xs - mics[0], axis=1)
+        far &= np.interp(tc, ts + r / C - rec0, r, left=np.inf, right=np.inf) > st.self_r
     return heard_test(hm, col_c, shifts, on_track & close & inside(t_rec, quiet), null_ok & far, st, detail, g0)
 
 
@@ -665,6 +703,9 @@ class Tracks:
 
     def __post_init__(self):
         self.first = np.searchsorted(self.fid, np.arange(len(self.src) + 1))
+        order = np.argsort(self.src, kind="stable")
+        cut = np.flatnonzero(np.diff(self.src[order])) + 1
+        self.pieces = {int(self.src[g[0]]): g for g in np.split(order, cut) if len(g)}   # airframe row -> pieces
 
     def runs(self, piece, i0, i1, pad=100, gap=6.0):
         """Sample ranges [a, b) of a piece around samples i0..i1, `pad` samples wider on both sides, cut at holes
@@ -672,6 +713,19 @@ class Tracks:
         a, b = max(int(self.first[piece]), i0 - pad), min(int(self.first[piece + 1]), i1 + pad + 1)
         cut = [a] + [int(x) for x in a + 1 + np.flatnonzero(np.diff(self.t[a:b]) > gap)] + [b]
         return list(pairwise(cut))
+
+    def own_stretches(self, row, mic, t0, t1, reach, gap=6.0):
+        """Every sample of airframe `row` (all its pieces) between UTC t0 and t1, on a piece that comes within `reach`
+        of mic, as (t, X) stretches cut at holes in time: where judge_track's null must not look."""
+        out = []
+        for p in self.pieces.get(int(row), ()):
+            a, b = int(self.first[p]), int(self.first[p + 1])
+            a, b = a + int(np.searchsorted(self.t[a:b], t0)), a + int(np.searchsorted(self.t[a:b], t1, "right"))
+            if b <= a or np.linalg.norm(self.X[a:b] - mic, axis=1).min() > reach:
+                continue
+            cut = [a] + [int(x) for x in a + 1 + np.flatnonzero(np.diff(self.t[a:b]) > gap)] + [b]
+            out += [(self.t[u:v], self.X[u:v]) for u, v in pairwise(cut)]
+        return out
 
 
 def check_spot(tr, idx, mic, axes, rec0, rec_len, hm, quiet, null_ok, st, exempt=None, stop_at=1, radius=None):
@@ -692,9 +746,12 @@ def check_spot(tr, idx, mic, axes, rec0, rec_len, hm, quiet, null_ok, st, exempt
     heard or missed). Passes are tested closest first until one is UNHEARD. The airframe is UNHEARD if any pass
     is, else HEARD if any pass is, else MASKED if any is, else SKIPPED; its dict is that deciding pass (the
     closest one with the airframe's verdict). It still counts once against the spot.
-    A pass is SKIPPED (no evidence) when its closest approach is the first or last instant of its stretch of
-    track, when the track around it is too short, when it is below the elevation floor, or when only the far end
-    of a pass is in quiet time (then it is the airframe's only listed pass)."""
+    A pass whose closest approach is the first or last sample of its stretch of track (edge: a landing, or a
+    hole in the coverage) is tested like any other, as PLAN_v3.2.md 4a keeps track-end minima: judge_track's
+    coverage rule (st.min_s of curve on the track) decides whether enough of it is left. A pass is SKIPPED (no
+    evidence) when the track around it is too short, when it is below the elevation floor, or when only the far
+    end of a pass is in quiet time (then it is the airframe's only listed pass). The null of every pass avoids
+    all of the airframe's samples near the spot (Tracks.own_stretches), not only this pass's stretch."""
     idx = np.asarray(idx, int)
     if idx.size == 0:
         return []
@@ -724,18 +781,21 @@ def check_spot(tr, idx, mic, axes, rec0, rec_len, hm, quiet, null_ok, st, exempt
             x = c.pop("x")
             c.update(elev_deg=float(np.degrees(np.arcsin(np.clip((x - mic) @ up / max(c["r"], 1.0), -1, 1)))),
                      verdict="", z=np.nan, f0=np.nan, why="")
+        own = None
         if not (stop_at and unheard >= stop_at):
             for c in lst:
                 a, b = c["a"], c["b"]
                 if c["hidden"]:
                     c.update(verdict=SKIPPED, why="closest approach outside quiet time")
-                elif c["edge"]:
-                    c.update(verdict=SKIPPED, why="track ends at the closest approach")
                 elif st.min_elev_deg > 0 and c["elev_deg"] < st.min_elev_deg:
                     c.update(verdict=SKIPPED, why="below the elevation floor")
                 else:
+                    if own is None:                              # once per airframe, and only if it is judged
+                        pad = st.self_r / C + 60.0                   # sound delay out to self_r, and a margin
+                        own = tr.own_stretches(c["row"], mic, rec0 - pad, rec0 + rec_len + pad, st.self_r)
                     V = velocity(tr.t[a:b], tr.gs[a:b], tr.trk[a:b], tr.h[a:b], axes)
-                    c.update(judge_track(hm, tr.t[a:b], tr.X[a:b], V, mics, rec0, c["heard"], quiet, null_ok, st))
+                    c.update(judge_track(hm, tr.t[a:b], tr.X[a:b], V, mics, rec0, c["heard"], quiet, null_ok, st,
+                                         own=own))
                 if c["verdict"] == UNHEARD:                      # the airframe is decided: one count against
                     break
         for c in lst:

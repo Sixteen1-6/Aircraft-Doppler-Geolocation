@@ -31,7 +31,7 @@ import numpy as np
 from step3_quiet import BALL_MARGIN, heard_settings, load_map, load_tracks
 
 import quiet_heard as qh
-from common import GUARD, HERE, QUIET_R, REC_LEN, Terrain, events, quiet_intervals, truth, write_json
+from common import GUARD, HERE, QUIET_R, REC_LEN, Terrain, check_env, events, quiet_intervals, truth, write_json
 
 from flyloc import geo
 
@@ -50,12 +50,22 @@ def site_from_args(a):
     """(lat, lon, ground height above sea level or None, UTC of recording second 0, where it came from)."""
     if a.suite_clip:                                   # only this clip's entry is used; coordinates stay in memory
         return (*suite_site(a.suite_clip, a.truth or os.environ.get("DEV_TRUTH")), a.suite_clip)
-    if a.lat is not None:
+    if a.lat is not None or a.lon is not None or a.start is not None:
+        if a.lat is None or a.lon is None or a.start is None:
+            raise SystemExit("--lat, --lon and --start go together: give all three")
         return a.lat, a.lon, None, epoch(a.start), "command line"
     key = truth()
     if key is None or "rec_start_utc" not in key:
         raise SystemExit("no site: give --lat --lon --start, --suite-clip, or a recording with an answer_key.json")
     return float(key["lat"]), float(key["lon"]), None, float(key["rec_start_utc"]), "answer_key.json"
+
+
+def regress():
+    """dev/regress.py, the dev harness: its custody rule (load_truth, refuse_inside) is the one used here."""
+    if str(HERE / "dev") not in sys.path:
+        sys.path.insert(0, str(HERE / "dev"))
+    import regress as rg
+    return rg
 
 
 def suite_site(clip, path):
@@ -67,9 +77,8 @@ def suite_site(clip, path):
     if not path:
         raise SystemExit("--suite-clip needs DEV_TRUTH (or --truth): the dev harness's truth file, outside the "
                          "repository")
-    sys.path.insert(0, str(HERE / "dev"))
-    from regress import load_clips, load_truth
-    e = load_truth(path, load_clips()[0]).get(clip)
+    rg = regress()
+    e = rg.load_truth(path, rg.load_clips()[0]).get(clip)
     if e is None:
         raise SystemExit(f"DEV_TRUTH has no entry for {clip}")
     return float(e["lat"]), float(e["lon"]), None, float(e["rec_start_utc"])
@@ -88,6 +97,9 @@ def main():
     ap.add_argument("--offsets", help="site offsets as radius_m:points rings, e.g. 0:1 for the exact spot only")
     ap.add_argument("--json", help="also write the table to this file")
     a = ap.parse_args()
+    check_env()
+    if a.suite_clip and a.json:                        # a dev clip's table names its aircraft: keep it out of git,
+        a.json = str(regress().refuse_inside(a.json, "--json"))   # under the same rule as DEV_TRUTH and DEV_OUT
     lat, lon, ground, rec0, source = site_from_args(a)
     evs, _, _ = events()
     st = heard_settings()

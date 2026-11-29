@@ -70,13 +70,36 @@ QUIET_R = {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}   # afg's thresho
 GUARD = 25.0                             # prop tone and are not counted (as in dopplertrack and doppler-locate)
 
 
+ENV_ERRORS = []                          # overrides _env could not read: step 3 and quiet_audit.py refuse to run
+
+
 def _env(name, default):
     """A setting that an experiment may override from the environment. Frozen during a test, like the rest:
-    frozen_overrides() names every override, step 3 logs them, and run.sh refuses them when FROZEN=1."""
-    v = os.environ.get(name)
-    if v is None:
+    frozen_overrides() names every override, step 3 logs them, and run.sh refuses them when FROZEN=1.
+    An empty value is unset. A value that does not read as the default's type keeps the default and is noted in
+    ENV_ERRORS, so a stray export never stops the steps that do not use it (every step imports this module);
+    check_env() then stops step 3 and quiet_audit.py with the variable's name."""
+    v = os.environ.get(name, "").strip()
+    if not v:
         return default
-    return v.strip().lower() in ("1", "true", "yes", "on") if isinstance(default, bool) else type(default)(v)
+    if isinstance(default, bool):
+        if v.lower() in ("1", "true", "yes", "on"):
+            return True
+        if v.lower() in ("0", "false", "no", "off"):
+            return False
+    else:
+        try:
+            return type(default)(v)
+        except ValueError:
+            pass
+    ENV_ERRORS.append(f"{name}={os.environ[name]!r} does not read as {type(default).__name__} (default {default!r})")
+    return default
+
+
+def check_env():
+    """Stop (SystemExit) if any quiet-check override could not be read: the run would not be the one asked for."""
+    if ENV_ERRORS:
+        raise SystemExit("unreadable setting(s) in the environment: " + "; ".join(ENV_ERRORS))
 
 
 OVERRIDE_PREFIXES = ("QUIET_", "HEARD_")         # every quiet-check setting _env reads, and any misspelt one
@@ -96,12 +119,14 @@ def frozen_overrides(environ=None):
 QUIET_MODE = _env("QUIET_MODE", "v2")
 HEARD_Z = _env("HEARD_Z", 5.0)                  # "heard" = this many null sigmas above the wrong-time median
 HEARD_INJECT_DB = _env("HEARD_INJECT_DB", 8.0)  # dB of the test tone: the faintest firm heard passes were 6-9 dB
+                                                # (measured on dev clips, so not a blind setting yet: QUIET.md)
 HEARD_TONE = _env("HEARD_TONE", "whole")        # test tone over the whole pass; "halves" is stricter, "whole-z" looser
 HEARD_MIN_S = _env("HEARD_MIN_S", 20.0)         # s of usable curve needed: less is a glimpse, not a pass
 HEARD_STEADY_S = _env("HEARD_STEADY_S", 20.0)   # s, steady tones removed first (afg's curve-matching view); 0 = keep
 HEARD_SITE_OFFSETS = _env("HEARD_SITE_OFFSETS", "0:1,500:8,1000:8")   # radius_m:points; a pair's spot is 0.4-1.6 km off
 HEARD_MASK_BOXES = _env("HEARD_MASK_BOXES", False)   # True also masks hold-outs and boxes as v2 does (comparison only)
 EVENT_EXEMPT_S = _env("EVENT_EXEMPT_S", 180.0)  # an event aircraft is excused only this near its event: a return counts
+                                                # (unsourced choice: QUIET.md, "Where the numbers come from")
 QUIET_KEEP_V2 = _env("QUIET_KEEP_V2", True)     # heard mode also applies the v2 rule: it never passes a pair v2 rejects
 QUIET_MIN_UNHEARD = _env("QUIET_MIN_UNHEARD", 1)        # unheard airframes that reject a spot (1 = v2's hard veto)
 QUIET_MIN_ELEV_DEG = _env("QUIET_MIN_ELEV_DEG", 0.0)    # skip aircraft this low above the horizon (0 = off: unproven)

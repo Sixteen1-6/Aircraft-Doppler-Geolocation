@@ -152,8 +152,10 @@ def test_circling_airframe_heard_once_and_missed_once_is_unheard(clean):
     assert [p["verdict"] for p in lst[0]["passes"]] == [qh.HEARD, qh.HEARD] and lst[0]["verdict"] == qh.HEARD
 
 
-def test_pass_at_a_track_end_no_longer_hides_the_others(clean):
-    """The closest pass is at the end of the data (skipped); the airframe's other pass is still tested."""
+def test_pass_at_a_track_end_is_tested(clean):
+    """PLAN_v3.2.md 4: a pass at a track end is no longer skipped. The data start at the closest pass's closest
+    approach, so that pass is a track end (edge); its receding minute is on the track, so it is tested like any
+    other (silent here: unheard). The first build skipped it."""
     W0, f, t = clean
     tr = circling()
     t_c = heard_time(tr[0], tr[1])                                            # the first, closest pass
@@ -161,9 +163,77 @@ def test_pass_at_a_track_end_no_longer_hides_the_others(clean):
     cut = tuple(a[keep] for a in tr)
     hm = qh.build_map(W0, f, t)
     trs, axes = flat_tracks([(4, cut, 3000.0)])
-    lst = qh.check_spot(trs, np.arange(len(trs.t)), MIC, axes, REC0, REC_LEN, hm, QUIET, base.null_ok(hm), ST)
+    lst = qh.check_spot(trs, np.arange(len(trs.t)), MIC, axes, REC0, REC_LEN, hm, QUIET, base.null_ok(hm), ST,
+                        stop_at=None)
+    assert [(p["verdict"], p["edge"]) for p in lst[0]["passes"]] == [(qh.UNHEARD, True), ("", False)]   # decided
+    assert lst[0]["verdict"] == qh.UNHEARD and lst[0]["edge"]
+
+
+def test_track_end_with_too_little_curve_is_skipped_by_the_coverage_rule(clean):
+    """What decides a track-end pass is judge_track's coverage rule (HEARD_MIN_S of curve on the track): with only
+    12 s of data after its closest approach it is skipped as too short, and the airframe's other pass decides."""
+    W0, f, t = clean
+    tr = circling()
+    t_c = heard_time(tr[0], tr[1])
+    stub = tuple(a[(tr[0] >= REC0 + t_c - 1.0) & (tr[0] <= REC0 + t_c + 12.0)] for a in tr)   # a coverage hole after
+    rest = tuple(a[tr[0] >= REC0 + t_c + 300.0] for a in tr)                                  # ... then the next lap
+    hm = qh.build_map(W0, f, t)
+    trs, axes = flat_tracks([(4, stub, 3000.0), (4, rest, 3000.0)])
+    lst = qh.check_spot(trs, np.arange(len(trs.t)), MIC, axes, REC0, REC_LEN, hm, QUIET, base.null_ok(hm), ST,
+                        stop_at=None)
+    assert len(lst) == 1
     assert [(p["verdict"], p["edge"]) for p in lst[0]["passes"]] == [(qh.SKIPPED, True), (qh.UNHEARD, False)]
+    assert lst[0]["passes"][0]["why"] == "track too short around the closest approach"
     assert lst[0]["verdict"] == qh.UNHEARD
+
+
+def test_every_range_minimum_is_a_pass_with_no_prominence_rule():
+    """Passes are afg's cpa_events minima, the code step 2 and step 5 (PLAN_v3.2.md 4a) use: an aircraft weaving
+    400 m either side of its closest point makes a pass at every crossing, though the range between them rises
+    only 77 m (the first build's own 200 m prominence rule merged them). Track ends count, flagged."""
+    t = REC0 + np.arange(400.0, 800.0 + 1e-6, 4.0)
+    x = 400.0 * np.sin(2 * np.pi * (t - REC0) / 200.0)
+    X = np.stack([x, np.full(len(t), 1000.0), np.zeros(len(t))], axis=1)
+    ps = sorted(qh.passes(t, X, MIC, REC0, 3000.0, QUIET), key=lambda p: p["t_utc"])
+    assert [round(p["t_utc"] - REC0) for p in ps] == [400, 500, 600, 700, 800]
+    assert [p["edge"] for p in ps] == [True, False, False, False, True]
+    assert all(p["r"] == pytest.approx(1000.0, abs=1.0) and not p["hidden"] for p in ps)
+    assert all(p["heard"] == pytest.approx(p["t_utc"] - REC0 + 1000.0 / qh.C, abs=0.1) for p in ps)
+
+
+def test_refined_closest_approach_between_samples_is_afgs():
+    """The closest approach is refined with afg's parabola on squared range (exact for straight flight), between
+    samples as on them; the same minima come out of afg.search.cpa_events called directly."""
+    from types import SimpleNamespace
+
+    from afg.search import cpa_events
+    t, X, _ = track(t_cpa=1000.0, d=1000.0)
+    t, X = t + 1.3, X + np.array([1.3 * 55.0, 0.0, 0.0])           # the closest approach 1.3 s after a sample
+    tc, d, edge = qh.range_minima(t, X, MIC, 3000.0)
+    assert len(tc) == 1 and not edge[0]
+    assert tc[0] - REC0 == pytest.approx(1000.0, abs=1e-6) and d[0] == pytest.approx(np.hypot(1000.0, 600.0), abs=1e-3)
+    n = len(t)
+    view = SimpleNamespace(ecef=X, t=t, dt=4.0, gs=np.zeros(n), fid=np.zeros(n, np.int32),
+                           has_prev=np.arange(n) > 0, has_next=np.arange(n) < n - 1)
+    ev = cpa_events(MIC[None, :], view, np.arange(n), 3000.0)
+    assert ev["t_cpa"].tolist() == tc.tolist() and ev["d"].astype(float).tolist() == d.tolist()
+
+
+def test_null_avoids_the_airframes_other_pieces(clean):
+    """The wrong-time blocks of a pass avoid every second its airframe is within 8 km of the spot, on all of its
+    pieces: the first build looked at the pass's own stretch only, so the airframe's other passes could sit in its
+    null and raise it. The same two pieces leave fewer null blocks when they are one airframe than when two."""
+    W0, f, t = clean
+    hm = qh.build_map(W0, f, t)
+    first, other = track(t_cpa=1000.0, d=1500.0, half=150.0), track(t_cpa=1350.0, d=2500.0, half=150.0)
+
+    def n_null(rows):
+        trs, axes = flat_tracks([(rows[0], first, 3000.0), (rows[1], other, 3000.0)])
+        lst = qh.check_spot(trs, np.arange(len(trs.t)), MIC, axes, REC0, REC_LEN, hm, QUIET, base.null_ok(hm), ST,
+                            stop_at=None)
+        return next(p["n_null"] for c in lst for p in c["passes"] if abs(p["heard"] - 1004.7) < 2.0)
+
+    assert n_null((4, 4)) < n_null((4, 5))
 
 
 def test_passes_on_both_sides_of_a_hole_in_the_data(clean):
@@ -195,7 +265,12 @@ def test_stop_at_still_counts_airframes_not_passes(clean):
 # ---- 5. "unknown" jets ------------------------------------------------------------------------------------------
 
 def test_unknown_aircraft_faster_than_186_mps_are_left_out():
+    import inspect
+
+    from afg.physics import plausibility
     assert pytest.approx(186.0) == common.UNKNOWN_JET_GS
+    v_max = inspect.signature(plausibility).parameters["v_max"].default
+    assert v_max * 1.24 == common.UNKNOWN_JET_GS                    # afg's default, not a copy that can drift
     start, length = np.array([0, 5, 10, 15]), np.array([5, 5, 5, 3])
     pts = np.full((18, 9), np.nan)
     pts[0:5, 5] = [400, 420, 150, 430, 440]               # knots: a jet with no type code (median 420 kt)
@@ -230,6 +305,36 @@ def test_step3_logs_and_refuses_overrides(monkeypatch, capsys):
     with pytest.raises(SystemExit, match="FROZEN=1"):
         step3_quiet.main()                                 # before it reads anything
     assert "settings overridden from the environment: EVENT_EXEMPT_S=120, HEARD_Z=4" in capsys.readouterr().out
+
+
+def test_empty_override_is_unset_and_a_bad_one_stops_step3_only(monkeypatch):
+    """A stray export never stops the steps that do not use the quiet-check settings (every step imports common):
+    an empty value is unset, an unreadable one keeps the default and stops step 3 and quiet_audit.py by name."""
+    monkeypatch.setattr(common, "ENV_ERRORS", [])
+    monkeypatch.setenv("HEARD_Z", "")
+    assert common._env("HEARD_Z", 5.0) == 5.0 and common.ENV_ERRORS == []
+    monkeypatch.setenv("HEARD_Z", " 4.5 ")
+    monkeypatch.setenv("QUIET_KEEP_V2", "off")
+    assert common._env("HEARD_Z", 5.0) == 4.5 and common._env("QUIET_KEEP_V2", True) is False
+    common.check_env()                                     # nothing unreadable: no stop
+    monkeypatch.setenv("QUIET_WORKERS", "x")
+    monkeypatch.setenv("QUIET_KEEP_V2", "maybe")
+    assert common._env("QUIET_WORKERS", 8) == 8 and common._env("QUIET_KEEP_V2", True) is True
+    with pytest.raises(SystemExit, match=r"QUIET_WORKERS='x' does not read as int .*; QUIET_KEEP_V2='maybe' does not"):
+        common.check_env()
+    import step3_quiet
+    with pytest.raises(SystemExit, match="QUIET_WORKERS"):
+        step3_quiet.main()                                 # before it reads anything
+
+
+def test_heard_mode_reports_v2_rejections_as_violations():
+    """quiet_violations > 0 exactly when a pair is rejected, also when the v2 rule alone rejects it (QUIET_KEEP_V2),
+    so slides.py and step 4 read heard mode's files as they read v2's; first_violator then names v2's aircraft."""
+    import step3_quiet
+    keep = np.array([True, False, False, True])
+    n_unheard, v2_viol = np.array([0, 2, 0, 1]), np.array([0, 0, 3, 0])     # pair 3: one unheard, kept (min 2)
+    viol, first = step3_quiet.rejections(keep, n_unheard, v2_viol, ["", "A", "", "B"], ["", "", "C", ""])
+    assert viol.tolist() == [0, 2, 3, 0] and first == ["", "A", "C", "B"]
 
 
 FAKE = """#!/bin/bash
@@ -285,6 +390,22 @@ def test_audit_reads_dev_truth_for_dev_clips_only(tmp_path):
         quiet_audit.suite_site("TS03", str(truth))
 
 
+def test_audit_needs_lat_lon_and_start_together_and_keeps_suite_tables_out_of_git(monkeypatch):
+    import argparse
+
+    import quiet_audit
+    for lat, lon, start in ((1.0, 2.0, None), (1.0, None, "0"), (None, None, "0")):
+        a = argparse.Namespace(suite_clip=None, truth=None, lat=lat, lon=lon, start=start)
+        with pytest.raises(SystemExit, match="go together"):
+            quiet_audit.site_from_args(a)
+    a = argparse.Namespace(suite_clip=None, truth=None, lat=1.0, lon=2.0, start="100")
+    assert quiet_audit.site_from_args(a) == (1.0, 2.0, None, 100.0, "command line")
+    monkeypatch.setattr("sys.argv", ["quiet_audit.py", "--suite-clip", "TS03", "--json", str(US / "audit.json")])
+    with pytest.raises(SystemExit, match="--json resolves inside the repository"):
+        quiet_audit.main()                                 # before any truth or flight is read
+    assert not (US / "audit.json").exists()
+
+
 def test_on_time_block_alone_scores_as_among_the_null_blocks():
     """_scores runs on any stack of blocks: the test tone's on-time block alone scores as it would among the null's."""
     W0, f, t = noise(3)
@@ -302,3 +423,52 @@ def test_on_time_block_alone_scores_as_among_the_null_blocks():
     T_all, best_all = qh._scores(B, **kw)
     T_on, best_on = qh._scores(B[:1], **kw)
     assert T_on[0] == T_all[0] and best_on == best_all
+
+
+# ---- v2 is unchanged ---------------------------------------------------------------------------------------------
+
+def test_v2_rule_counts_pieces_in_range_in_quiet_time(monkeypatch):
+    """v2_violations (v3.1's step 3 loop, moved into a function) on a hand-made day: every non-jet piece with a 4 s
+    sample inside its class radius heard in quiet time counts once, the pair's own two airframes never do, and the
+    closest one is named. Counts are of pieces, as in v3.1: one airframe on two pieces counts twice."""
+    import step3_quiet
+    lat0, lon0, rec0 = 40.0, -73.0, 1.0e9
+    north = 1.0 / 111_000.0                                     # degrees of latitude per metre, near enough here
+    # (cache row, metres north of the spot, metres above it, recording second heard)
+    pieces = [(0, 500.0, 300.0, 1000.0),      # the pair's first airframe: excused
+              (2, 1500.0, 300.0, 950.0),      # a propeller aircraft in quiet time: counts
+              (2, 2000.0, 300.0, 1050.0),     # ... again on a second piece: counts again
+              (3, 2700.0, 300.0, 1000.0),     # a helicopter at 2.7 km: outside its 2.5 km
+              (4, 1000.0, 300.0, 1500.0),     # heard outside quiet time
+              (5, 2900.0, 0.0, 990.0)]        # "unknown" at 2.9 km: counts
+    cols = {k: [] for k in ("t", "lat", "lon", "h", "gs", "fid")}
+    for k, (_, dn, up, heard) in enumerate(pieces):
+        r = np.hypot(dn, up)
+        cols["t"].append(rec0 + heard - r / step3_quiet.C + np.array([-0.5, 0.0, 0.5]))
+        cols["lat"].append(np.full(3, lat0 + dn * north))
+        cols["lon"].append(np.full(3, lon0))
+        cols["h"].append(np.full(3, -30.0 + 2.0 + up))          # the microphone sits at ground - 30 + 2 m (ellipsoid)
+        cols["gs"].append(np.full(3, 50.0))
+        cols["fid"].append(np.full(3, k))
+    S = {k: np.concatenate(v) for k, v in cols.items()}
+    S["src"] = np.array([p[0] for p in pieces])
+    cls = np.array(["prop", "prop", "prop", "rotor", "prop", "unknown"])
+    z = {"reg": np.array(["", "", "TEST-2", "TEST-3", "TEST-4", ""]), "icao": np.array([f"x{k}" for k in range(6)]),
+         "type": np.array(["T1", "T1", "T2", "T3", "T4", ""])}
+
+    class FlatGround:
+        def prefetch(self, lat, lon):
+            pass
+
+        def sample(self, lat, lon):
+            return np.zeros(len(lat))
+
+    monkeypatch.setattr(step3_quiet, "load_cache", lambda: (z, cls))
+    monkeypatch.setattr(step3_quiet, "resample", lambda z_, cls_, classes: {k: v.copy() for k, v in S.items()})
+    monkeypatch.setattr(step3_quiet, "Terrain", FlatGround)
+    P = {"lat": np.array([lat0, lat0 + 1.0]), "lon": np.array([lon0, lon0]), "t_a": np.full(2, rec0 + 600.0),
+         "d_a": np.zeros(2), "row_a": np.array([0, 0]), "row_b": np.array([1, 1])}
+    evs = [{"t_rec": 600.0}]
+    elev, r0, viol, first = step3_quiet.v2_violations(P, evs, [(900.0, 1100.0)], 0.0, say=lambda *a: None)
+    assert r0.tolist() == [rec0, rec0] and elev.tolist() == [0.0, 0.0]
+    assert viol.tolist() == [3, 0] and first == ["TEST-2 T2 prop", ""]

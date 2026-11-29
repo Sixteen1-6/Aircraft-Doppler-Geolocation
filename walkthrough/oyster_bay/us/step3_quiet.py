@@ -44,6 +44,7 @@ from common import (
     WORK,
     C,
     Terrain,
+    check_env,
     events,
     frozen_overrides,
     load_cache,
@@ -64,6 +65,7 @@ def overrides_text():
 
 
 def main():
+    check_env()                                    # an unreadable override stops here, never silently defaulted
     over = overrides_text()
     if over:                                       # never printed on a default run: the v2 log stays as it was
         print(f"settings overridden from the environment: {over}")
@@ -201,6 +203,15 @@ def describe(c, label):
     return f"{label} {c['r'] / 1000:.1f}km {c['verdict'] or 'not tested'}{z}" + (f" ({k} passes)" if k > 1 else "")
 
 
+def rejections(keep, n_unheard, v2_viol, first, v2_first):
+    """Heard mode's quiet_violations and first_violator, read like v2's: quiet_violations > 0 exactly when the pair
+    is rejected (slides.py and step 4 read it that way). It is the number of unheard airframes, or the v2 rule's
+    count where that rule alone rejects the pair (QUIET_KEEP_V2), and first_violator then names v2's closest
+    aircraft. n_unheard and v2_violations keep each rule's own count."""
+    viol = np.where(keep, 0, np.maximum(np.maximum(n_unheard, v2_viol), 1))
+    return viol, [f or ("" if k else g) for f, g, k in zip(first, v2_first, keep)]
+
+
 def main_heard():
     evs, _, _ = events()
     st = heard_settings()
@@ -209,10 +220,10 @@ def main_heard():
     P = dict(np.load(WORK / "pairs.npz"))
     n = len(P["lat"])
     t0 = time.time()
-    v2_viol = np.zeros(n, int)
+    v2_viol, v2_first = np.zeros(n, int), [""] * n
     if QUIET_KEEP_V2:                                              # first, and freed before the tracks load
         q2 = quiet_intervals(evs, mode="v2")
-        _, _, v2_viol, _ = v2_violations(P, evs, q2, t0, say=lambda *a: None)
+        _, _, v2_viol, v2_first = v2_violations(P, evs, q2, t0, say=lambda *a: None)
         print(f"v2 rule first (quiet {[(round(a), round(b)) for a, b in q2]}): it rejects "
               f"{int((v2_viol > 0).sum())} of {n} pairs; heard mode keeps every one of those rejections")
     tr, tree, label = load_tracks()
@@ -264,7 +275,8 @@ def main_heard():
         print(f"  heard test alone would pass {int(keep_heard.sum())}; the v2 rule removes "
               f"{int((keep_heard & (v2_viol > 0)).sum())} more")
     print(f"quiet check: {keep.sum()} of {n} pairs pass ({time.time() - t0:.0f} s)")
-    P.update(elev=elev, rec0=rec0, quiet_violations=counts["n_unheard"], first_violator=np.array(first),
+    viol, first = rejections(keep, counts["n_unheard"], v2_viol, first, v2_first)
+    P.update(elev=elev, rec0=rec0, quiet_violations=viol, first_violator=np.array(first),
              quiet_detail=np.array(detail), quiet_mode=np.full(n, "heard"), v2_violations=v2_viol,
              quiet_overrides=np.full(n, overrides_text()), **counts)
     np.savez(WORK / "pairs_checked.npz", **P)

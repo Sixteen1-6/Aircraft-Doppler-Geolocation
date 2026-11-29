@@ -398,7 +398,8 @@ def flat_tracks(passes):
 def test_check_spot_counts_airframes_and_stops_at_the_first_unheard(clean):
     W0, f, t = clean
     loud, silent, far = track(t_cpa=600.0, d=800.0), track(t_cpa=900.0, d=1800.0), track(t_cpa=1200.0, d=2700.0)
-    own = track(t_cpa=EVS[0]["t_rec"] + 100.0, d=1000.0, v=20.0)     # the event's own aircraft, leaving slowly
+    own = track(t_cpa=EVS[0]["t_rec"] + 100.0, d=1000.0, v=20.0, half=100.0)   # the event's own aircraft, leaving
+    # slowly; its data stop 100 s on, because the return pass's null avoids every second the airframe is within 8 km
     back = track(t_cpa=EVS[0]["t_rec"] + 700.0, d=2500.0)            # ... and its return pass
     rotor = track(t_cpa=1300.0, d=2800.0)                            # outside a helicopter's 2.5 km
     W = W0.copy()
