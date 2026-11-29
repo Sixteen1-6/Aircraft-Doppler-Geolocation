@@ -282,7 +282,7 @@ def luck_v3(H, finals):
     for g, r in sorted(answers.items()):
         if g == first:
             continue
-        js = r["answer_holdouts"]
+        js = r.get("answer_holdouts", r.get("holdout_names", []))      # v3 outputs lack answer_holdouts
         p = sum(float(np.prod([q[k] if k in sub else 1 - q[k] for k in js]))
                 for m in range(1, len(js) + 1) for sub in itertools.combinations(js, m)
                 if p_luck(js, sum(w[k] for k in sub)) <= p_star + 1e-12)

@@ -473,6 +473,28 @@ def main():
                                      "and the lines to the microphone at closest approach.")],
         "code": [block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"if not ok.any\(\)", 70)]})
 
+    # 4b (v3.1) the given clock, when the config has one
+    clk = CFG.get("clock")
+    if clk:
+        kept = re.search(r"(\d+) of (\d+) consistent hypotheses start within ([\d.]+) s of the given clock",
+                         L["holdout"])
+        steps.append({"title": "Given start time",
+            "plain": "This run was told when the recording started (the given start T0, within a tolerance τ). "
+                     "Step 2 then pairs only planes heard at the fly-overs' own UTC moments, and keeps a pair only if "
+                     "the clock it implies is the given one. Step 5 keeps only finalists whose refined start is within "
+                     "τ + 4 s of T0. The start time itself is not shown in the reports.",
+            "equations": [r"\Big|\,t_\mathrm{plane}+\frac{d}{c}-t_{E_k}-T_0\Big|"
+                          r"\le\tau+t_{\mathrm{tol},k}+4\ \mathrm s",
+                          r"\big|\,T_{0,\mathrm{finalist}}-T_0\big|\le\tau+4\ \mathrm s"],
+            "numbers": [("start time", f"given, ± {clk['tol_s']:g} s"),
+                        ("step 2: flight pairs kept", f"{len(P['lat']):,}"),
+                        ("step 5: consistent hypotheses within the window",
+                         f"{kept.group(1)} of {kept.group(2)}" if kept else "-"),
+                        ("step 5: finalists checked", f"{len(finals)}")],
+            "figures": [],
+            "code": [block_src(US / "step2_pairs.py", r"if CLOCK:  ", r"idx = np.flatnonzero\(m\)", 12),
+                     block_src(US / "step5_holdout.py", r"if CLOCK:  ", r"seen, n0 = set\(\), len\(hyps\)", 12)]})
+
     # 5 quiet check
     quiet = common.quiet_intervals(evs)
     fig_quiet(evs, quiet, out / "fig/quiet.png")

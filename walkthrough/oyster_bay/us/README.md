@@ -3,7 +3,7 @@
 Given only the recording and its date (2026-09-08), find where it was made. The search covers every
 aircraft adsb.lol saw over the continental US that day; the answer key is read only at the end, to grade.
 
-**Result:** the pipeline's top answer is the true pair, N22NY (Pilatus PC-12) and N93CQ (King Air 350).
+**Result (pipeline v2, fly-overs traced by hand):** the pipeline's top answer is the true pair, N22NY (Pilatus PC-12) and N93CQ (King Air 350).
 - The spot is **110 m** from the true microphone position.
 - The recording start is **0.4 s** off.
 - It wins out of 3,190 flight pairs that could geometrically have made the two fly-overs.
@@ -30,7 +30,9 @@ candidates, only the true spot has a plane there at that moment.
 
 ## The steps
 
-| Step | Question it answers | Oyster Bay numbers | Time (4 cores) |
+The numbers in this table are the v2 Oyster Bay run above; what v3.1 changes in each step follows the table.
+
+| Step | Question it answers | Oyster Bay numbers (v2) | Time (4 cores) |
 |---|---|---|---|
 | 1 `step1_extract.py` | Where was every aircraft over the US that day? | 46,314 aircraft | 5 min |
 | 2 `step2_pairs.py` | Which two real planes could have made fly-overs 1 and 2, and where would the microphone be? A plane is closest when it is abeam you, so the microphone sits on the line through the plane at right angles to its heading. Two planes' lines cross at one spot; keep it if the timing (918.6 ± 12 s) and the steepness of both curves fit there. | 126,249 propeller flight pieces, 32 million sample pairs checked → **3,190 flight pairs** | 1 min |
@@ -38,7 +40,35 @@ candidates, only the true spot has a plane there at that moment.
 | 4 `step4_score.py` | The audio test: for 81 spots around each crossing, `afg` models the exact curves a microphone there would hear from the two planes' real paths, including turns, climbs and the sound's travel time. It measures how bright the spectrogram is along both curves on one shared clock, then refines the best 40 pairs to 25 m and checks the model follows the traced ridge. | 90,477 spots scored; true pair 4th after the coarse pass, **1st after the fine pass** | 3 min |
 | 5 `step5_holdout.py` | Hold-out: the recording has a faint third fly-over at ~1,409 s that steps 2–4 never used. At each top spot, on its own clock, does a real non-jet plane pass within 10 km at that moment? | **only #1 passes**: N7681Y (PA-30) 8.2 km away, heard at 1,406 s | 1 min |
 
-## The top of the ranking
+### What pipeline v3.1 changes (the current code)
+
+v3 and v3.1 were written after test-suite clip TS01 (its history is in [BLIND.md](BLIND.md)). The Oyster Bay
+numbers above are from v2 and have not been re-run for this page.
+
+- **0, picking fly-overs (`pick_events.py`).** Fly-overs fitted beyond 10 km are refused. Two kept candidates are
+  the same pass only if they are heard closest within 8 s at speeds within 25 %. Two detection boxes that touch
+  are also tried as one, and the merge replaces a part only if it fits better.
+- **Multi-pair search (steps 2-4).** With 5 or more kept fly-overs, up to 6 pairs of fly-overs are searched, each
+  holding out all the others. Each extra search gets its own config in `recordings/<name>/S<k>/` and its own work
+  folder `$WALK_DATA/us/<name>/S<k>/`; `run.sh` runs steps 2-4 once per search. With fewer than 5 fly-overs only the
+  primary pair (the two strongest, as in v2) is searched, because one hold-out per search is too little evidence.
+- **4, audio score.** The fine pass refines the best 100 pairs (v2: 40), and step 5 checks the best 25 distinct
+  pairs of each search (v2: 15).
+- **5, hold-out check.** A pilot can change engine power during a pass (TS01's hold-out did), so the pitch drops
+  more than Doppler allows. When the candidate plane's ADS-B shows a climb-rate change of 1.5 m/s or more, or the
+  fly-over's fitted speed is at least 1.25 × the plane's real speed, the check allows one pitch step of up to 25 %
+  at closest approach. The mean pitch still stays within ±8 %. The luck check uses the same rule, and skips any
+  wrong time that would land the hold-out on another measured fly-over. A fly-over that the primary search's
+  finalists confirm only with a pitch step is suspect, and searches built on it are dropped.
+- **5, verdict.** Answers are ranked by **p_luck**, the chance that luck alone gives their evidence over their own
+  hold-outs. E[others] is the expected number of other answers that luck would make as unlikely. "Located" needs one
+  answer on top, alone, with E[others] < 0.5. Finalists of different searches that agree (within 2 km and 10 s) are
+  one answer and pool their confirmed hold-outs.
+- **Clock option.** When the recording's start time is known, pass it in: step 2 keeps only pairs whose planes are
+  heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
+  cut 9,503 flight pairs to 10.
+
+## The top of the ranking (v2)
 
 | # | Pair | Audio score | Held-out fly-over | Distance from the answer |
 |---|---|---|---|---|
@@ -51,7 +81,7 @@ candidates, only the true spot has a plane there at that moment.
 Each of the 15 checked had a 0–5 % chance of passing the hold-out by luck (how many slow planes pass that
 spot in a day × 30 s ÷ 86,400 s). That adds up to about 0.25 lucky passes expected among them.
 
-## What to be careful about
+## What to be careful about (v2 run)
 
 This is **not a blind test**. The settings were fixed before this nationwide run, but three of them were
 chosen after seeing earlier results on this same recording:
@@ -86,11 +116,24 @@ cd walkthrough/oyster_bay/us
 python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
 ```
 
-Or run everything for one recording, ending with the reports below:
+Or run everything for one recording, ending with the reports below (v3.1: the picker, then steps 1-5, with steps
+2-4 once per search):
 
 ```bash
 WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD [answer_key.json]
 ```
+
+When the recording's start time is known (a trusted clock), pass it and a tolerance in seconds:
+
+```bash
+START_UTC=2024-01-01T12:00:00.0 CLOCK_TOL=3 WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
+```
+
+The picker writes it to `recordings/NAME/config.json` as `clock`. A recording whose config already exists keeps
+its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clock. Extra searches, when there are
+5 or more fly-overs, appear as `recordings/NAME/S2/`, `S3/`, ... and `$WALK_DATA/us/NAME/S2/`, ...; their logs are
+`$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
+run it again.
 
 ## See what a run did
 

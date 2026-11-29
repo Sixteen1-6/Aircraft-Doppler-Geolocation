@@ -563,6 +563,33 @@ def main():
               ("pairs kept", f"{len(P['lat']):,}"), ("of which near-parallel strips", f"{int((strip > 0).sum()):,}")],
         reads=[adsb_cache], writes=[D(WORK / "pairs.npz")]))
 
+    # ---- v3.1: the given clock (only when the config has one)
+    clk = CFG.get("clock")
+    if clk:
+        kept = re.search(r"(\d+) of (\d+) consistent hypotheses start within ([\d.]+) s of the given clock",
+                         L["holdout"])
+        pad = clk["tol_s"] + common.CLOCK_SLACK
+        deck.append(S("6b · The recording's start time is given", None, [
+            f"This run was told when the recording started: the given start T<sub>0</sub>, ± {clk['tol_s']:g} s. "
+            "Without it, every flight pair implies its own clock and the search covers the whole day.",
+            "Step 2: a plane can only be fly-over E<sub>k</sub> if it is heard closest at T<sub>0</sub> + "
+            "t<sub>k</sub>, so only track samples near that moment are paired, and a pair is kept only if the clock it "
+            "implies is the given one (the fit's timing tolerance and 4 s ADS-B spacing added).",
+            f"Step 5: a finalist is kept only if its refined start is within {pad:g} s of T<sub>0</sub> "
+            f"(the tolerance + {common.CLOCK_SLACK:g} s for afg's clock refinement)."],
+            [r"\Big|\,t_\mathrm{plane}+\frac{d}{c}-t_{E_k}-T_0\Big|\ \le\ "
+             r"\tau+t_{\mathrm{tol},k}+4\ \mathrm s\qquad\text{(step 2, both planes)}",
+             r"\big|\,T_{0,\mathrm{finalist}}-T_0\big|\ \le\ \tau+4\ \mathrm s\qquad\text{(step 5)}"],
+            [("start time", f"given, ± {clk['tol_s']:g} s (τ)"),
+             ("step 2: nearby sample pairs checked", f"{n_near:,}" if n_near else "-"),
+             ("step 2: flight pairs kept", f"{len(P['lat']):,}"),
+             ("step 5: consistent hypotheses within the clock window",
+              f"{kept.group(1)} of {kept.group(2)}" if kept else "-"),
+             ("step 5: finalists checked", f"{len(finals)}")],
+            reads=[Rp(REC / "config.json") + " (clock)", D(WORK / "pairs.npz"), D(WORK / "ranked.json")],
+            code=[tr.block_src(US / "step2_pairs.py", r"if CLOCK:  ", r"idx = np.flatnonzero\(m\)", 12),
+                  tr.block_src(US / "step5_holdout.py", r"if CLOCK:  ", r"seen, n0 = set\(\), len\(hyps\)", 12)]))
+
     # ---- 7 quiet check
     tr.fig_quiet(evs, common.quiet_intervals(evs), F("quiet.png"))
     checked = WORK / "pairs_checked.npz"
@@ -682,6 +709,31 @@ def main():
             f"At wrong times a match like this turned up with probability {qj:.4f}." if qj is not None else ""],
             reads=[D(WORK / "tracks_holdout.npz"), Rp(REC / fit_path)]))
 
+    # ---- v3.1: the answer came from another search (another pair of fly-overs)
+    if ans_v.get("search_dir"):
+        names = {f["name"]: f["t"] for f in H.get("flyovers", [])}
+        grp = [r for r in finals if r.get("answer_group") == ans_v.get("answer_group")]
+        hits = [h for r in grp for h in r.get("holdout_hits", [])]
+        deck.append(S("12b · The answer came from another search", None, [
+            f"This recording has {len(names)} usable fly-overs, so several pairs of them were searched, each holding "
+            "out all the others. The answer was found by a search other than the primary pair that steps 2-10 "
+            "walk through.",
+            f"That search used fly-overs {' and '.join(ans_v['search_events'])} as its pair and held out "
+            f"{', '.join(ans_v.get('holdout_names', [])) or 'none'}.",
+            ("Hold-outs that confirmed it: " + "; ".join(
+                f"{html.escape(h.get('name', 'H' + str(h['holdout'] + 1)))} by {html.escape(h['plane'])} "
+                f"({h['dist_m'] / 1000:.1f} km, {h['rms_hz']:.2f} Hz"
+                + (f", pitch step {h['pitch_step'] * 100:+.0f} %" if h.get("pitch_step") else "") + ")"
+                for h in hits) + ".") if hits else "No hold-out confirmed it."],
+            [r"p_\mathrm{luck}=P\big(\text{luck alone gives this evidence over its own hold-outs}\big)"],
+            [("searches that found this answer", ", ".join(
+                "+".join(r["search_events"]) for r in grp)),
+             ("fly-overs it explains", ", ".join(ans_v.get("explains", []))),
+             ("p_luck", f"{ans_v.get('answer_p_luck', 1.0):.4f}"),
+             ("fly-over times (s)", ", ".join(f"{n} {t:.0f}" for n, t in names.items()))],
+            reads=[D(WORK / ans_v["search_dir"] / "ranked.json"), D(WORK / "holdout.json"),
+                   Rp(REC / ans_v["search_dir"] / "config.json")]))
+
     # ---- verdict
     deck.append(S("Verdict", None, [
         f"<b class='big'>{html.escape(H['verdict'])}</b>",
@@ -690,8 +742,11 @@ def main():
            if ans_v.get("search_events") else "."),
         f"Audio lead of #1 over #2: {H['margin'] * 100:.1f} %. Other finalists expected to match the best hold-out "
         f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
-        "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "
-        "another finalist less than half the time."], reads=[D(WORK / "holdout.json")]))
+        ("Rule (v3.1): located only if one answer has the smallest p_luck (the chance of its hold-out evidence by "
+         "luck), alone, and fewer than 0.5 other answers are expected to do as well by luck."
+         if H.get("luck", {}).get("per_flyover") else
+         "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "
+         "another finalist less than half the time.")], reads=[D(WORK / "holdout.json")]))
 
     # ---- 13-15 zoom on the answer
     lines = []
