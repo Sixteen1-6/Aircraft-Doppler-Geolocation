@@ -1,131 +1,53 @@
-# Test suite: 10 real recordings, date known, place and time unknown
+# Test suite: ten real recordings, sealed answers
 
-Ten 40-minute outdoor recordings from different places in the US, all made on **Saturday 6 April 2024 (UTC)**.
-Each one contains at least two propeller aircraft that passed within 3 km and are both in the ADS-B archive
-and clearly audible. Use them to test any locator in this repository, now or later.
+Ten real 40-minute outdoor recordings from 2024-04-06 (`clips/TS01.flac` ... `clips/TS10.flac`, Git LFS), for
+testing any aircraft-Doppler locator. This page is the suite's public side: what a blind run may see and do.
 
-| Folder | What it is | Who may read it |
-|---|---|---|
-| `clips/TS01.flac` … `TS10.flac` | The audio: 40 min each, 16 kHz mono, 16-bit FLAC | The pipeline under test |
-| `clips.json` | File list, date, length, sample rate, SHA-256 | The pipeline under test |
-| `answers/answer_key.json` | Where and when each clip was really made, and every aircraft pass | **Grading only** |
-| `answers/figures/TSxx.png` | Spectrogram of each clip with the ADS-B passes marked | **Grading only** |
-| `tools/grade.py` | Scores a pipeline's answers against the key | Anyone |
-| `tools/build/` | The scripts that chose, cut and checked the clips | Anyone |
+| Path | What it is | Who may read it |
+| --- | --- | --- |
+| [`clips/`](clips/) | the ten FLAC files | everyone |
+| [`clips.json`](clips.json) | per clip: file, UTC date, duration, sample rate, channels, format, SHA-256 | everyone |
+| [`tools/blind_check.sh`](tools/blind_check.sh) | guard that every blind run calls first | everyone |
+| [`tools/grade.py`](tools/grade.py) | grader; needs the answer key | the grader, after the verdict |
+| [`tools/seal.py`](tools/seal.py) | builds the encrypted bundle from git objects | the grader |
+| [`sealed/answers.tar.age`](sealed/) | answer key, answer figures, the suite's build notes and tools, and grading write-ups, encrypted with [age](https://age-encryption.org) | only holders of the age identity |
+| [`sealed/MANIFEST.tsv`](sealed/MANIFEST.tsv) | git blob ids and paths of the sealed files (hashes only, no content) | everyone; `blind_check.sh` uses it |
+| `runs/<clip>_<pipeline-version>/` | blind run records: `RUN.md`, `result.json`, logs | everyone, once committed |
 
-## The rules
+`TS01` has been run and graded, so it is development data now. `TS02` to `TS10` have not been run.
 
-A pipeline under test gets **only the audio file and the UTC date (2024-04-06)**. Nothing in `answers/`, no
-location hint, no start time. To grade, write the answers as JSON:
+## A blind run
 
-```json
-[{"clip": "TS01", "lat": 40.1, "lon": -83.0, "start_utc": "2024-04-06T15:43:00Z", "verdict": "located"}]
-```
+1. Start from a fresh clone, not from a session that has seen any answer, grading or answer-bearing memory note.
+2. Run the guard first and stop if it fails:
+   ```bash
+   test-suite/tools/blind_check.sh
+   ```
+   TS01-TS10's answers were committed in plaintext before they were sealed, so a clone of `main` reaches them in
+   its history and the strict check fails. Running TS02-TS10 anyway means accepting that they are only
+   procedurally sealed (see [REPO_MAP.md](../REPO_MAP.md), "History decision"); then use
+   `test-suite/tools/blind_check.sh --allow-known-history` and say so in the run's `RUN.md`.
+3. Give the pipeline only the audio, its UTC date (from `clips.json`) and its length.
+4. Commit the verdict (`RUN.md`, `result.json`, logs) to `runs/<clip>_<pipeline-version>/` before anyone grades it.
+5. The grader then grades on their own machine (below). The grading write-up goes into the sealed bundle, never
+   into the tree as plaintext (`GRADED.md` is git-ignored and `blind_check.sh` fails on it).
 
-Then run it from the repository root:
+## Grading (grader only)
 
 ```bash
-python test-suite/tools/grade.py my_results.json
+AGE_IDENTITY=~/.config/age/flyover-answers.txt python test-suite/tools/grade.py results.json
 ```
+`grade.py` decrypts the bundle in memory and never writes the key to disk. With a plaintext key kept outside the
+repo, pass `--key PATH` or set `ANSWER_KEY_FILE`. The grader caches true sites in `~/.cache/flyover-test-suite/`;
+never run a blind session on a machine that has that folder (`blind_check.sh` checks).
 
-It prints the distance from the true spot and the error in the recording's start time for each clip.
-`start_utc` and `verdict` are optional.
+`results.json` is a list (or a dict keyed by clip id) of entries like
+`{"clip": "TS02", "lat": 40.1, "lon": -83.0, "start_utc": "2024-04-06T15:45:12Z", "verdict": "located"}`.
 
-**Where the true locations are kept.** Most recorders sat at volunteers' homes, so this repository does not
-copy their coordinates. The answer key points to each clip's public Zenodo record. `grade.py` reads the
-coordinates from there the first time it runs and caches them in `~/.cache/flyover-test-suite/`.
+## Sealing
 
-## What every clip satisfies
+The bundle is made with `python test-suite/tools/seal.py` from the git blobs listed in `sealed/MANIFEST.tsv`, for
+the public keys in `sealed/recipients.txt`. See [`sealed/README.md`](sealed/README.md).
 
-- **In the US, 2023 or later.** The free adsb.lol flight archive covers it.
-- **Continuous recording.** No 55 s on / 5 s off schedule. Clips from sites that wrote 60 s files are joined
-  back to back on their file-name timestamps (each join drops at most one sample).
-- **Raw audio.** AudioMoth at 48 kHz, no filter, downsampled here to 16 kHz. Everything below 8 kHz is
-  unchanged; all our tools use less than 1 kHz.
-- **Daytime,** between 13:00 and 24:00 UTC.
-- **At least 2 propeller passes within 3 km**, at least 5 minutes apart, both at least 3 minutes inside the clip.
-  Their ADS-B tracks have no hole longer than 30 s within a minute of closest approach.
-- **Checked in the audio.** Each clip's falling Doppler tones line up with the passes predicted from ADS-B (see
-  the figures). 37 passes are marked `heard_in_audio` across the 10 clips.
-
-## Read this before grading clocks: the recorders' clocks were wrong
-
-The recorders' clocks were off by between 0 and 103 seconds. With the file-name times, every fly-over arrives
-late by a fixed amount, different for each recorder. So the answer key gives two start times:
-
-- `file_clock_start_utc`: what the recorder's clock said.
-- `true_start_utc`: the real time of the first sample.
-
-The true start was found by sliding each clip until its fly-overs lined up with the ADS-B predictions. That
-was first done with falling-tone energy, then refined with each pass's exact Doppler curve. Grade start times
-against `true_start_utc`. Its uncertainty is in `clock_error_uncertainty_s`: about 1 s for most clips, 2.5 s
-for TS05. TS03 (Dallas) needed no correction at all, which confirms the cutting itself is accurate.
-
-## The clips
-
-| Clip | Grid | Difficulty | Why |
-|---|---|---|---|
-| TS01 | Eastern | standard | 4 heard passes, tracks cross at 76° |
-| TS02 | Eastern | standard | 3 heard passes |
-| TS03 | Texas (ERCOT) | standard | 3 heard passes; clear mains hum at 120 Hz |
-| TS04 | Texas (ERCOT) | standard | 4 heard passes |
-| TS05 | Eastern | standard | 3 heard passes; clock known only to ±2.5 s |
-| TS06 | Eastern | hard | the two closest passes fly nearly parallel (10°): expect a strip |
-| TS07 | Texas (ERCOT) | hard | 3 jets within 2 km; clear mains hum at 120 Hz |
-| TS08 | Eastern | standard | 3 heard passes, tracks cross at 83° |
-| TS09 | Eastern | hard | nearly parallel (9°), only 2 heard passes within 3 km, hilly terrain |
-| TS10 | Eastern | hard | nearly parallel (2°) |
-
-Clip numbers were shuffled so they don't reveal the region. "Grid" and "Difficulty" come from the answer key;
-a blind run should not look at this table.
-
-## Limits
-
-- **One day only.** All ten clips are from 2024-04-06, so they share that day's weather and traffic.
-  That keeps them cheap to run: one 1.8 GB ADS-B download covers the whole suite.
-- **No Western-grid clips.** The recorders followed the eclipse path, from Texas to the Northeast. Four clips
-  are in Ohio.
-- **Mains hum.** Only TS03 and TS07 carry clear grid hum, so the hum-dating method can be tested on these two only.
-- **"Heard" is automatic.** A pass counts as heard if a falling tone stands out within ±10 s of its predicted
-  time. Some quieter passes may be real but unmarked. Look at the figures.
-- **People may be audible.** These are backyard recordings; speech was not screened out.
-- **Passes beyond 6 km and jets** are not listed in `passes`.
-
-## Sources and licences
-
-Audio: [Eclipse Soundscapes](https://eclipsesoundscapes.org) (NASA Citizen Science), recorded by volunteer
-Data Collectors with AudioMoth devices, published on Zenodo under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each clip was cut to 40 minutes, downsampled from
-48 kHz to 16 kHz and converted to FLAC. These are the source records; the answer key says which clip came from
-which:
-
-10.5281/zenodo.21501075, 10.5281/zenodo.21727245, 10.5281/zenodo.21728155, 10.5281/zenodo.21781093,
-10.5281/zenodo.21785544, 10.5281/zenodo.21808323, 10.5281/zenodo.21859100, 10.5281/zenodo.22030700,
-10.5281/zenodo.23306106, 10.5281/zenodo.23306209
-
-Aircraft passes in the answer key: derived from the [adsb.lol](https://www.adsb.lol/docs/open-data/historical/)
-archive `v2024.04.06-planes-readsb-prod-0` (ODbL 1.0). Aircraft types: [tar1090-db](https://github.com/wiedehopf/tar1090-db).
-Ground heights: AWS Terrain Tiles. State borders for site selection: PublicaMundi `us-states.json`.
-
-## How the suite was built (`tools/build/`)
-
-The scripts ran in this order, from a scratch folder; they are kept as a record, not as a polished tool.
-
-1. `sites.py`: read all 409 Eclipse Soundscapes records on Zenodo. Sort each site's schedule into continuous
-   or gapped (131 of 338 US sites used the gapped schedule and were dropped). Keep sites with at least 4 h of
-   daytime audio on 2024-04-06: 158 sites.
-2. `elev.py`, `state.py`: ground height and US state for each site (one site near Toronto was dropped).
-3. `near_sites.py`: stream the day's ADS-B archive once and keep every point within 10 km of a site
-   (8,210 aircraft, 18 s).
-4. `passes.py`: closest approach of every aircraft to every site; best 40-minute window per site
-   (47 sites qualified).
-5. `plan_dl.py`, `remote_zip.py`, `fetch_clip.py`: download only the needed minutes from Zenodo, using HTTP
-   range requests into the zip files.
-6. `verify2.py`, `refine.py`: check the predicted fly-overs in the audio and measure each recorder's clock
-   error. 16 candidate clips were checked. Rejected:
-   - one with machinery noise and no clear fly-overs;
-   - three whose clock fit was not clear-cut;
-   - one in Illinois with only 2 heard passes and a weaker fit;
-   - one more in Ohio, 25 km from another chosen site at an overlapping time (Ohio already had four).
-7. `hum.py`: mains-hum label with `seismic-enf`'s tracker.
-8. `assemble.py`: shuffle, encode, and write `clips.json` and the answer key.
+The suite's original README, with its notes on how the clips were chosen and any per-clip credits, is in the
+bundle (`test-suite/README.md` inside it), because it could narrow down where the clips were recorded.
