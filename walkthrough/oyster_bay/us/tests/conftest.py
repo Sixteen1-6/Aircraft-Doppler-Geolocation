@@ -64,8 +64,10 @@ def write_recording(root, name="fixture", form="v3"):
 os.environ["RECORDING"] = str(write_recording(_TMP / "recordings"))
 os.environ["WALK_DATA"] = str(_TMP / "walk")
 os.environ["FLYLOC_DATA"] = str(_TMP / "flyloc")
-for _k in ("ANSWER_KEY", "SPEC", "SCORE_STEADY", "DEV_TRUTH", "DEV_OUT", "REC_ROOT"):
+for _k in ("ANSWER_KEY", "SPEC", "SCORE_STEADY", "DEV_TRUTH", "DEV_OUT", "REC_ROOT", "FROZEN"):
     os.environ.pop(_k, None)
+for _k in [k for k in os.environ if k.startswith(("QUIET_", "HEARD_")) or k == "EVENT_EXEMPT_S"]:
+    os.environ.pop(_k)                       # the quiet check's experiment overrides: tests run on the defaults
 sys.path[:0] = [str(US), str(US / "dev")]
 
 

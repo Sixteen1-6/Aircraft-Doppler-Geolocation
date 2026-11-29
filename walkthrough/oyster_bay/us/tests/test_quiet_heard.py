@@ -3,21 +3,14 @@
     cd walkthrough/oyster_bay/us && python -m pytest tests -q
 
 The synthetic world is flat: the microphone is at the origin, x is east, y is north, z is up. The pure
-functions only need one Cartesian frame, so this stands in for ECEF.
+functions only need one Cartesian frame, so this stands in for ECEF. conftest.py sets the fixture recording,
+a temporary WALK_DATA and clears every QUIET_*/HEARD_* override before common.py is imported.
 """
-import os
-import sys
-import tempfile
-from pathlib import Path
+import json
 
 import numpy as np
 import pytest
-
-US = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(US))
-os.environ.pop("RECORDING", None)                 # common.py must read the public Oyster Bay config here
-os.environ.pop("QUIET_MODE", None)
-os.environ["WALK_DATA"] = tempfile.mkdtemp(prefix="quiet_heard_tests_")   # common.py makes its work folder there
+from conftest import US
 
 import quiet_heard as qh
 
@@ -115,7 +108,10 @@ def test_v2_quiet_intervals_unchanged(monkeypatch):
     assert common.quiet_intervals(EVS, mode="heard") == [(0.0, 215.0), (385.0, 1425.0), (1575.0, common.REC_LEN)]
     monkeypatch.setattr(common, "HOLDOUT_S", [])
     monkeypatch.setattr(common, "DETECTIONS", [])
-    evs, _, _ = common.events()                    # the public Oyster Bay config: the logged v2 stretch
+    ob = US / "recordings" / "oyster_bay"                      # the public Oyster Bay config: the logged v2 stretch
+    monkeypatch.setattr(common, "REC", ob)
+    monkeypatch.setattr(common, "CFG", json.loads((ob / "config.json").read_text()))
+    evs, _, _ = common.events()
     assert [(round(a), round(b)) for a, b in common.quiet_intervals(evs)] == [(2282, 2945)]
 
 
