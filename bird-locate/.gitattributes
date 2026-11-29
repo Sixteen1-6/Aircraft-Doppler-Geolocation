@@ -1,0 +1,4 @@
+# Line endings fixed to LF for data files, so recorded SHA-256 values hold on every OS.
+*.csv text eol=lf
+*.json text eol=lf
+*.geojson text eol=lf

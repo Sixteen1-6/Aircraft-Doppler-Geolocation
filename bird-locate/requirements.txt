@@ -1,0 +1,8 @@
+# Python 3.11+ (tested on 3.13). From the bird-locate/ folder: pip install -r requirements.txt
+# The identifier and the range model. Pinned: the package releases often and fetches fixed model versions.
+birdnet==1.6.0
+onnxruntime==1.32.0
+numpy>=2.0
+soundfile>=0.12
+matplotlib>=3.8
+# ffmpeg must be on PATH for fetch-case (it makes the 48 kHz mono WAV).

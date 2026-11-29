@@ -41,7 +41,7 @@ ignore = [
 "audio-flyover-geolocation/tests/*.py" = ["E402"]
 
 [lint.isort]
-known-first-party = ["afg", "afg_cli", "flyloc"]
+known-first-party = ["afg", "afg_cli", "birdloc", "flyloc"]
 # The walkthrough's common.py puts afg and flyloc on sys.path, so it (and modules built on it) must be imported
 # before them: a section of its own, ahead of first-party.
 section-order = ["future", "standard-library", "third-party", "walkthrough-setup", "first-party", "local-folder"]

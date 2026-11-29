@@ -1,0 +1,200 @@
+"""Polite HTTP for the test-case downloads: one request at a time, a pause per host, backoff on 429 / 503.
+
+Standard library only. Every request carries a generic client name and nothing about the person running it.
+(The module is not called http.py: run from inside the package folder, that name would shadow the standard library.)
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+USER_AGENT = "birdloc/0.1 (audio research script)"
+MIN_GAP_S = 1.0          # between two requests to one host
+MAX_TRIES = 4
+TIMEOUT_S = 60
+BLOCK = 256 * 1024       # range-request block for remote zip members
+
+_last_request = {}
+
+
+class NotObtained(Exception):
+    """A download that did not produce the expected bytes. The message is what gets reported."""
+
+
+def _pause(url):
+    host = urllib.parse.urlsplit(url).netloc
+    wait = _last_request.get(host, 0.0) + MIN_GAP_S - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_request[host] = time.monotonic()
+
+
+def open_url(url, headers=None, method="GET"):
+    """urlopen with the client name, the per-host pause and backoff. Returns the open response."""
+    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+        raise NotObtained(f"not an http(s) URL: {url}")
+    last = None
+    for attempt in range(MAX_TRIES):
+        _pause(url)
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})}, method=method)
+        try:
+            return urllib.request.urlopen(req, timeout=TIMEOUT_S)   # http(s) only: checked above
+        except urllib.error.HTTPError as exc:
+            last = f"HTTP {exc.code} {exc.reason}"
+            if exc.code not in (429, 503) or attempt == MAX_TRIES - 1:
+                raise NotObtained(f"{last} for {url}") from None
+            retry = exc.headers.get("Retry-After", "")
+            time.sleep(min(120.0, float(retry)) if retry.isdigit() else 2.0 * 2 ** attempt)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            last = f"{type(exc).__name__}: {getattr(exc, 'reason', exc)}"
+            if attempt == MAX_TRIES - 1:
+                raise NotObtained(f"{last} for {url}") from None
+            time.sleep(2.0 * 2 ** attempt)
+    raise NotObtained(f"{last} for {url}")
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _check(part, dst, expect_bytes, expect_sha256):
+    """Raise NotObtained, keeping the bytes as <dst>.rejected, unless size and SHA-256 match."""
+    part, dst = Path(part), Path(dst)
+    size, got = part.stat().st_size, _sha256(part)
+    if (expect_bytes is not None and size != expect_bytes) or got != expect_sha256:
+        rejected = dst.with_name(dst.name + ".rejected")
+        os.replace(part, rejected)
+        raise NotObtained(f"{dst.name}: SHA-256 {got} ({size} bytes) does not match {expect_sha256} "
+                          f"({expect_bytes} bytes). The source may have been re-encoded; results will not be "
+                          f"comparable. Kept as {rejected.name}.")
+
+
+def have(dst, expect_bytes, expect_sha256):
+    """True when dst already holds the expected bytes (re-hashed, never trusted by name)."""
+    dst = Path(dst)
+    return (dst.is_file() and (expect_bytes is None or dst.stat().st_size == expect_bytes)
+            and _sha256(dst) == expect_sha256)
+
+
+def download(url, dst, expect_bytes, expect_sha256):
+    """Stream url to dst through dst.part, then check size and SHA-256. Returns "reused" or "downloaded"."""
+    dst = Path(dst)
+    if have(dst, expect_bytes, expect_sha256):
+        return "reused"
+    part = dst.with_name(dst.name + ".part")
+    with open_url(url) as resp, open(part, "wb") as fh:
+        for block in iter(lambda: resp.read(1 << 16), b""):
+            fh.write(block)
+    _check(part, dst, expect_bytes, expect_sha256)
+    os.replace(part, dst)
+    return "downloaded"
+
+
+class HttpRangeFile(io.RawIOBase):
+    """A read-only, seekable file over HTTP range requests, for zipfile to read one member of a big archive.
+
+    The server must answer 206 with Content-Range. A 200 answer means it ignored the range and would send the
+    whole archive: that is refused.
+    """
+
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+        self._pos = 0
+        self._blocks = {}
+        self.n_requests = 0
+        self.size = None
+        self._fetch(0, BLOCK - 1)        # learns the size from Content-Range
+
+    def _fetch(self, start, end):
+        self.n_requests += 1
+        with open_url(self.url, headers={"Range": f"bytes={start}-{end}"}) as resp:
+            if resp.status != 206:
+                raise NotObtained(f"server answered HTTP {resp.status} to a range request; refusing to download "
+                                  f"the whole archive: {self.url}")
+            m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", resp.headers.get("Content-Range", "").strip())
+            if not m or int(m.group(1)) != start:
+                raise NotObtained(f"no usable Content-Range in the answer from {self.url}")
+            self.size = int(m.group(3))
+            data = resp.read()
+        for off in range(0, len(data), BLOCK):
+            self._blocks[(start + off) // BLOCK] = data[off:off + BLOCK]
+
+    def seekable(self):
+        return True
+
+    def readable(self):
+        return True
+
+    def tell(self):
+        return self._pos
+
+    def seek(self, offset, whence=io.SEEK_SET):
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self._pos, io.SEEK_END: self.size}[whence]
+        self._pos = max(0, base + offset)
+        return self._pos
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            n = self.size - self._pos
+        n = max(0, min(n, self.size - self._pos))
+        if n == 0:
+            return b""
+        first, last = self._pos // BLOCK, (self._pos + n - 1) // BLOCK
+        missing = [b for b in range(first, last + 1) if b not in self._blocks]
+        if missing:
+            self._fetch(missing[0] * BLOCK, min(self.size, (missing[-1] + 1) * BLOCK) - 1)
+        data = b"".join(self._blocks[b] for b in range(first, last + 1))
+        start = self._pos - first * BLOCK
+        self._pos += n
+        if len(self._blocks) > 64:       # keep the cache small; the central directory is read first, once
+            for b in sorted(self._blocks)[:-32]:
+                del self._blocks[b]
+        return data[start:start + n]
+
+    def readinto(self, buf):
+        data = self.read(len(buf))
+        buf[: len(data)] = data
+        return len(data)
+
+
+def download_zip_member(zip_url, member, dst, member_crc32, member_bytes, expect_sha256):
+    """Extract one member of a remote zip to dst without downloading the archive.
+
+    The central directory's CRC-32 and size are compared with the manifest before the member is read; the
+    extracted bytes are then checked against the SHA-256. dst is named by the caller, never by the zip.
+    """
+    dst = Path(dst)
+    if have(dst, member_bytes, expect_sha256):
+        return "reused"
+    remote = HttpRangeFile(zip_url)
+    with zipfile.ZipFile(io.BufferedReader(remote, buffer_size=BLOCK)) as zf:
+        try:
+            info = zf.getinfo(member)
+        except KeyError:
+            raise NotObtained(f"no member {member!r} in {zip_url}") from None
+        crc_differs = member_crc32 is not None and member_crc32 != info.CRC
+        size_differs = member_bytes is not None and info.file_size != member_bytes
+        if crc_differs or size_differs:
+            want = "none" if member_crc32 is None else f"{member_crc32:08x}"
+            raise NotObtained(f"zip member {member!r}: CRC-32 {info.CRC:08x}, {info.file_size} bytes in the archive "
+                              f"do not match the manifest ({want}, {member_bytes} bytes)")
+        part = dst.with_name(dst.name + ".part")
+        with zf.open(info) as src, open(part, "wb") as fh:
+            for block in iter(lambda: src.read(1 << 16), b""):
+                fh.write(block)
+    _check(part, dst, member_bytes, expect_sha256)
+    os.replace(part, dst)
+    return "downloaded"

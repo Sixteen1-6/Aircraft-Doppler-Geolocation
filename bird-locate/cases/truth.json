@@ -1,0 +1,5 @@
+{
+  "schema": "birdloc.truth/1",
+  "_comment": "True places, for grading only. Opened by birdloc/grade.py and by nothing else; never pass any of it to `locate`. Field list: cases/README.md.",
+  "truth": {}
+}

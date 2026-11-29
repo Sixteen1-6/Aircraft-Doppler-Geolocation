@@ -1,0 +1,5 @@
+{
+  "schema": "birdloc.cases/1",
+  "_comment": "Real test recordings: what a run may know. No true place in this file (it is in truth.json, opened only by the grader). Field list: cases/README.md. Audio is downloaded at test time by `python -m birdloc fetch-case` and never redistributed.",
+  "cases": []
+}
