@@ -37,10 +37,9 @@ TS01 is development data. Follow the map's distinction between development
 diagnostics and blind evaluations, and keep answer-bearing artifacts out of
 public map updates. Do not treat proposed sealing as completed encryption.
 
-Map last read from `origin/main` at
-`9a4cbfc9c0202d8627a17281598b482f94297db8` on 2026-11-29 (unchanged since
-2026-11-28). Main now contains pipeline v3.1 via code-only merge #8; this
-experiment remains based on v3. Its v3.1 reranker (`rerank_v31.py`) runs against
+Map last read from `origin/main` at `5bdc8e7a` on 2026-11-29, after PR #12
+(TS02–TS06 known-start dev runs) and the TS11–TS20 audio. Main contains pipeline
+v3.1 via code-only merge #8; this experiment remains based on v3. Its v3.1 reranker (`rerank_v31.py`) runs against
 a detached, read-only checkout of `main` kept under ignored `work/`, not against
 this branch's own walkthrough code. On 2026-11-29 the user authorized commits to
 this branch, not to `main`, authored as the user (no Claude author).

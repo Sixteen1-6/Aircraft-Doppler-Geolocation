@@ -1,15 +1,15 @@
 # Repository map
 
-## Experiment branch update (2026-11-28, v3.1 rerank added 2026-11-29)
+## Experiment branch update (2026-11-28; v3.1 rerank and TS02 run added 2026-11-29)
 
 This copy keeps the map fetched from `main` at
-`06de84a851cb33f65466d797b7ec88223f55b23d` (2026-11-29, after PRs #10 and #11)
+`5bdc8e7a` (2026-11-29, after PR #12's TS02–TS06 known-start runs and the TS11–TS20 audio)
 and adds this experiment section above it. The branch inventory and ahead/behind
 counts farther down are main's dated snapshots; verify live refs before acting
 on them. `main` includes pipeline v3.1 through code-only merge #8. Main's TS01
 v3/v3.1 run records are on the tag `archive/claude/compassionate-dijkstra-4i1agn`
-(`b9fb5f3`). Main's changes after `9a4cbfc` are docs, slides and reports only;
-no pipeline step changed.
+(`b9fb5f3`). No pipeline step has changed on `main` since `9a4cbfc`; the later
+changes are docs, slides, reports, run records and audio.
 
 `experiment/harmonic` is the user-requested publication branch for the work
 previously developed locally as `experiment/harmonic-sequence-diagnostics`.
@@ -37,6 +37,8 @@ here is merged to `main`, and publishing this branch does not authorize a merge.
 | `experiments/harmonic_sequence/stream_cache.py` | Incremental byte-preserving expansion of NPZ caches for memory-mapped reads |
 | `experiments/harmonic_sequence/grade_shared.py` | Separate post-ranking pair-identity grading for the development case |
 | `experiments/harmonic_sequence/test_*.py` | 41 focused harmonic, assignment, clock, pitch, cache, worker, and v3.1-reranker tests |
+| `test-suite/runs/TS02_pipeline-v3.1-shared-rerank/RUN.md` | TS02 no-clock dev run: v3.1's verdict and the rerank's verdict, committed before grading, with SHA-256 commitments to the full outputs kept outside the repo (no coordinates, absolute times or aircraft codes) |
+| `walkthrough/oyster_bay/us/recordings/TS02_v31/` | Picker outputs (three fitted flyovers and the config) of that TS02 run |
 | `walkthrough/oyster_bay/us/common.py` | Optional validated memory-mapped cache loading and thread-safe terrain-tile loading |
 | `walkthrough/oyster_bay/us/step1_extract.py` | Guarded entry point for Windows process spawning |
 | `walkthrough/oyster_bay/us/step4_score.py` | Worker-state initialization, `SCORE_WORKERS`, and optional `SCORE_BACKEND=thread`; baseline scoring rules preserved |
@@ -51,14 +53,17 @@ python -m unittest discover -s experiments/harmonic_sequence -p 'test_*.py' -v
 The actual real-data reranker uses measured frequency traces, not the separate
 harmonic spectrogram prototype. It is a late ranking experiment, not a new
 production confidence verdict. The v3.1 rerank's verdict is a luck screen
-modelled on v3.1's, not a calibrated confidence. A blind comparison on TS02–TS10
-has not been run.
+modelled on v3.1's, not a calibrated confidence. TS02 was run once with no clock
+as development data; its answer had already been used by `main`'s known-start
+run. No blind comparison has been run. TS03–TS06 also have known-start dev runs;
+TS07–TS10 are only procedurally blind, since their answers are in history; and
+TS11–TS20 have no answers in git.
 
 Generated spectra, flight caches, full candidate outputs, grading summaries,
 and logs remain ignored under `work/harmonic_sequence/` and
 `work/shared_ts01/`. That includes the v3.1 TS01 rerun under
-`work/shared_ts01/us/TS01_v31_rerun/`, whose `holdout.json` and rankings carry
-finalist coordinates. The separate Claude handoff is local under
+`work/shared_ts01/us/TS01_v31_rerun/` and `work/shared_ts01/us/TS02_v31/`, whose
+`holdout.json`, result files and rankings carry finalist coordinates. The separate Claude handoff is local under
 `work/handoffs/`; pushing the branch does not transfer it. TS01 is development
 data. This v3-based branch predates main's answer-file cleanup and blind-run
 guard, so copying this map does not make its working tree suitable for blind
@@ -66,6 +71,32 @@ evaluation or apply that cleanup. Reconcile with main's current protections
 before any future integration; keep answer-bearing artifacts out of that PR.
 
 ## Main-branch policy and historical inventory
+
+## TS11–TS20 audio addition
+
+This change is prepared on `codex/ts11-ts20-lfs`, based on main at `0a02681` (PR #12), for publication through
+a pull request. It is independent of `experiment/harmonic`; none of that branch's code or answer material is
+included. Older dated branch tables below remain historical snapshots.
+
+| Path | Responsibility |
+| --- | --- |
+| `test-suite/clips/TS11.flac` … `TS20.flac` | Ten additional 40-minute clips, tracked by the existing Git LFS `*.flac` rule |
+| `test-suite/clips.json` | Public manifest for TS01–TS20; dates, durations, audio format and SHA-256 only |
+| `test-suite/README.md` | Twenty-clip layout, selective LFS download, evaluation boundaries and public credits |
+| `test-suite/sealed/MANIFEST.tsv` | Existing historical fingerprints plus opaque fingerprints of external TS11–TS20 curator artifacts; no new answer contents |
+| `test-suite/tools/grade.py` | Existing grading entry point; TS11–TS20 use a curator-provided compatible key outside the repo |
+| `test-suite/tools/blind_check.sh` | Existing guard; legacy answer history still requires an explicit `--allow-known-history` acknowledgement |
+
+TS11–TS20 add 6 hours 40 minutes; the twenty-clip collection totals 13 hours 20 minutes. New audio occupies
+435.4 MiB. The source recordings and extracted intervals are distinct from TS01–TS10. Acquisition intermediates,
+source identities, precise coordinates/timestamps, aircraft labels, annotated spectra, keys and build records
+remain in the curator's external data directory. No answer-bearing source-to-clip mapping is published.
+
+Validation for this addition checks final audio hashes and 40-minute FLAC headers, canonical LFS pointers in
+the index, the allowlisted public manifest, and absence of the new private artifact hashes from reachable git
+objects. Detailed audio-screening results remain outside git. This addition contains no new locator run or
+grading results. TS01 and the TS02–TS06 known-start runs from PR #12 are development data; a session that curated
+TS11–TS20 is answer-exposed and cannot evaluate them blindly.
 
 `main` is the only long-lived branch. Everything else is short-lived and merges into it by pull request, or is
 kept as a tag. This page lists every branch as of 2026-11-29 and what becomes of it, the branch rules, where each
@@ -89,7 +120,7 @@ what is still to do is in [Commands for the owner](#commands-for-the-owner).
 | `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | `main` is the default since 2026-11-29 and PR #5 was retargeted and merged |
 | `blind/ts01-pipeline-v2` | 2026-11-28, Shubhanshu Pokharel, TS01 grading: H1 failed on a mid-pass power change | 3 / 0 | no | blind run TS01 on pipeline v2: verdict commit, then grading | ARCHIVE as tag `blind/ts01-pipeline-v2` | frozen run record; tags are the home for blind records |
 | `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01 on pipeline v3.1: no clock … and true start given … | 10 / 11 (against `main` at `9a4cbfc`) | code yes, via PR #8 | the 3 TS01 commits above, then pipeline v3 and v3.1 and the TS01 dev runs | ARCHIVE as tag `archive/claude/compassionate-dijkstra-4i1agn` | its v3.1 code reached `main` through PR #8; the tag keeps its TS01 v3 and v3.1 run records, which exist nowhere else (see "compassionate-dijkstra after PR #8") |
-| `experiment/harmonic` | 2026-11-28, nesosdev, Add harmonic diagnostics and shared-clock TS01 reranking | 6 / 14 (against `main` at `23abd23`) | no | two new commits (`7b47d5d`: `experiments/harmonic_sequence/` with harmonic diagnostics and a shared-clock TS01 re-ranking, small changes to `common.py`, steps 1 and 4, plus its own `AGENTS.md` and REPO_MAP; then, on 2026-11-29, `rerank_v31.py`/`grade_v31.py`, a v3.1 reranker run against a read-only checkout of `main`) on top of the first 5 commits of compassionate-dijkstra (TS01 blind run and grading, pipeline v3) | KEEP (its author decides) | someone else's open experiment; not mergeable as it stands: it carries TS01 answer material (`GRADED.md`, `holdout.json` with near-site finalists) and v3 code that v3.1 replaced. A PR should take only `7b47d5d`'s own changes, rebased onto `main` |
+| `experiment/harmonic` | 2026-11-28, nesosdev, Add harmonic diagnostics and shared-clock TS01 reranking | 6 / 14 (against `main` at `23abd23`) | no | new commits: `7b47d5d` (`experiments/harmonic_sequence/` with harmonic diagnostics and a shared-clock TS01 re-ranking, small changes to `common.py`, steps 1 and 4, plus its own `AGENTS.md` and REPO_MAP); then, on 2026-11-29, `rerank_v31.py`/`grade_v31.py` (a v3.1 reranker run against a read-only checkout of `main`) and a TS02 no-clock dev run record (`test-suite/runs/TS02_pipeline-v3.1-shared-rerank/`), all on top of the first 5 commits of compassionate-dijkstra (TS01 blind run and grading, pipeline v3) | KEEP (its author decides) | someone else's open experiment; not mergeable as it stands: it carries TS01 answer material (`GRADED.md`, `holdout.json` with near-site finalists) and v3 code that v3.1 replaced. A PR should take only `7b47d5d`'s own changes, rebased onto `main` |
 | `research/jet-aircraft-feasibility` | 2026-11-28, Shubhanshu Pokharel, List jet-feasibility in README and REPO_MAP | 3 / 3 (against `main` at `23abd23`) | no; open as PR #9 | `jet-feasibility/` (a report on locating from jets, an Oyster Bay jet check, hourly pass odds) and README/REPO_MAP entries | KEEP until PR #9 is decided | open pull request; its REPO_MAP edit was made before PR #10 and needs a rebase or a merge of `main` |
 | `claude/exciting-ramanujan-fsxi5j` | 2026-11-28, Shubhanshu Pokharel, Merge research/seismic-enf… | 8 / 8 | no | all of `research/seismic-enf-step0-mains-hum-dating` plus the Texas grid (`0786d3a`) | MERGE, via the research branch | superset of the research branch; fast-forward the research branch to it, then delete it |
 | `research/seismic-enf-step0-mains-hum-dating` | 2026-11-28, Shubhanshu Pokharel, Slides: also write each deck as one self-contained HTML file | 6 / 8 | no | `seismic-enf/` (grid frequency from public seismometers), pipeline step 0 (mains-hum dating), Oyster Bay ENF data | MERGE (later PR) | not a main line: it was never merged and is 8 commits behind `main`; keep as `research/*` until its PR |
@@ -166,10 +197,11 @@ Rules:
 | Other pipelines | `audio-flyover-geolocation/`, `flyover-locate/` |
 | Oyster Bay step-by-step and truth check | `walkthrough/oyster_bay/` |
 | Dev recordings and their runs | `walkthrough/oyster_bay/us/recordings/<name>/` (Oyster Bay, blind test 1) |
-| Test-suite clips and metadata | `test-suite/clips/`, `test-suite/clips.json` |
+| Test-suite clips and metadata | `test-suite/clips/TS01.flac` … `TS20.flac` (Git LFS), `test-suite/clips.json` |
 | Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`) |
 | Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
-| Test-suite answers, build tools, gradings | not in the tree: git history (listed in `test-suite/sealed/MANIFEST.tsv`) and the grader's own copy |
+| Redacted summaries of graded dev runs | `test-suite/runs/<clips>_<pipeline-version>_SUMMARY.md` (no aircraft identifiers, coordinates or absolute times) |
+| Test-suite answers, build tools, gradings | TS01–TS10: historical copies and external grader copy; TS11–TS20: external curator records only. Hash-only fingerprints in `test-suite/sealed/MANIFEST.tsv` |
 | Evaluations of outside tools | `evaluations/` |
 | Research | `research/*` branches until merged; `seismic-enf/` once merged |
 | Map and setup tools | `viz/`, `scripts/` |
@@ -207,7 +239,8 @@ Decided on 2026-11-29: the test-suite answers are **not encrypted**. They are ke
 guarded by procedure, which is enough for this repo because TS01-TS10's answers were already readable in git
 history (see "History decision"). An encrypted bundle (age) was considered and dropped.
 
-- The answer files (key, figures, the suite's build tools and original README, gradings) are not in `main`'s tree.
+- TS11–TS20 answer files have never been added by this change to git; only their opaque fingerprints are published.
+- The legacy TS01–TS10 answer files (key, figures, the suite's build tools and original README, gradings) are not in `main`'s tree.
   They remain in git history; every one of them is listed by blob id in
   [`test-suite/sealed/MANIFEST.tsv`](test-suite/sealed/MANIFEST.tsv).
 - `test-suite/tools/blind_check.sh` is the first command of every blind run (see `walkthrough/oyster_bay/us/BLIND.md`
@@ -216,7 +249,10 @@ history (see "History decision"). An encrypted bundle (age) was considered and d
   a listed blob, and (unless `--allow-known-history`) any ref that reaches a listed blob or a commit touching an
   answer path.
 - `.gitignore` keeps `test-suite/answers/`, `GRADED.md` and `*.tar` out of commits.
-- Gradings are written outside the repo by the grader. They are not committed.
+- Gradings are written outside the repo by the grader. They are not committed. Exception (2026-11-29): once clips
+  are dev data, a redacted summary of their gradings may be committed as `test-suite/runs/<clips>_<version>_SUMMARY.md`,
+  with no aircraft identifiers, site coordinates or absolute recording times (with the clip date, those locate the
+  sites through public ADS-B).
 
 **What this protects against:** answers landing back in the tree, and a blind run starting in a clone or session
 that holds them in its files. **What it does not:** anyone with repo access can still read the TS01-TS10 answers in
@@ -230,7 +266,8 @@ python test-suite/tools/grade.py results.json --key ~/flyover-answers/answer_key
 ```
 (or set `ANSWER_KEY_FILE`). To make that copy, take `test-suite/answers/answer_key.json` from the commit that
 added the suite (`31262c6`) with `git show`, into a folder outside the repo, on the grader's own machine. Never do
-this in a session or clone that will run a blind test, and never commit it back.
+this in a session or clone that will run a blind test, and never commit it back. For TS11–TS20, obtain the
+compatible key from the external curator records instead; there is no key to recover from git.
 
 ### If encryption is wanted later
 
@@ -246,14 +283,12 @@ which you cannot delete or rewrite yourself. Deleting the files from the tree do
 rewrites nothing.
 
 **(a) Chosen: accept that TS01-TS10 are only procedurally sealed; keep the next suite out of git from the start.**
-- TS01 is graded and is development data now. TS02-TS10 have not been run, but any session with repo access could
-  have read their answers (and several sessions cut branches holding them). Treat any result on them as
+- TS01 and the TS02–TS06 known-start runs are development data. The original TS01–TS10 answers remain
+  reachable in history, so any session with repo access could have read them. Treat any result on them as
   "procedurally blind": run them with `blind_check.sh --allow-known-history` and say so in each `RUN.md`.
-- For real blind tests, build a fresh suite outside the repo (build tools, notes and key in a private place) and
-  commit only clips and public metadata. Its answers never enter git, so `blind_check.sh` can pass strictly on a
-  fresh clone for it. Add its files' blob ids (`git hash-object --no-filters FILE`, run outside the repo) to
-  `MANIFEST.tsv` so the guard knows them, and give the guard a per-suite manifest if TS01-TS10's history hits get
-  in the way.
+- TS11–TS20 follow the external-curation policy: only clips, public metadata/docs and opaque private-file
+  fingerprints enter git. The existing guard still sees TS01–TS10 history, so strict mode still fails even in a
+  fresh clone. Per-suite guard scoping remains future work; do not claim this addition implements it.
 
 **(b) Purge history.** Only worth it if the repo will be made public, and it cannot un-expose what earlier
 sessions and clones already read.
