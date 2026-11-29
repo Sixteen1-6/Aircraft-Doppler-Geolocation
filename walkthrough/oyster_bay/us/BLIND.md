@@ -93,21 +93,28 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
   its own clock as at every shifted one: the stretch of each of its own two search fly-overs (fly-over time ± its
   traced half-span) counts as unusable audio, so a predicted pass laid there at any shift is read on its clear part
   only, and Z at each shift counts only the passes that can be heard there; the passes of the candidate's own two
-  aircraft are not tested. Each family has its own null (its best Z in each 8.8 s block of clock shifts); the
+  aircraft are not tested. The circle of clock shifts is cut into 8.8 s tiles, edge to edge, with the own clock
+  window as one of them, and a tile keeps its value only if it is the highest within ±7 tiles (about 60 s), the
+  same rule at every tile. Each family has its own null (its best Z in each tile, suppressed that way); the
   family-wise p is the number of families times the smaller p, and the best candidate is the highest Z of the
   family with the smaller p. Every candidate is judged against its own family's null, and a rival is another
   answer with a candidate above that bar that is not an echo of the best. "Located" needs family-wise p ≤ 0.01,
-  no rival, a self-check that passes, and at least 200 blocks (about 31 min of audio). The self-check counts the
-  answers away from the best whose own clock beats 95 % of their own other blocks, against the exact nominal
-  rate floor(0.05 × (B + 1)) ÷ (B + 1) for B blocks and its 99 % binomial bound, and also each search's count
-  against its own bound at 1 − 0.01 ÷ S for S searches. It is a coarse alarm: it takes the answers as independent,
-  tests the 5 % level while the verdict acts in the far tail, and sees little when there are few answers.
-- **Step 6's known limits, with their sizes** (in full in the README and the step's header): step 3's quiet check
-  can favour a wrong candidate's own clock by at most 1 ÷ (1 − quiet share of the recording) per pass it tested
-  (from the development clips' configs, 1.4 for three searches and at most 1.16 for the other fifteen), and the
-  null does not see that selection; the own-stretch mask assumes other traffic is placed independently of the own
-  fly-over times, and uses the traced half-span, while step 4 scored 60 s either side of each fly-over; the own two
-  aircraft's other laps at a circling site are lost as evidence; echoes are told by
+  no rival, a self-check that passes, and at least 200 other tiles (about 30 min of audio). Each candidate's own
+  p ranks its own tile among the tiles that pass step 3's quiet check again at their centre (step 3's samples, at
+  its pair's point and clock). The self-check counts the answers away from the best whose own p is at most 0.05,
+  and those whose own p is at its floor, each against the sum of the answers' exact chances under a random clock
+  and its 99.5 % binomial bound, and also each search's two counts against their own bounds at 1 − 0.005 ÷ S for
+  S searches. It is a coarse alarm: it takes the answers as independent, its floor count sees single candidates'
+  far tail but not a family's maximum, and it sees little when there are few answers.
+- **Step 6's known limits, with their sizes** (in full in the README and the step's header): the family test is
+  not conditioned on step 3's quiet check (each candidate's own p and the self-check are), so it can favour a
+  wrong candidate's own clock by up to 1 ÷ (1 − v) per pass step 3 tested, v the share of that candidate's tiles
+  the check removes (stored by search in `traffic.json`; the bound stated before, 1 ÷ (1 − quiet share), was too
+  small), a selection of unmeasured size in the far tail; step 4's candidates are matched to their step 3 pair by
+  fly-over times and the nearest point, as `ranked.json` keeps no pair index; the own-stretch mask assumes other
+  traffic is placed independently of the own fly-over times, and uses the traced half-span, while step 4 scored
+  60 s either side of each fly-over; the own two aircraft's other laps at a circling site are lost as evidence;
+  echoes are told by
   distance and clock only (a wrong spot along one true plane's track is a separate answer beyond about 590 m at
   50 m/s, and an answer within 20 km and 68 s is an echo without sharing aircraft); the second family is modelled
   at its pair's nominal ground height (how much that matters has not been measured); the final fit of the spot and
@@ -126,6 +133,15 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
   counting only the passes that can be heard there. The candidate's own two aircraft are no longer tested, and
   the self-check got a per-search alarm. These were chosen on exchangeability grounds (every rule the same at the
   own clock and at every shifted one), not swept, and no setting was changed.
+- **Changed after a diagnosis of the self-check on the date-only runs of TS01-TS04 and TS06 made after that third
+  round** (so those five are development data for these changes too). The null's blocks left about 55 s on each
+  side of the own clock window in no block, so a broad ridge there competed with nothing; the null became the
+  tiles with suppression above, for the family test, for Z2 and for each candidate's own p. Each candidate's own
+  p and the self-check became conditioned on step 3's quiet check, run again at every tile's centre. The
+  self-check takes each answer's exact chance instead of one rate for all, and gained the count at the floor,
+  the two counts sharing the 1 %. Conditioning the family test on step 3's check needs steps 3 and 4 changed and
+  was not done. These were chosen on exchangeability grounds, not swept, and no setting was changed (the
+  suppression reuses the 60 s guard).
 - **Picker rules written from the TS02-TS06 gradings:** grade B fly-overs (residual up to 2 %; the gradings showed
   real passes dropped at 1.2-1.4 %), the 150-160 m/s band (a real pass fitted at 154 m/s had been called
   implausible), unions of touching boxes whose parts were unusable (passes split across closest approach), and
@@ -140,7 +156,9 @@ not blind ones: every one of the six had been graded before v4 was written, and 
 Before the second code review, date-only runs of TS01-TS04 were made, and on two of those four (TS02 and TS04) step
 6's self-check fired (it was then set at 5 %). The review then changed three rules on validity grounds (above).
 TS01-TS04 were run again on the reviewed code (those runs are not recorded here), and a diagnosis of the self-check
-on them led to a third round of changes (above); no run on the code after that round is recorded yet. The
+on them led to a third round of changes (above). TS01-TS04 and TS06 were run on that code (not recorded here),
+and a diagnosis of their self-check led to a fourth round (above); no run on the code after that round is
+recorded yet. The
 results of the development runs are in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`. No v4 run with the true
 start time given is recorded. **TS07-TS10 were not run or graded on v4**, and neither were TS11-TS20, so they remain
 available as a first real test of it. (The session that wrote v4 held the answer key for TS01-TS06 and had read the

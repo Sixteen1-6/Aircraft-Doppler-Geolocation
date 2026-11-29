@@ -888,17 +888,29 @@ def main():
         p_b = fam_b["p"] if fam_b else T["p_family"] / n_fam
         k_reach = max(int(round(p_b * (nl["blocks"] + 1))) - 1, 0)
         sc = tr.self_check(T)
+        tiles = tr.null_rule(T) == "tiles"
+        fam_txt = " (" + html.escape(T["family_of_best"]) + ")" if T.get("family_of_best") else ""
         deck.append(S("13 · One test for the whole run", fn, [
             "Many candidates were tried, so the best of them has to beat what the best of them would reach by luck. "
             "Every candidate's whole set of predicted passes is moved together to every other time of the recording. "
             "A wrong candidate's traffic has nothing to do with this recording, so for it the true clock is just one "
             "more shift.",
-            "Grey: the best Z of any candidate of the same family"
-            + (f" ({html.escape(T['family_of_best'])})" if T.get("family_of_best") else "") + " in "
-            f"each of {nl['blocks']} other blocks of shifts. Orange: that family's best Z at the candidates' own "
-            f"clocks. {k_reach} blocks reach it."],
-            tr.TRAFFIC_EQS[2].split(r",\qquad "),
+            ("The shifts go round the recording in tiles 8.8 s wide, laid edge to edge, and the candidates' own "
+             "clock window is one of them. A tile counts only if it is the highest within "
+             f"{nl.get('suppress_tiles', 7)} tiles (about 60 s) either side, by the same rule at every tile, so a "
+             "broad ridge counts once and, for a wrong candidate, the own tile is just one more tile. "
+             f"Grey: the best Z of any candidate of the same family{fam_txt} in each of the {nl['blocks']} other "
+             f"tiles that count ({nl.get('kept', '?')} of them; the rest count as 0). Orange: that family's best Z "
+             "in the candidates' own tile. "
+             + ("Its own tile is not the highest within about 60 s, so it counts as 0 and p = 1."
+                if (fam_b or {}).get("observed_suppressed") else f"{k_reach} tiles reach it.") if tiles else
+             f"Grey: the best Z of any candidate of the same family{fam_txt} in "
+             f"each of {nl['blocks']} other blocks of shifts. Orange: that family's best Z at the candidates' own "
+             f"clocks. {k_reach} blocks reach it.")],
+            tr.FAMILY_EQ[tr.null_rule(T)].split(r",\qquad "),
             [("observed best Z", f"{T['Z_best']:.1f} ({T.get('family_of_best', '')})"),
+             (f"null: tiles that count, {100 - 1.0 / n_fam:g} %, max",
+              f"{nl.get('kept', '?')} of {nl['blocks']}, {nl['q_alpha']:.1f}, {nl['max']:.1f}") if tiles else
              (f"null: median, {100 - 1.0 / n_fam:g} %, max",
               f"{nl['median']:.1f}, {nl['q_alpha']:.1f}, {nl['max']:.1f}"),
              ("family-wise p", (f"min(1, {n_fam} x {1 + k_reach} / {nl['blocks'] + 1})" if n_fam > 1 else
@@ -908,7 +920,9 @@ def main():
             + ([("self-check: other answers lucky at their own clock", sc[2])] if sc else []),
             reads=[D(WORK / "traffic.json")],
             code=[tr.func_src(US / "step6_traffic.py", "tpm_z"),
-                  tr.block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate", r"def echo", 80)]))
+                  tr.block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate", r"def echo", 80)]
+            + ([tr.func_src(US / "step6_traffic.py", "suppress"), tr.func_src(US / "step6_traffic.py", "tile_p")]
+               if tiles else [])))
         if tb.get("refit"):
             rf = tb["refit"]
             deck.append(S("13 · The final spot and start time", None, [
@@ -946,15 +960,25 @@ def main():
                         "fly-overs (the older step 6 that wrote this run's traffic.json). ",
                 "8s": "A candidate's Z leaves out the passes heard within 8 s of its own two fly-overs (the older "
                       "step 6 that wrote this run's traffic.json). "}[tr.overlap_rule(T)]
-            + "For a family, p = (1 + the blocks of clock shifts in which one of its candidates reaches the "
-            "family's best Z at the candidates' own clocks) / (1 + blocks). Located only if "
+            + ("The clock shifts go round the recording in tiles 8.8 s wide, the candidates' own window one of them, "
+               "and a tile counts only if it is the highest within about 60 s, the same rule at every tile. For a "
+               "family, p = (1 + the other tiles in which one of its candidates reaches the family's best Z in the "
+               "candidates' own tile) / tiles. Located only if " if tr.null_rule(T) == "tiles" else
+               "For a family, p = (1 + the blocks of clock shifts in which one of its candidates reaches the "
+               "family's best Z at the candidates' own clocks) / (1 + blocks). Located only if ")
             + (f"{nf} x the smaller p" if nf > 1 else "p") + " is at most 0.01, no other answer has a candidate "
             f"above the {lvl} % level of its own family's null (answers within 20 km of the best, on the same clock "
             "once the sound's travel time is allowed for, hear the same traffic and are not counted), the null "
-            "passes its self-check and the recording gives at least 200 blocks. Otherwise, if that number is at most "
-            "0.10, the result is ambiguous and the best candidate is reported.",
-            ("Self-check: every answer away from the best is taken as wrong, so it should beat 95 % of its own "
-             "shifted clocks only by chance. " + sc[1]) if sc and sc[1] else "",
+            "passes its self-check and the recording gives at least 200 "
+            + ("other tiles" if tr.null_rule(T) == "tiles" else "blocks")
+            + ". Otherwise, if that number is at most 0.10, the result is ambiguous and the best candidate is "
+            "reported.",
+            (("Self-check: every answer away from the best is taken as wrong, so its own p (its own tile among the "
+              "tiles that step 3's quiet check would also have let through) should be 0.05 or less, or at its "
+              "floor, only as often as its exact chance under a random clock allows. "
+              if tr.null_rule(T) == "tiles" else
+              "Self-check: every answer away from the best is taken as wrong, so it should beat 95 % of its own "
+              "shifted clocks only by chance. ") + sc[1]) if sc and sc[1] else "",
             f"Cross-check, step 5's hold-out rule (v3.1): {html.escape(H['verdict'])}."],
             nums=([("family-wise p", f"{T['p_family']:.4f}"), ("best Z", f"{T['Z_best']:.1f}"),
                    (f"{lvl} % level of this family's null", f"{T['null']['q_alpha']:.1f}")]

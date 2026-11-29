@@ -76,66 +76,110 @@ chance matches.)
 
 Verdict (trying many candidates is paid for). Candidates that agree (within MERGE_KM and MERGE_S) are one
 answer. The candidates form two families: step 4's best pairs, and the pairs further down its coarse ranking.
-For each family, M(tau) = the best Z of any of its candidates at shift tau. The observed M* is the best within
-+-CLOCK_TOL of shift 0; the null is the same maximum in every other block of shifts of that width. A wrong
-candidate's traffic has nothing to do with this recording, so shift 0 is just one more block:
-  p = (1 + blocks whose maximum reaches M*) / (blocks + 1)
+The null is built from tiles of clock shifts:
+- The circle of the recording's nr shifts is cut into K = nr // W tiles of W = 2w + 1 shifts (w = CLOCK_TOL /
+  HOP), laid edge to edge. Tile k0 is shifts -w..+w, the candidate's own clock window; the fewer than W shifts
+  left over sit opposite it, in no tile. A tile's value is the best Z in it, so tile k0's is the candidate's Z.
+- Suppression: a tile keeps its value only if it is the highest within +-gk tiles round the circle (gk = GUARD_S
+  / (W x HOP), 7 tiles), else it counts as 0. A ridge in Z(tau) many shifts wide then counts once, wherever it
+  lies, and a true candidate's own flanks do not compete with it.
+- Every rule is the same at every tile, tile k0 included. A wrong candidate's traffic has nothing to do with this
+  recording, so under a random clock tile k0 is just one more of the K tiles.
+Why tiles: the null used to be blocks of W shifts laid edge to edge from GUARD_S after shift 0's window round to
+GUARD_S before it. That left about 55 s on each side of the window in no block. Z(tau) has raised stretches tens
+of shifts wide: when shift 0's window sat in one, the rest of the stretch lay in the empty shifts and competed
+with nothing, while a null block in such a stretch competed with its neighbours. On the development runs that
+made shift 0's window beat every null block about 2.5 times as often as chance allows (71 answers against 28.2
+expected in the self-check after the third round of changes; 70 and 67 against about 27.5 in two earlier code
+versions).
+For each family, M(k) = the best tile value of any of its candidates in tile k, then suppressed the same way:
+  p = (1 + tiles k != k0 whose suppressed M reaches tile k0's) / K       (p = 1 if tile k0 is suppressed)
   p_fw = number of families x the smallest of their p (Bonferroni)
 The best candidate is the one with the highest Z in the family with the smallest p: the candidate that test
-was about. Every candidate is judged against the null of its OWN family: it stands out if its Z is above the
-1 - ALPHA / families quantile of that null. An echo of the best candidate is a candidate within ECHO_KM of it
-whose clock differs by at most MERGE_S + the sound's travel time between the two spots (the same traffic heard
-from a nearby spot). A rival is another answer with a candidate that stands out and is not an echo. The spread
-is the farthest from the best candidate of the candidates that stand out and are echoes or belong to its answer.
+was about. Every candidate is judged against the null of its OWN family (the suppressed M of the K - 1 tiles
+other than k0, the zeros included): it stands out if its Z is above the 1 - ALPHA / families quantile of that
+null. An echo of the best candidate is a candidate within ECHO_KM of it whose clock differs by at most MERGE_S +
+the sound's travel time between the two spots (the same traffic heard from a nearby spot). A rival is another
+answer with a candidate that stands out and is not an echo. The spread is the farthest from the best candidate
+of the candidates that stand out and are echoes or belong to its answer.
   located      p_fw <= ALPHA; no rival; the null passes its self-check (below); and the recording gives at
-               least MIN_BLOCKS null blocks. A spread over MERGE_KM is reported with it, as a region.
+               least MIN_BLOCKS null tiles (K - 1). A spread over MERGE_KM is reported with it, as a region.
   ambiguous    p_fw <= ALPHA_WEAK but not located (p_fw > ALPHA, or one of the conditions above fails). The
                best candidate is reported, flagged. If p_fw <= ALPHA and there are rivals, one candidate of
                each rival answer (its best that stands out and is not an echo) is reported with it.
   not located  p_fw > ALPHA_WEAK, or there is nothing to test (no candidate, no predicted pass, or a recording
-               too short for one block of shifts)
+               too short for two tiles)
 A verdict whose best candidate has Z2 = 0 is marked "the evidence is one aircraft". When the self-check fails,
 every verdict that reports a candidate says so.
-Self-check: every answer away from the best is wrong, so its own value at shift 0 should beat 95 % of its own
-other blocks of shifts only by chance. With B null blocks that chance is at most
-  rate = floor(0.05 x (B + 1)) / (B + 1)      (5 % or a little under: 13/273 = 4.8 % for 272 blocks)
-and the expected count is the sum of that rate over the answers counted (every answer has the same B now). One
-candidate is counted per answer: the first in the candidate list, a choice that does not look at the traffic,
-if it has a predicted pass at all (a test that does not look at shift 0 either). The best candidate's own
-answer and its echoes are not counted. The null is leaking (something ties wrong candidates to shift 0), and
-"located" is withheld, if either alarm fires:
-- pooled: more answers are lucky than the 99 % binomial bound at the mean rate allows;
-- per search: in any one search, more of its answers are lucky than its own binomial bound at 1 - 0.01 / S
-  allows, S being the number of searches with an answer counted. A leak that hangs on one search's geometry
-  can be cancelled in the pooled count by a deficit in another search (traffic.json: per_search, each with
-  "allowed" at that level and its own "leak").
+Each candidate's own-shift p, and step 3's veto (B1). Step 3 dropped every pair with a non-jet aircraft heard
+within QUIET_R of the pair's point in a quiet stretch. A candidate that reached this step survived that veto at
+its own clock; at other clocks its traffic would often have been vetoed, and a null that ignores this favours
+shift 0. So for each candidate step 3's veto is applied again at the centre of every tile: step 3's own samples
+at its pair's nominal point and clock (rec0, from the search's pairs_quiet.npz), the pair's two aircraft left
+out, r <= QUIET_R of the class, heard inside the recording's circle [0, nr x HOP), the clock moved by the tile's
+centre shift (round the circle), and the search's own quiet stretches (step3_selection). At shift 0 this is the
+very event that kept the pair, so tile k0 is always kept. Suppression is taken over all tiles first; then
+  p_own = (1 + kept tiles k != k0 whose suppressed value reaches tile k0's) / kept tiles   (1 if tile k0 is 0)
+Under a random clock the candidate exists only where the veto lets it, so tile k0 is one of its kept tiles,
+chosen at random. A candidate of the second set keeps its pairs_quiet row; one of step 4's is matched to its
+pair by (t1_cpa, t2_cpa) = (t_a, t_b) within 1e-3 s, the nearest nominal point when several match (ranked.json
+keeps no pair index). A candidate with no match gets no veto (every tile kept), and so does one vetoed at its own
+shift 0 (the match was wrong: counted and warned about in the log). traffic.json: step3_veto (the counts),
+per candidate veto_applied, tiles_kept and pair. The family test does not apply the veto (known limits, B2).
+Self-check: every answer away from the best is wrong, so its own-shift p should be small only by chance. The
+chance is known exactly for each answer i under a random clock (ties, suppression and its veto included):
+  rate_i = (1 / K_i) x (its kept tiles k whose own p, with tile k taken as the observed one, the same
+           suppression and the same kept set, is <= 0.05),     K_i = its number of kept tiles
+and the expected count of answers with p_own <= 0.05 is the sum of rate_i (a candidate with few raised stretches
+has fewer than 5 % of its tiles that can be lucky, so a flat 5 % would overstate it and blunt the alarm). A
+second count looks at the far tail, where the verdict acts: the answers whose p_own is at its floor (tile k0 the
+strict top of its kept tiles), against the sum over answers of (kept tiles that would be the strict top) / K_i.
+One candidate is counted per answer: the first in the candidate list, a choice that does not look at the
+traffic, if it has a predicted pass at all (a test that does not look at shift 0 either). The best candidate's
+own answer and its echoes are not counted. The null is leaking (something ties wrong candidates to shift 0), and
+"located" is withheld, if any alarm fires; the two counts share the 1 % (Bonferroni, 0.5 % each):
+- pooled: either count is above its 99.5 % binomial bound at the mean of the answers' chances;
+- per search: in any one search, either count is above its own binomial bound at 1 - 0.005 / S, S being the
+  number of searches with an answer counted. A leak that hangs on one search's geometry can be cancelled in the
+  pooled count by a deficit in another search (traffic.json self_check: per_search, each with "allowed" and
+  "floor_allowed" at that level and its own "leak"; the pooled floor count in "floor").
 It is a coarse alarm, not a proof:
 - the binomial bound takes the answers as independent, and answers that share traffic are not (dependence
   widens the spread of the count, which makes the alarm fire more often, not less);
-- it tests the 5 % level, while the verdict acts in the far tail (ALPHA on a family maximum); a leak can be
-  much larger there than the 5 % count shows, and this check cannot certify the tail;
-- with few other answers it sees little: at 240 of them a rate of 1.5 times the nominal one trips the pooled
-  alarm only about one time in four or five. traffic.json says whether the check was "informative": whether
-  twice the nominal rate would trip the pooled alarm at least half the time. No minimum number of answers is
-  asked for "located".
+- the floor count looks at single candidates' far tail; the verdict acts on a family maximum, whose tail no
+  count checks directly, so a self-check that passes does not certify the family test;
+- with few other answers it sees little. traffic.json says whether the check was "informative": whether twice
+  the mean rate would trip the pooled 5 % alarm at least half the time. No minimum number of answers is asked
+  for "located".
 The recording start and spot of an answer come from a final fit over its two search fly-overs and every clearly
 found pass together (refit); without three curves, the clock is moved by the shift at which the found passes
 line up.
 
 What the test does not cover (known limits):
-- Step 3's quiet check removed candidates with a close plane in a silent stretch. So for a wrong candidate that
-  survived, a pass that step 3 tested (within QUIET_R of the pair's point) cannot be heard in a quiet stretch
-  at shift 0, but it can at any other shift. That raises its chance of any match at shift 0 by at most
-    bound = 1 / (1 - quiet seconds / recording length)
-  and evidence that needs k such passes together by at most bound to the power k. The bound is reached only if
-  chance matches never fall in quiet stretches. From the development clips' search configs (TS01-TS06) it is
-  1.4 for three searches (two of TS02's, one of TS03's) and at most 1.16 for the other fifteen. Each run prints
-  its own and stores it in traffic.json (step3_selection). The statistic is not corrected for it, and the null
-  does not see the selection: the exact fix (apply step 3's veto inside this step at every shift, and score
-  the pairs it vetoed) is not made. Its measured size: on TS02's search H1+E2 the only stretch between two quiet
-  ones holds a loud third fly-over, so the quiet check pushes the surviving candidates' close passes onto it,
-  and those candidates were lucky 25.7 % (32 of 125) in the self-check. The per-search alarm is what catches
-  such a search.
+- Step 3's selection in the family test (B2 is not done). The own-shift p and the self-check are conditioned on
+  step 3's veto (B1), but the family test is not: its null takes every candidate of the family in every tile,
+  though in a tile where a candidate's traffic would have been vetoed step 3 would have dropped that candidate.
+  So the family test still carries step 3's selection, of a size not measured in the far tail. For one wrong
+  candidate it raises the chance of any match at shift 0 by at most 1 / (1 - v_i), v_i being the share of its
+  tiles that the veto removes, and evidence that needs k such passes by at most that to the power k; the bound
+  is reached only if chance matches never fall where the veto acts. This per-candidate bound replaces the one
+  stated here before, 1 / (1 - the quiet share of the recording) (1.01 to 1.40 on the development clips), which
+  ignored that a close pass's stretch inside QUIET_R is about +-60 s long and that a candidate has several close
+  passes; on the development runs v_i reached about 0.7 at a search's 90th percentile. Each run stores v per
+  search (step3_selection: veto_share, bound_per_candidate). The exact fix lies outside this step: step 3 flags
+  pairs instead of dropping them, step 4 scores them all, and step 6 counts a candidate in a family's tile only
+  where it is not vetoed. Measured on the development runs before this round: about 25 answers of the
+  self-check's excess at the 5 % level, mostly where a loud third fly-over sits between quiet stretches (TS02
+  H1+E2, TS06 E1+H1).
+- Step 4's candidates are matched to their step 3 pair by their two closest-approach times and, where several
+  rows match (both sides of a track, points along a strip), the nearest nominal point, because ranked.json keeps
+  no pair index. A wrong nearest choice is caught only if it vetoes shift 0; otherwise that candidate's veto is
+  the wrong row's. Step 4 should write the pair index into ranked.json.
+- The tiles. The fewer than W shifts left over sit opposite tile k0 in no tile; the two tiles beside them then
+  see no competitor there, an advantage that goes to them and not to tile k0 (an error on the safe side). The
+  veto is read at a tile's centre only, as shift 0 is the centre of tile k0. A true answer loses (p = 1) when a
+  chance tile within +-gk tiles beats its own, or when its peak lies beyond +-CLOCK_TOL. The floor of p is 1 / K
+  (1 / K_i for the own-shift p of a candidate whose veto removes tiles).
 - The mask (5) assumes that other traffic is placed independently of the own fly-over times. That was measured
   on the development clips (other traffic's density there, 0.97 to 1.09 times its even spread) but cannot be
   enforced. Partners or duplicate tracks of the own planes sit at the own times; they make shift 0 weaker (an
@@ -148,9 +192,10 @@ What the test does not cover (known limits):
   for a true candidate (a cost in power).
 - The candidate's own two planes are not tested (5). At a site where a plane circles or flies a pattern, its
   other laps are real evidence for the true spot, and they are lost.
-- The self-check tests the 5 % level; the verdict acts in the far tail. A leak can be much larger in the tail
-  than the 5 % count shows (the diagnosis below found the old rule 5's advantage per pass growing from about
-  1.15 at p <= 0.05 to about 1.35 at p <= 1e-4), and a self-check that passes does not certify the tail.
+- The self-check's two counts test the 5 % level and single candidates' floor; the verdict acts on a family
+  maximum in the far tail. A leak can be much larger in the tail than the 5 % count shows (the third round's
+  diagnosis found the old rule 5's advantage per pass growing from about 1.15 at p <= 0.05 to about 1.35 at
+  p <= 1e-4), and a self-check that passes does not certify the family test.
 - An echo is told by distance and clock only, not by shared aircraft. A wrong spot that keeps one true plane
   lies along that plane's track with its clock moved by distance / plane speed. At 50 m/s that is outside the
   echo rule beyond about 590 m, so such a spot counts as a different answer: it can turn "located" into
@@ -190,6 +235,17 @@ stretch, so at shift 0 the passes avoided the dark, blanked own stretches while 
 moved into them. It became the mask at every placement with the live count (5); the own planes are no longer
 tested (5); and the self-check got its per-search alarm. These rules were chosen on exchangeability grounds
 (every rule the same at shift 0 and at every other shift), not swept, and no constant was changed.
+A fourth round came from a diagnosis of the self-check on the five development runs TS01-TS04 and TS06 after the
+third round (their traffic.json files only; these runs are development data for the changes). It found two
+causes: the block layout, which left about 55 s on each side of shift 0's window in no block (Verdict above),
+and step 3's selection. The null became the tiles with suppression (the same rule for the family test, for Z2
+and for each candidate's own-shift p); the own-shift p and the self-check became conditioned on step 3's veto at
+every tile's centre (B1); the self-check takes each answer's exact chance instead of one rate for all, and
+gained the count at the floor, the two counts sharing the 1 %. The fix of step 3's selection in the family test
+(B2) needs step 3 and step 4 changed and was not made. These rules were chosen on exchangeability grounds, not
+swept, and no constant was changed: GUARD_S is reused as the reach of the suppression (gk tiles), and
+MIN_BLOCKS keeps its meaning against the K - 1 null tiles. How the changed null behaves has not been measured
+yet: only re-runs, and in the end clips outside TS01-TS06, can show it.
   TR_R = HOLD_R (10 km)        the reach step 5 uses for a hold-out fly-over
   TR_V 15-160 m/s              step 5's slow end, the picker's fast end (step 5 stops at 120 m/s)
   F0 band 40-400 Hz            afg detect's default band, the one the picker searches
@@ -204,10 +260,11 @@ tested (5); and the self-check got its per-search alarm. These rules were chosen
   K_DEEP 1000                  chosen after TS02 (dev): its true pair was several hundred places down the coarse
                                score; a round number above that, limited by run time (about 1 s per candidate)
   TRUNC 0.05, ALPHA 0.01, ALPHA_WEAK 0.10   conventional levels, fixed before the first run
-  HOP 0.8 s                    four spectrogram frames; it also sets the width of a block of shifts
+  HOP 0.8 s                    four spectrogram frames; with CLOCK_TOL it sets the width of a tile of shifts
   LOG_STEP 0.4 %               finer than the 1 s analysis window resolves
-  HALF, GUARD_S, COVER, SAT_Q, TAIL, MASK_*, PASS_GAP, MAX_PASSES, MIN_BLOCKS, ECHO_KM, REFIT_STEP/DT/F,
-  N_SAMPLE, F_TOP, DEEP_STEP   chosen while writing the step, from the geometry or as round numbers; not swept
+  HALF, GUARD_S (also the tiles' suppression reach), COVER, SAT_Q, TAIL, MASK_*, PASS_GAP, MAX_PASSES,
+  MIN_BLOCKS, ECHO_KM, REFIT_STEP/DT/F, N_SAMPLE, F_TOP, DEEP_STEP
+                               chosen while writing the step, from the geometry or as round numbers; not swept
 Output: $WALK_DATA/us/<name>/traffic.json
 """
 import subprocess
@@ -256,7 +313,7 @@ from flyloc import geo
 TR_R = HOLD_R                  # m, slant: farthest predicted pass that is tested
 TR_V = (15.0, 160.0)           # m/s, ground speed of a tested pass: a helicopter's slow end to the picker's top
 PASS_GAP = 60.0                # s, closest approaches of one track at least this far apart are separate passes
-MIN_BLOCKS = 200               # fewer null blocks than this cannot certify ALPHA (a recording under ~31 min)
+MIN_BLOCKS = 200               # fewer null tiles than this cannot certify ALPHA (a recording under ~30 min)
 RATIO = (1.0 / (1.0 + TR_V[1] / 343.0), 1.0 / (1.0 - TR_V[1] / 343.0))    # pitch ratios a TR_V[1] m/s plane can reach
 HALF = (30.0, 120.0)           # s, limits of the curve's half-length sqrt(3) x d / v
 N_SAMPLE = 41                  # points read along a curve
@@ -266,7 +323,8 @@ F_TOP = 600.0                  # Hz, top of the spectrogram
 LOG_STEP = 0.004               # pitch grid: 0.4 % steps (0.3 Hz at 80 Hz; the 1 s window resolves ~1 Hz)
 HOP = 0.8                      # s, time grid of the search (four frames; the analysis window is 1 s long)
 STEADY_S = 20.0                # steady tones removed, as the picker's detector does
-GUARD_S = 60.0                 # placements closer than this to the predicted one are not part of the null
+GUARD_S = 60.0                 # placements closer than this to the predicted one are not part of the null; also
+                               # the reach of the tiles' suppression in the shift test (main(), suppress)
 COVER = 0.6                    # share of a curve's points that must lie on usable frames
 CLOCK_TOL = 4.0                # s, how far the candidate's clock may be off (afg's delta_max in step 4)
 SAME_DT = 8.0                  # s, passes heard this close together count once (the picker's same-pass rule)
@@ -1284,8 +1342,9 @@ def main():
           f"(their exact chances add up to {expected:.1f}, {100 * rate:.2f} % each on average; {lucky_max} allowed "
           f"at {100 * LEVEL:.1f} %){' -> the null is leaking' if leak_pooled else ''}"
           + ("" if informative else "; too few other answers for this check to catch a rate twice as high"))
-    print(f"  at the floor (own tile the strict top of its kept tiles): {at_floor} of {len(away)} ({floor_expected:.1f} "
-          f"expected, {floor_max} allowed at {100 * LEVEL:.1f} %){' -> the null is leaking' if leak_floor else ''}")
+    print(f"  at the floor (own tile the strict top of its kept tiles): {at_floor} of {len(away)} "
+          f"({floor_expected:.1f} expected, {floor_max} allowed at {100 * LEVEL:.1f} %)"
+          + (" -> the null is leaking" if leak_floor else ""))
     if per_search:
         print(f"  by search (first candidate of each answer; bounds at {100 * level:.2f} % each): "
               + "; ".join(f"{s['search']} {s['lucky']} of {s['n']} ({s['allowed']} allowed), at the floor "

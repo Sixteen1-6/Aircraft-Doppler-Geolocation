@@ -148,13 +148,22 @@ def provenance(data, name, steps, logged, renamed):
 
 def self_check_line(sc, names):
     """The null's self-check in words. Older traffic.json files lack rate, expected, informative, per_search, and
-    the per-search alarm (a "leak" and an "allowed" at 1 - 0.01 / searches in each per_search entry)."""
+    the per-search alarm (a "leak" and an "allowed" at 1 - 0.01 / searches in each per_search entry); those before
+    the tiled null also lack "level" (then 99 % pooled) and the count at the floor ("floor", and "floor_count",
+    "floor_expected", "floor_allowed" in each per_search entry)."""
     n, lucky, allowed = sc["answers_away_from_best"], sc["with_own_shift_p_le_0.05"], sc.get("allowed")
     rate = sc.get("rate", 0.05)
     leak = sc.get("leak", lucky > allowed if allowed is not None else None)
+    fl = sc.get("floor")
     s = (f"- Self-check of the null: {lucky} of {n} answers away from the best look lucky at their own clock "
-         f"(own-shift p of 0.05 or less). About {sc.get('expected', rate * n):.1f} expected by luck at a rate of "
-         f"{100 * rate:.2f} %, {'?' if allowed is None else allowed} allowed: ")
+         f"(own-shift p of 0.05 or less). About {sc.get('expected', rate * n):.1f} expected by luck "
+         + ("(the sum of each answer's exact chance" if fl else "at a rate of ")
+         + (f", {100 * rate:.2f} % on average)" if fl else f"{100 * rate:.2f} %")
+         + f", {'?' if allowed is None else allowed} allowed"
+         + (f" at {100 * sc['level']:g} %" if sc.get("level") else "")
+         + (f"; {fl['count']} at the floor of their own p (own tile above every other tile it keeps), about "
+            f"{fl['expected']:.1f} expected, {fl['allowed']} allowed"
+            + (", **over its bound**" if fl.get("leak") else "") if fl else "") + ": ")
     s += ("outcome not recorded." if leak is None else "**passed**." if not leak else
           "**failed** (the null is leaking: wrong answers favour their own clock, so the family-wise p above is "
           "likely too small).")
@@ -169,6 +178,7 @@ def self_check_line(sc, names):
                   f"; the pooled count alone {'failed' if sc['leak_pooled'] else 'passed'}"
                   if "leak_pooled" in sc else "") + "): " + "; ".join(
                 f"{names.get(p['search'], p['search'])}: {p['lucky']} of {p['n']} ({p['allowed']} allowed"
+                + (f"; at the floor {p['floor_count']}, {p['floor_allowed']} allowed" if "floor_count" in p else "")
                 + (", **over its bound**" if p.get("leak") else "") + ")" for p in per) + ".")
     elif per:
         s += " By search (reported only, not part of the check): " + "; ".join(
@@ -271,10 +281,13 @@ def record(data, clip, tag, version, renamed=None, guard=None):
         c = cands[T["answers"][0] if T.get("answers") else T["best"]]
         names = {x["search"]: "+".join(x["search_events"]) for x in cands if "search" in x}
         out += [f"- {len(cands)} candidates from all searches, {T['n_answers']} distinct answers.",
-                f"- Null of the best candidate's family (best Z of any of its candidates in {nl['blocks']} other "
-                f"blocks of clock shifts): median "
-                f"{nl['median']:.1f}, {100 - 1.0 / len(T.get('families', [1])):g} % {nl['q_alpha']:.1f}, max "
-                f"{nl['max']:.1f}.",
+                (f"- Null of the best candidate's family (best Z of any of its candidates in each of the "
+                 f"{nl['blocks']} other tiles of clock shifts, the candidates' own window being one tile; a tile "
+                 f"counts only if it is the highest within {nl['suppress_tiles']} tiles either side, else 0): "
+                 f"{nl['kept']} tiles count, " if "tiles" in nl else
+                 f"- Null of the best candidate's family (best Z of any of its candidates in {nl['blocks']} other "
+                 f"blocks of clock shifts): median {nl['median']:.1f}, ")
+                + f"{100 - 1.0 / len(T.get('families', [1])):g} % {nl['q_alpha']:.1f}, max {nl['max']:.1f}.",
                 f"- Best candidate: search {'+'.join(c['search_events'])}, audio rank {c['audio_rank']}; "
                 f"{sum(q['confirmed'] for q in c['passes'])} of {c['n_tests']} predicted passes found; "
                 f"Z {T['Z_best']:.1f}, **family-wise p {T['p_family']:.4f}** over "
@@ -297,7 +310,24 @@ def record(data, clip, tag, version, renamed=None, guard=None):
                        "cannot also count as evidence for it.")
         if T.get("self_check"):
             out.append(self_check_line(T["self_check"], names))
-        if T.get("step3_selection"):
+        if T.get("step3_selection") and any("veto_share" in q for q in T["step3_selection"]):
+            vt = T.get("step3_veto") or {}
+            out.append("- Step 3's selection effect. Step 3 dropped candidates with a nearby aircraft in a quiet "
+                       "stretch of the recording. Step 6 applies that check again for each candidate at the centre "
+                       "of every tile of clock shifts, from step 3's own samples at the pair's point and clock, and "
+                       "each candidate's own-shift p and the self-check count only the tiles it lets through. The "
+                       "family test does not, so it can still favour a wrong candidate's own clock, by up to "
+                       "1 / (1 - v) per pass step 3 tested, v the share of the candidate's tiles the check removes. "
+                       "v by search (median, 90th percentile, max): " + "; ".join(
+                           f"{names.get(q['search'], q['search'])}: {q['veto_share']['median']:.2f}, "
+                           f"{q['veto_share']['p90']:.2f}, {q['veto_share']['max']:.2f}" if "veto_share" in q else
+                           f"{names.get(q['search'], q['search'])}: not applied" for q in T["step3_selection"])
+                       + "." + (f" Candidates matched to their step 3 pair: {vt.get('fine_matched', 0)} of step 4's "
+                                f"({vt.get('fine_nearest', 0)} by the nearest point, {vt.get('fine_unmatched', 0)} "
+                                f"unmatched) and {vt.get('coarse_matched', 0)} of the second family; "
+                                f"{vt.get('vetoed_at_shift_0', 0)} wrongly matched (vetoed at their own clock) and "
+                                "left unvetoed." if vt else ""))
+        elif T.get("step3_selection"):
             out.append("- Step 3's selection effect. Step 3 dropped candidates with a nearby aircraft in a quiet "
                        "stretch of the recording. For a pass that step 3 tested, that raises a surviving wrong "
                        "candidate's chance of a match at its own clock by at most 1 / (1 - quiet share of the "

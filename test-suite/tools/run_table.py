@@ -44,7 +44,8 @@ def err(g):
 
 def self_check(sc):
     """Step 6's self-check of its null in a word. Older traffic.json files lack "leak" and "informative", and
-    "leak_pooled" (step 6 before the per-search alarm, whose "leak" was the pooled count's alone)."""
+    "leak_pooled" (step 6 before the per-search alarm, whose "leak" was the pooled count's alone), and "floor"
+    (step 6 before the count at the floor)."""
     if not sc:
         return "–"
     leak = sc.get("leak")
@@ -52,6 +53,8 @@ def self_check(sc):
         leak = sc["with_own_shift_p_le_0.05"] > sc["allowed"]
     if leak is None:
         return "–"
+    if leak and sc.get("leak_pooled") is False and (sc.get("floor") or {}).get("leak"):
+        return "failed (at the floor)"
     if leak and sc.get("leak_pooled") is False:
         return "failed (by search)"
     return "failed" if leak else "passed (weak: few answers)" if sc.get("informative") is False else "passed"

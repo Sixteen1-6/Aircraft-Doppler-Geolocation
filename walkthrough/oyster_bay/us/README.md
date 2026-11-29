@@ -107,9 +107,17 @@ clips the picker never offered the true pair at all.
     pair lay several hundred places down the coarse ranking. Only a pair that already has a candidate from step 4
     is skipped (the same two aircraft at other times are another pair), so a pair among step 4's best 100 whose
     every refined spot failed the ridge check there is tried again here and joins the second family if it passes.
-  - Every candidate's whole set of passes is then moved together to every other clock shift, and the shifts are
-    cut into blocks of ±4 s (8.8 s wide). Each family has its own null: the best Z of any of its candidates in
-    each block. A family's p = (1 + blocks whose best reaches the family's best Z at its own clock) ÷ (blocks + 1).
+  - Every candidate's whole set of passes is then moved together to every other clock shift, round the
+    recording. The circle of shifts is cut into tiles of ±4 s (8.8 s wide), laid edge to edge, and the
+    candidates' own clock window (shifts within ±4 s) is one of them; the few shifts left over sit opposite it. A
+    tile keeps its value only if it is the highest within ±7 tiles (about 60 s), else it counts as 0, by the same
+    rule at every tile: a broad ridge of brightness then counts once wherever it lies, and the own tile is just
+    one more tile for a wrong candidate. (The null used to be blocks laid from 60 s after the own window round
+    to 60 s before it. That left about 55 s on each side of the own window in no block, where nothing competed
+    with it, so a wrong candidate's own window beat every block more often than chance allows.) Each family has
+    its own null: the best Z of any of its candidates in each tile, suppressed by that rule. A family's
+    p = (1 + other tiles whose value reaches the family's own tile) ÷ tiles, and 1 if its own tile is not the
+    highest near it.
     The family-wise p is the number of families times the smaller of their p (Bonferroni), so the second family
     costs step 4's candidates a factor of two in p, not a higher null. The best candidate is the one with the
     highest Z in the family with the smaller p.
@@ -119,38 +127,54 @@ clips the picker never offered the true pair at all.
     plus the sound's travel time between the two spots (the same traffic heard from nearby). A rival is another
     answer with a candidate that stands out and is not an echo. The spread is the distance from the best
     candidate to the farthest candidate that stands out and is an echo or belongs to its answer.
-  - "Located" needs family-wise p ≤ 0.01, no rival, a null that passes its self-check (next bullet), and at least
-    200 blocks (about 31 min of audio). With two families and a recording under about an hour, p ≤ 0.01 means the
-    best candidate must beat every other block. A spread over 2 km is reported as a region. With family-wise
+  - "Located" needs family-wise p ≤ 0.01, no rival, a null that passes its self-check (next bullets), and at least
+    200 other tiles (about 30 min of audio). With two families and a recording under about an hour, p ≤ 0.01 means
+    the best candidate must beat every other tile. A spread over 2 km is reported as a region. With family-wise
     p ≤ 0.10 but not located, the best candidate is reported as "ambiguous" (with one candidate of each rival
     answer, when p ≤ 0.01 and there are rivals). Above 0.10 the verdict is "not located".
-  - The self-check. Every answer away from the best should be wrong, so its own value at its own clock should beat
-    95 % of its own other blocks only by chance. With B blocks that chance is at most rate = floor(0.05 × (B + 1)) ÷
-    (B + 1), 5 % or a little under. One candidate is counted per answer, the first in the list, a choice that does
-    not look at its traffic. Not counted are the best candidate's own answer, its echoes, and any answer whose
-    counted candidate has no pass to test. The null is said to leak if more answers are lucky than the 99 %
-    binomial bound for that rate allows, or if in any one search more of its answers are lucky than that search's
-    own binomial bound at 1 − 0.01 ÷ S allows (S searches with an answer counted; a leak that hangs on one search's
-    geometry can be cancelled in the pooled count by another search). Then "located" is withheld, and every
-    verdict that reports a candidate says "the null fails its self-check". It is a coarse alarm, not a proof.
-    The bound takes the answers as independent, and answers that share traffic are not. It tests the 5 % level
-    while the verdict acts in the far tail, where a leak can be much larger. With few other answers it sees
-    little; `traffic.json` says whether the check was "informative" (whether twice the nominal rate would trip the
-    pooled alarm at least half the time).
+  - Each candidate's own p, and step 3's quiet check. Step 3 threw out every pair with a nearby non-jet plane heard
+    in a quiet stretch, so a candidate that reached step 6 passed that check at its own clock, while at other
+    clocks its traffic would often have failed it. So for each candidate step 3's check is run again at the centre
+    of every tile, with step 3's own samples, at its pair's point and clock, and the tiles where it fails are not
+    part of that candidate's null. Its own p = (1 + its other kept tiles whose value reaches its own tile's) ÷ its
+    kept tiles, the suppression taken over all tiles first. A candidate of step 4's fine pass is matched to its
+    pair by the two fly-over times (the nearest point when several match); one with no match gets no such check.
+    The family test does not apply it (a known limit below).
+  - The self-check. Every answer away from the best should be wrong, so its own p should be small only by chance,
+    and that chance is known exactly for each answer: the share of its kept tiles that would give a p of 0.05 or
+    less if they were its own tile (the same suppression, the same kept tiles). A second count looks at the far
+    tail, where the verdict acts: the answers whose own tile is the strict top of their kept tiles (p at its
+    floor), against the sum of each answer's chance of that. One candidate is counted per answer, the first in
+    the list, a choice that does not look at its traffic. Not counted are the best candidate's own answer, its
+    echoes, and any answer whose counted candidate has no pass to test. The null is said to leak if either count
+    is above its 99.5 % binomial bound at the answers' mean chance, or if in any one search either count is above
+    that search's own bound at 1 − 0.005 ÷ S (S searches with an answer counted; a leak that hangs on one search's
+    geometry can be cancelled in the pooled count by another search). The two counts share the 1 % (0.5 % each).
+    Then "located" is withheld, and every verdict that reports a candidate says "the null fails its self-check".
+    It is a coarse alarm, not a proof. The bound takes the answers as independent, and answers that share traffic
+    are not. Its floor count looks at single candidates' far tail, while the verdict acts on a family's maximum.
+    With few other answers it sees little; `traffic.json` says whether the check was "informative" (whether
+    twice the mean chance would trip the pooled 5 % alarm at least half the time).
   - The answer's spot and start time come from one last fit over its two search fly-overs and every clearly found
     pass together. It is not part of the test and cannot change the verdict. It moves the spot by at most 400 m
     and the clock by about 4 s at most. The two loud search fly-overs weigh most in it, it searches the clock
     around step 4's clock and not around the shift the traffic check found, and its result replaces the tested
     spot and clock without a check that the two agree (`traffic.json` keeps both).
   - Known limits, as stated at the top of `step6_traffic.py`:
-    - Step 3's quiet check threw out candidates with a close plane in a silent stretch. For a wrong candidate that
-      survived, this raises its chance of a match at its own clock, per pass step 3 tested, by at most
-      1 ÷ (1 − quiet seconds ÷ recording length), and that to the power k for evidence that needs k such passes.
-      From the development clips' search configs the bound is 1.4 for three searches and at most 1.16 for the
-      other fifteen. Each run prints its own and stores it in `traffic.json` (`step3_selection`). The statistic
-      is not corrected for it, and the null does not see the selection. Where the only stretch between two quiet
-      ones holds a loud third fly-over, it pushes the surviving candidates' close passes onto that fly-over at
-      their own clock; the per-search alarm is what catches such a search.
+    - Step 3's quiet check is applied again for each candidate's own p and the self-check, but not in the family
+      test. Its null takes every candidate in every tile, though where a candidate's traffic fails step 3's check
+      step 3 would have dropped it. So the family test still carries that selection, of a size not measured in
+      the far tail. For one wrong candidate it raises the chance of a match at its own clock, per pass step 3
+      tested, by at most 1 ÷ (1 − v), v being the share of its tiles that fail step 3's check. (The bound
+      stated before, 1 ÷ (1 − quiet share of the recording), was too small: it ignored that a close pass is
+      heard for about ±60 s and that a candidate has several.) Each run stores v by search in `traffic.json`
+      (`step3_selection`). The exact fix needs step 3 to flag pairs instead of dropping them and step 4 to score
+      them all.
+    - Step 4's candidates are matched to their step 3 pair by the two fly-over times and the nearest point, as
+      `ranked.json` keeps no pair index; a wrong nearest choice is caught only if it fails step 3's check at the
+      candidate's own clock.
+    - A true answer gets p = 1 when a chance tile within about 60 s beats its own tile, or when its peak lies
+      more than 4 s from its clock.
     - The mask assumes that other traffic is placed independently of the own fly-over times. That was measured on
       the development clips but cannot be enforced.
     - The mask uses each own fly-over's traced half-span, but a fly-over can be heard beyond it, and step 4's

@@ -308,6 +308,17 @@ def overlap_rule(T):
     return "mask" if not cs or "n_overlap" in cs[0] else "skip" if "n_overlap_skipped" in cs[0] else "8s"
 
 
+def null_rule(T):
+    """Which null of clock shifts wrote this traffic.json:
+    "tiles"   the current step 6 (its null has "tiles"): the circle of shifts cut into tiles edge to edge, the own
+              clock window one of them, a tile counted only if it is the highest within +-suppress_tiles tiles;
+              each candidate's own p conditioned on step 3's quiet check at every tile's centre;
+    "blocks"  an older one: blocks of shifts from GUARD_S after the own window round to GUARD_S before it.
+    With no null at all the answer is "tiles"."""
+    nl = (T or {}).get("null")
+    return "tiles" if not nl or "tiles" in nl else "blocks"
+
+
 OWN_RULE = {   # the rule in words, to follow "their ridges are blanked first, and"
     "mask": "the stretches of audio they fill count as unusable at the true clock and at every shifted one alike, "
             "so a predicted pass laid there is read on its clear part only; passes of the candidate's own two "
@@ -348,14 +359,22 @@ def self_check(T):
             ([f"up to {allowed} allowed"] if allowed is not None else [])
     counts = f"{lucky} of {n} other answers look lucky at their own clock" + (f" ({', '.join(extra)})" if extra
                                                                               else "")
+    fl = sc.get("floor")                                  # the count at the floor (step 6 with the tiled null)
+    if fl:
+        counts += (f"; {fl['count']} at the floor of their own p (about {fl['expected']:.1f} expected, up to "
+                   f"{fl['allowed']} allowed)")
     over = [s for s in sc.get("per_search") or [] if s.get("leak")]     # searches over their own bound
     if over:
-        counts += "; over its own bound: " + ", ".join(f"search {s['search']}, {s['lucky']} of {s['n']} "
-                                                      f"({s['allowed']} allowed)" for s in over)
+        counts += "; over its own bound: " + ", ".join(
+            f"search {s['search']}, {s['lucky']} of {s['n']} ({s['allowed']} allowed"
+            + (f"; at the floor {s['floor_count']}, {s['floor_allowed']} allowed" if "floor_count" in s else "")
+            + ")" for s in over)
     word = "" if leak is None else ": failed" if leak else ": passed"
     if leak:
+        tail = bool(fl and fl.get("leak"))
         say = ("The null fails its self-check: wrong answers do better at their own clock than chance allows"
-               + (" in at least one search" if over and sc.get("leak_pooled") is False else "")
+               + (" in the far tail (at the floor of their own p)" if tail and sc.get("leak_pooled") is False
+                  else " in at least one search" if over and sc.get("leak_pooled") is False else "")
                + ", so step 6's p-values may be too small, and the run cannot be called located.")
     elif leak is False:
         say = "The null passes its self-check."
@@ -365,6 +384,7 @@ def self_check(T):
         say += (" There are too few other answers for this check to catch a rate twice as high as chance, so "
                 "passing it says little.")
     short = (f"{lucky} of {n} lucky" + (f" ({allowed} allowed)" if allowed is not None else "")
+             + (f"; {fl['count']} at the floor ({fl['allowed']} allowed)" if fl else "")
              + (f"; searches over their own bound: {len(over)}" if over else "") + word)
     return counts + word, say.strip(), short
 
@@ -401,18 +421,23 @@ def fig_traffic_passes(spec, x, figdir, max_panels=6):
 
 
 def fig_traffic_null(T, figdir):
-    """Step 6's one test: the best Z of any candidate in every other block of shifts, and the observed best."""
+    """Step 6's one test: the best Z of any candidate in every other tile (or, in older files, block) of shifts,
+    and the observed best. With tiles, only the tiles kept by the suppression are drawn (the rest count as 0)."""
     vals = np.asarray(T.get("null", {}).get("values", []), float)
     if vals.size == 0:
         return None
+    tiles = null_rule(T) == "tiles"
+    if tiles:
+        vals = vals[vals > 0]
     fig, ax = plt.subplots(figsize=(6.4, 3.6))
-    hi = max(vals.max(), T["Z_best"]) * 1.08 + 0.5
+    hi = max(vals.max() if vals.size else 0.0, T["Z_best"]) * 1.08 + 0.5
     ax.hist(vals, bins=np.linspace(0, hi, 45), color="#8f8ca3")
     ax.axvline(T["null"]["q_alpha"], color="#2a6fdb", ls="--", lw=1.2,
                label=f"{100 - 1.0 / len(T.get('families', [1])):g} % of the null")
     ax.axvline(T["Z_best"], color="#fb8761", lw=2.2, label=f"this run's best candidate: Z {T['Z_best']:.1f}")
     ax.set_xlabel("best Z of any candidate of its family, with every candidate's traffic moved to another time")
-    ax.set_ylabel("blocks of shifts")
+    nl = T["null"]
+    ax.set_ylabel(f"tiles of shifts that count ({vals.size} of {nl['blocks']})" if tiles else "blocks of shifts")
     ax.set_title(f"is the best candidate better than luck? family-wise p {T['p_family']:.4f}")
     ax.legend(fontsize=8)
     fig.savefig(figdir / "traffic_null.png")
@@ -431,8 +456,22 @@ TRAFFIC_EQS = [
     r"\qquad T(\tau)=\sum_{j:\ p_j(\tau)\le 0.05}\ln\frac1{p_j(\tau)},"
     r"\qquad Z(\tau)=-\ln P\big(T'\ge T(\tau)\mid N(\tau)\ \text{live passes, luck}\big),"
     r"\qquad Z_c=\max_{|\tau|\le 4\ \mathrm s} Z(\tau)",
-    r"p_F=\frac{1+\#\{\text{blocks } b:\ \max_{c\in F} Z_c(b)\ \ge\ \max_{c\in F} Z_c(0)\}}{1+\#\{\text{blocks}\}},"
+    r"M_F(k)=\max_{c\in F}\ \max_{\tau\in\text{tile }k} Z_c(\tau),"
+    r"\qquad \tilde M_F(k)=M_F(k)\ \text{if}\ M_F(k)=\max_{|k'-k|\le 7} M_F(k')\text{, else }0,"
+    r"\qquad p_F=\frac{1+\#\{k\ne k_0:\ \tilde M_F(k)\ \ge\ \tilde M_F(k_0)\}}{K},"
     r"\qquad p_\mathrm{fw}=\min\big(1,\ (\text{families})\times\min_F p_F\big)"]
+FAMILY_EQ = {   # the family test as the step 6 that wrote traffic.json had it (null_rule)
+    "tiles": TRAFFIC_EQS[2],
+    "blocks": r"p_F=\frac{1+\#\{\text{blocks } b:\ \max_{c\in F} Z_c(b)\ \ge\ \max_{c\in F} Z_c(0)\}}"
+              r"{1+\#\{\text{blocks}\}},"
+              r"\qquad p_\mathrm{fw}=\min\big(1,\ (\text{families})\times\min_F p_F\big)"}
+
+
+def traffic_eqs(T):
+    """TRAFFIC_EQS with the family test of the step 6 that wrote T."""
+    return TRAFFIC_EQS[:2] + [FAMILY_EQ[null_rule(T)]]
+
+
 TRAFFIC_PLAIN = (
     "A candidate is a spot and a recording clock. The flight archive then says which other propeller planes and "
     "helicopters passed within 10 km during the recording, when, and what Doppler curve each would draw at that "
@@ -447,10 +486,26 @@ TRAFFIC_PLAIN = (
     "counting at each shift only the N(tau) passes that can be heard there (live), the best within 4 s of "
     "its own clock. Finally every candidate's whole set of passes is moved together to every other time. The "
     "candidates form two families (the pairs step 4 refined, and the pairs further down its coarse ranking), each "
-    "tested on its own: a family's p counts the blocks of shifts in which one of its candidates does as well as "
-    "the family's best does at the candidates' own clocks. Both families are paid for: the family-wise p is the "
-    "number of families times the smaller p. Located needs a family-wise p of at most 0.01, no other answer with a "
-    "candidate above its own family's null, a null that passes its self-check, and at least 200 blocks.")
+    "tested on its own. The shifts are cut into tiles 8.8 s wide, edge to edge, the candidates' own clock window "
+    "one of them (k0 of K), and a tile counts only if it is the highest within 7 tiles (about 60 s) either side, "
+    "the same rule at every tile, so a broad ridge counts once and the own tile is one more tile for a wrong "
+    "candidate. A family's p counts the other tiles in which one of its candidates does as well as the family's "
+    "best does in its own tile. Both families are paid for: the family-wise p is the number of families times the "
+    "smaller p. Each candidate's own p (for the self-check) counts only the tiles at whose centre step 3's quiet "
+    "check would also have let its pair through. Located needs a family-wise p of at most 0.01, no other answer "
+    "with a candidate above its own family's null, a null that passes its self-check, and at least 200 other "
+    "tiles.")
+TRAFFIC_PLAIN_BLOCKS = TRAFFIC_PLAIN.split(" The shifts are cut into tiles")[0] + (
+    " A family's p counts the blocks of shifts in which one of its candidates does as well as the family's best "
+    "does at the candidates' own clocks (the older step 6 that wrote this run's traffic.json). Both families are "
+    "paid for: the family-wise p is the number of families times the smaller p. Located needs a family-wise p of "
+    "at most 0.01, no other answer with a candidate above its own family's null, a null that passes its "
+    "self-check, and at least 200 blocks.")
+
+
+def traffic_plain(T):
+    """TRAFFIC_PLAIN for the null of the step 6 that wrote T."""
+    return TRAFFIC_PLAIN if null_rule(T) == "tiles" else TRAFFIC_PLAIN_BLOCKS
 
 
 # ---------------------------------------------------------------- the report
@@ -771,8 +826,10 @@ def main():
                                               f"Z {tb['Z']:.1f} (without the best pass: Z2 {tb['Z2']:.1f})"
                       + overlap_note(tb)),
                      ("null: best Z of any candidate of its family at other shifts",
-                      f"{nl['blocks']} blocks: median {nl['median']:.1f}, "
-                      f"{100 - 1.0 / len(T.get('families', [1])):g} % level {nl['q_alpha']:.1f}, "
+                      (f"{nl['blocks']} other tiles, {nl['kept']} of them the highest within "
+                       f"+-{nl['suppress_tiles']} tiles: " if null_rule(T) == "tiles" else
+                       f"{nl['blocks']} blocks: median {nl['median']:.1f}, ")
+                      + f"{100 - 1.0 / len(T.get('families', [1])):g} % level {nl['q_alpha']:.1f}, "
                       f"max {nl['max']:.1f}"),
                      ("family-wise p", f"{T['p_family']:.4f} over {len(T.get('families', [1]))} families "
                                        f"(without each candidate's best pass: "
@@ -794,15 +851,21 @@ def main():
                  "Each found pass: the spectrogram around the predicted moment, with the curve the plane's real "
                  "path draws at the candidate's spot and clock (cyan)."),
                 (fig_traffic_null(T, out / "fig"),
-                 "The one test of the run: the best Z of any candidate of the best candidate's family in every "
-                 "other block of shifts (grey), and that family's best at the candidates' own clocks (orange).")) if f]
-        steps.append({"title": "Traffic check and verdict (step 6)", "plain": TRAFFIC_PLAIN,
-                      "equations": TRAFFIC_EQS, "numbers": rows, "figures": figs,
+                 ("The one test of the run: the best Z of any candidate of the best candidate's family in every "
+                  "other tile of shifts that is the highest within about 60 s (grey; the other tiles count as 0), "
+                  "and that family's best in the candidates' own tile (orange)." if null_rule(T) == "tiles" else
+                  "The one test of the run: the best Z of any candidate of the best candidate's family in every "
+                  "other block of shifts (grey), and that family's best at the candidates' own clocks (orange)."))
+                ) if f]
+        steps.append({"title": "Traffic check and verdict (step 6)", "plain": traffic_plain(T),
+                      "equations": traffic_eqs(T), "numbers": rows, "figures": figs,
                       "code": [func_src(US / "step6_traffic.py", "profile"),
                                func_src(US / "step6_traffic.py", "tail_p"),
                                func_src(US / "step6_traffic.py", "tpm_z"),
                                block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate",
-                                         r"def echo", 80)]})
+                                         r"def echo", 80)]
+                      + ([func_src(US / "step6_traffic.py", "suppress"), func_src(US / "step6_traffic.py", "tile_p"),
+                          func_src(US / "step6_traffic.py", "tile_veto")] if null_rule(T) == "tiles" else [])})
 
     if key:
         g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000

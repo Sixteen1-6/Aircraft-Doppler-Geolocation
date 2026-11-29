@@ -145,7 +145,8 @@ def fingerprint(data, name):
         # run with them shows up against an older snapshot as "missing in the snapshot" under step 6 only.
         sc = T.get("self_check") or {}
         keep = {k: sc[k] for k in ("answers_away_from_best", "with_own_shift_p_le_0.05", "allowed", "leak", "rate",
-                                   "expected", "informative", "per_search", "leak_pooled", "per_search_level")
+                                   "expected", "informative", "per_search", "leak_pooled", "per_search_level",
+                                   "level", "floor")
                 if k in sc}
         if set(keep) - {"answers_away_from_best", "with_own_shift_p_le_0.05", "allowed", "leak"}:
             st["6 traffic"]["self_check"] = keep
@@ -156,8 +157,15 @@ def fingerprint(data, name):
                 st["6 traffic"][key] = int(sum(c.get(key, 0) for c in T["candidates"]))
         if T.get("step3_selection"):
             st["6 traffic"]["step3_selection"] = {f"search {q['search']}": {"quiet_share": float(q["quiet_share"]),
-                                                                            "bound": float(q["bound"])}
+                                                                            "bound": float(q["bound"]),
+                                                                            **({"veto_share": q["veto_share"]}
+                                                                               if "veto_share" in q else {})}
                                                   for q in T["step3_selection"]}
+        if T.get("step3_veto"):                              # how step 6 matched candidates to step 3's pairs
+            st["6 traffic"]["step3_veto"] = dict(T["step3_veto"])
+        if "tiles" in T.get("null", {}):                     # the tiled null's layout
+            st["6 traffic"]["null_tiles"] = {k: T["null"][k] for k in ("tiles", "tile_shifts", "suppress_tiles",
+                                                                       "kept")}
     return fp
 
 
