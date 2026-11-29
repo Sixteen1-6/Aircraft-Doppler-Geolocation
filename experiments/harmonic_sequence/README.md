@@ -7,9 +7,139 @@ not change production candidate generation, filtering, refinement, or verdicts.
 separate branch `experiment/harmonic`. It was developed locally as
 `experiment/harmonic-sequence-diagnostics`; the user authorized publication
 without merging with `main`. Main now contains v3.1 through merge #8 at
-`9a4cbfc`, but this experiment retains its v3 base. The proposed v3.1 integration
-has not been implemented or run. See [V3_REVIEW.md](V3_REVIEW.md) for the
-historical code audit and [REPO_MAP.md](../../REPO_MAP.md) for branch context.
+`9a4cbfc`, but this experiment retains its v3 base. The v3.1 reranker
+(`rerank_v31.py`) runs against v3.1 code from a separate read-only checkout of
+`main`; see [V3.1 integration on TS01](#v31-integration-on-ts01-2026-11-29). See
+[V3_REVIEW.md](V3_REVIEW.md) for the historical code audit and
+[REPO_MAP.md](../../REPO_MAP.md) for branch context.
+
+## V3.1 integration on TS01 (2026-11-29)
+
+**Result on this one development recording:** v3.1 alone ends in a four-way tie
+(ambiguous). Rescoring the same 25 finalists on all three flyovers with one clock
+puts the correct pair first (0.863 against 0.763 for the next answer). Under a
+luck rule fixed before the run, the verdict is "located". TS01's answer was known
+and the scorer was designed on it in the v3 experiment, so this is development
+evidence, not a blind or calibrated accuracy claim.
+
+### What was run
+
+1. **v3.1 baseline, no clock.** v3.1 code from `main` at `9a4cbfc` ran in a detached
+   read-only checkout under ignored `work/`. It started from the TS01 audio, with
+   no start time given. The published run keeps only `RUN.md`, a one-row
+   `result.json` and logs (archive tag `archive/claude/compassionate-dijkstra-4i1agn`,
+   `b9fb5f3`), and they lack each finalist's location, start time and aircraft
+   codes, so the finalist pool had to be regenerated. It reproduced the published
+   run:
+   - the picker's three traces are identical to the tag's `recordings/TS01_v31`
+     (only the spectrum-path comment differs);
+   - 9,503 pairs → 5,770 after the quiet check → 25 finalists;
+   - H1 luck rate 0.0693 from 475 tries, E[others] 1.664;
+   - verdict ambiguous: finalists #1, #9, #11 and #16 tie;
+   - the luck-check log matches the published one except its redactions.
+2. **Shared-event rerank.** `rerank_v31.py` uses the V31 preset of `shared_curve.py`:
+   - v3.1's step model: scales 1 ± 0.25, a step of at most 25 %, geometric mean
+     within ± 8 %;
+   - finalists marked `left_out` are excluded (none were on TS01, which ran one
+     search);
+   - v3.1's own answer groups are kept.
+3. **Verdict rule, fixed before the rerank ran.** The file hashes are recorded in
+   ignored `work/shared_ts01/prereg_hashes.txt`. At each finalist the held-out
+   flyovers are moved to v3.1's 20 wrong times (one skipped, as in v3.1) and the
+   anchors stay at their real times. The answer is "located" only if one answer
+   group has the top score, it explains a held-out flyover, and fewer than 0.5
+   other groups are expected to reach that score by luck.
+4. **Grading** by pair identity only, after the ranking was written (`grade_v31.py`).
+   No coordinate key was read.
+
+### Results (one-based v3.1 finalist numbers)
+
+| Finalist | v3.1 baseline | Shared score | E1 | H1 | E2 | H1 alone | Best wrong-time score |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **#11 (correct pair)** | tied 1st of 4 | **0.863** | 0.879 | **0.744** | 0.966 | **0.744** | 0.618 |
+| #16 | tied 1st of 4 | 0.763 | 0.814 | 0.538 | 0.937 | 0.583 | 0.681 |
+| #9 | tied 1st of 4 | 0.748 | 0.900 | 0.402 | 0.943 | 0.484 | 0.719 |
+| #1 | tied 1st of 4 | 0.746 | 0.929 | 0.342 | 0.967 | 0.342 | 0.721 |
+| #18 | not confirmed | 0.679 | 0.937 | 0.161 | 0.939 | 0.308 | 0.732 |
+
+- **Verdict:** located, finalist #11. The gap to the second answer group is 0.0999.
+- **Luck:** 1 of the 456 luck samples from the other 24 groups reached 0.863, at
+  finalist #6, which has no real H1 match. That gives E[others] = 24 × 2/457 =
+  0.105. #11's own wrong-time samples all stay below its real score (best 0.618).
+- **Aircraft:** #11 keeps its intended E1/E2 aircraft, and H1 goes to the aircraft
+  the published grading identified for H1.
+- **Clock:** the shared correction is −1 s relative to the finalist's baseline start.
+- **H1 pitch:** H1 uses a −15.6 % pitch step (scales 1.125/0.950, geometric mean
+  1.034, inside v3.1's bound).
+- **Coverage:** every fit covers both halves.
+- **Unchanged scores:** the scores of #1, #9, #11, #16 and #18 are the same as the
+  v3 replay's (the earlier 1st-of-25 subset prediction).
+- **Runtime:** the rerank took 58.8 s, 30.5 s of it for the luck samples. That came
+  after the v3.1 run, which took about 17 minutes.
+- **Location:** the location error was not computed (no key read). Coordinates are
+  not refined, so the location is that of v3.1 finalist #11.
+
+### What made the difference (same passages, one ingredient changed)
+
+| Variant | Rank of #11 | Gap to the next group |
+|---|---:|---:|
+| Primary (v3.1 pitch, shared clock, balanced halves, all flyovers) | 1 | +0.100 |
+| v3 pitch model (no geometric-mean bound) | 1 | +0.100 |
+| Each flyover gets its own clock | 1 | +0.078 |
+| All trace points pooled (no half balancing) | 1 | +0.105 |
+| No 0.05 step charge | 1 | +0.090 |
+| Anchors E1 + E2 only | 16 | −0.034 |
+| H1 only | 1 | +0.162 |
+
+- **What separates the tie is H1's continuous fit quality.** v3.1 records H1 as
+  pass/fail, so all four tied answers "confirm" it equally. Scored continuously,
+  the correct answer's H1 fit is clearly better. H1 alone ranks #11 first, with a
+  larger gap than the all-flyover score.
+- **The anchors don't discriminate.** Every finalist already fits E1 and E2, and
+  #11's E1 fit is weaker than most. Adding the anchors narrows the gap.
+- **The shared clock helps a little,** widening the gap from 0.078 to 0.100.
+- **No effect here** from v3.1's pitch bound or from half balancing.
+
+### Limits
+
+- **One recording, not blind.** TS01's answer was known, and the scorer settings
+  came from the v3 experiment on this same recording. One success says nothing
+  about the error rate.
+- **The luck model is v3.1's.** It samples wrong-time traffic at each finalist's
+  spot. It does not model wrong locations chosen by the search.
+- **The threshold is not calibrated.** The 0.5 cut-off is copied from v3.1.
+- **Luck matches can beat the truth.** One wrong-time H1 match scored above the
+  correct answer, so a lucky plane can beat it.
+- **Proposals can miss repeat passes.** They still use the closest sample per
+  flight piece, so a second pass by the same aircraft can be missed.
+- **No harmonic evidence.** The harmonic spectrogram score is not used here.
+
+### Next
+
+Freeze these settings and compare v3.1 alone with v3.1 plus this rerank on clips
+nobody has graded (TS02–TS10), with no clock given:
+- run each clip once and apply both rules to the same finalists;
+- commit both verdicts before grading;
+- count, per clip: wrong "located" answers first, then correct ones, then the
+  correct pair's rank.
+
+Running TS02–TS10 this way uses them up as blind clips, so it waits for the user's
+decision. It also needs a fresh session without TS01-bearing memory notes.
+
+Reproduce (Linux; dependencies from `requirements.txt` plus `soundfile`, and
+`git lfs pull --include test-suite/clips/TS01.flac`):
+
+```bash
+git worktree add --detach work/v31_main origin/main
+FLYLOC_DATA=work/shared_ts01 python -c "import sys; sys.path.insert(0,'flyover-locate'); from flyloc.adsb import fetch; fetch('2024-04-06')"
+(cd work/v31_main/walkthrough/oyster_bay/us && WALK_DATA=$PWD/../../../../shared_ts01 ./run.sh TS01_v31_rerun "$PWD/../../../../../test-suite/clips/TS01.flac" 2024-04-06)
+WALK_DATA=$PWD/work/shared_ts01 RECORDING=$PWD/work/v31_main/walkthrough/oyster_bay/us/recordings/TS01_v31_rerun \
+    python experiments/harmonic_sequence/rerank_v31.py --us work/v31_main/walkthrough/oyster_bay/us
+python experiments/harmonic_sequence/grade_v31.py --input work/shared_ts01/us/TS01_v31_rerun/shared_ranking_v31.json --pair HEX1 HEX2
+```
+
+Outputs (ignored, coordinate-bearing):
+`work/shared_ts01/us/TS01_v31_rerun/{holdout,shared_ranking_v31,shared_ranking_v31_grade}.json`.
 
 ## Real TS01 shared-event reranking
 
@@ -236,7 +366,8 @@ Thus the synthetic experiment cannot establish that Blind1's rank 3,310 is fixed
 
 ## Next real evaluation
 
-Recover or regenerate the Blind1 v2 spectrum and candidate/track caches. First
+The v3.1 comparison is described above under "Next". For the early-loss problem,
+recover or regenerate the Blind1 v2 spectrum and candidate/track caches. First
 replay every candidate with the baseline and reproduce its reported ranking.
 Then compare harmonic scoring before the top-40 cutoff; add sequence evidence
 at the same stage and measure truth-compatible candidate survival and runtime.

@@ -1,20 +1,27 @@
 # Repository map
 
-## Experiment branch update (2026-11-28)
+## Experiment branch update (2026-11-28, v3.1 rerank added 2026-11-29)
 
-This copy preserves the map fetched from `main` at
-`9a4cbfc9c0202d8627a17281598b482f94297db8` and adds the experiment below.
-The older branch inventory and ahead/behind counts farther down are historical
-snapshots; verify live refs before acting on them. `main` now includes pipeline
-v3.1 through code-only merge #8. The original v3.1 development branch still
-contains run material that was not included in that merge.
+This copy keeps the map fetched from `main` at
+`06de84a851cb33f65466d797b7ec88223f55b23d` (2026-11-29, after PRs #10 and #11)
+and adds this experiment section above it. The branch inventory and ahead/behind
+counts farther down are main's dated snapshots; verify live refs before acting
+on them. `main` includes pipeline v3.1 through code-only merge #8. Main's TS01
+v3/v3.1 run records are on the tag `archive/claude/compassionate-dijkstra-4i1agn`
+(`b9fb5f3`). Main's changes after `9a4cbfc` are docs, slides and reports only;
+no pipeline step changed.
 
 `experiment/harmonic` is the user-requested publication branch for the work
 previously developed locally as `experiment/harmonic-sequence-diagnostics`.
 Its base remains v3 commit `ce756d87edb2af96eb925959397395f5fc548324`.
-This branch is separate from `main`: it does not merge, rebase onto, or implement
-the proposed integration with v3.1. Publishing this branch does not authorize a
-merge to `main`.
+This branch is separate from `main`: it does not merge or rebase onto it.
+
+The 2026-11-29 update adds a v3.1 reranker (`rerank_v31.py`). It does not bring
+v3.1 code into this branch. Instead it runs against v3.1 code from a detached,
+read-only checkout of `main` (`9a4cbfc`) under ignored `work/`. On TS01, which is
+development data, v3.1 alone ends in a four-way tie, and the reranked pool puts
+the correct pair first. Results and limits are in the experiment README. Nothing
+here is merged to `main`, and publishing this branch does not authorize a merge.
 
 | Path | Responsibility / entry point |
 | --- | --- |
@@ -22,12 +29,14 @@ merge to `main`.
 | `experiments/harmonic_sequence/V3_REVIEW.md` | Historical v3 code review and earlier diagnostic interpretation |
 | `experiments/harmonic_sequence/scoring.py`, `diagnose.py` | Harmonic contrast and sequence prototype; synthetic checks via `diagnose.py` |
 | `experiments/harmonic_sequence/real_audio.py` | Measured-ridge and shared-offset audio controls |
-| `experiments/harmonic_sequence/shared_curve.py` | Same-event frequency-trace scoring, bounded source-pitch fits, one shared clock, and unique passage assignment |
+| `experiments/harmonic_sequence/shared_curve.py` | Same-event frequency-trace scoring, bounded source-pitch fits, one shared clock, and unique passage assignment; `V31` preset for v3.1's pitch model, plus pooled-residual and independent-clock diagnostic options |
 | `experiments/harmonic_sequence/rerank_ts01.py` | Rerank the complete regenerated TS01 v3 finalist pool |
+| `experiments/harmonic_sequence/rerank_v31.py` | Rerank any v3.1 run's eligible finalists (`--us` points at v3.1 code, with `WALK_DATA`/`RECORDING` as for the run). Adds one-ingredient diagnostic variants and a wrong-time luck-screened verdict; writes `shared_ranking_v31.json` in the run folder |
+| `experiments/harmonic_sequence/grade_v31.py` | Separate post-ranking pair-identity grading of a v3.1 rerank |
 | `experiments/harmonic_sequence/run_ts01.py` | Prepare data and run all three v3 baseline searches; inputs and output namespace currently fixed to TS01_v3 |
 | `experiments/harmonic_sequence/stream_cache.py` | Incremental byte-preserving expansion of NPZ caches for memory-mapped reads |
 | `experiments/harmonic_sequence/grade_shared.py` | Separate post-ranking pair-identity grading for the development case |
-| `experiments/harmonic_sequence/test_*.py` | 26 focused harmonic, assignment, clock, pitch, cache, and worker tests |
+| `experiments/harmonic_sequence/test_*.py` | 41 focused harmonic, assignment, clock, pitch, cache, worker, and v3.1-reranker tests |
 | `walkthrough/oyster_bay/us/common.py` | Optional validated memory-mapped cache loading and thread-safe terrain-tile loading |
 | `walkthrough/oyster_bay/us/step1_extract.py` | Guarded entry point for Windows process spawning |
 | `walkthrough/oyster_bay/us/step4_score.py` | Worker-state initialization, `SCORE_WORKERS`, and optional `SCORE_BACKEND=thread`; baseline scoring rules preserved |
@@ -41,11 +50,15 @@ python -m unittest discover -s experiments/harmonic_sequence -p 'test_*.py' -v
 
 The actual real-data reranker uses measured frequency traces, not the separate
 harmonic spectrogram prototype. It is a late ranking experiment, not a new
-production confidence verdict. V3.1 integration remains future work.
+production confidence verdict. The v3.1 rerank's verdict is a luck screen
+modelled on v3.1's, not a calibrated confidence. A blind comparison on TS02–TS10
+has not been run.
 
 Generated spectra, flight caches, full candidate outputs, grading summaries,
 and logs remain ignored under `work/harmonic_sequence/` and
-`work/shared_ts01/`. The separate Claude handoff is local under
+`work/shared_ts01/`. That includes the v3.1 TS01 rerun under
+`work/shared_ts01/us/TS01_v31_rerun/`, whose `holdout.json` and rankings carry
+finalist coordinates. The separate Claude handoff is local under
 `work/handoffs/`; pushing the branch does not transfer it. TS01 is development
 data. This v3-based branch predates main's answer-file cleanup and blind-run
 guard, so copying this map does not make its working tree suitable for blind
@@ -63,12 +76,21 @@ kind of file lives, and how the test-suite answers are kept.
 Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default branch
 `base/projects-and-oyster-bay-recording`). "Merged" means the branch tip is an ancestor of `main`.
 
+**Update, 2026-11-29 (after PR #8, merge `9a4cbfc`, and PR #10, merge `23abd23`):** pipeline v3.1's code (PR #8)
+and its docs and slides (PR #10) are on `main`. The branches classed DELETE or ARCHIVE below are gone from GitHub
+(the ARCHIVE ones as `archive/*` tags, TS01's blind record as the tag `blind/ts01-pipeline-v2`), including both
+v3.1 branches. Left on GitHub: `main`, `research/seismic-enf-step0-mains-hum-dating`,
+`research/jet-aircraft-feasibility` (open PR #9), `experiment/harmonic` and `claude/compassionate-dijkstra-4i1agn`;
+what is still to do is in [Commands for the owner](#commands-for-the-owner).
+
 | Branch | Last commit (date, author, subject) | Ahead / behind | Merged | What it holds | Class | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | `main` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the main line | KEEP | only long-lived branch |
 | `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | `main` is the default since 2026-11-29 and PR #5 was retargeted and merged |
 | `blind/ts01-pipeline-v2` | 2026-11-28, Shubhanshu Pokharel, TS01 grading: H1 failed on a mid-pass power change | 3 / 0 | no | blind run TS01 on pipeline v2: verdict commit, then grading | ARCHIVE as tag `blind/ts01-pipeline-v2` | frozen run record; tags are the home for blind records |
-| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01_v31: picker output for the no-clock v3.1 run | 9 / 0 | no | the 3 TS01 commits above, then pipeline v3 and v3.1 (power-change hold-out check, multi-pair search, given-clock option) and TS01 dev runs | MERGE (later PR, not this one) | the current pipeline work; see "Before merging compassionate-dijkstra" |
+| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01 on pipeline v3.1: no clock … and true start given … | 10 / 11 (against `main` at `9a4cbfc`) | code yes, via PR #8 | the 3 TS01 commits above, then pipeline v3 and v3.1 and the TS01 dev runs | ARCHIVE as tag `archive/claude/compassionate-dijkstra-4i1agn` | its v3.1 code reached `main` through PR #8; the tag keeps its TS01 v3 and v3.1 run records, which exist nowhere else (see "compassionate-dijkstra after PR #8") |
+| `experiment/harmonic` | 2026-11-28, nesosdev, Add harmonic diagnostics and shared-clock TS01 reranking | 6 / 14 (against `main` at `23abd23`) | no | two new commits (`7b47d5d`: `experiments/harmonic_sequence/` with harmonic diagnostics and a shared-clock TS01 re-ranking, small changes to `common.py`, steps 1 and 4, plus its own `AGENTS.md` and REPO_MAP; then, on 2026-11-29, `rerank_v31.py`/`grade_v31.py`, a v3.1 reranker run against a read-only checkout of `main`) on top of the first 5 commits of compassionate-dijkstra (TS01 blind run and grading, pipeline v3) | KEEP (its author decides) | someone else's open experiment; not mergeable as it stands: it carries TS01 answer material (`GRADED.md`, `holdout.json` with near-site finalists) and v3 code that v3.1 replaced. A PR should take only `7b47d5d`'s own changes, rebased onto `main` |
+| `research/jet-aircraft-feasibility` | 2026-11-28, Shubhanshu Pokharel, List jet-feasibility in README and REPO_MAP | 3 / 3 (against `main` at `23abd23`) | no; open as PR #9 | `jet-feasibility/` (a report on locating from jets, an Oyster Bay jet check, hourly pass odds) and README/REPO_MAP entries | KEEP until PR #9 is decided | open pull request; its REPO_MAP edit was made before PR #10 and needs a rebase or a merge of `main` |
 | `claude/exciting-ramanujan-fsxi5j` | 2026-11-28, Shubhanshu Pokharel, Merge research/seismic-enf… | 8 / 8 | no | all of `research/seismic-enf-step0-mains-hum-dating` plus the Texas grid (`0786d3a`) | MERGE, via the research branch | superset of the research branch; fast-forward the research branch to it, then delete it |
 | `research/seismic-enf-step0-mains-hum-dating` | 2026-11-28, Shubhanshu Pokharel, Slides: also write each deck as one self-contained HTML file | 6 / 8 | no | `seismic-enf/` (grid frequency from public seismometers), pipeline step 0 (mains-hum dating), Oyster Bay ENF data | MERGE (later PR) | not a main line: it was never merged and is 8 commits behind `main`; keep as `research/*` until its PR |
 | `eval/second-batch-us-wide-tools` | 2026-11-28, Shubhanshu Pokharel, Add DOPPLERGEIST and flyover-scrub reports… | 1 / 0 | yes, since PR #5 | three new evaluation reports and a SUMMARY update | DELETE | merged into `main` through PR #5 |
@@ -84,15 +106,36 @@ Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default
 | `add-doppler-flyover` | 2026-11-27, Omer Aydas, Add the Oyster Bay challenge recording | 0 / 24 | yes | the first commits | already gone | deleted on GitHub; old clones only hold a stale `origin/` ref (`git fetch --prune`) |
 | `refs/claude-teleport/b2f7625fcc7eaf68` (not a branch) | 2026-11-28, Shubhanshu Pokharel, WIP: uncommitted changes, moved to the cloud | 1 / 24 | no | a session hand-off snapshot of the evaluation files that became `eval/four-tools-…` | DELETE | a leftover ref; nothing that is not in the branch above |
 | `chore/repo-cleanup-and-sealing` | 2026-11-29 | | yes, since PR #6 | REPO_MAP, answers out of the tree, guard, grader update | DELETE | merged |
-| `chore/record-no-encryption-decision` | 2026-11-29 | | | this page's "no encryption" decision | DELETE once merged | |
+| `chore/record-no-encryption-decision` | 2026-11-29 | | yes, since PR #7 | this page's "no encryption" decision | DELETE | merged |
+| `dev/pipeline-v3.1-to-main` | 2026-11-29, Shubhanshu Pokharel, Bring pipeline v3.1 to main: code only | 1 / 0 | yes, since PR #8 (`9a4cbfc`) | pipeline v3.1 code only | DELETE (done) | merged |
+| `chore/v3.1-docs-and-slides` | 2026-11-29, Shubhanshu Pokharel, Deck tested on existing runs; luck slide reads v3 outputs too | 2 / 0 | yes, since PR #10 (`23abd23`) | v3.1 docs, REPO_MAP after PR #8, clock and other-search slides | DELETE (done) | merged |
+| `chore/repo-map-after-pr10` | 2026-11-29 | | | this update of the branch table | DELETE once merged | |
 
-### Before merging compassionate-dijkstra
+### compassionate-dijkstra after PR #8
 
-It carries TS01 answer material that must not land in `main` as plaintext:
-`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json` and `ranked_top50.json` (kept on the
-`blind/ts01-pipeline-v2` tag), and run inputs that were given TS01's true start time: `walkthrough/oyster_bay/us/recordings/TS01_v31_clock/config.json`
-(and, on charming-hamilton, `recordings/ts01_known_start/config.json`). Drop those in the merge PR and run
-`test-suite/tools/blind_check.sh --allow-known-history` on the result: it fails on any `GRADED.md` in the tree.
+Its pipeline v3.1 code is on `main`: PR #8 (`9a4cbfc`) took the eight pipeline files from `f61c6f8`, with TS01's
+start time and hold-out aircraft replaced by neutral values in examples and docstrings, plus a v3/v3.1 section in
+`walkthrough/oyster_bay/us/BLIND.md`. Left out, and to stay off `main`: the TS01 run records
+(`test-suite/runs/TS01_pipeline-v2/GRADED.md`, `holdout.json`, `ranked_top50.json`, `TS01_pipeline-v3*/`), the
+TS01 picker outputs (`walkthrough/oyster_bay/us/recordings/TS01*/`, including `TS01_v31_clock/config.json`, which
+holds TS01's true start), and that branch's `grade.py` change (`main` keeps its rewritten grader). Do not merge the
+branch itself.
+
+### Commands for the owner
+
+What is left (run from any clone with push rights; sessions' git proxy refuses tag pushes and branch deletions):
+```bash
+# archive compassionate-dijkstra: keep its TS01 v3/v3.1 run records as a tag, then delete the branch
+git fetch origin claude/compassionate-dijkstra-4i1agn
+git tag -a archive/claude/compassionate-dijkstra-4i1agn origin/claude/compassionate-dijkstra-4i1agn \
+    -m "Pipeline v3/v3.1 development and TS01 dev runs; v3.1 code merged into main by PR #8"
+git push origin archive/claude/compassionate-dijkstra-4i1agn
+git push origin --delete claude/compassionate-dijkstra-4i1agn
+git push origin --delete chore/repo-map-after-pr10      # once this page's PR is merged, if GitHub has not already
+git fetch --prune                                       # drop stale origin/* refs
+```
+Turning on "Automatically delete head branches" in the repository's GitHub settings (General, Pull Requests) deletes
+each branch when its PR merges.
 
 ## Branch layout from now on
 

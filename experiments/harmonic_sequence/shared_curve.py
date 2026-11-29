@@ -13,6 +13,7 @@ from scipy.optimize import linear_sum_assignment
 
 @dataclass(frozen=True)
 class Settings:
+    """Defaults reproduce the completed v3 replay exactly; V31 below is the v3.1-compatible preset."""
     pitch_relative: float = 0.08
     pitch_step_max: float = 0.25
     pitch_step_penalty: float = 0.05
@@ -22,6 +23,20 @@ class Settings:
     minimum_half_points: int = 5
     residual_cap_sigma: float = 4.0
     split_offsets: tuple = (-10.0, 0.0, 10.0)
+    # Half-width of the before/after scale grid. None keeps v3's pitch_relative + pitch_step_max / 2.
+    step_grid_half: float | None = None
+    # v3.1: the geometric mean of the before/after scales must stay within this of 1. None = v3 (no bound).
+    pitch_mean_max: float | None = None
+    # Equal weight to the observed approach and departure halves; False pools every valid point (ablation).
+    balanced_halves: bool = True
+
+
+# v3.1's step model (step5_holdout.curve_fits): scale grid 1 +- 0.25 in 0.005 steps, relative step <= 25 %,
+# geometric mean within +-8 %. Everything else as in the v3 replay.
+V31 = Settings(step_grid_half=0.25, pitch_mean_max=0.08)
+
+# Rounding allowance at the grid edges; v3.1 compares with no allowance, so exact-edge pairs may differ.
+_EDGE = 1e-9
 
 
 def _arrays(event, passage):
@@ -104,10 +119,13 @@ def fit_event(event, passage, rec_start, settings=Settings()):
 
     sigma = max(4.0 * float(event['rms']), float(event['rms']) + 1.0)
     valid_halves = [h & valid for h in halves]
-    # Each valid sample carries half of its observed half's total weight.
+    # Each valid sample carries half of its observed half's total weight (or, pooled, an equal share).
     weights = np.zeros(tt.size)
-    for h in valid_halves:
-        weights[h] = 0.5 / h.sum()
+    if settings.balanced_halves:
+        for h in valid_halves:
+            weights[h] = 0.5 / h.sum()
+    else:
+        weights[valid] = 1.0 / valid.sum()
     coverage_factor = float(np.sqrt(cov[0] * cov[1]))
     cap2 = (settings.residual_cap_sigma * sigma) ** 2
 
@@ -124,9 +142,12 @@ def fit_event(event, passage, rec_start, settings=Settings()):
     best_scales, best_split, best_step = (float(scales[best_k]),) * 2, None, 0.0
 
     if gate:
-        width = settings.pitch_relative + settings.pitch_step_max / 2
+        width = (settings.pitch_relative + settings.pitch_step_max / 2 if settings.step_grid_half is None
+                 else settings.step_grid_half)
         wide = 1 + np.arange(-width, width + 1e-9, 0.005)
         admissible = np.abs(wide[None, :] / wide[:, None] - 1) <= settings.pitch_step_max + 1e-12
+        if settings.pitch_mean_max is not None:
+            admissible &= np.abs(np.sqrt(wide[:, None] * wide[None, :]) - 1) <= settings.pitch_mean_max + _EDGE
         for offset in settings.split_offsets:
             split = cpa - rec_start + offset
             before = tt < split
@@ -153,7 +174,7 @@ def fit_event(event, passage, rec_start, settings=Settings()):
                 tolerance_hz=sigma, reason='fit')
 
 
-def score_candidate(events, passages, rec_start, deltas=None, settings=Settings()):
+def score_candidate(events, passages, rec_start, deltas=None, settings=Settings(), clock_mode='shared'):
     """Associate ALL events at ONE global delta, with equal event weights.
 
     Unmatched events contribute zero but remain in the mean's denominator.
@@ -161,9 +182,15 @@ def score_candidate(events, passages, rec_start, deltas=None, settings=Settings(
     A missing predicted passage does not incur an audibility penalty. Candidate
     scores remain directly comparable only when given the same event list and
     the same passage-generation/search policy.
+
+    clock_mode='independent' is a diagnostic control only: every event/passage
+    pair picks its own delta from the same list, as if each flyover had its own
+    clock. It shows how much the shared clock constrains a candidate.
     """
     if not events:
         raise ValueError('at least one event is required')
+    if clock_mode not in ('shared', 'independent'):
+        raise ValueError("clock_mode must be 'shared' or 'independent'")
     ids = [p['id'] for p in passages]
     if len(set(ids)) != len(ids):
         raise ValueError('duplicate passage ids would allow reusing the same flyover')
@@ -171,9 +198,12 @@ def score_candidate(events, passages, rec_start, deltas=None, settings=Settings(
     if deltas.ndim != 1 or not deltas.size or not np.isfinite(deltas).all():
         raise ValueError('deltas must be a finite nonempty vector')
     n, m = len(events), len(passages)
+    order = sorted(set(deltas.tolist()), key=lambda d: (abs(d), d))
+    if clock_mode == 'independent':
+        return _score_independent(events, passages, rec_start, order, settings, ids)
     best = None
     # Prefer the smaller absolute correction on ties, independent of input order.
-    for delta in sorted(set(deltas.tolist()), key=lambda d: (abs(d), d)):
+    for delta in order:
         quality = np.zeros((n, m + n))
         fits = {}
         for i, event in enumerate(events):
@@ -194,3 +224,26 @@ def score_candidate(events, passages, rec_start, deltas=None, settings=Settings(
                     unmatched_events=[i for i in range(n) if i not in matched],
                     events_total=n, passages_total=m)
     return best
+
+
+def _score_independent(events, passages, rec_start, order, settings, ids):
+    """Diagnostic: each event/passage pair keeps its best delta (smallest |delta| on ties)."""
+    n, m = len(events), len(passages)
+    quality = np.zeros((n, m + n))
+    fits, chosen = {}, {}
+    for delta in order:
+        for i, event in enumerate(events):
+            for j, passage in enumerate(passages):
+                fit = fit_event(event, passage, rec_start + delta, settings)
+                if (i, j) not in fits or fit['score'] > quality[i, j] + 1e-12:
+                    quality[i, j], fits[i, j], chosen[i, j] = fit['score'], fit, float(delta)
+    rr, cc = linear_sum_assignment(quality, maximize=True)
+    assigned = [(int(i), int(j)) for i, j in zip(rr, cc) if j < m and quality[i, j] > 0]
+    matched = {i for i, _ in assigned}
+    return dict(score=float(quality[rr, cc].sum() / n), delta=None, rec_start_utc=None,
+                event_scores=[float(quality[i, j]) if j < m else 0.0 for i, j in zip(rr, cc)],
+                assignments=[dict(event_index=i, event=events[i].get('id', events[i].get('name', i)),
+                                  passage_index=j, passage_id=ids[j], event_delta=chosen[i, j], **fits[i, j])
+                             for i, j in assigned],
+                unmatched_events=[i for i in range(n) if i not in matched],
+                events_total=n, passages_total=m)
