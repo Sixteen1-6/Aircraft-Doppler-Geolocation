@@ -15,6 +15,7 @@ which lost the true pair of blind test 1: its tracks were 6 degrees from paralle
 Output: $WALK_DATA/us/<name>/pairs.npz, one row per flight pair (its best crossing point or strip).
 """
 import time
+from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 
 import numpy as np
@@ -38,13 +39,16 @@ from common import (
 from flyloc import geo
 
 G = {}
-CHUNK = 20000
+BLOCK = 20000       # fly-over-1 samples per block: the serial loop's unit, which fixes the order of the output
+CHUNK = 5000        # ... and per task: with wide speed windows one task's arrays reach ~0.6 GB (4 tasks at a time)
 
 
 def _chunk(s):
-    """Step 2 for the fly-over-1 samples s .. s + CHUNK: {(piece A, piece B): best crossing or strip}, pairs seen."""
+    """Step 2 for the fly-over-1 samples s .. s + CHUNK. Returns five dicts {(piece A, piece B): best solution}, one
+    for the crossing solutions and one for each of the four strip cases (the order the serial loop met them in), and
+    the number of sample pairs seen."""
     S, X, hagl, e1, e2, gap, ia, ib = (G[k] for k in ("S", "X", "hagl", "e1", "e2", "gap", "ia", "ib"))
-    best = {}
+    best = [{} for _ in range(5)]
     nb = G["tree"].query_ball_point(G["PA"][s:s + CHUNK], G["rad"])
     a_loc = np.repeat(np.arange(s, min(s + CHUNK, len(ia))), [len(x) for x in nb])
     if a_loc.size == 0:
@@ -88,6 +92,7 @@ def _chunk(s):
     idx = np.concatenate([f[0] for f in found])
     sv = np.concatenate([f[1] for f in found])
     half = np.concatenate([f[2] for f in found])
+    part = np.concatenate([np.full(len(f[0]), g) for g, f in enumerate(found)])
     if idx.size == 0:
         return best, n_near
     a, b, na_, gb_ = a[idx], b[idx], na[idx], gb[idx]
@@ -109,11 +114,11 @@ def _chunk(s):
         return best, n_near
     mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])
     cost = (dgap[ok] / GAP_TOL) ** 2
-    for j, (fa, fb) in enumerate(zip(S["fid"][a][ok], S["fid"][b][ok])):
+    ta, tb, da, db, dg, hf, ne = S["t"][a][ok], S["t"][b][ok], dA[ok], dB[ok], dgap[ok], half[ok], na_[ok]
+    for j, (fa, fb, g) in enumerate(zip(S["fid"][a][ok], S["fid"][b][ok], part[ok])):
         key = (int(fa), int(fb))
-        if key not in best or cost[j] < best[key][0]:
-            best[key] = (cost[j], mlat[j], mlon[j], S["t"][a][ok][j], S["t"][b][ok][j], dA[ok][j], dB[ok][j],
-                         dgap[ok][j], half[ok][j], na_[ok][j, 0], na_[ok][j, 1])
+        if key not in best[g] or cost[j] < best[g][key][0]:
+            best[g][key] = (cost[j], mlat[j], mlon[j], ta[j], tb[j], da[j], db[j], dg[j], hf[j], ne[j, 0], ne[j, 1])
     return best, n_near
 
 
@@ -157,13 +162,24 @@ def main():
              tree=cKDTree(np.column_stack([X[ib], hb * tscale])), PA=np.column_stack([X[ia], (ha + gap) * tscale]),
              rad=np.hypot(2 * R_MAX, 2 * R_MAX))
     best, n_near, t0 = {}, 0, time.time()
-    with get_context("fork").Pool(4) as pool:     # v4: the chunks in 4 processes (they read G as it is now);
-        # merged in order, so the same result as the serial loop
-        for part, n in pool.imap(_chunk, range(0, len(ia), CHUNK)):
+    # v4: in 4 processes (they read G as it is now), in tasks of CHUNK samples so that four fit in memory. The
+    # tasks' results are merged block by block in the order the serial loop met its solutions (crossings of the
+    # whole block first, then each strip case), so the output is the serial loop's, row for row. A worker that
+    # dies (out of memory, say) stops the step with an error instead of leaving it waiting.
+    per_block = BLOCK // CHUNK
+    with ProcessPoolExecutor(4, mp_context=get_context("fork")) as pool:
+        buf = []
+        starts = list(range(0, len(ia), CHUNK))
+        for k, (parts, n) in enumerate(pool.map(_chunk, starts)):
             n_near += n
-            for key, v in part.items():
-                if key not in best or v[0] < best[key][0]:
-                    best[key] = v
+            buf.append(parts)
+            if len(buf) == per_block or k == len(starts) - 1:
+                for g in range(5):
+                    for parts_ in buf:
+                        for key, v in parts_[g].items():
+                            if key not in best or v[0] < best[key][0]:
+                                best[key] = v
+                buf = []
     print(f"{n_near} nearby sample pairs checked, {len(best)} flight pairs survive ({time.time() - t0:.0f} s)")
     keys = np.array(list(best.keys()), np.int64).reshape(-1, 2)
     v = np.array(list(best.values())).reshape(-1, 11)
