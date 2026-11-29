@@ -31,6 +31,14 @@ can differ for that reason alone; 'compare' prints both.
 
 v3.2 (PR-5a): a K/C run's outputs sit in WORK/<mode>-<hash>/ (modes.work_dir). A mode A record leaves those folders
 out, so a K/C run beside mode A changes no mode A hash (no such folder existed before v3.2); --mode TAG records them.
+v3.2 stage 5e: a DEV_OUT record also hashes every K/C folder of a run (dev/regress.py's k3, k15, c60 and wrong-input
+modes) under the run's "kc", keyed "K-<tag>" or "C-<tag>" (kc_hashes): seeds_k.json, ranked_k.json, evidence_k.json,
+result_k.json, measure/, the decoys' D<kk>/, a C run's steps 2-5 files, and the "VERDICT (K): ..." line of its
+kt_verdict.py log. The tag is the inputs' HMAC under the DEV_CACHE's salt (modes.kc_salt), so it is normalised away,
+and strings that name the tag folder count as paths; the salt's SHA-256 goes into the environment ("kc_salt"), so two
+DEV_OUTs with different salts show an environment difference, not an output one. inputs.json is not hashed: it is
+regress.py's own input, and an unsalted hash of a start time to the second could be brute-forced (PLAN_v3.2 PR-6).
+A run without K/C folders gets no "kc" key and its record is the same as before; compare() reads "kc" when there.
 
 Determinism: dev/determinism.sh runs the same matrix twice into two DEV_OUTs with different hash seeds and the
 same DEV_CACHE (so the terrain tiles are the same files), then compares the two records.
@@ -58,6 +66,7 @@ from settings import CONUS  # v3.2 PR-3: no I/O, unlike common.py, which reads a
 
 SKIP_DIRS = {"terrain", "report", "tiles", "__pycache__"}
 KC_DIR = re.compile(r"^[KC]-[0-9a-f]{12}$")   # v3.2: a K/C run's folder in WORK (modes.work_dir, modes.HASH_LEN)
+KC_SKIP = ("inputs.json",)               # v3.2 5e: not hashed in a K/C folder (the docstring: low-entropy input)
 DIAG_FILES = ("*_diag.json",)            # v3.2 PR-2 diagnostics sidecars: hashed under "diag", never compared
 BLAS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS",
             "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "MKL_CBWR", "OPENBLAS_CORETYPE")
@@ -172,21 +181,42 @@ def rec_files(rec):
     return sorted(out)
 
 
-def run_hashes(name, work, rec, holdout_log, roots=()):
+def run_hashes(name, work, rec, holdout_log, roots=(), skip=()):
     """Hashes of one run: every npz/json under its work folder, the picker's files in its recording folder,
-    and the verdict lines. (name: the run's NAME, kept for the callers; paths are stripped by root.)"""
+    and the verdict lines. (name: the run's NAME, kept for the callers; paths are stripped by root.) v3.2: rec None
+    (a K/C folder has no recording of its own), skip: file names not hashed (KC_SKIP)."""
     roots = tuple(str(r) for r in roots if r)
     files, diag = {}, {}
     if Path(work).is_dir():
         for p in _files(work, ("*.npz", "*.json")):
+            if p.name in skip:
+                continue
             to = diag if any(p.match(x) for x in DIAG_FILES) else files
             to["work/" + p.relative_to(work).as_posix()] = file_hash(p, roots)
-    if Path(rec).is_dir():
+    if rec is not None and Path(rec).is_dir():
         for p in rec_files(rec):
             files["rec/" + p.relative_to(rec).as_posix()] = file_hash(p, roots)
     lines = verdict_lines(holdout_log)
     return {"files": files, "diag": diag, "verdict": next((ln for ln in lines if ln.startswith("VERDICT")), None),
             "verdict_lines_sha256": _h_text("\n".join(lines))}
+
+
+def kc_hashes(name, work, walk, roots=()):
+    """v3.2 stage 5e: run_hashes of each K/C folder WORK/<K|C>-<hash>/ of one run, keyed by its mode and "<tag>"
+    ("K-<tag>"; a second folder of one mode "K-<tag>#2", in folder-name order): the tag is salted per DEV_CACHE, and a
+    string holding the folder's name counts as a path. Verdict lines: the "VERDICT (K): ..." line of kt_verdict.py's
+    log (WALK/NAME.<tag>.verdict.log). inputs.json is skipped (KC_SKIP). {} when the run has no K/C folder."""
+    work, walk = Path(work), Path(walk)
+    out, seen = {}, {}
+    dirs = sorted(p for p in work.iterdir() if p.is_dir() and KC_DIR.match(p.name)) if work.is_dir() else []
+    for d in dirs:
+        key = f"{d.name[0]}-<tag>"
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] > 1:
+            key += f"#{seen[key]}"
+        out[key] = run_hashes(name, d, None, walk / f"{name}.{d.name}.verdict.log", roots=(*roots, d.name),
+                              skip=KC_SKIP)
+    return out
 
 
 # ---- environment --------------------------------------------------------------------------------------------
@@ -255,7 +285,7 @@ def data_files(data, dates):
     return out
 
 
-def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=REPO):
+def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=REPO, salts=()):
     env = {"python": sys.version, "executable": sys.executable, "platform": platform.platform(),
            "machine": platform.machine(), "cpus": os.cpu_count(),
            "versions": {m: _version(m) for m in ("numpy", "scipy", "matplotlib", "PIL")},
@@ -275,6 +305,9 @@ def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=RE
         for k in sorted(tiles):
             h.update(f"{k}\0{sha256_file(tiles[k])}\n".encode())
         env["inputs"]["terrain_cache"] = {"tiles": len(tiles), "sha256": h.hexdigest()}
+    salts = sorted({sha256_file(p) for p in salts if Path(p).is_file()})
+    if salts:                                            # v3.2 5e: the K/C tags' salt (only when a run has K/C)
+        env["inputs"]["kc_salt"] = {"sha256": salts[0] if len(salts) == 1 else salts}
     return env
 
 
@@ -283,23 +316,27 @@ def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=RE
 def record_dev_out(dev_out):
     """Hashes of every run dev/regress.py made (one run.json per run under DEV_OUT/runs/)."""
     dev_out = Path(dev_out).resolve()
-    runs, dates, audio, specs, data, cache = {}, [], [], [], None, None
+    runs, dates, audio, specs, data, cache, salts = {}, [], [], [], None, None, []
     for m in sorted((dev_out / "runs").glob("*/*/run.json")):
         man = json.loads(m.read_text())
-        if man.get("status") == "skipped":
+        if man.get("status") in ("skipped", "refused"):    # v3.2 5e: refused (modes.day_check): nothing ran
             continue
         rd = m.parent
         runs[f"{man['clip']}/{man['mode']}"] = dict(
             run_hashes(man["name"], rd / "walk" / "us" / man["name"], rd / "rec" / man["name"],
                        rd / "walk" / f"{man['name']}.holdout.log", roots=(dev_out, rd)),
             status=man.get("status"))
+        kc = kc_hashes(man["name"], rd / "walk" / "us" / man["name"], rd / "walk", roots=(dev_out, rd))
+        if kc:                                          # v3.2 5e: K/C folders only; a mode A record is unchanged
+            runs[f"{man['clip']}/{man['mode']}"]["kc"] = kc
+            salts.append(rd / "walk" / ".kc_salt")
         dates.append(man["date"])
         audio.append(man["audio"])
         if man.get("spec"):
             specs.append(man["spec"])
         data, cache = data or man.get("data"), cache or man.get("cache")
     terrain = Path(cache or dev_out / "cache") / "terrain"
-    return {"env": environment(data, dates, audio, specs, terrain), "runs": runs}
+    return {"env": environment(data, dates, audio, specs, terrain, salts=salts), "runs": runs}
 
 
 def compare(a, b):
@@ -310,20 +347,30 @@ def compare(a, b):
         if k not in ra or k not in rb:
             out.append(f"{k}: only in {'B' if k not in ra else 'A'}")
             continue
-        x, y = ra[k], rb[k]
-        if x.get("verdict") != y.get("verdict"):
-            out.append(f"{k}: verdict {x.get('verdict')!r} -> {y.get('verdict')!r}")
-        elif x.get("verdict_lines_sha256") != y.get("verdict_lines_sha256"):
-            out.append(f"{k}: finalist lines differ")
-        fx, fy = x["files"], y["files"]
-        for f in sorted(set(fx) | set(fy)):
-            if f not in fx or f not in fy:
-                out.append(f"{k}: {f} only in {'B' if f not in fx else 'A'}")
-            elif fx[f]["sha256"] != fy[f]["sha256"]:
-                ax, ay = fx[f].get("arrays", {}), fy[f].get("arrays", {})
-                arr = sorted(n for n in set(ax) | set(ay) if ax.get(n) != ay.get(n))
-                out.append(f"{k}: {f} differs" + (f" (arrays {', '.join(arr)})" if arr else ""))
+        _compare_run(k, ra[k], rb[k], out)
+        ka, kb = ra[k].get("kc") or {}, rb[k].get("kc") or {}   # v3.2 5e: the run's K/C folders
+        for t in sorted(set(ka) | set(kb)):
+            if t not in ka or t not in kb:
+                out.append(f"{k} {t}: only in {'B' if t not in ka else 'A'}")
+            else:
+                _compare_run(f"{k} {t}", ka[t], kb[t], out)
     return out
+
+
+def _compare_run(k, x, y, out):
+    """compare()'s lines for one run's hashes (or one K/C folder's), appended to out."""
+    if x.get("verdict") != y.get("verdict"):
+        out.append(f"{k}: verdict {x.get('verdict')!r} -> {y.get('verdict')!r}")
+    elif x.get("verdict_lines_sha256") != y.get("verdict_lines_sha256"):
+        out.append(f"{k}: finalist lines differ")
+    fx, fy = x["files"], y["files"]
+    for f in sorted(set(fx) | set(fy)):
+        if f not in fx or f not in fy:
+            out.append(f"{k}: {f} only in {'B' if f not in fx else 'A'}")
+        elif fx[f]["sha256"] != fy[f]["sha256"]:
+            ax, ay = fx[f].get("arrays", {}), fy[f].get("arrays", {})
+            arr = sorted(n for n in set(ax) | set(ay) if ax.get(n) != ay.get(n))
+            out.append(f"{k}: {f} differs" + (f" (arrays {', '.join(arr)})" if arr else ""))
 
 
 def env_diff(a, b):

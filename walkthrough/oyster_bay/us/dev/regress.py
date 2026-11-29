@@ -38,6 +38,7 @@ dev/golden.py's hashes of every output are written to DEV_OUT/golden.json at the
 
     DEV_OUT=/outside/dev-out WALK_DATA=/path/with/adsb [DEV_TRUTH=/outside/truth.json] \\
         python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--force] [--rebuild] [--grade-only] [--list]
+        [--wrong-time] [--wrong-date] [--fetch-days]       (v3.2: the K/C and wrong-input runs, below)
 
 WALK_DATA (or FLYLOC_DATA) is the folder that already holds the ADS-B day (adsb/...), the region cache and the type
 table; runs read it and write their own outputs to DEV_OUT/runs/<clip>/<mode>/. DEV_CACHE (default DEV_OUT/cache)
@@ -45,6 +46,48 @@ holds the terrain tiles, map tiles and MathJax every run shares. A finished run 
 unless --force, which also re-picks TS01/TS04; a failed one (perhaps a passing fetch failure) is run again on the
 next invocation. --rebuild makes dev/prepare.py rebuild the spectrograms instead of reusing work/'s.
 dev/determinism.sh runs the matrix twice (PYTHONHASHSEED 1 and 2) and compares the golden hashes.
+
+v3.2 modes K and C (PLAN_v3.2 §1, PR-5 "Check with DEV_TRUTH" and "Check without the key"; stage 5e). A clips.json
+mode with "inputs": true gives its start in an inputs.json (modes.py's schema: {start_utc, tol_s, source}), written
+to DEV_OUT/runs/<clip>/<mode>/inputs.json and named to run.sh by INPUTS, never written into config.json (the copy's
+configs keep no clock at all, as in mode A: common.kc_run refuses a v3.1 clock beside INPUTS). The start follows the
+same given_start() rules as the clock modes:
+    k3    tol 3 s, the true start                          K   (PLAN_v3.2 §4 condition 2)
+    k15   tol 15 s, the start 10 s late                    K   (K_MAX_TOL = 15 s is inclusive: K's boundary)
+    c60   tol 60 s, the start floored to the minute        C   (§4 condition 4)
+(the v3.1 clock modes tau3/tau15/tau60 stay as they were: tau3 reproduces the committed known-start records).
+run.sh runs mode A first in every such call (it reruns or reuses it: the K/C verdict reads A's holdout.json). When
+the clip's "none" run is done in the same DEV_OUT (and the run keeps the clip's date), the run's walk folder is
+seeded with a COPY of the none run's mode A work folder (walk/us/NAME/, less its report/) and its step logs
+(walk/NAME.*.log, which the reports and the K/C verdict read), so run.sh reuses mode A's steps 2-5; run.json says
+"mode_a_from": "none" (else null). A real copy, not hard links: run.sh rewrites files in that folder (step 1's log,
+the reports), and a write through a hard link would change the none run's file too.
+The K/C run tags are salted by modes.kc_salt (HMAC over the inputs, WALK_DATA/.kc_salt). Each run has its own
+WALK_DATA (its walk/), so one salt per DEV_CACHE is kept (DEV_CACHE/.kc_salt, made by modes.kc_salt's own code on
+first use) and copied into each run's walk/ before run.sh: two DEV_OUTs sharing a DEV_CACHE then get the same tags
+(dev/golden.py names a tag folder "K-<tag>" either way, and records the salt's SHA-256 with the environment). The salt
+never enters git, metrics.json or a summary.
+A K/C run is "done" when its result_k.json (kt_verdict.py, WALK/us/NAME/<K|C>-<tag>/) exists, "failed" otherwise
+(with the last step run.log names), "refused" when modes.day_check refuses the given start (off the recording's ADS-B
+day: checked before run.sh, and read from run.log if run.sh refuses it), "skipped" without DEV_TRUTH or without the
+wrong date's ADS-B day. run.json records per K/C folder its verdict (the "VERDICT (K): ..." text), table row,
+"located", the decoys (p, beaten, enough, n_random), the offset scan's flag, E[others], best p_luck, the run's own
+verdict (kc_verdict) and mode A's verdict. Graded (DEV_TRUTH): the error (km) of the located answer and of the best
+answer (kc_answer), located_wrong (located, more than WRONG_KM off), the answers' clock errors (metrics.json and
+summary.txt only), and for mode C where the true pair got to (pair_stage on the C folder: steps 2-5 write the same
+files there). Mode K's ranked_k.json is not graded for the pair (its seeds are single fly-overs, not pairs).
+
+--wrong-time adds one K run per mechanism of PLAN_v3.2 §4 condition 3, tol 3 s, the given start = truth + a fixed
+offset (each a choice within the plan's range, in clips.json): kw_dst +3600 s (DST), kw_utc -5 h (local time entered
+as UTC, k = 5 from 4..7), kw_len + the config's rec_len (the file's end taken as its start), kw_round +25 s (minute
+rounding, 15-30 s). Any "located" there is a false positive (metrics "false_located": true). --wrong-date adds kd7:
+the true time of day 7 days later (same weekday, PLAN_v3.2 PR-5 "Check without the key"), tol 3 s, on that date's
+ADS-B day: the copy's configs get "date" = the wrong date and run.sh gets it as DATE. Every "located" is false unless
+its answer lies within WRONG_KM of the truth ("weekly_regular": true, counted apart, never a success). A wrong date
+whose ADS-B day is not in FLYLOC_DATA is skipped unless --fetch-days (step 1 then downloads it, about 4 GB: never
+silently). Without DEV_TRUTH every K/C/wrong mode is skipped. summary.txt and summary_pr.txt gain a K/C table;
+summary_pr.txt has the verdict (offsets in seconds blanked), the answer count, E[others] and the error distance, and
+for a wrong run only "false located: yes/no".
 """
 from __future__ import annotations
 
@@ -52,6 +95,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -65,7 +109,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(1, str(US))
 
 # HOLD_TOL (s): a heard pass and a kept fit are the same pass within this (step 5's match rule). Both come from
-# settings.py, which does no I/O (v3.2 PR-3; common.py is not imported: it reads a config at import)
+# settings.py, which does no I/O (v3.2 PR-3; common.py is not imported: it reads a config at import). modes.py (v3.2:
+# the inputs.json schema, the run tags' salt, day_check) does no I/O at import either
+import modes
 from settings import CONUS, HOLD_TOL
 
 WRONG_KM = 5.0                     # PLAN_v3.2.md: a "located" farther off than this is a confident wrong answer
@@ -264,8 +310,112 @@ def outcome(work, log=None):
             "best_p_luck": H.get("best_p_luck"), "finalists": fin, "n_candidates": len(H.get("candidates", []))}
 
 
+# ---- v3.2 K/C runs: their outcome and grading -------------------------------------------------------------------
+
+KC_FOLDER = re.compile(rf"^[KC]-[0-9a-f]{{{modes.HASH_LEN}}}$")    # modes.work_dir's tag folder
+_TAG = re.compile(rf"\b([KC])-[0-9a-f]{{{modes.HASH_LEN}}}\b")
+
+
+def untag(text):
+    """A text with every K/C run tag (K-<12 hex>) written K-<tag>: the tag is salted per DEV_CACHE, and step names
+    in run.log ("<tag>.seed") carry it; metrics and summaries name the mode, never the tag."""
+    return _TAG.sub(r"\1-<tag>", text) if isinstance(text, str) else text
+
+
+def kc_folders(work):
+    """The K/C tag folders of a run's mode A work folder (WALK/us/NAME/<K|C>-<tag>/), sorted by name."""
+    work = Path(work)
+    return sorted(p for p in work.glob("[KC]-*") if p.is_dir() and KC_FOLDER.match(p.name)) if work.is_dir() else []
+
+
+def _read(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def kc_outcome(folder):
+    """One K/C folder's outcome from its result_k.json (kt_verdict.py), or None when it has none: the K/C verdict
+    (the text after "VERDICT (K): "), its row of PLAN_v3.2 §1.4's table, whether it is located, the decoy check
+    (p, beaten, enough, n_random), the offset scan's flag, E[others], best p_luck, the run's own verdict
+    (kc_verdict, before the checks) and mode A's verdict alongside. Also the answer count (evidence_k.json) and, for
+    mode C, step 5's finalist count in the C folder (its holdout.json). No site, start or aircraft."""
+    folder = Path(folder)
+    R = _read(folder / "result_k.json")
+    if R is None:
+        return None
+    dc = R.get("decoys") or {}
+    ev = _read(folder / "evidence_k.json")
+    hold = _read(folder / "holdout.json")
+    return {"folder": folder.name, "mode": R.get("mode") or folder.name[0], "verdict": R.get("verdict"),
+            "row": R.get("row"), "located": R.get("located") is not None, "kc_verdict": R.get("kc_verdict"),
+            "decoys": {k: dc.get(k) for k in ("p", "beaten", "enough", "n_random")},
+            "scan_flagged": (R.get("scan") or {}).get("flagged") if R.get("scan") is not None else None,
+            "e_others": R.get("e_others"), "best_p_luck": R.get("best_p_luck"),
+            "verdict_a": (R.get("mode_a") or {}).get("verdict"),
+            "n_answers": len(ev.get("answers", [])) if ev else None,
+            "n_finalists": len(hold.get("finalists", [])) if hold else None}
+
+
+def kc_primary(man):
+    """The run.json entry of the K/C folder the run's mode selects (man["kind"]), or None."""
+    return next((k for k in man.get("kc") or [] if k["mode"] == man.get("kind")), None)
+
+
+def grade_kc(man, truth, icao):
+    """metrics.json entry of a K/C run (clips.json "inputs": true). Per K/C folder: its outcome (kc_outcome, from
+    run.json) and, with DEV_TRUTH, the error (km) of the located answer (result_k.json "located") and of the best
+    answer ("kc_answer"), located_wrong (located and more than WRONG_KM off), their clock errors (s; metrics.json
+    and summary.txt only: next to a logged start they give the true one back), and for mode C where the true pair got
+    to (pair_stage on the C folder, whose steps 2-5 write the same files as mode A's; not for a wrong run, whose
+    pair search is on the wrong time or day). Mode K is not graded for the pair (its seeds are single fly-overs).
+    A wrong-time run ("wrong": "time"): any located is a false positive ("false_located"). A wrong-date run: located
+    within WRONG_KM of the truth is a weekly regular ("weekly_regular", counted apart, never a success), any other
+    located a false positive. The row's own fields are the folder of the run's mode (kc_primary)."""
+    rd = Path(man["dir"])
+    work = rd / "walk" / "us" / man["name"]
+    m = {k: man.get(k) for k in ("clip", "mode", "kind", "wrong", "tol_s", "given_offset_s", "status", "verdict",
+                                 "verdict_a", "seconds", "reports_ok", "mode_a_from")}
+    m["inputs"] = True
+    kcs = []
+    for k in man.get("kc") or []:
+        g = {x: k.get(x) for x in ("mode", "row", "located", "kc_verdict", "decoys", "scan_flagged", "e_others",
+                                   "best_p_luck", "n_answers", "n_finalists", "verdict_a")}
+        g["verdict"] = untag(k.get("verdict"))
+        R = _read(work / k["folder"] / "result_k.json") or {}
+        if truth is not None:
+            for key, ans in (("located", R.get("located")), ("answer", R.get("kc_answer"))):
+                if ans:
+                    g[f"{key}_error_km"] = haversine_km(truth["lat"], truth["lon"], ans["lat"], ans["lon"])
+                    g[f"{key}_clock_err_s"] = float(ans["rec_start_utc"]) - truth["rec_start_utc"]
+            g["located_wrong"] = bool(g["located"] and g.get("located_error_km", 0.0) > WRONG_KM)
+            if man.get("wrong") == "time":
+                g["false_located"] = bool(g["located"])
+            elif man.get("wrong") == "date":
+                g["weekly_regular"] = bool(g["located"] and g.get("located_error_km", math.inf) <= WRONG_KM)
+                g["false_located"] = bool(g["located"]) and not g["weekly_regular"]
+            if k["mode"] == "C" and not man.get("wrong") and icao is not None and truth.get("pair"):
+                g["true_pair"] = pair_stage(work / k["folder"], icao, truth["pair"])
+        kcs.append(g)
+    m["kc"] = kcs
+    p = next((g for g in kcs if g["mode"] == man.get("kind")), None)
+    if p is not None:
+        m.update({x: p.get(x) for x in ("row", "located", "n_answers", "n_finalists", "e_others", "best_p_luck",
+                                        "decoys", "scan_flagged")})
+        for x in ("answer_error_km", "located_error_km", "located_wrong", "false_located", "weekly_regular",
+                  "answer_clock_err_s", "true_pair"):
+            if x in p:
+                m[x] = p[x]
+        if "answer_error_km" in p:
+            m["error_km"] = p["answer_error_km"]
+    return m
+
+
 def grade_run(man, truth, icao):
     """metrics.json entry of one run. Never holds a site or an aircraft: distances, ranks and rates only."""
+    if man.get("inputs"):                          # v3.2 K/C run (its mode A is the clip's "none" row)
+        return grade_kc(man, truth, icao)
     rd = Path(man["dir"])
     work = rd / "walk" / "us" / man["name"]
     m = {k: man.get(k) for k in ("clip", "mode", "tol_s", "given_offset_s", "status", "verdict", "seconds",
@@ -313,9 +463,70 @@ def summary_pr_lines(metrics):
     out = [head, "-" * len(head)]
     f = lambda x, fmt: (fmt % x) if isinstance(x, (int, float)) and x is not None else "-"
     for m in metrics:
+        if m.get("inputs"):                        # v3.2 K/C rows: their own table, below
+            continue
         out.append(f"{m['clip']:16s} {m['mode']:6s} {f(m.get('n_finalists'), '%d'):>3s} "
                    f"{f(m.get('e_others'), '%.3f'):>6s} {f(m.get('error_km'), '%.2f'):>8s} "
                    f"{(m.get('verdict') or m.get('status') or '')[:70]}")
+    kc = [m for m in metrics if m.get("inputs")]
+    if kc:
+        out += ["", *summary_pr_kc_lines(kc)]
+    return out
+
+
+_SECONDS = re.compile(r"[+-]?\d+(\.\d+)?(?= s\b)")
+
+
+def redact_seconds(text):
+    """A K/C verdict with every number of seconds blanked ("best offset +3597 s" -> "best offset <n> s", "starts +12 s
+    apart" -> "<n> s"): an offset next to the given start's public rule (k15 is 10 s late) is the answer's clock
+    error, which summary_pr.txt never shows. Distances, counts and E[others] stay."""
+    return _SECONDS.sub("<n>", text or "")
+
+
+def summary_pr_kc_lines(metrics):
+    """summary_pr.txt's K/C table (v3.2): per run, the K/C verdict (seconds blanked: redact_seconds), the answer
+    count, E[others] and the error distance of the best answer; for a wrong-time or wrong-date run only whether it
+    was located ("false located: yes/no", a weekly regular counts as no here; the wrong mechanism is the mode's
+    public label). Never a clock error, an offset in seconds, a tag, a site or an aircraft."""
+    head = f"{'clip':16s} {'mode':8s} {'K/C':3s} {'ans':>3s} {'E[oth]':>6s} {'err km':>8s} verdict (K/C)"
+    out = [head, "-" * len(head)]
+    f = lambda x, fmt: (fmt % x) if isinstance(x, (int, float)) and x is not None else "-"
+    for m in metrics:
+        kind = m.get("kind") or "-"
+        if m.get("wrong"):
+            fl = m.get("false_located")
+            what = (f"false located: {'yes' if fl else 'no'}" if fl is not None
+                    else f"false located: - ({m.get('status') or 'not run'})")
+            out.append(f"{m['clip']:16s} {m['mode']:8s} {kind:3s} {'':>3s} {'':>6s} {'':>8s} {what}")
+            continue
+        v = redact_seconds(untag(m.get("verdict") or m.get("status")))
+        out.append(f"{m['clip']:16s} {m['mode']:8s} {kind:3s} {f(m.get('n_answers'), '%d'):>3s} "
+                   f"{f(m.get('e_others'), '%.3f'):>6s} {f(m.get('error_km'), '%.2f'):>8s} {v[:120]}")
+    return out
+
+
+def summary_kc_lines(metrics):
+    """summary.txt's K/C table (v3.2; it stays in DEV_OUT): per run the K/C verdict, its table row, answer count,
+    E[others], best p_luck, decoy p and whether the decoys were beaten, the offset scan's flag, the error (km) of the
+    best and of the located answer, the best answer's clock error (s), located_wrong, and for wrong runs
+    false_located and weekly_regular. No sites, aircraft, tags or times."""
+    head = (f"{'clip':16s} {'mode':8s} {'K/C':3s} {'row':>3s} {'ans':>3s} {'E[oth]':>6s} {'p_luck':>8s} "
+            f"{'dec p':>5s} {'beat':4s} {'scan':4s} {'err km':>8s} {'loc km':>8s} {'clk s':>7s} {'wrong':5s} "
+            f"{'false':5s} {'weekly':6s} verdict (K/C) | mode A")
+    out = [head, "-" * len(head)]
+    f = lambda x, fmt: (fmt % x) if isinstance(x, (int, float)) and x is not None else "-"
+    yn = lambda x: "-" if x is None else ("y" if x else "n")
+    for m in metrics:
+        dc = m.get("decoys") or {}
+        out.append(f"{m['clip']:16s} {m['mode']:8s} {m.get('kind') or '-':3s} {f(m.get('row'), '%d'):>3s} "
+                   f"{f(m.get('n_answers'), '%d'):>3s} {f(m.get('e_others'), '%.3f'):>6s} "
+                   f"{f(m.get('best_p_luck'), '%.2e'):>8s} {f(dc.get('p'), '%.3f'):>5s} {yn(dc.get('beaten')):4s} "
+                   f"{yn(m.get('scan_flagged')):4s} {f(m.get('error_km'), '%.2f'):>8s} "
+                   f"{f(m.get('located_error_km'), '%.2f'):>8s} {f(m.get('answer_clock_err_s'), '%+.1f'):>7s} "
+                   f"{yn(m.get('located_wrong')):5s} {yn(m.get('false_located')):5s} "
+                   f"{yn(m.get('weekly_regular')):6s} "
+                   f"{(m.get('verdict') or m.get('status') or '')[:90]} | {(m.get('verdict_a') or '-')[:50]}")
     return out
 
 
@@ -327,6 +538,8 @@ def summary_lines(metrics):
     out = [head, "-" * len(head)]
     f = lambda x, fmt: (fmt % x) if isinstance(x, (int, float)) and x is not None else "-"
     for m in metrics:
+        if m.get("inputs"):                        # v3.2 K/C rows: their own table, below
+            continue
         tp = m.get("true_pair") or {}
         yn = lambda x: "-" if x is None else ("y" if x else "n")
         stage = (f"{yn(tp.get('step2'))} {yn(tp.get('step3'))} {f(tp.get('coarse_rank'), '%d')} "
@@ -337,6 +550,9 @@ def summary_lines(metrics):
                    f"{f(m.get('clock_err_s'), '%+.1f'):>6s} {f(pk.get('recall'), '%.2f'):>4s} "
                    f"{f(pk.get('precision'), '%.2f'):>4s} {stage:32s} "
                    f"{(m.get('verdict') or m.get('status') or '')[:70]}")
+    kc = [m for m in metrics if m.get("inputs")]
+    if kc:
+        out += ["", *summary_kc_lines(kc)]
     return out
 
 
@@ -403,7 +619,8 @@ def repick(clip, c, dev_out, py, force=False):
     return None, last_line(log) or "the picker wrote no config"
 
 
-FINISHED = ("done", "stopped")      # not repeated without --force; "failed" (maybe a passing fetch) is retried
+FINISHED = ("done", "stopped", "refused")   # not repeated without --force; "failed" (maybe a passing fetch) is
+                                            # retried. "refused" (v3.2): modes.day_check refuses the given start
 
 
 def finished(dev_out, clip, mode, also=()):
@@ -413,28 +630,90 @@ def finished(dev_out, clip, mode, also=()):
     return man if man and man.get("status") in (*FINISHED, *also) else None
 
 
-START_RULES = ("exact", "offset", "floor_minute")
+START_RULES = ("exact", "offset", "floor_minute", "wrong")
+DAY_S = 86400.0
 
 
-def given_start(true_start, mode):
-    """(start given to a clock mode, its offset from the truth in s) by the mode's "start" rule in clips.json."""
+def given_start(true_start, mode, rec_len=None):
+    """(start given to a clock or K/C mode, its offset from the truth in s) by the mode's "start" rule in clips.json.
+    exact, offset and floor_minute stay inside tol_s (else SystemExit). v3.2:
+      wrong    a wrong time on purpose (--wrong-time): the truth + offset_s, or + rec_len (the config's recording
+               length) with "offset": "rec_len"; it must lie outside tol_s, or it would not be wrong
+      "days"   (--wrong-date) the start by its rule, then that many days later (same time of day); the tolerance
+               check is on the time of day
+    rec_len: the recording's length (s), needed by "offset": "rec_len" only."""
     rule = mode.get("start", "exact")
+    true_start = float(true_start)
     if rule == "exact":
-        given = float(true_start)
+        given = true_start
     elif rule == "offset":
-        given = float(true_start) + float(mode["offset_s"])
+        given = true_start + float(mode["offset_s"])
     elif rule == "floor_minute":
-        given = math.floor(float(true_start) / 60.0) * 60.0
+        given = math.floor(true_start / 60.0) * 60.0
+    elif rule == "wrong":
+        if mode.get("offset") == "rec_len":
+            if rec_len is None:
+                raise SystemExit("regress: a wrong start by the recording's length needs its rec_len")
+            off = float(rec_len)
+        else:
+            off = float(mode["offset_s"])
+        if abs(off) <= float(mode["tol_s"]):
+            raise SystemExit(f"regress: a wrong start {off:+.1f} s off lies inside tol_s {mode['tol_s']}")
+        return true_start + off, round(off, 3)
     else:
         raise SystemExit(f"regress: clips.json mode start rule {rule!r} is not one of {', '.join(START_RULES)}")
     if abs(given - true_start) > float(mode["tol_s"]):
         raise SystemExit(f"regress: a {rule} start is {given - true_start:+.1f} s off, outside tol_s {mode['tol_s']}")
-    return given, round(given - float(true_start), 3)
+    if mode.get("days"):
+        given += float(mode["days"]) * DAY_S
+    return given, round(given - true_start, 3)
 
 
-def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, py, force, offset=None):
+def shift_date(date, days):
+    """The UTC date (YYYY-MM-DD) days later: --wrong-date's ADS-B day."""
+    import numpy as np
+    return str(np.datetime64(date, "D") + np.timedelta64(int(days), "D"))
+
+
+def run_date(c, mode):
+    """The date a run is given: the clip's, or for a wrong-date mode ("days") that many days later."""
+    return shift_date(c["date"], mode["days"]) if mode.get("days") else c["date"]
+
+
+def adsb_day_present(data, date):
+    """Is the ADS-B day of date in flyloc's data folder: its region cache (step 1's output), or archive parts that
+    step 1 extracts without a download? (flyloc.adsb's own paths; FLYLOC_DATA is restored afterwards.)"""
+    old = os.environ.get("FLYLOC_DATA")
+    try:
+        os.environ["FLYLOC_DATA"] = str(data)
+        sys.path.insert(0, str(REPO / "flyover-locate"))
+        from flyloc import adsb
+        return adsb.cache_path(date, CONUS).exists() or bool(list(adsb.day_dir(date).glob("*.tar*")))
+    finally:
+        os.environ.pop("FLYLOC_DATA") if old is None else os.environ.__setitem__("FLYLOC_DATA", old)
+
+
+def rec_len_of(src, c):
+    """The recording's length (s): its config's rec_len, or for a stopped pick (no config.json) the spectrogram's
+    duration, as modes.write_k_base takes it; None when neither is there."""
+    if src is not None and (Path(src) / "config.json").is_file():
+        return float(json.loads((Path(src) / "config.json").read_text())["rec_len"])
+    spec = REPO / "work" / f"{c.get('recording') or c['pick']}.spec.npz"
+    if spec.is_file():
+        import numpy as np
+        with np.load(spec) as z:
+            return round(float(z["duration"]), 1)
+    return None
+
+
+def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, py, force, offset=None, mspec=None,
+            fetch_days=False):
     """One blind run.sh run on a copy; returns its manifest (also written to its run.json). start: the start the
-    clock mode gives (offset: how far that is from the truth, s)."""
+    clock mode gives (offset: how far that is from the truth, s). mspec: the mode's clips.json entry; a v3.2 K/C mode
+    ("inputs": true) goes to run_kc (fetch_days: --fetch-days)."""
+    if mspec and mspec.get("inputs"):
+        return run_kc(clip, mode, mspec, c, src, pick_reason, start, dev_out, data, cache, py, force, offset,
+                      fetch_days)
     rd = dev_out / "runs" / clip / mode
     mpath = rd / "run.json"
     if not force and (man := finished(dev_out, clip, mode)):
@@ -487,36 +766,200 @@ def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, p
     return man
 
 
+# ---- v3.2: one K/C run (clips.json "inputs": true) --------------------------------------------------------------
+
+def shared_salt(cache, walk):
+    """The run tags' salt for one run: DEV_CACHE/.kc_salt (made by modes.kc_salt's own code on first use: 128 random
+    bits, exclusive create), copied into the run's WALK_DATA (walk/.kc_salt), where run.sh and the steps read it. One
+    salt per DEV_CACHE, so the same inputs get the same tag in every run and DEV_OUT that shares the cache (a copy,
+    not a link: nothing a run does can change the cache's). Returns the run's salt file."""
+    modes.kc_salt(cache)
+    walk.mkdir(parents=True, exist_ok=True)
+    dst = walk / modes.SALT_FILE
+    shutil.copyfile(Path(cache) / modes.SALT_FILE, dst)
+    os.chmod(dst, 0o600)
+    return dst
+
+
+def seed_mode_a(dev_out, clip, name, walk):
+    """Mode A's work for a K/C run, from the clip's finished "none" run in the same DEV_OUT (status done, same NAME):
+    a COPY of its WALK/us/NAME/ (less report/, which run.sh rebuilds, and any K/C folder) and of its step logs
+    (WALK/NAME.<step>.log; the reports and kt_verdict.py's mode A read them), so run.sh skips A's steps 2-5. Real
+    copies (copy2), never hard links: run.sh rewrites files there (step 1's log, the reports), and a write through a
+    hard link would change the none run's file too. The terrain links are copied as links (one shared cache).
+    Returns "none" when seeded, else None (run.sh then runs mode A itself)."""
+    man = finished(dev_out, clip, "none")
+    if not man or man.get("status") != "done" or man.get("name") != name:
+        return None
+    src_walk = Path(man["dir"]) / "walk"
+    src = src_walk / "us" / name
+    if not src.is_dir():
+        return None
+    skip = lambda _d, names: [n for n in names if n in ("report", "__pycache__") or KC_FOLDER.match(n)]
+    shutil.copytree(src, walk / "us" / name, symlinks=True, ignore=skip)
+    for p in sorted(src_walk.glob(f"{name}.*.log")):
+        if p.is_file() and not _TAG.search(p.name):
+            shutil.copy2(p, walk / p.name)
+    return "none"
+
+
+def set_date(rec, date):
+    """--wrong-date: "date" = date in config.json and every S<k>/config.json of the copy (step 1 then extracts that
+    ADS-B day, and every step reads it)."""
+    for p in configs(rec):
+        cfg = json.loads(p.read_text())
+        cfg["date"] = date
+        p.write_text(json.dumps(cfg, indent=1))
+
+
+REFUSALS = ("is not on the recording's ADS-B day", "window lies on the recording's ADS-B day")   # modes.day_check
+
+
+def refusal_text(msg):
+    """modes.day_check's message with the given start's epoch blanked (with a public wrong offset it gives the true
+    start back)."""
+    return re.sub(r"start_utc -?\d+(\.\d+)?", "start_utc <given>", str(msg))
+
+
+def run_kc(clip, mode, mspec, c, src, pick_reason, start, dev_out, data, cache, py, force, offset, fetch_days):
+    """One blind v3.2 K/C run (module docstring): run.sh on a copy of the recording (no clock in its configs), with
+    INPUTS = DEV_OUT/runs/<clip>/<mode>/inputs.json {start_utc, tol_s, source}, the DEV_CACHE salt copied in, mode A
+    seeded from the none run where it can be (seed_mode_a), and for --wrong-date the configs' date and run.sh's DATE
+    moved. Returns its manifest (run.json): status done (result_k.json of the run's mode), failed, refused
+    (modes.day_check), skipped (no DEV_TRUTH start, or the wrong date's ADS-B day missing without fetch_days) or
+    stopped (mode C, the picker stopped short of two fly-overs; mode K runs without them, PLAN_v3.2 §1.2)."""
+    rd = dev_out / "runs" / clip / mode
+    mpath = rd / "run.json"
+    if not force and (man := finished(dev_out, clip, mode)):
+        return man
+    if rd.exists():
+        shutil.rmtree(rd)
+    rd.mkdir(parents=True)
+    tol = float(mspec["tol_s"])
+    kind = modes.mode_of(tol)
+    name = c.get("recording") or c["pick"]
+    date = run_date(c, mspec)
+    man = {"clip": clip, "mode": mode, "tol_s": mspec["tol_s"], "name": name, "dir": str(rd), "date": date,
+           "audio": str(REPO / c["audio"]), "data": str(data), "cache": str(cache), "python": py,
+           "spec": None, "status": None, "verdict": None, "seconds": None, "reports_ok": None,
+           "given_offset_s": offset, "inputs": True, "kind": kind, "wrong": mspec.get("wrong"),
+           "clip_date": c["date"], "mode_a_from": None, "verdict_a": None, "kc": []}
+    if start is None:
+        man.update(status="skipped", verdict="skipped: a K/C mode needs the start time from DEV_TRUTH")
+    elif src is None and kind != "K":
+        man.update(status="stopped", verdict=f"picker stopped: {pick_reason}; mode {kind} needs the picker's two "
+                                             "fly-overs")
+    elif mspec.get("days") and not fetch_days and not adsb_day_present(data, date):
+        man.update(status="skipped", verdict=f"skipped: the wrong date's ADS-B day {date} is not in {data} "
+                                             "(--fetch-days lets step 1 download it, about 4 GB)")
+    if man["status"]:
+        mpath.write_text(json.dumps(man, indent=1))
+        return man
+    if src is not None:
+        rec = copy_recording(src, rd / "rec" / name)
+        set_clock(rec)                                     # no clock: the start is in inputs.json only
+        if date != c["date"]:
+            set_date(rec, date)
+        cfg = json.loads((rec / "config.json").read_text())
+        man["spec"] = str(REPO / cfg["spec"]) if cfg.get("spec") else None
+        rec_len = float(cfg["rec_len"])
+        subs = [p.parent.name for p in configs(rec)[1:]]
+    else:                                                  # mode K on a stopped pick: run.sh re-picks, K goes on
+        (rd / "rec").mkdir()
+        rec_len = rec_len_of(None, c)
+        spec = REPO / "work" / f"{name}.spec.npz"
+        man["spec"] = str(spec) if spec.is_file() else None
+        subs = []
+    inp = {"start_utc": float(start), "tol_s": tol, "source": f"dev/regress.py mode {mode}"}
+    modes.validate(inp)
+    (rd / "inputs.json").write_text(json.dumps(inp, indent=1) + "\n")
+    walk = rd / "walk"
+    shared_salt(cache, walk)
+    if rec_len is not None:                                # refused before run.sh spends mode A's time
+        try:
+            modes.day_check(modes.select_run(modes.validate(inp), salt=modes.kc_salt(walk)), date, rec_len)
+        except modes.InputsError as e:
+            man.update(status="refused", verdict="refused: modes.day_check: the given start's window is off the "
+                                                 "recording's ADS-B day", refused_detail=refusal_text(e))
+            mpath.write_text(json.dumps(man, indent=1))
+            return man
+    if not mspec.get("days"):                              # a wrong date's mode A is another day's: not seeded
+        man["mode_a_from"] = seed_mode_a(dev_out, clip, name, walk)
+    _link(cache / "terrain", walk / "terrain")
+    for sub in ["", *subs]:
+        _link(cache / "terrain", walk / "us" / name / sub / "terrain")
+    _link(cache / "tiles", walk / "tiles")
+    _link(cache / "vendor", walk / "vendor")
+    no_key = rd / "no-answer-key.json"
+    env = clean_env({"WALK_DATA": walk, "FLYLOC_DATA": data, "REC_ROOT": rd / "rec", "ANSWER_KEY": no_key,
+                     "PYTHON": py, "PYTHONUNBUFFERED": "1", "INPUTS": rd / "inputs.json"})
+    t0 = time.time()
+    with open(rd / "run.log", "w") as fh:
+        rc = subprocess.run(["bash", str(US / "run.sh"), name, str(REPO / c["audio"]), date], cwd=US, env=env,
+                            stdout=fh, stderr=subprocess.STDOUT).returncode
+    if no_key.exists():
+        raise SystemExit(f"regress: {no_key} appeared during the run: the run was not blind")
+    man["seconds"] = round(time.time() - t0, 1)
+    man["kc"] = [o for o in map(kc_outcome, kc_folders(walk / "us" / name)) if o]
+    prim = kc_primary(man)
+    log = (rd / "run.log").read_text(errors="replace")
+    if prim is not None:
+        man.update(status="done", verdict=prim["verdict"], verdict_a=prim["verdict_a"], reports_ok=rc == 0)
+    elif any(r in log for r in REFUSALS):
+        line = next(ln for ln in log.splitlines() if any(r in ln for r in REFUSALS))
+        man.update(status="refused", verdict="refused: modes.day_check: the given start's window is off the "
+                                             "recording's ADS-B day", refused_detail=refusal_text(line.strip()))
+    else:
+        steps = [ln.split()[1] for ln in log.splitlines() if ln.startswith("===== ") and len(ln.split()) > 1]
+        man.update(status="failed", verdict=untag(f"failed at {steps[-1] if steps else 'start'} (exit {rc})"))
+    mpath.write_text(json.dumps(man, indent=1))
+    return man
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--clips", help="comma-separated clip ids (default: all of dev/clips.json)")
-    ap.add_argument("--modes", help="comma-separated modes (default: all)")
+    ap.add_argument("--modes", help="comma-separated modes (default: all but the wrong-time and wrong-date ones)")
+    ap.add_argument("--wrong-time", action="store_true", help="v3.2: also the K runs given a wrong time (kw_*)")
+    ap.add_argument("--wrong-date", action="store_true", help="v3.2: also the K run given the date 7 days on (kd7)")
+    ap.add_argument("--fetch-days", action="store_true",
+                    help="v3.2: let a wrong-date run download its ADS-B day (about 4 GB; default: skip the run)")
     ap.add_argument("--force", action="store_true", help="run again even when a run finished, and re-pick")
     ap.add_argument("--rebuild", action="store_true", help="dev/prepare.py rebuilds the spectrograms in work/")
     ap.add_argument("--grade-only", action="store_true", help="grade the runs already in DEV_OUT")
     ap.add_argument("--list", action="store_true", help="print the runs that would be made, and stop")
     ap.add_argument("--no-golden", action="store_true", help="do not write DEV_OUT/golden.json")
     a = ap.parse_args(argv)
-    clips, modes = load_clips()
+    clips, mdefs = load_clips()
     sel_c = a.clips.split(",") if a.clips else list(clips)
-    sel_m = a.modes.split(",") if a.modes else list(modes)
-    bad = [x for x in sel_c if x not in clips] + [x for x in sel_m if x not in modes]
+    sel_m = a.modes.split(",") if a.modes else [m for m in mdefs if not mdefs[m].get("wrong")]
+    bad = [x for x in sel_c if x not in clips] + [x for x in sel_m if x not in mdefs]
     if bad:
         ap.error(f"not in dev/clips.json: {', '.join(bad)}")
+    for flag, kind in ((a.wrong_time, "time"), (a.wrong_date, "date")):
+        if flag:
+            sel_m += [m for m in mdefs if mdefs[m].get("wrong") == kind and m not in sel_m]
+    # v3.2: the K/C modes after the others, so a clip's "none" run is done first and seeds their mode A
+    sel_m = [m for m in sel_m if not mdefs[m].get("inputs")] + [m for m in sel_m if mdefs[m].get("inputs")]
     if not os.environ.get("DEV_OUT"):
         ap.error("set DEV_OUT to a folder outside the repository")
     dev_out = refuse_inside(os.environ["DEV_OUT"], "DEV_OUT")
     cache = refuse_inside(os.environ.get("DEV_CACHE") or dev_out / "cache", "DEV_CACHE")
     truth_path = os.environ.get("DEV_TRUTH")
     truth = load_truth(truth_path, clips) if truth_path else None    # checked now, before hours of runs
+    # v3.2 PR-3: FLYOVER_DATA last, as common.data_dir and run.sh fall back to it
+    data = os.environ.get("FLYLOC_DATA") or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
     if a.list:
         for c in sel_c:
             for m in sel_m:
-                need = modes[m]["tol_s"] is not None and not (truth and c in truth)
-                print(f"{c:16s} {m:6s} {'(skipped: no start time without DEV_TRUTH)' if need else ''}")
+                need = mdefs[m]["tol_s"] is not None and not (truth and c in truth)
+                why = "(skipped: no start time without DEV_TRUTH)" if need else ""
+                if not need and mdefs[m].get("days") and not a.fetch_days:
+                    day = run_date(clips[c], mdefs[m])
+                    if not data or not adsb_day_present(Path(data).expanduser().resolve(), day):
+                        why = f"(skipped: the ADS-B day {day} is not in FLYLOC_DATA; --fetch-days downloads it)"
+                print(f"{c:16s} {m:6s} {why}")
         return 0
-    # v3.2 PR-3: FLYOVER_DATA last, as common.data_dir and run.sh fall back to it
-    data = os.environ.get("FLYLOC_DATA") or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
     if not data:
         ap.error("set WALK_DATA (or FLYLOC_DATA or FLYOVER_DATA) to the folder that holds the ADS-B day and its "
                  "region cache")
@@ -545,21 +988,24 @@ def main(argv=None):
         else:
             src, reason = repick(clip, c, dev_out, py, a.force)
         for m in sel_m:
-            tol = modes[m]["tol_s"]
+            tol = mdefs[m]["tol_s"]
             start = offset = None
             if tol is not None and truth and clip in truth:
-                start, offset = given_start(truth[clip]["rec_start_utc"], modes[m])
+                rec_len = rec_len_of(src, c) if mdefs[m].get("offset") == "rec_len" else None
+                if mdefs[m].get("offset") != "rec_len" or rec_len is not None:
+                    start, offset = given_start(truth[clip]["rec_start_utc"], mdefs[m], rec_len)
             print(f"===== {clip} {m} {time.strftime('%H:%M:%S')}", flush=True)
-            man = run_one(clip, m, c, tol, src, reason, start, dev_out, data, cache, py, a.force, offset)
-            print(f"  {man['status']}: {man['verdict']}" + (f" ({man['seconds']:.0f} s)" if man["seconds"] else ""),
-                  flush=True)
+            man = run_one(clip, m, c, tol, src, reason, start, dev_out, data, cache, py, a.force, offset,
+                          mspec=mdefs[m], fetch_days=a.fetch_days)
+            print(f"  {man['status']}: {untag(man['verdict'])}"
+                  + (f" ({man['seconds']:.0f} s)" if man["seconds"] else ""), flush=True)
             mans.append(man)
     truth = load_truth(truth_path, clips) if truth_path else None
     icao = {}
     metrics = []
     for man in mans:
         t = truth.get(man["clip"]) if truth else None
-        if t is not None and man["date"] not in icao:
+        if t is not None and man["date"] not in icao and not man.get("wrong"):
             icao[man["date"]] = region_icao(data, man["date"])
         metrics.append(grade_run(man, t, icao.get(man["date"])))
     (dev_out / "metrics.json").write_text(json.dumps({"graded": truth is not None, "hold_tol_s": HOLD_TOL,

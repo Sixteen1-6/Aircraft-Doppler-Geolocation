@@ -10,6 +10,8 @@ from conftest import write_recording
 
 import common
 
+import modes as modes_py  # v3.2 modes.py (regress.load_clips() returns clips.json's modes)
+
 IDS = list(regress.load_clips()[0])
 
 
@@ -22,8 +24,14 @@ def test_clips_json_is_the_dev_set_and_truth_free():
     clips, modes = regress.load_clips()
     assert set(clips) == {"oyster_bay", "oyster_bay_auto", "TS01", "TS02", "TS03", "TS04", "TS05", "TS06"}
     assert {m["tol_s"] for m in modes.values()} == {None, 3, 15, 60}
-    assert {k: m.get("start") for k, m in modes.items()} == {"none": None, "tau3": "exact", "tau15": "offset",
-                                                              "tau60": "floor_minute"}
+    assert {k: m.get("start") for k, m in modes.items()} == {
+        "none": None, "tau3": "exact", "tau15": "offset", "tau60": "floor_minute",          # v3.1's clock modes
+        "k3": "exact", "k15": "offset", "c60": "floor_minute",                             # v3.2 K/C (inputs.json)
+        "kw_dst": "wrong", "kw_utc": "wrong", "kw_len": "wrong", "kw_round": "wrong", "kd7": "exact"}
+    for k in ("none", "tau3", "tau15", "tau60"):                       # the v3.1 clock modes, exactly as they were
+        assert not {"inputs", "wrong", "days"} & set(modes[k])
+    assert {k for k, m in modes.items() if m.get("inputs")} == {"k3", "k15", "c60", "kw_dst", "kw_utc", "kw_len",
+                                                                 "kw_round", "kd7"}
     for c in clips.values():
         assert re.fullmatch(r"\d{4}-\d\d-\d\d", c["date"])
         if c["recording"]:
@@ -433,3 +441,464 @@ def test_without_truth_a_finished_clip_is_not_prepared_again(tmp_path, monkeypat
     assert len(preps) == 1
     assert "FLYLOC_DATA" not in regress.os.environ                    # the type-table check leaves it as it was
     assert (tmp_path / "out" / "summary_pr.txt").read_text().splitlines()[2].split()[:3] == ["TS02", "none", "1"]
+
+
+# ---- v3.2 stage 5e: K/C runs from an inputs.json -----------------------------------------------------------------
+
+T0 = 946728047.4                         # synthetic true start (2000-01-01, 47.4 s past a minute), never a clip's
+DAY = "2000-01-01"
+
+
+def _clip(date=DAY):
+    return {"recording": "R", "audio": "test-suite/clips/TS02.flac", "date": date}
+
+
+def _mode(name):
+    return regress.load_clips()[1][name]
+
+
+def _tag(env):
+    """The K/C tag folder name run.sh would use: modes.plan over INPUTS with WALK_DATA's salt."""
+    p = modes_py.plan(modes_py.load(env["INPUTS"]), salt=modes_py.kc_salt(env["WALK_DATA"]))
+    return p["runs"][0]["tag"]
+
+
+def _result_k(folder, located=True, mode="K", verdict=None, lat=40.0, lon=-80.0, start=T0, row=None):
+    """A result_k.json and evidence_k.json as kt_verdict.py and kt_evidence.py write them (the keys regress reads)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    ans = {"lat": lat, "lon": lon, "rec_start_utc": start, "window": 0, "p_luck": 0.001, "evidence": 3.0,
+           "members": 1}
+    v = verdict or ("located (given time); mode A: located" if located else
+                    "ambiguous: x (mode A's verdict); the given time is not supported (2 of 22 decoy start(s) do as "
+                    "well); best offset +3597 s (decoy +3597 s (DST, 1 h ahead))")
+    res = {"mode": mode, "verdict": v, "row": row or (1 if located else 4), "located": ans if located else None,
+           "kc_answer": ans, "kc_verdict": "located", "best_p_luck": 0.001, "e_others": 0.04,
+           "decoys": {"p": 0.05, "beaten": located, "failed": not located, "enough": True, "n_random": 19},
+           "scan": {"flagged": False, "best_offset": 0.0}, "mode_a": {"verdict": "located", "answer": None}}
+    (folder / "result_k.json").write_text(json.dumps(res))
+    (folder / "evidence_k.json").write_text(json.dumps({"answers": [{"answer": 0}, {"answer": 1}]}))
+    return res
+
+
+def _fake_run_sh(seen, located=True, at=(40.0, -80.0), clock=0.0, refuse=False, fail=False):
+    """run.sh stood in for a K/C run: records what it was given, then writes a K/C folder's result."""
+    def fake_run(cmd, cwd, env, stdout, stderr):
+        rec = regress.Path(env["REC_ROOT"]) / cmd[2]
+        seen.update(cmd=cmd, env=env, inputs=json.loads(regress.Path(env["INPUTS"]).read_text()),
+                    cfgs={p.relative_to(rec).as_posix(): json.loads(p.read_text()) for p in regress.configs(rec)
+                          if p.exists()},
+                    salt=(regress.Path(env["WALK_DATA"]) / ".kc_salt").read_text())
+        work = regress.Path(env["WALK_DATA"]) / "us" / cmd[2]
+        seen["seeded"] = (work / "holdout.json").exists()
+        if refuse:
+            stdout.write("===== K-0123456789ab.measure 10:00:00\nINPUTS: start_utc 946700000 (+- 3 s) is not on the "
+                         "recording's ADS-B day 2000-01-01 (UTC): another date, or an epoch in ms?\n")
+            return regress.subprocess.CompletedProcess(cmd, 1)
+        if fail:
+            stdout.write(f"===== {_tag(env)}.seed 10:00:00\nTraceback ...\n")
+            return regress.subprocess.CompletedProcess(cmd, 1)
+        mode = modes_py.mode_of(seen["inputs"]["tol_s"])
+        work.mkdir(parents=True, exist_ok=True)
+        (work / "holdout.json").write_text(json.dumps({"verdict": "located", "finalists": [0], "candidates": [
+            {"lat": 1.0, "lon": 2.0, "rec_start_utc": 3.0}]}))                  # mode A (rewritten, as run.sh may)
+        _result_k(work / _tag(env), located=located, mode=mode, lat=at[0], lon=at[1], start=T0 + clock)
+        stdout.write("===== mode K done\n")
+        return regress.subprocess.CompletedProcess(cmd, 0)
+    return fake_run
+
+
+def _kc(tmp_path, monkeypatch, mode, seen, src=None, c=None, start=None, dev_out=None, **kw):
+    src = src or write_recording(tmp_path / "committed", "R", date=DAY)
+    ms = _mode(mode)
+    if start is None:
+        start, off = regress.given_start(T0, ms, 2400.0)
+    else:
+        off = start - T0
+    monkeypatch.setattr(regress.subprocess, "run", _fake_run_sh(seen, **kw))
+    return regress.run_one("TS02", mode, c or _clip(), ms["tol_s"], src, None, start, dev_out or tmp_path / "out",
+                           tmp_path / "data", tmp_path / "cache", "py", False, off, mspec=ms)
+
+
+@pytest.mark.parametrize(("mode", "tol", "off", "kind"), [("k3", 3, 0.0, "K"), ("k15", 15, 10.0, "K"),
+                                                          ("c60", 60, -47.4, "C")])
+def test_inputs_json_for_k_and_c_never_in_config(tmp_path, monkeypatch, mode, tol, off, kind):
+    seen = {}
+    man = _kc(tmp_path, monkeypatch, mode, seen)
+    rd = tmp_path / "out" / "runs" / "TS02" / mode
+    assert seen["env"]["INPUTS"] == str(rd / "inputs.json")
+    inp = modes_py.load(rd / "inputs.json")                             # modes.py's schema, as run.sh reads it
+    assert inp["start_utc"] == pytest.approx(T0 + off) and inp["tol_s"] == tol and inp["alternatives"] == []
+    assert set(seen["inputs"]) == {"start_utc", "tol_s", "source"} and "TS02" not in seen["inputs"]["source"]
+    assert modes_py.select_run(inp, salt=b"x" * 16)["mode"] == kind
+    for cfg in seen["cfgs"].values():                                   # never into config.json, and no clock
+        assert not {"clock", "start_utc", "tol_s", "inputs"} & set(cfg)
+    assert seen["cmd"][4] == DAY and "DEV_TRUTH" not in seen["env"]
+    assert man["status"] == "done" and man["kind"] == kind and man["inputs"] is True
+    assert man["given_offset_s"] == pytest.approx(off) and man["mode_a_from"] is None
+    k = man["kc"][0]
+    assert k["mode"] == kind and k["located"] is True and k["row"] == 1 and k["n_answers"] == 2
+    assert k["decoys"] == {"p": 0.05, "beaten": True, "enough": True, "n_random": 19} and k["scan_flagged"] is False
+    assert k["verdict_a"] == "located" and man["verdict"].startswith("located (given time)")
+
+
+def test_one_salt_per_dev_cache(tmp_path, monkeypatch):
+    seen_a, seen_b = {}, {}
+    _kc(tmp_path, monkeypatch, "k3", seen_a, dev_out=tmp_path / "outA")
+    _kc(tmp_path, monkeypatch, "k3", seen_b, dev_out=tmp_path / "outB")
+    salt = (tmp_path / "cache" / modes_py.SALT_FILE).read_text()
+    assert len(salt.strip()) == 2 * modes_py.SALT_BYTES and seen_a["salt"] == seen_b["salt"] == salt
+    walk_a = tmp_path / "outA" / "runs" / "TS02" / "k3" / "walk"
+    assert not (walk_a / modes_py.SALT_FILE).is_symlink()             # a copy: no run can change the cache's
+    ka = [p.name for p in regress.kc_folders(walk_a / "us" / "R")]
+    kb = [p.name for p in regress.kc_folders(tmp_path / "outB" / "runs" / "TS02" / "k3" / "walk" / "us" / "R")]
+    assert ka == kb and len(ka) == 1                                   # the same inputs, the same tag
+    for out in ("outA", "outB"):                                       # the salt is in no harness output
+        text = (tmp_path / out / "runs" / "TS02" / "k3" / "run.json").read_text()
+        assert salt.strip() not in text
+
+
+def _none_run(tmp_path, dev_out):
+    """A finished mode A ("none") run of R in dev_out, with a report, step logs and an S2 search."""
+    rd = dev_out / "runs" / "TS02" / "none"
+    work = rd / "walk" / "us" / "R"
+    (work / "S2").mkdir(parents=True)
+    (work / "report" / "trace").mkdir(parents=True)
+    (work / "report" / "trace" / "index.html").write_text("<html>")
+    (work / "pairs.npz").write_bytes(b"pairs")
+    (work / "S2" / "ranked.json").write_text("[]")
+    (work / "holdout.json").write_text(json.dumps({"verdict": "located", "finalists": []}))
+    (rd / "walk" / "R.holdout.log").write_text("VERDICT: located\n")
+    (rd / "walk" / "R.extract.log").write_text("cached\n")
+    (rd / "run.json").write_text(json.dumps({"clip": "TS02", "mode": "none", "name": "R", "dir": str(rd),
+                                             "status": "done", "verdict": "located"}))
+    return work
+
+
+def test_mode_a_seeded_by_a_copy_of_the_none_run(tmp_path, monkeypatch):
+    dev_out = tmp_path / "out"
+    none_work = _none_run(tmp_path, dev_out)
+    before = {p: p.read_bytes() for p in none_work.parent.rglob("*") if p.is_file()}
+    seen = {}
+    man = _kc(tmp_path, monkeypatch, "k3", seen, dev_out=dev_out)
+    assert seen["seeded"] and man["mode_a_from"] == "none"
+    walk = dev_out / "runs" / "TS02" / "k3" / "walk"
+    work = walk / "us" / "R"
+    assert (work / "pairs.npz").read_bytes() == b"pairs" and (work / "S2" / "ranked.json").exists()
+    assert (walk / "R.holdout.log").exists() and (walk / "R.extract.log").exists()   # the reports read A's logs
+    assert not (work / "report").exists()                               # rebuilt by run.sh
+    assert (work / "pairs.npz").stat().st_ino != (none_work / "pairs.npz").stat().st_ino   # a copy, not a link
+    (work / "pairs.npz").write_bytes(b"changed")                         # a later write in the K run's copy ...
+    (walk / "R.extract.log").write_text("rewritten\n")
+    assert {p: p.read_bytes() for p in none_work.parent.rglob("*") if p.is_file()} == before   # ... changes no file
+    assert json.loads((none_work / "holdout.json").read_text())["finalists"] == []           # of the none run
+
+
+def test_no_seed_without_a_done_none_run_or_for_a_wrong_date(tmp_path, monkeypatch):
+    seen = {}
+    assert _kc(tmp_path, monkeypatch, "k3", seen)["mode_a_from"] is None and not seen["seeded"]
+    dev_out = tmp_path / "out2"
+    _none_run(tmp_path, dev_out)
+    monkeypatch.setattr(regress, "adsb_day_present", lambda data, date: True)
+    man = _kc(tmp_path, monkeypatch, "kd7", seen, dev_out=dev_out)
+    assert man["mode_a_from"] is None and not seen["seeded"]           # another day's mode A: run afresh
+
+
+def test_kc_outcome_parses_result_k(tmp_path):
+    f = tmp_path / "K-0123456789ab"
+    _result_k(f, located=False)
+    (f / "holdout.json").write_text(json.dumps({"finalists": [0, 1, 2]}))
+    o = regress.kc_outcome(f)
+    assert o == {"folder": "K-0123456789ab", "mode": "K", "verdict": o["verdict"], "row": 4, "located": False,
+                 "kc_verdict": "located", "decoys": {"p": 0.05, "beaten": False, "enough": True, "n_random": 19},
+                 "scan_flagged": False, "e_others": 0.04, "best_p_luck": 0.001, "verdict_a": "located",
+                 "n_answers": 2, "n_finalists": 3}
+    assert "lat" not in json.dumps(o) and str(T0) not in json.dumps(o)
+    assert regress.kc_outcome(tmp_path / "C-0123456789ab") is None       # no result_k.json: no outcome
+    assert regress.kc_folders(tmp_path) == [f]
+    (tmp_path / "K-notatag").mkdir()
+    assert regress.kc_folders(tmp_path) == [f]
+
+
+def test_failed_kc_run_names_its_step_without_the_tag(tmp_path, monkeypatch):
+    man = _kc(tmp_path, monkeypatch, "k3", {}, fail=True)
+    assert man["status"] == "failed" and man["verdict"] == "failed at K-<tag>.seed (exit 1)"
+    assert regress.finished(tmp_path / "out", "TS02", "k3") is None     # run again next time
+
+
+def test_wrong_time_offsets():
+    for mode, off in (("kw_dst", 3600.0), ("kw_utc", -5 * 3600.0), ("kw_len", 2400.0), ("kw_round", 25.0)):
+        ms = _mode(mode)
+        assert ms["tol_s"] == 3 and ms["wrong"] == "time"
+        assert regress.given_start(T0, ms, 2400.0) == (pytest.approx(T0 + off), off)
+    assert regress.given_start(T0, _mode("kw_len"), 1800.0)[1] == 1800.0     # the config's own rec_len
+    with pytest.raises(SystemExit, match="rec_len"):
+        regress.given_start(T0, _mode("kw_len"))
+    with pytest.raises(SystemExit, match="inside tol_s"):                  # a "wrong" start must be wrong
+        regress.given_start(T0, {"tol_s": 3, "start": "wrong", "offset_s": 2})
+
+
+@pytest.mark.parametrize(("located", "at", "false"), [(True, (40.0, -80.0), True), (False, (40.0, -80.0), False)])
+def test_wrong_time_located_is_a_false_positive(tmp_path, monkeypatch, located, at, false):
+    man = _kc(tmp_path, monkeypatch, "kw_dst", {}, located=located, at=at)
+    m = regress.grade_run(man, {"lat": 40.0, "lon": -80.0, "rec_start_utc": T0, "pair": [], "heard": []}, None)
+    assert m["false_located"] is false and m["located"] is located and "weekly_regular" not in m
+    assert m["error_km"] == 0.0 and m["given_offset_s"] == 3600.0
+
+
+def test_wrong_date_moves_the_date_and_needs_its_day(tmp_path, monkeypatch):
+    assert regress.shift_date("2000-01-01", 7) == "2000-01-08"
+    assert (np.datetime64("2000-01-08").astype("datetime64[D]").astype(int) -
+            np.datetime64("2000-01-01").astype("datetime64[D]").astype(int)) % 7 == 0   # the same weekday
+    ms = _mode("kd7")
+    assert ms["wrong"] == "date" and ms["days"] == 7 and ms["tol_s"] == 3
+    g, off = regress.given_start(T0, ms)
+    assert g == T0 + 7 * 86400 and off == 7 * 86400
+    # the day is missing: skipped, nothing run, nothing downloaded
+    monkeypatch.setattr(regress, "adsb_day_present", lambda data, date: False)
+    monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not run"))
+    man = regress.run_one("TS02", "kd7", _clip(), 3, write_recording(tmp_path / "c", "R", date=DAY), None, g,
+                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, off, mspec=ms)
+    assert man["status"] == "skipped" and "2000-01-08" in man["verdict"] and "--fetch-days" in man["verdict"]
+    # present: the copy's configs and run.sh's DATE are the wrong date
+    monkeypatch.setattr(regress, "adsb_day_present", lambda data, date: date == "2000-01-08")
+    seen = {}
+    src = write_recording(tmp_path / "c2", "R", date=DAY)
+    (src / "S2").mkdir()
+    (src / "S2" / "config.json").write_text(json.dumps({"name": "R/S2", "date": DAY, "rec_len": 2400.0,
+                                                        "events": ["../E1.json", "../H1.json"]}))
+    man = _kc(tmp_path, monkeypatch, "kd7", seen, src=src, dev_out=tmp_path / "out2")
+    assert seen["cmd"][4] == "2000-01-08" and {c["date"] for c in seen["cfgs"].values()} == {"2000-01-08"}
+    assert man["date"] == "2000-01-08" and man["clip_date"] == DAY and man["status"] == "done"
+    assert json.loads((src / "config.json").read_text())["date"] == DAY     # the committed config is untouched
+    # without the day, --fetch-days lets the run go (step 1 would download it)
+    monkeypatch.setattr(regress, "adsb_day_present", lambda data, date: False)
+    man = _kc(tmp_path, monkeypatch, "kd7", {}, dev_out=tmp_path / "out3", src=src)
+    assert man["status"] == "skipped"
+    monkeypatch.setattr(regress.subprocess, "run", _fake_run_sh({}))
+    man = regress.run_one("TS02", "kd7", _clip(), 3, src, None, g, tmp_path / "out4", tmp_path / "data",
+                          tmp_path / "cache", "py", False, off, mspec=ms, fetch_days=True)
+    assert man["status"] == "done"
+
+
+def test_adsb_day_present(tmp_path, monkeypatch):
+    monkeypatch.delenv("FLYLOC_DATA", raising=False)
+    assert regress.adsb_day_present(tmp_path, "2000-01-08") is False
+    assert "FLYLOC_DATA" not in regress.os.environ                    # restored
+    from flyloc import adsb  # on sys.path: adsb_day_present put it there
+    monkeypatch.setenv("FLYLOC_DATA", str(tmp_path))
+    d = adsb.day_dir("2000-01-08")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "x.tar.aa").write_bytes(b"")
+    assert regress.adsb_day_present(tmp_path, "2000-01-08") is True
+
+
+@pytest.mark.parametrize(("at", "weekly", "false"), [((40.0, -80.0), True, False), ((40.2, -80.0), False, True)])
+def test_wrong_date_weekly_regular(tmp_path, monkeypatch, at, weekly, false):
+    monkeypatch.setattr(regress, "adsb_day_present", lambda data, date: True)
+    man = _kc(tmp_path, monkeypatch, "kd7", {}, at=at)
+    m = regress.grade_run(man, {"lat": 40.0, "lon": -80.0, "rec_start_utc": T0, "pair": [], "heard": []}, None)
+    assert m["weekly_regular"] is weekly and m["false_located"] is false and m["located"] is True
+
+
+def test_refused_window_is_not_a_failure(tmp_path, monkeypatch):
+    """A given start off the recording's ADS-B day (kw_utc 5 h early, from a start 02:00 UTC): modes.day_check
+    refuses it before run.sh, and the run is "refused" with the reason, the start's epoch blanked."""
+    monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not run"))
+    t = 946692000.0                                                     # 2000-01-01T02:00:00 (synthetic)
+    ms = _mode("kw_utc")
+    g, off = regress.given_start(t, ms)
+    man = regress.run_one("TS02", "kw_utc", _clip(), 3, write_recording(tmp_path / "c", "R", date=DAY), None, g,
+                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, off, mspec=ms)
+    assert man["status"] == "refused" and man["verdict"].startswith("refused: modes.day_check")
+    assert "ADS-B day" in man["refused_detail"] and str(int(g)) not in man["refused_detail"]
+    assert "<given>" in man["refused_detail"]
+    assert regress.finished(tmp_path / "out", "TS02", "kw_utc") is not None   # final: not run again
+    m = regress.grade_run(man, {"lat": 40.0, "lon": -80.0, "rec_start_utc": t, "pair": [], "heard": []}, None)
+    assert m["status"] == "refused" and "false_located" not in m
+    assert "false located: - (refused)" in regress.summary_pr_lines([m])[-1]
+
+
+def test_refused_by_run_sh_is_read_from_its_log(tmp_path, monkeypatch):
+    """A stopped pick has no rec_len to check before run.sh: run.sh's own refusal (common.kc_run) is read back."""
+    monkeypatch.setattr(regress, "rec_len_of", lambda src, c: None)
+    c = {"recording": None, "pick": "R", "audio": "test-suite/clips/TS04.flac", "date": DAY}
+    seen = {}
+    monkeypatch.setattr(regress.subprocess, "run", _fake_run_sh(seen, refuse=True))
+    man = regress.run_one("TS04", "kw_utc", c, 3, None, "only 1 usable fly-over(s): the search needs two", T0,
+                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, -18000.0,
+                          mspec=_mode("kw_utc"))
+    assert seen["cfgs"] == {} and man["status"] == "refused" and "946700000" not in man["refused_detail"]
+
+
+def test_stopped_pick_runs_k_but_not_c(tmp_path, monkeypatch):
+    """PLAN_v3.2 §1.2: the picker's "needs two" stop does not apply in K (run.sh re-picks and K goes on); C needs
+    the picker's two fly-overs."""
+    c = {"recording": None, "pick": "R", "audio": "test-suite/clips/TS04.flac", "date": DAY}
+    monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not run"))
+    man = regress.run_one("TS04", "c60", c, 60, None, "only 1 usable fly-over(s)", T0 - 47.4, tmp_path / "out",
+                          tmp_path / "data", tmp_path / "cache", "py", False, -47.4, mspec=_mode("c60"))
+    assert man["status"] == "stopped" and "mode C needs" in man["verdict"]
+    seen = {}
+    monkeypatch.setattr(regress.subprocess, "run", _fake_run_sh(seen))
+    man = regress.run_one("TS04", "k3", c, 3, None, "only 1 usable fly-over(s)", T0, tmp_path / "out",
+                          tmp_path / "data", tmp_path / "cache", "py", False, 0.0, mspec=_mode("k3"))
+    assert man["status"] == "done" and seen["cfgs"] == {}                 # no config.json: run.sh's picker stops
+
+
+def test_kc_run_skipped_without_truth(tmp_path, monkeypatch):
+    monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not run"))
+    man = regress.run_one("TS02", "k3", _clip(), 3, write_recording(tmp_path / "c", "R"), None, None,
+                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, mspec=_mode("k3"))
+    assert man["status"] == "skipped" and "DEV_TRUTH" in man["verdict"]
+    assert not (tmp_path / "cache" / modes_py.SALT_FILE).exists()      # no salt made for a run that never ran
+
+
+def test_grade_kc_errors_and_redacted_summaries(tmp_path, monkeypatch):
+    man = _kc(tmp_path, monkeypatch, "k15", {}, at=(40.1, -80.0), clock=12.0)
+    truth = {"lat": 40.0, "lon": -80.0, "rec_start_utc": T0, "pair": ["a1", "b2"], "heard": []}
+    m = regress.grade_run(man, truth, ICAO)
+    d = regress.haversine_km(40.0, -80.0, 40.1, -80.0)
+    assert m["error_km"] == pytest.approx(d) and m["located_error_km"] == pytest.approx(d)
+    assert m["located_wrong"] is True and m["answer_clock_err_s"] == pytest.approx(12.0)
+    assert "true_pair" not in m                                          # K: no pair grading
+    assert "lat" not in json.dumps(m) and "a1" not in json.dumps(m) and str(T0) not in json.dumps(m)
+    full = "\n".join(regress.summary_lines([m]))
+    assert "+12.0" in full                                               # the clock error: summary.txt only
+    pr = regress.summary_pr_lines([m])
+    assert pr[:2] == regress.summary_pr_lines([])                        # the mode A table, as before
+    assert pr[2] == "" and pr[3].split()[:5] == ["clip", "mode", "K/C", "ans", "E[oth]"]
+    assert pr[5].split()[:6] == ["TS02", "k15", "K", "2", "0.040", f"{d:.2f}"]
+    assert "12" not in pr[5].split(f"{d:.2f}")[1]
+    # a verdict's offsets in seconds are blanked in summary_pr.txt; a wrong run shows only "false located"
+    m2 = dict(m, verdict="ambiguous (mode A's verdict); the given time is not supported; best offset +3597 s")
+    assert "+3597" not in "\n".join(regress.summary_pr_lines([m2])) and "<n> s" in regress.summary_pr_lines([m2])[5]
+    w = dict(m, mode="kw_dst", wrong="time", false_located=True)
+    row = regress.summary_pr_lines([w])[5]
+    assert row.split()[-3:] == ["false", "located:", "yes"] and "0.040" not in row and f"{d:.2f}" not in row
+
+
+def test_c_run_grades_the_true_pair_in_its_folder(tmp_path, monkeypatch):
+    man = _kc(tmp_path, monkeypatch, "c60", {})
+    work = tmp_path / "out" / "runs" / "TS02" / "c60" / "walk" / "us" / "R"
+    cdir = regress.kc_folders(work)[0]
+    assert cdir.name.startswith("C-")
+    sub = _work(tmp_path / "tmpc")                                       # steps 2-5's files, in the C folder
+    for p in sub.iterdir():
+        regress.shutil.copy(p, cdir / p.name)
+    m = regress.grade_run(man, {"lat": 40.0, "lon": -80.0, "rec_start_utc": T0, "pair": ["a1", "b2"],
+                                "heard": []}, ICAO)
+    assert m["kind"] == "C" and m["true_pair"]["finalist"] is True and m["true_pair"]["fine_rank"] == 2
+
+
+def test_list_shows_why_kc_modes_are_skipped(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DEV_OUT", str(tmp_path / "out"))
+    monkeypatch.delenv("DEV_TRUTH", raising=False)
+    assert regress.main(["--list", "--clips", "TS02", "--wrong-time", "--wrong-date"]) == 0
+    out = dict(ln.split(None, 2)[1:] if len(ln.split()) > 2 else (ln.split()[1], "") for ln in
+               capsys.readouterr().out.splitlines())
+    assert out["none"] == "" and all("DEV_TRUTH" in out[m] for m in out if m != "none")
+    assert {"k3", "k15", "c60", "kw_dst", "kw_utc", "kw_len", "kw_round", "kd7"} <= set(out)
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({"TS02": {"lat": 1.0, "lon": 2.0, "rec_start_utc": T0}}))
+    monkeypatch.setenv("DEV_TRUTH", str(truth))
+    monkeypatch.setenv("WALK_DATA", str(tmp_path / "data"))
+    monkeypatch.setattr(regress, "adsb_day_present", lambda data, date: False)
+    assert regress.main(["--list", "--clips", "TS02", "--modes", "k3,kd7"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].split() == ["TS02", "k3"] and "ADS-B day 2024-04-13" in lines[1]
+
+
+def test_default_modes_leave_out_the_wrong_ones(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DEV_OUT", str(tmp_path / "out"))
+    monkeypatch.delenv("DEV_TRUTH", raising=False)
+    assert regress.main(["--list", "--clips", "TS02"]) == 0
+    assert [ln.split()[1] for ln in capsys.readouterr().out.splitlines()] == ["none", "tau3", "tau15", "tau60", "k3",
+                                                                               "k15", "c60"]
+    assert regress.main(["--list", "--clips", "TS02", "--modes", "k3,none"]) == 0   # K/C after the none run
+    assert [ln.split()[1] for ln in capsys.readouterr().out.splitlines()] == ["none", "k3"]
+
+
+def test_main_end_to_end_with_a_k_run(tmp_path, monkeypatch):
+    """none, then k3 seeded from it, then a wrong-time run, with run.sh stood in; graded, summarised, hashed."""
+    real_run = regress.subprocess.run
+    calls = []
+
+    def fake_run(cmd, cwd=None, env=None, stdout=None, stderr=None, **kw):
+        if cmd[0] != "bash":                                            # golden.py's git calls
+            return real_run(cmd, cwd=cwd, env=env, stdout=stdout, stderr=stderr, **kw)
+        calls.append((cmd, "INPUTS" in env))
+        work = regress.Path(env["WALK_DATA"]) / "us" / cmd[2]
+        if "INPUTS" not in env:                                         # mode A ("none")
+            np.savez(work / "pairs.npz", row_a=np.array([0]), row_b=np.array([1]))
+            (work / "holdout.json").write_text(json.dumps({"verdict": "located", "finalists": [0], "candidates": [
+                {"hex1": "a1", "hex2": "b2", "lat": 40.0, "lon": -80.0, "rec_start_utc": 1000.0}],
+                "expected_chance_others": 0.25}))
+            (regress.Path(env["WALK_DATA"]) / f"{cmd[2]}.holdout.log").write_text("VERDICT: located\n")
+            return regress.subprocess.CompletedProcess(cmd, 0)
+        assert (work / "holdout.json").exists()                         # mode A seeded from the none run
+        inp = json.loads(regress.Path(env["INPUTS"]).read_text())
+        wrong = abs(inp["start_utc"] - T0) > 3
+        tag = _tag(env)
+        _result_k(work / tag, located=not wrong, lat=40.0, lon=-80.1)
+        (regress.Path(env["WALK_DATA"]) / f"{cmd[2]}.{tag}.verdict.log").write_text(
+            f"VERDICT (K): {'not' if wrong else ''} located\n")
+        return regress.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(regress, "prepare_clip", lambda *a: (True, tmp_path / "prep.log"))
+    monkeypatch.setattr(regress.subprocess, "run", fake_run)
+    monkeypatch.setattr(regress, "region_icao", lambda data, date: ICAO)
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({"TS02": {"lat": 40.0, "lon": -80.0, "rec_start_utc": T0, "pair": ["a1", "b2"],
+                                          "heard": []}}))
+    monkeypatch.setenv("DEV_OUT", str(tmp_path / "out"))
+    monkeypatch.setenv("DEV_TRUTH", str(truth))
+    monkeypatch.setenv("WALK_DATA", str(tmp_path / "data"))
+    # a committed TS02 pick, with its date: the synthetic truth's day (the run refuses a start off the clip's day)
+    clips, mdefs = regress.load_clips()
+    monkeypatch.setattr(regress, "load_clips", lambda: (dict(clips, TS02=dict(clips["TS02"], date=DAY)), mdefs))
+    assert regress.main(["--clips", "TS02", "--modes", "k3,none,kw_round"]) == 0
+    assert [has for _, has in calls] == [False, True, True]
+    out = tmp_path / "out"
+    m = json.loads((out / "metrics.json").read_text())
+    assert [r["mode"] for r in m["runs"]] == ["none", "k3", "kw_round"]
+    k3, kw = m["runs"][1], m["runs"][2]
+    assert k3["status"] == "done" and k3["located"] is True and k3["mode_a_from"] == "none"
+    assert k3["error_km"] == pytest.approx(regress.haversine_km(40.0, -80.0, 40.0, -80.1))
+    assert kw["false_located"] is False and kw["given_offset_s"] == 25.0
+    pr = (out / "summary_pr.txt").read_text()
+    assert "false located: no" in pr and "k3" in pr and "-80" not in pr and "a1" not in pr
+    salt = (tmp_path / "out" / "cache" / modes_py.SALT_FILE).read_text().strip()
+    for f in ("metrics.json", "summary.txt", "summary_pr.txt", "golden.json"):
+        assert salt not in (out / f).read_text()
+    g = json.loads((out / "golden.json").read_text())
+    assert sorted(g["runs"]) == ["TS02/k3", "TS02/kw_round", "TS02/none"]
+    assert list(g["runs"]["TS02/k3"]["kc"]) == ["K-<tag>"] and "kc" not in g["runs"]["TS02/none"]
+    assert "kc_salt" in g["env"]["inputs"]
+    assert g["runs"]["TS02/k3"]["files"] == g["runs"]["TS02/none"]["files"]   # the seeded mode A hashes alike
+
+
+
+def test_mode_a_and_clock_runs_are_as_before(tmp_path, monkeypatch):
+    """Stage 5e changes nothing of a run without INPUTS: run.json has v3.1's keys only, no INPUTS reaches run.sh, no
+    salt is made, metrics and both summaries keep their one table."""
+    seen = {}
+
+    def fake_run(cmd, cwd, env, stdout, stderr):
+        seen["env"] = env
+        (regress.Path(env["WALK_DATA"]) / "us" / "R" / "holdout.json").write_text(json.dumps(
+            {"verdict": "located", "finalists": [0], "candidates": [{"lat": 1.0, "lon": 2.0, "rec_start_utc": 3.0}]}))
+        return regress.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(regress.subprocess, "run", fake_run)
+    monkeypatch.setenv("INPUTS", "/somewhere/inputs.json")
+    src = write_recording(tmp_path / "c", "R")
+    mans = [regress.run_one("TS02", m, {"recording": "R", "audio": "a", "date": "2024-04-06"}, tol, src, None,
+                            946728000.5 if tol else None, tmp_path, tmp_path, tmp_path / "cache", "py", False,
+                            0.0 if tol else None, mspec=_mode(m)) for m, tol in (("none", None), ("tau3", 3))]
+    for man in mans:
+        assert set(man) == {"clip", "mode", "tol_s", "name", "dir", "date", "audio", "data", "cache", "python",
+                            "spec", "status", "verdict", "seconds", "reports_ok", "given_offset_s"}
+    assert "INPUTS" not in seen["env"] and not (tmp_path / "cache" / modes_py.SALT_FILE).exists()
+    ms = [regress.grade_run(man, None, None) for man in mans]
+    assert not any("inputs" in m or "kc" in m for m in ms)
+    assert len(regress.summary_pr_lines(ms)) == 4 and len(regress.summary_lines(ms)) == 4

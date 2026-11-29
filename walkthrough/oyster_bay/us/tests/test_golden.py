@@ -175,3 +175,94 @@ def test_record_dev_out(tmp_path):
     ins = a["env"]["inputs"]
     assert ins["type_table"]["missing"] and ins["region_2024-04-06"]["missing"]
     assert ins["audio:x.flac"]["sha256"] == golden.sha256_file(tmp_path / "x.flac")
+
+
+# ---- v3.2 stage 5e: K/C folders in a DEV_OUT record ------------------------------------------------------------
+
+def _mode_a_dev_out(out, clip="TS02", mode="none"):
+    """A mode-A-only DEV_OUT run, fully synthetic and deterministic: npz, JSON (with a run path), an S2 search, a
+    diagnostics sidecar, the picker's files and step 5's log."""
+    rd = out / "runs" / clip / mode
+    work, rec = rd / "walk" / "us" / "R", rd / "rec" / "R"
+    (work / "S2").mkdir(parents=True)
+    rec.mkdir(parents=True)
+    np.savez(work / "pairs.npz", row_a=np.array([0, 2], np.int64), lat=np.array([40.25, 40.5]))
+    np.savez(work / "S2" / "pairs.npz", row_a=np.array([1], np.int64))
+    (work / "holdout.json").write_text(json.dumps({"verdict": "located", "finalists": [0], "log": str(rd / "x.log"),
+                                                   "candidates": [{"lat": 40.25, "lon": -80.5}]}))
+    (work / "pairs_diag.json").write_text(json.dumps({"n": 2}))
+    (work / "VERSION").write_text("v3.1.1 abc\n")
+    (rec / "config.json").write_text(json.dumps({"name": "R", "spec": "work/R.spec.npz", "date": "2024-04-06"}))
+    (rec / "E1.csv").write_text("t,f\n1,2\n")
+    (rd / "walk" / "R.holdout.log").write_text("VERDICT: located\n  finalist (#1 ...)\n")
+    man = {"clip": clip, "mode": mode, "name": "R", "date": "2024-04-06", "audio": str(out / "x.flac"),
+           "data": str(out / "data"), "cache": str(out / "cache"), "status": "done", "spec": None}
+    (rd / "run.json").write_text(json.dumps(man))
+    return rd
+
+
+# json.dumps(record_dev_out(...)["runs"], sort_keys=True) of _mode_a_dev_out, made by golden.py as it was before
+# stage 5e (commit 9dd5a72): a mode A record must hash exactly as before
+MODE_A_RUNS_SHA256 = "734e9ba5194929f2e2184686a3a2cd92ed0751bf359b14f17f61b9b87af8c931"
+
+
+def test_mode_a_record_is_unchanged_by_stage_5e(tmp_path):
+    _mode_a_dev_out(tmp_path / "out")
+    runs = golden.record_dev_out(tmp_path / "out")["runs"]
+    assert "kc" not in runs["TS02/none"]
+    assert golden._h_text(json.dumps(runs, sort_keys=True)) == MODE_A_RUNS_SHA256
+    env = golden.record_dev_out(tmp_path / "out")["env"]
+    assert "kc_salt" not in env["inputs"]                         # no K/C folder: no salt in the environment
+
+
+def _kc_folder(work, tag, p_luck=0.01, mode="K"):
+    d = work / f"{mode}-{tag}"
+    (d / "D01").mkdir(parents=True)
+    (d / "measure").mkdir()
+    (d / "inputs.json").write_text(json.dumps({"start_utc": 946728000.0 + int(tag[:4], 16), "tol_s": 3.0}))
+    (d / "result_k.json").write_text(json.dumps({"mode": mode, "verdict": "located (given time); mode A: located",
+                                                 "best_p_luck": p_luck, "folder": str(d)}))
+    (d / "seeds_k.json").write_text(json.dumps({"seeds": [1, 2], "note": f"wrote {mode}-{tag}/seeds_k.json"}))
+    np.savez(d / "measure" / "measure_k.npz", f=np.array([1.5, 2.5]))
+    (d / "D01" / "evidence_k.json").write_text(json.dumps({"best_p_luck": 0.5}))
+    (work.parent.parent / f"R.{mode}-{tag}.verdict.log").write_text("VERDICT (K): located (given time)\n  decoys\n")
+    return d
+
+
+def test_kc_folders_are_hashed_with_the_tag_normalised(tmp_path):
+    recs = {}
+    for out, tag, salt in (("a", "0123456789ab", "aa" * 16), ("b", "ba9876543210", "bb" * 16)):
+        rd = _mode_a_dev_out(tmp_path / out, mode="k3")
+        _kc_folder(rd / "walk" / "us" / "R", tag)
+        (rd / "walk" / ".kc_salt").write_text(salt + "\n")
+        recs[out] = golden.record_dev_out(tmp_path / out)
+    a, b = recs["a"], recs["b"]
+    kc = a["runs"]["TS02/k3"]["kc"]
+    assert list(kc) == ["K-<tag>"]
+    files = sorted(kc["K-<tag>"]["files"])
+    assert files == ["work/D01/evidence_k.json", "work/measure/measure_k.npz", "work/result_k.json",
+                     "work/seeds_k.json"]                         # inputs.json is never hashed
+    assert kc["K-<tag>"]["verdict"] == "VERDICT (K): located (given time)"
+    assert golden.compare(a, b) == []                             # another salt and tag: the same outputs
+    assert any(d.startswith("inputs.kc_salt") for d in golden.env_diff(a, b))   # ... seen as an environment change
+    # the mode A part of a K/C run hashes as a mode A run does (the K/C folder is left out of it)
+    plain = golden.record_dev_out(_mode_a_dev_out(tmp_path / "plain").parents[2])["runs"]["TS02/none"]
+    assert {k: v for k, v in a["runs"]["TS02/k3"].items() if k != "kc"} == plain
+
+
+def test_kc_compare_sees_a_kc_output_difference(tmp_path):
+    recs = []
+    for out, p in (("a", 0.01), ("b", 0.02)):
+        rd = _mode_a_dev_out(tmp_path / out, mode="k3")
+        _kc_folder(rd / "walk" / "us" / "R", "0123456789ab", p_luck=p)
+        recs.append(golden.record_dev_out(tmp_path / out))
+    assert golden.compare(*recs) == ["TS02/k3 K-<tag>: work/result_k.json differs"]
+    del recs[1]["runs"]["TS02/k3"]["kc"]
+    assert golden.compare(*recs) == ["TS02/k3 K-<tag>: only in A"]
+
+
+def test_refused_runs_are_not_recorded(tmp_path):
+    rd = _mode_a_dev_out(tmp_path / "out", mode="kw_utc")
+    man = json.loads((rd / "run.json").read_text())
+    (rd / "run.json").write_text(json.dumps(dict(man, status="refused")))
+    assert golden.record_dev_out(tmp_path / "out")["runs"] == {}

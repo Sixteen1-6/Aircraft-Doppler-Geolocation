@@ -373,6 +373,48 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   `DEV_OUT=/x/det WALK_DATA=... dev/determinism.sh [--clips TS02 --modes none]` checks determinism: the matrix twice,
   with `PYTHONHASHSEED=1` and `=2`, into `/x/det/a` and `/x/det/b` sharing one `DEV_CACHE`, then `compare`. The
   aircraft type table is fetched before the first run if missing, and its SHA-256 printed and recorded.
+- **v3.2 modes K and C (stage 5e).** Three more modes give the start in an `inputs.json` (`modes.py`'s schema,
+  `{start_utc, tol_s, source}`), written to `DEV_OUT/runs/<clip>/<mode>/inputs.json` and passed to `run.sh` as
+  `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start: mode K), `k15`
+  (τ = 15 s, 10 s late: K at its inclusive boundary) and `c60` (τ = 60 s, floored to the minute: mode C). The
+  v3.1 clock modes `tau3`/`tau15`/`tau60` stay as they were (`tau3` reproduces the committed known-start records).
+  - **Mode A is reused, by copy.** `run.sh` runs mode A first in every K/C call. When the clip's `none` run is done
+    in the same `DEV_OUT`, the K/C run's `walk/us/NAME/` (less `report/`) and its step logs are a copy of the none
+    run's, so `run.sh` skips A's steps 2-5 (`run.json`: `"mode_a_from": "none"`). It is a real copy, not hard
+    links: `run.sh` rewrites files there, and a write through a hard link would change the none run's files.
+  - **One salt per `DEV_CACHE`.** The K/C folder tags are `modes.kc_salt`'s HMAC of the inputs. The salt is made once
+    in `DEV_CACHE/.kc_salt` by `modes.kc_salt` itself and copied into each run's `walk/`, so two `DEV_OUT`s sharing a
+    `DEV_CACHE` get the same tags. It never enters git, `metrics.json` or a summary.
+  - **Outcome.** A K/C run is `done` when `walk/us/NAME/<K|C>-<tag>/result_k.json` exists. `run.json` records,
+    per K/C folder: the verdict, its table row, `located`, the decoys (p, beaten, enough, random count), the
+    offset-scan flag, E[others], best p_luck, the run's own verdict and mode A's. Other statuses: `failed` (with the
+    last step), `refused` (`modes.day_check`: the given start is off the recording's ADS-B day; the start's epoch is
+    blanked in the reason), `skipped` (no `DEV_TRUTH`, or a missing wrong-date day), and `stopped` (mode C on a
+    stopped pick; K runs without the picker's two fly-overs).
+  - **Grading.** With `DEV_TRUTH`: the error of the located answer and of the best answer, `located_wrong`
+    (more than 5 km off) and their clock errors (`metrics.json` and `summary.txt` only). Mode C's folder is graded
+    for the true pair like mode A's; mode K's `ranked_k.json` is not (its seeds are single fly-overs).
+  - **`--wrong-time`** adds one K run (τ = 3 s) per mechanism of the plan's §4 condition 3, each a fixed choice
+    within the plan's range: `kw_dst` +1 h, `kw_utc` −5 h (local time entered as UTC, k = 5 of 4-7), `kw_len` + the
+    config's `rec_len` (file end taken as start) and `kw_round` +25 s (minute rounding). Any "located" there is a
+    false positive (`"false_located": true`).
+  - **`--wrong-date`** adds `kd7`: the true time of day 7 days later (same weekday), τ = 3 s, with the copy's
+    configs and `run.sh`'s DATE moved to that date. A "located" within 5 km of the truth is a weekly regular
+    (`"weekly_regular": true`, counted apart, never a success); any other is a false positive. Mode A is not
+    seeded here (it runs on the other day). If that ADS-B day is not in `FLYLOC_DATA`, the run is skipped. With
+    `--fetch-days`, step 1 downloads it instead (about 4 GB); without that flag, nothing is ever downloaded silently.
+  - **Summaries.** `summary.txt` and `summary_pr.txt` keep their mode A table unchanged and gain a K/C table.
+    `summary_pr.txt` shows the K/C verdict with every number of seconds blanked, the answer count, E[others] and the
+    error km. For a wrong run it shows only `false located: yes/no`.
+  - **Golden.** `golden.json` hashes each K/C folder under the run's `"kc"`, keyed `K-<tag>`/`C-<tag>`: seeds,
+    ranking, evidence, result, `measure/`, the decoys' `D<kk>/`, C's steps 2-5 and the `VERDICT (K)` line. It does
+    not hash `inputs.json`, a low-entropy start. The salt's SHA-256 goes into the environment, so another salt shows
+    up as an environment difference. A run without K/C folders hashes exactly as before.
+
+  ```bash
+  DEV_OUT=/x/dev DEV_TRUTH=/x/truth.json WALK_DATA=/data python dev/regress.py --clips TS02 \
+      --modes none,k3,k15,c60 --wrong-time --wrong-date [--fetch-days]
+  ```
 - **Proving a PR against its base when the base has no harness** (PR-1 itself: the base `run.sh` ignores `REC_ROOT`
   and calls `python`, not `${PYTHON:-python3}`). Hash a plain in-tree `run.sh` run on each side, with one copy of
   `golden.py` and two empty `WALK_DATA`s that link to one ADS-B folder:
