@@ -9,7 +9,9 @@ It narrows a recording to a region. It never claims a point, and it says "no usa
 not narrow anything.
 
 Status: v0.1. The constants below are uncalibrated defaults. They were set while developing on one recording
-(Oyster Bay, whose true place is public) and are frozen before any test case is run.
+(Oyster Bay, whose true place is public) and were frozen before any test case was run. The test run on 14
+real recordings is in "Results" at the end: the cue names a part of the country, not a place, and the regions
+are wider than they claim.
 
 Responsible use: this is for research, teaching how sound leaks location, verifying public footage, and checking
 your own media before you post it. Do not use it to locate or follow people without their consent. A result is a
@@ -316,8 +318,25 @@ numbers appear only where a test checks the arithmetic of a formula or a piece o
 
 ## Results
 
-Test-case results for v0.1 go under `bird-locate/results/v0.1/` (run record, summary, one `result.json` per
-case). None exist yet: this version has been run on the development recording only.
+v0.1 was run once on 14 real recordings from across CONUS (`cases/README.md`) on 2026-11-29, with the code
+frozen at commit `21b59c9` and the verdicts committed (`07ac2ce`) before grading. Everything is under
+`results/v0.1/`:
+
+- `results/v0.1/summary.md`: one table per mode, then the findings. Start here.
+- `results/v0.1/RUN.md`: problems first, commit ids, what was run, time per step.
+- `results/v0.1/summary.json`, `results/v0.1/grading/`: every number.
+- `results/v0.1/date_known/`, `results/v0.1/date_unknown/`: the tool's `result.json` for each case.
+- `results/v0.1/figures/`: all maps with the true place marked, the comparison with the null, the months.
+
+In short, for the main mode (audio and date): 11 cases got a region and 3 got "no usable bird cue". The true
+cell ranks at 10.0 % of CONUS area on average (median 4.3 %) against 48.6 % when the same maps are graded
+against the other cases' places; the pre-registered permutation test gives p = 0.0001. The best cell is 481 km
+from the true place in the median (uniform map: 1,333 km) and within 250 km in 3 of 14 cases. The true place
+is inside the 50 % region in 13 of 14 cases and inside the 90 % region in all 14, and the median 90 % region
+is 37 % of CONUS: the regions are wider than they claim to be. So the cue says which part of the country, not
+which place, and v0.1's regions are not calibrated. Without the date the place result is about the same; the
+month is the most probable one in 3 of 14 cases. These are 14 cases; no success rate should be read from
+them.
 
 Order of a test run: commit the code and configuration; run
 `bash test-suite/tools/blind_check.sh --allow-known-history` from the repository root (it must report 0
