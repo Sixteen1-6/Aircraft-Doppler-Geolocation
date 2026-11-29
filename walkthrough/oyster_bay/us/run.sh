@@ -28,6 +28,11 @@ cd "$U" || exit 9
 run() {
     local step=$1; shift
     echo "===== $step $(date -u +%H:%M:%S)"
+    # the commit that runs this step, in a file that later invocations leave alone (run_record.py reads it);
+    # "-dirty" when tracked files are modified, as step 6's own stamp does
+    local code; code=$(git -C "$U" rev-parse --short HEAD 2>/dev/null) || code=unknown
+    [ -n "$(git -C "$U" status --porcelain --untracked-files=no 2>/dev/null)" ] && code=$code-dirty
+    echo "$code" > "$L.$step.code"
     python -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
