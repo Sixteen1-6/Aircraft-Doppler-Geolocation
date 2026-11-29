@@ -9,18 +9,21 @@ kind of file lives, and how the test-suite answers are kept.
 Ahead / behind are counted against `main` (`f0eae27`, the tip of the old default branch
 `base/projects-and-oyster-bay-recording`). "Merged" means the branch tip is an ancestor of `main`.
 
-**Update, 2026-11-29 (after PR #8, merge `9a4cbfc`):** pipeline v3.1's code is on `main`. The branches classed
-DELETE or ARCHIVE below are gone from GitHub (the ARCHIVE ones as `archive/*` tags, TS01's blind record as the tag
-`blind/ts01-pipeline-v2`). Left on GitHub: `main`, `research/seismic-enf-step0-mains-hum-dating`,
-`claude/compassionate-dijkstra-4i1agn` and `dev/pipeline-v3.1-to-main`; what is still to do is in
-[Commands for the owner](#commands-for-the-owner).
+**Update, 2026-11-29 (after PR #8, merge `9a4cbfc`, and PR #10, merge `23abd23`):** pipeline v3.1's code (PR #8)
+and its docs and slides (PR #10) are on `main`. The branches classed DELETE or ARCHIVE below are gone from GitHub
+(the ARCHIVE ones as `archive/*` tags, TS01's blind record as the tag `blind/ts01-pipeline-v2`), including both
+v3.1 branches. Left on GitHub: `main`, `research/seismic-enf-step0-mains-hum-dating`,
+`research/jet-aircraft-feasibility` (open PR #9), `experiment/harmonic` and `claude/compassionate-dijkstra-4i1agn`;
+what is still to do is in [Commands for the owner](#commands-for-the-owner).
 
 | Branch | Last commit (date, author, subject) | Ahead / behind | Merged | What it holds | Class | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | `main` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the main line | KEEP | only long-lived branch |
 | `base/projects-and-oyster-bay-recording` | 2026-11-28, Omer Aydas, Merge #4 | 0 / 0 | yes | the old default branch, same commit as `main` | DELETE | `main` is the default since 2026-11-29 and PR #5 was retargeted and merged |
 | `blind/ts01-pipeline-v2` | 2026-11-28, Shubhanshu Pokharel, TS01 grading: H1 failed on a mid-pass power change | 3 / 0 | no | blind run TS01 on pipeline v2: verdict commit, then grading | ARCHIVE as tag `blind/ts01-pipeline-v2` | frozen run record; tags are the home for blind records |
-| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01 on pipeline v3.1: no clock … and true start given … | 10 / 11 (against `main` at `9a4cbfc`) | code yes, via PR #8 | the 3 TS01 commits above, then pipeline v3 and v3.1 and the TS01 dev runs | KEEP as a record (do not merge) | its v3.1 code reached `main` through PR #8; its TS01 run records stay here and on the `blind/ts01-pipeline-v2` tag (see "compassionate-dijkstra after PR #8") |
+| `claude/compassionate-dijkstra-4i1agn` | 2026-11-28, Shubhanshu Pokharel, TS01 on pipeline v3.1: no clock … and true start given … | 10 / 11 (against `main` at `9a4cbfc`) | code yes, via PR #8 | the 3 TS01 commits above, then pipeline v3 and v3.1 and the TS01 dev runs | ARCHIVE as tag `archive/claude/compassionate-dijkstra-4i1agn` | its v3.1 code reached `main` through PR #8; the tag keeps its TS01 v3 and v3.1 run records, which exist nowhere else (see "compassionate-dijkstra after PR #8") |
+| `experiment/harmonic` | 2026-11-28, nesosdev, Add harmonic diagnostics and shared-clock TS01 reranking | 6 / 14 (against `main` at `23abd23`) | no | one new commit (`7b47d5d`: `experiments/harmonic_sequence/` with harmonic diagnostics and a shared-clock TS01 re-ranking, small changes to `common.py`, steps 1 and 4, plus its own `AGENTS.md` and REPO_MAP) on top of the first 5 commits of compassionate-dijkstra (TS01 blind run and grading, pipeline v3) | KEEP (its author decides) | someone else's open experiment; not mergeable as it stands: it carries TS01 answer material (`GRADED.md`, `holdout.json` with near-site finalists) and v3 code that v3.1 replaced. A PR should take only `7b47d5d`'s own changes, rebased onto `main` |
+| `research/jet-aircraft-feasibility` | 2026-11-28, Shubhanshu Pokharel, List jet-feasibility in README and REPO_MAP | 3 / 3 (against `main` at `23abd23`) | no; open as PR #9 | `jet-feasibility/` (a report on locating from jets, an Oyster Bay jet check, hourly pass odds) and README/REPO_MAP entries | KEEP until PR #9 is decided | open pull request; its REPO_MAP edit was made before PR #10 and needs a rebase or a merge of `main` |
 | `claude/exciting-ramanujan-fsxi5j` | 2026-11-28, Shubhanshu Pokharel, Merge research/seismic-enf… | 8 / 8 | no | all of `research/seismic-enf-step0-mains-hum-dating` plus the Texas grid (`0786d3a`) | MERGE, via the research branch | superset of the research branch; fast-forward the research branch to it, then delete it |
 | `research/seismic-enf-step0-mains-hum-dating` | 2026-11-28, Shubhanshu Pokharel, Slides: also write each deck as one self-contained HTML file | 6 / 8 | no | `seismic-enf/` (grid frequency from public seismometers), pipeline step 0 (mains-hum dating), Oyster Bay ENF data | MERGE (later PR) | not a main line: it was never merged and is 8 commits behind `main`; keep as `research/*` until its PR |
 | `eval/second-batch-us-wide-tools` | 2026-11-28, Shubhanshu Pokharel, Add DOPPLERGEIST and flyover-scrub reports… | 1 / 0 | yes, since PR #5 | three new evaluation reports and a SUMMARY update | DELETE | merged into `main` through PR #5 |
@@ -37,7 +40,9 @@ DELETE or ARCHIVE below are gone from GitHub (the ARCHIVE ones as `archive/*` ta
 | `refs/claude-teleport/b2f7625fcc7eaf68` (not a branch) | 2026-11-28, Shubhanshu Pokharel, WIP: uncommitted changes, moved to the cloud | 1 / 24 | no | a session hand-off snapshot of the evaluation files that became `eval/four-tools-…` | DELETE | a leftover ref; nothing that is not in the branch above |
 | `chore/repo-cleanup-and-sealing` | 2026-11-29 | | yes, since PR #6 | REPO_MAP, answers out of the tree, guard, grader update | DELETE | merged |
 | `chore/record-no-encryption-decision` | 2026-11-29 | | yes, since PR #7 | this page's "no encryption" decision | DELETE | merged |
-| `dev/pipeline-v3.1-to-main` | 2026-11-29, Shubhanshu Pokharel, Bring pipeline v3.1 to main: code only | 1 / 0 | yes, since PR #8 (`9a4cbfc`) | pipeline v3.1 code only | DELETE | merged |
+| `dev/pipeline-v3.1-to-main` | 2026-11-29, Shubhanshu Pokharel, Bring pipeline v3.1 to main: code only | 1 / 0 | yes, since PR #8 (`9a4cbfc`) | pipeline v3.1 code only | DELETE (done) | merged |
+| `chore/v3.1-docs-and-slides` | 2026-11-29, Shubhanshu Pokharel, Deck tested on existing runs; luck slide reads v3 outputs too | 2 / 0 | yes, since PR #10 (`23abd23`) | v3.1 docs, REPO_MAP after PR #8, clock and other-search slides | DELETE (done) | merged |
+| `chore/repo-map-after-pr10` | 2026-11-29 | | | this update of the branch table | DELETE once merged | |
 
 ### compassionate-dijkstra after PR #8
 
@@ -51,12 +56,19 @@ branch itself.
 
 ### Commands for the owner
 
-What is left after the clean-up (run from any clone with push rights):
+What is left (run from any clone with push rights; sessions' git proxy refuses tag pushes and branch deletions):
 ```bash
-git push origin --delete dev/pipeline-v3.1-to-main      # merged as PR #8
-git push origin --delete chore/v3.1-docs-and-slides     # merged as PR #10
-git fetch --prune                                       # drop stale origin/* refs of branches already deleted
+# archive compassionate-dijkstra: keep its TS01 v3/v3.1 run records as a tag, then delete the branch
+git fetch origin claude/compassionate-dijkstra-4i1agn
+git tag -a archive/claude/compassionate-dijkstra-4i1agn origin/claude/compassionate-dijkstra-4i1agn \
+    -m "Pipeline v3/v3.1 development and TS01 dev runs; v3.1 code merged into main by PR #8"
+git push origin archive/claude/compassionate-dijkstra-4i1agn
+git push origin --delete claude/compassionate-dijkstra-4i1agn
+git push origin --delete chore/repo-map-after-pr10      # once this page's PR is merged, if GitHub has not already
+git fetch --prune                                       # drop stale origin/* refs
 ```
+Turning on "Automatically delete head branches" in the repository's GitHub settings (General, Pull Requests) deletes
+each branch when its PR merges.
 
 ## Branch layout from now on
 
