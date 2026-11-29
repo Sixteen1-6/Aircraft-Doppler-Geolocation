@@ -44,7 +44,7 @@ import zlib
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from geo_writers import GeoPackageLayer, Kml, write_geojson, write_network_link   # noqa: E402
+from geo_writers import GeoPackageLayer, Kml, write_geojson, write_network_link
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TYPES_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/icao_aircraft_types2.js"
@@ -91,7 +91,8 @@ def classify(type_code, category, table):
 # ---------------------------------------------------------------- tracks
 
 def _read_trace(path):
-    raw = open(path, "rb").read()
+    with open(path, "rb") as f:
+        raw = f.read()
     try:
         return json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
     except (EOFError, OSError, ValueError, zlib.error):
@@ -350,7 +351,7 @@ def write_kml(out, name, results, flights, matched, truth, show_truth, radius_km
     k.style("matched", "ff00ffff", width=3.0)
     k.style("sight", "ff00ccff", width=1.5)
     k.style("truth", "ff00ff00", icon_scale=1.4, icon="http://maps.google.com/mapfiles/kml/paddle/grn-stars.png")
-    for i, tool in enumerate(results):
+    for i, _tool in enumerate(results):
         k.style(f"tool{i}", TOOL_COLORS_KML[i % len(TOOL_COLORS_KML)], icon_scale=1.2,
                 icon="http://maps.google.com/mapfiles/kml/shapes/target.png")
         k.style(f"tool{i}c", TOOL_COLORS_KML[i % len(TOOL_COLORS_KML)], icon_scale=0.6)
@@ -358,7 +359,7 @@ def write_kml(out, name, results, flights, matched, truth, show_truth, radius_km
     best_pts = []
     fb = k.folder("Best answer per tool")
     fc = k.folder(f"Candidates (top {top_n} per tool)", visible=False)
-    for i, (tool, (kind, cands)) in enumerate(results.items()):
+    for i, (tool, (_kind, cands)) in enumerate(results.items()):
         if not cands:
             continue
         b = cands[0]

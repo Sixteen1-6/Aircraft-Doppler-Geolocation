@@ -15,3 +15,9 @@ viz_out/
 
 # Walkthrough run outputs
 work/
+
+# Test-suite answers are sealed in test-suite/sealed/answers.tar.age; plaintext never goes in the repo
+test-suite/answers/
+GRADED.md
+*.tar
+!test-suite/sealed/answers.tar.age

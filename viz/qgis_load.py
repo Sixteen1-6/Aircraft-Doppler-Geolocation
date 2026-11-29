@@ -12,10 +12,23 @@ import json
 import os
 import sys
 
-from qgis.core import (QgsCategorizedSymbolRenderer, QgsLineSymbol, QgsMarkerSymbol, QgsPalLayerSettings,
-                       QgsProject, QgsRasterLayer, QgsRendererCategory, QgsSingleSymbolRenderer, QgsTextFormat,
-                       QgsVectorLayer, QgsVectorLayerSimpleLabeling, QgsCoordinateReferenceSystem,
-                       QgsCoordinateTransform, QgsRectangle, QgsReferencedRectangle)
+from qgis.core import (
+    QgsCategorizedSymbolRenderer,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    QgsLineSymbol,
+    QgsMarkerSymbol,
+    QgsPalLayerSettings,
+    QgsProject,
+    QgsRasterLayer,
+    QgsRectangle,
+    QgsReferencedRectangle,
+    QgsRendererCategory,
+    QgsSingleSymbolRenderer,
+    QgsTextFormat,
+    QgsVectorLayer,
+    QgsVectorLayerSimpleLabeling,
+)
 from qgis.PyQt.QtGui import QColor, QFont
 
 VIZ = os.environ.get("FLYOVER_VIZ") or os.path.join(os.path.expanduser("~"), "flyover-data", "viz", "latest")
@@ -180,8 +193,8 @@ def main():
 
 def zoom_canvas(view):
     """In the QGIS window: switch the canvas to Web Mercator, then zoom once QGIS has settled."""
-    from qgis.utils import iface
     from qgis.PyQt.QtCore import QTimer
+    from qgis.utils import iface
     canvas = iface.mapCanvas()
     canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3857"))
 
