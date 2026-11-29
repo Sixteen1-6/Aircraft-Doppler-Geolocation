@@ -149,7 +149,7 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
   v4 picker run on TS01 paired two fly-overs 2 s apart.
 - **Unchanged:** what steps 1, 3, 4 and 5 compute, and every setting in `common.py`. Step 2 gives the same pairs
   in four processes (checked array by array against the serial version on one search). Step 3 now asks its search
-  tree for 2,000 pairs at a time, to fit in memory; the pairs it keeps are meant to be the same.
+  tree for 2,000 pairs at a time, to fit in memory; on TS03 the pairs it keeps came out identical.
 
 Status. v4 is run on TS01-TS06 only, with the audio and UTC date and no start time. These are development results,
 not blind ones: every one of the six had been graded before v4 was written, and step 6 was debugged on TS01-TS03.
@@ -157,10 +157,11 @@ Before the second code review, date-only runs of TS01-TS04 were made, and on two
 6's self-check fired (it was then set at 5 %). The review then changed three rules on validity grounds (above).
 TS01-TS04 were run again on the reviewed code (those runs are not recorded here), and a diagnosis of the self-check
 on them led to a third round of changes (above). TS01-TS04 and TS06 were run on that code (not recorded here),
-and a diagnosis of their self-check led to a fourth round (above); no run on the code after that round is
-recorded yet. The
-results of the development runs are in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`. No v4 run with the true
-start time given is recorded. **TS07-TS10 were not run or graded on v4**, and neither were TS11-TS20, so they remain
+and a diagnosis of their self-check led to a fourth round (above). Step 6 of all six clips was then run on the
+final code (commit `e2c01cc`), and the whole pipeline once more with the true start time given (a known-start
+development evaluation). Both are recorded (`test-suite/runs/TS0x_pipeline-v4/` and `..._pipeline-v4-known-start/`)
+and summed up, with the step 6 verdicts of every round, in `test-suite/runs/TS01-TS06_pipeline-v4_SUMMARY.md`.
+**TS07-TS10 were not run or graded on v4**, and neither were TS11-TS20, so they remain
 available as a first real test of it. (The session that wrote v4 held the answer key for TS01-TS06 and had read the
 suite's original README, which labels each clip's grid and difficulty; it did not open the key entries of
 TS07-TS10.)

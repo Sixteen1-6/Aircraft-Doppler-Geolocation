@@ -20,10 +20,10 @@ testing any aircraft-Doppler locator. This page is the suite's public side: what
 
 `TS01` is development data. `TS02`–`TS06` also have known-start development runs on main (PR #12);
 see their [redacted summary](runs/TS02-TS06_pipeline-v3.1-known-start_SUMMARY.md).
-`TS01`–`TS06` are development data for pipeline v4: they were graded before v4 was written. Date-only v4 runs
-of `TS01`–`TS04` are recorded so far (`runs/TS0x_pipeline-v4/RUN.md`); `TS05` and `TS06` are being run, and no
-v4 run with a given start time is recorded. A summary of the v4 development runs is to be written to
-`runs/TS01-TS06_pipeline-v4_SUMMARY.md` when they are finished; it is not in the tree yet.
+`TS01`–`TS06` are development data for pipeline v4: they were graded before v4 was written. Their v4 runs, with
+audio and date only and with the true start time given, are recorded (`runs/TS0x_pipeline-v4/RUN.md`,
+`runs/TS0x_pipeline-v4-known-start/RUN.md`) and summed up in the
+[v4 development summary](runs/TS01-TS06_pipeline-v4_SUMMARY.md).
 `TS07`–`TS20` have not been run on v4. `TS07`–`TS10` have not been run or graded.
 `TS11`–`TS20` were curated and screened for aircraft Doppler passes; this addition includes no locator verdicts.
 The curator session has seen their answers and must not be reused for blind evaluation.
