@@ -72,7 +72,11 @@ def status(clip, version, clock):
     title = f"# {clip} on pipeline {version}: " + ("audio, UTC date and start time given" if clock else
                                                    "audio and UTC date only")
     given = (("The run itself was given the audio, its UTC date (from `test-suite/clips.json`) and its start time "
-              "(v3.1's clock option): no region, no answer key." if clock else
+              "(v3.1's clock option, the run's `START_UTC` and `CLOCK_TOL`), and no region and no answer-key file. "
+              + ("**The start time is the clip's true start from the answer key, so this is a known-start "
+                 "development evaluation, not a blind test.** The committed copy of the picker's config leaves the "
+                 "given start time out." if clip in DEV else
+                 "Where that start time came from is not recorded here.") if clock else
               "The run itself was given only the audio and its UTC date (from `test-suite/clips.json`): no start "
               "time, no region, no answer key.")
              + " This record is written from the run's own logs and outputs and reads no answer.")

@@ -1,0 +1,73 @@
+{
+ "name": "H2",
+ "trace_csv": "H2.csv",
+ "fit": {
+  "f0": 103.22862464733538,
+  "v": 154.1267001775442,
+  "d": 1866.2742534153856,
+  "t_cpa_rx": 452.4201196586828,
+  "sigma": {
+   "f0": 0.5026023871976839,
+   "v": 1.063781418105083,
+   "d": 67.90366433204836,
+   "t_cpa_rx": 0.27073648304173453
+  },
+  "rms_hz": 1.4815477810514877,
+  "rms_left_hz": 1.4939887187903227,
+  "rms_right_hz": 1.466590707677647,
+  "n_points": 596,
+  "n_inliers": 596,
+  "resid_corr_time": 17.47784354064759,
+  "sigma_inflation": 4.180651090517791,
+  "n_eff": 34.10031670176611,
+  "corr_v_d": 0.7373714935549803,
+  "f_hi_asym": 187.46650949244614,
+  "f_lo_asym": 71.22413308597307,
+  "cpa_slope_hz_s": -3.830772111748569,
+  "c": 343.0
+ },
+ "fit_split": {
+  "f0": 102.88963146101723,
+  "v": 153.75168316784567,
+  "v_in": 154.7441536374427,
+  "v_out": 152.75921269824863,
+  "d": 1874.8451948016846,
+  "t_cpa_rx": 452.4742174130413,
+  "v_span": [
+   152.75921269824863,
+   154.7441536374427
+  ],
+  "sigma": {
+   "f0": 3.002745497974142,
+   "v": 7.488667712542211,
+   "v_in": 5.507133372467103,
+   "v_out": 11.767488963022359,
+   "d": 105.57213144441609,
+   "t_cpa_rx": 0.5674396961291996
+  },
+  "rms_hz": 1.4810991268775873,
+  "n_inliers": 596,
+  "c": 343.0
+ },
+ "constraints": {
+  "v_min": 116.85127920756271,
+  "v_max": 191.11710822015482,
+  "k_min": 8.321819259554621,
+  "k_max": 16.895814860307866,
+  "d_min": 808.1422272518308,
+  "d_max": 4367.82116898041,
+  "t_rec": 452.44716853586203,
+  "t_tol": 4.027048877179254,
+  "d_fit_min": 1662.5632604192406,
+  "d_fit_max": 2069.9852464115306,
+  "f0": 103.22862464733538,
+  "f0_rel_tol": 0.014606483102378255
+ },
+ "half_span_s": 86.92011965868278,
+ "notes": [
+  "residuals stay correlated over 17 points (a turn, a speed or power change, or a trace along a smooth wrong path): sigmas are widened x1.9 beyond the frame-overlap factor"
+ ],
+ "implausible": [
+  "v=154 m/s > 150 (trace probably followed noise or switched harmonics, or covers only a short piece of the curve: if it rises before it falls, re-trace with --no-monotone)"
+ ]
+}

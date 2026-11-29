@@ -1,0 +1,50 @@
+{
+ "name": "TS02_v4ks/S2",
+ "date": "2024-04-06",
+ "rec_len": 2400.0,
+ "spec": "work/TS02_v4ks.spec.npz",
+ "detections": [
+  [
+   1902.1,
+   2004.3
+  ],
+  [
+   2208.1,
+   2279.3
+  ],
+  [
+   933.1,
+   1000.9
+  ],
+  [
+   1028.9,
+   1045.3
+  ],
+  [
+   1139.1,
+   1178.9
+  ],
+  [
+   2029.1,
+   2125.1
+  ],
+  [
+   160.5,
+   280.3
+  ]
+ ],
+ "events": [
+  "../H1.json",
+  "../E1.json"
+ ],
+ "holdouts": [
+  {
+   "t": 2253.1,
+   "fit": "../E2.json"
+  }
+ ],
+ "holdout_s": [
+  2253.1
+ ],
+ "note": "pick_events.py v4: search 2 of the recording TS02_v4ks Known-start development run: the start time given to the picker (from the answer key) is removed from this committed copy."
+}
