@@ -730,6 +730,47 @@ def test_refused_by_run_sh_is_read_from_its_log(tmp_path, monkeypatch):
     assert seen["cfgs"] == {} and man["status"] == "refused" and "946700000" not in man["refused_detail"]
 
 
+
+def test_refused_by_run_sh_plan_check_is_read_from_its_log(tmp_path, monkeypatch):
+    """run.sh's own early check (modes.py plan --date, before mode A) is a refusal too, not a failure."""
+    monkeypatch.setattr(regress, "rec_len_of", lambda src, c: None)
+    c = {"recording": None, "pick": "R", "audio": "test-suite/clips/TS04.flac", "date": DAY}
+
+    def fake_run(cmd, cwd, env, stdout, stderr):
+        stdout.write("inputs: start_utc 946700000 is not near the recording's date 2000-01-01 (UTC): another date, "
+                     "or an epoch in ms?\n")
+        return regress.subprocess.CompletedProcess(cmd, 2)
+
+    monkeypatch.setattr(regress.subprocess, "run", fake_run)
+    man = regress.run_one("TS04", "kw_utc", c, 3, None, "only 1 usable fly-over(s): the search needs two", T0,
+                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, -18000.0,
+                          mspec=_mode("kw_utc"))
+    assert man["status"] == "refused" and "946700000" not in man["refused_detail"]
+
+
+def test_kw_len_without_rec_len_says_why(tmp_path, monkeypatch):
+    """kw_len with no recording length known gets no start: skipped with that reason, not "needs DEV_TRUTH"."""
+    monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not run"))
+    man = regress.run_one("TS04", "kw_len", {"recording": None, "pick": "R", "audio": "a", "date": DAY}, 3, None,
+                          "stopped", None, tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False,
+                          mspec=_mode("kw_len"), no_start="the start by the recording's length needs its rec_len")
+    assert man["status"] == "skipped" and "rec_len" in man["verdict"] and "DEV_TRUTH" not in man["verdict"]
+
+
+@pytest.mark.parametrize(("mode", "located", "flagged"), [("kw_dst", False, True), ("kw_dst", True, False),
+                                                          ("k3", True, False)])
+def test_given_flagged_is_rows_2_and_4(tmp_path, monkeypatch, mode, located, flagged):
+    """PLAN_v3.2 §4 "Safe": every wrong-time run flagged. given_flagged is row 2 or 4 of §1.4's table (the fixture's
+    not-located result is row 4, "the given time is not supported"), with or without DEV_TRUTH; summary.txt shows
+    it, summary_pr.txt does not."""
+    man = _kc(tmp_path, monkeypatch, mode, {}, located=located)
+    for truth in (None, {"lat": 40.0, "lon": -80.0, "rec_start_utc": T0, "pair": [], "heard": []}):
+        m = regress.grade_run(man, truth, None)
+        assert m["given_flagged"] is flagged and m["kc"][0]["given_flagged"] is flagged
+    assert "flag" in regress.summary_kc_lines([m])[0].split()
+    assert "flag" not in regress.summary_pr_kc_lines([m])[0].split()
+
+
 def test_stopped_pick_runs_k_but_not_c(tmp_path, monkeypatch):
     """PLAN_v3.2 §1.2: the picker's "needs two" stop does not apply in K (run.sh re-picks and K goes on); C needs
     the picker's two fly-overs."""

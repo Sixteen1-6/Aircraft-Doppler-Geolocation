@@ -397,7 +397,10 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   - **`--wrong-time`** adds one K run (τ = 3 s) per mechanism of the plan's §4 condition 3, each a fixed choice
     within the plan's range: `kw_dst` +1 h, `kw_utc` −5 h (local time entered as UTC, k = 5 of 4-7), `kw_len` + the
     config's `rec_len` (file end taken as start) and `kw_round` +25 s (minute rounding). Any "located" there is a
-    false positive (`"false_located": true`).
+    false positive (`"false_located": true`). `given_flagged` (every K/C run, `metrics.json` and `summary.txt`) says
+    whether the result is row 2 or 4 of the plan's §1.4 table ("given time suspect" or "not supported"): the plan's
+    §4 wants every wrong-time run flagged, and on a true-time run a flag is a false alarm. A wrong start off the
+    ADS-B day (`kw_utc` early in the UTC day) is `refused`, neither flagged nor located.
   - **`--wrong-date`** adds `kd7`: the true time of day 7 days later (same weekday), τ = 3 s, with the copy's
     configs and `run.sh`'s DATE moved to that date. A "located" within 5 km of the truth is a weekly regular
     (`"weekly_regular": true`, counted apart, never a success); any other is a false positive. Mode A is not
