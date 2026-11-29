@@ -105,7 +105,7 @@ class GeoPackageLayer:
         except PermissionError:
             os.remove(self.tmp)
             raise SystemExit(f"{self.path} is open in another program (QGIS?). Close it there, "
-                             f"or export to a different --out folder.")
+                             f"or export to a different --out folder.") from None
         return self.n
 
 

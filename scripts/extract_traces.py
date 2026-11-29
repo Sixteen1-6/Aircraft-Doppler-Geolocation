@@ -35,7 +35,7 @@ class Concat(io.RawIOBase):
             if self.f is None:
                 if not self.paths:
                     return 0
-                self.f = open(self.paths.pop(0), "rb")
+                self.f = open(self.paths.pop(0), "rb")  # noqa: SIM115  (one part stays open across reads)
             n = self.f.readinto(b)
             if n:
                 return n
@@ -66,7 +66,7 @@ def extract(out_dir, parts, box=CONUS, workers=6):
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
     seen = kept = 0
-    tf = tarfile.open(fileobj=io.BufferedReader(Concat(parts), 1 << 22), mode="r|*")
+    tf = tarfile.open(fileobj=io.BufferedReader(Concat(parts), 1 << 22), mode="r|*")  # noqa: SIM115  (streamed below)
     with ProcessPoolExecutor(max_workers=workers, initializer=_init, initargs=(box,)) as ex:
         def flush(batch):
             nonlocal kept

@@ -14,7 +14,6 @@ Layout created:
   $FLYOVER_DATA/adsb_us/<date>/traces/<hex>/trace_full_*.json
 """
 import argparse
-import glob
 import hashlib
 import json
 import os
@@ -77,15 +76,16 @@ def fetch_clip(name):
 
 def fetch_adsb(date):
     data_root()
-    from flyloc import adsb                              # noqa: E402  (uses FLYLOC_DATA)
+    from flyloc import adsb
     out = adsb.fetch(date)
     print(f"ADS-B archive in {out}")
     return out
 
 
 def fetch_us(date, workers):
-    from flyloc import adsb                              # noqa: E402
-    from extract_traces import extract, CONUS            # noqa: E402
+    from extract_traces import CONUS, extract
+
+    from flyloc import adsb
     parts = adsb.parts(date)
     out = os.path.join(data_root(), "adsb_us", date, "traces")
     if os.path.exists(os.path.join(os.path.dirname(out), "DONE")):
@@ -98,7 +98,7 @@ def fetch_us(date, workers):
 
 def fetch_types():
     data_root()
-    from flyloc import adsb                              # noqa: E402
+    from flyloc import adsb
     n = len(adsb.type_table())
     print(f"aircraft type table: {n} types")
 
