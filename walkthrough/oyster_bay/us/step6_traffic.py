@@ -6,13 +6,14 @@ propeller planes and helicopters passed that spot during the recording, when, an
 would draw there. This step looks for every one of those curves in the spectrogram itself. Nothing here uses
 the picker's traces, so a pass the picker missed, dropped or misfitted still counts.
 
-Candidates: every search's hypotheses that reproduce the traced curves (ranked.json), best per flight pair.
+Candidates: every search's hypotheses that reproduce the traced curves (ranked.json): all the spots step 4 kept
+for each of the best N_PER_SEARCH flight pairs (a pair has up to three: both sides of a track, points of a strip).
 
 For one candidate (lat, lon, clock) and one predicted pass:
   1. From the plane's real track (1 s samples), the exact curve shape a microphone there would hear:
      ratio(t) = received pitch / engine pitch (afg.physics.doppler_from_track), within +-h of closest approach,
      h = sqrt(3) x distance / speed kept between 30 and 120 s: there the plane is within twice its closest
-     distance (6 dB by spreading) and 87 % of the pitch swing happens.
+     distance (6 dB by spreading).
   2. The engine pitch f0 is unknown, so every f0 in the propeller band is tried: on a log-frequency
      spectrogram the curve f0 x ratio(t) is the same shape moved up or down. S = the best f0's mean brightness
      (dB above the local background, steady tones removed, clipped to 0 .. the spectrogram's own 99th
@@ -21,8 +22,7 @@ For one candidate (lat, lon, clock) and one predicted pass:
      pass by >= STEP_GATE_VZ, a power change, the two halves may take pitches up to STEP_MAX apart.
   3. The same shape is laid at every other time of the recording. That is the null: how bright this shape gets
      when it is NOT where a plane is predicted. p = share of the placements more than GUARD_S away that are at
-     least as bright; beyond the brightest of them, an exponential tail fitted to the top 1 % carries on (so a
-     ridge far brighter than anything else in the recording counts for more than one that just edges it). The
+     least as bright; beyond the brightest of them, an exponential tail fitted to the top 1 % carries on. The
      same rule gives a p at every placement, so the predicted one gets no special treatment.
   4. Passes heard within SAME_DT of each other count once (the best, Bonferroni-corrected): duplicate tracks
      of one aircraft and planes flying together would otherwise count one sound twice.
@@ -31,12 +31,15 @@ For one candidate (lat, lon, clock) and one predicted pass:
      relatives) are blanked in the spectrogram first, and passes within SAME_DT of them are left out.
 
 Combining the passes of a candidate (truncated product, Zaykin et al. 2002): T = sum of ln(1/p) over the passes
-with p <= TRUNC; Z = -ln P(T or more | N passes, luck), which puts candidates with few and many passes on one
-scale. All passes share one clock, so T and Z are computed for the whole set of passes moved together by every
-shift tau of the recording (circular). The candidate's value is the best Z within +-CLOCK_TOL of its own clock.
+with p <= TRUNC. The verdict uses T2 = T without its largest term: one pass that happens to land on a loud
+fly-over of the recording can be worth more than several real ones, and an answer should not rest on one
+aircraft. Z2 = -ln P(T2 or more | N - 1 passes, luck) puts candidates with few and many passes on one scale
+(Z, from all N passes, is reported beside it). All passes share one clock, so T2 and Z2 are computed for the
+whole set of passes moved together by every shift tau of the recording (circular). The candidate's value is the
+best Z2 within +-CLOCK_TOL of its own clock.
 
 Verdict (one test for the whole run, so trying many candidates is paid for). Candidates that agree (within
-MERGE_KM and MERGE_S) are one answer. M(tau) = the best Z of any answer at shift tau. The observed M* is the
+MERGE_KM and MERGE_S) are one answer. M(tau) = the best Z2 of any candidate at shift tau. The observed M* is the
 best within +-CLOCK_TOL of shift 0; the null is the same maximum in every other block of shifts of that width.
 A wrong candidate's traffic has nothing to do with this recording, so shift 0 is just one more block:
   p_fw = (1 + blocks whose maximum reaches M*) / (blocks + 1)
@@ -44,28 +47,49 @@ A wrong candidate's traffic has nothing to do with this recording, so shift 0 is
                unless it is an echo of the best: the same traffic heard from a spot within ECHO_KM on the same
                clock; echoes farther than MERGE_KM are reported as the answer's spread); the null passes its
                self-check (below); and the recording gives at least MIN_BLOCKS null blocks.
-  ambiguous    p_fw <= ALPHA_WEAK, or one of the conditions above fails: the best answer is reported, flagged
-  not located  otherwise, or no candidate has a predicted pass to test
+  ambiguous    p_fw <= ALPHA_WEAK, or one of the conditions above fails, or the best candidate stands out only
+               when its single best pass is counted (p_fw of Z <= ALPHA): the best candidate is reported, flagged
+  not located  otherwise, or no candidate has two predicted passes to test
 Self-check: every answer away from the best is wrong, so the share of them whose own value at shift 0 beats
 95 % of their own other shifts must be about 5 %. More than the 99 % binomial bound means the null is leaking
-(something ties wrong candidates to shift 0), and "located" is withheld.
-The recording start and spot of an answer come from a final fit over its two search fly-overs and every found
-pass together (refit); without three curves, the clock is moved by the shift at which the found passes line up.
+(something ties wrong candidates to shift 0), and "located" is withheld. It is a coarse alarm, not a proof: it
+cannot see a leak confined to the far tail.
+The recording start and spot of an answer come from a final fit over its two search fly-overs and every clearly
+found pass together (refit); without three curves, the clock is moved by the shift at which the found passes
+line up.
 
-Settings and where they come from (none was chosen by looking at an answer):
-  TR_R = HOLD_R (10 km)     the same reach step 5 uses for a hold-out fly-over
-  F0 band 40-400 Hz         afg detect's default band, the one the picker searches
-  CLOCK_TOL 4 s             afg's clock tolerance in step 4's scoring
-  SAME_DT                   the picker's same-pass rule
-  STEP_MAX, STEP_GATE_VZ    step 5's power-change rule (its climb-rate clause, as an energy rate)
-  TRUNC 0.05                the conventional level
-  ALPHA 0.01, ALPHA_WEAK 0.10   fixed before any run: a named place may be wrong for 1 recording in 100
+What the test does not cover (known limits):
+- Step 3's quiet check removed candidates with a close plane in a silent stretch, so a surviving wrong
+  candidate's close traffic between its two fly-overs sits, by selection, where the recording has sounds. That
+  favours shift 0 slightly (the self-check watches for it).
+- "Located" says the traffic around the spot is in the recording. A wrong spot near the true one that shares
+  its traffic is an echo, not a rival; the spread of echoes is reported, but only spots that are candidates
+  can show up in it.
+
+How the settings came about. Step 6 was written with TS01's answer known and after the graded TS02-TS06 runs of
+v3.1 (see BLIND.md); TS01 was used to debug it and to choose between variants (the saturation, the tail, the
+leave-best-out statistic). No setting was fitted numerically to an answer, but TS01-TS06 are development data
+for this step and only clips outside them measure it.
+  TR_R = HOLD_R (10 km)        the reach step 5 uses for a hold-out fly-over
+  TR_V 15-160 m/s              step 5's slow end, the picker's fast end (step 5 stops at 120 m/s)
+  F0 band 40-400 Hz            afg detect's default band, the one the picker searches
+  CLOCK_TOL 4 s                afg's default clock shift (delta_max); step 4 may search a little wider
+  SAME_DT 8 s                  the picker's same-pass rule
+  STEP_MAX, STEP_GATE_VZ       step 5's power-change limits; its climb-rate threshold is reused for an energy rate
+  STEADY_S 20 s                the picker's detection view
+  MERGE_KM, MERGE_S            step 5's rule for candidates that are one answer
+  REFIT_MAX 400 m              step 4's grid spacing
+  N_PER_SEARCH 100             step 4's fine pass (TOP_PAIRS)
+  TRUNC 0.05, ALPHA 0.01, ALPHA_WEAK 0.10   conventional levels, fixed before the first run
+  HALF, GUARD_S, COVER, SAT_Q, TAIL, MASK_*, PASS_GAP, MAX_PASSES, MIN_BLOCKS, ECHO_KM, REFIT_STEP/DT/F
+                               chosen while writing the step, from the geometry or as round numbers; not swept
 Output: $WALK_DATA/us/<name>/traffic.json
 """
+import subprocess
 import sys
 import time
 from math import comb
-from multiprocessing import Pool
+from multiprocessing import get_context
 
 import numpy as np
 from scipy.ndimage import maximum_filter1d
@@ -75,6 +99,8 @@ from scipy.stats import binom, gamma
 
 from common import (
     CFG,
+    CLOCK,
+    CLOCK_SLACK,
     HOLD_R,
     QUIET_R,
     REC,
@@ -105,6 +131,7 @@ TR_R = HOLD_R                  # m, slant: farthest predicted pass that is teste
 TR_V = (15.0, 160.0)           # m/s, ground speed of a tested pass: a helicopter's slow end to the picker's top
 PASS_GAP = 60.0                # s, closest approaches of one track at least this far apart are separate passes
 MIN_BLOCKS = 200               # fewer null blocks than this cannot certify ALPHA (a recording under ~30 min)
+RATIO = (1.0 / (1.0 + TR_V[1] / 343.0), 1.0 / (1.0 - TR_V[1] / 343.0))    # pitch ratios a TR_V[1] m/s plane can reach
 HALF = (30.0, 120.0)           # s, limits of the curve's half-length sqrt(3) x d / v
 N_SAMPLE = 41                  # points read along a curve
 MAX_PASSES = 40                # per candidate, the nearest ones
@@ -145,7 +172,7 @@ def log_spectrogram():
     path = local if local.exists() else SPEC
     spec = audio.steady_view(audio.load_spec(path), STEADY_S)
     f, t, W = spec["f"], spec["t"], spec["W"]
-    band = (f >= F0_BAND[0] * 0.70) & (f <= F_TOP)
+    band = (f >= F0_BAND[0] * RATIO[0]) & (f <= F_TOP)
     sat = float(np.percentile(W[band][:, ::7], 100 * SAT_Q))     # the recording's own top
     W = np.clip(W, 0.0, sat)
     hop = float(t[1] - t[0])
@@ -154,10 +181,16 @@ def log_spectrogram():
     W = W[:, :nt * dec].reshape(W.shape[0], nt, dec).mean(axis=2)
     gated = np.asarray(spec.get("gated", np.zeros(t.size, bool)), bool)
     usable = ~gated[:nt * dec].reshape(nt, dec).any(axis=1)
+    # silence after the end, as long as the longest curve: a curve near the recording's start or end then runs
+    # into frames that count as unusable instead of wrapping round onto the other end
+    pad = int(np.ceil(HALF[1] / (hop * dec)))
+    W = np.concatenate([W, np.zeros((W.shape[0], pad), W.dtype)], axis=1)
+    usable = np.concatenate([usable, np.zeros(pad, bool)])
+    nt += pad
     lnr = np.log1p(LOG_STEP)
-    f_lo = F0_BAND[0] * 0.70                               # room for the receding side of a 120 m/s pass
+    f_lo = F0_BAND[0] * RATIO[0] * 0.99                    # room for the receding side of the fastest pass
     n_real = int(np.floor(np.log(min(F_TOP, f[-1]) / f_lo) / lnr)) + 1
-    n_rows = int(np.ceil(np.log(F0_BAND[1] * 1.6 * 2 / f_lo) / lnr)) + 2     # up to the 2nd harmonic's top
+    n_rows = int(np.ceil(np.log(F0_BAND[1] * RATIO[1] * 2 / f_lo) / lnr)) + 3    # up to the 2nd harmonic's top
     fl = f_lo * np.exp(lnr * np.arange(n_real))
     x = (fl - f[0]) / (f[1] - f[0])
     i0 = np.clip(np.floor(x).astype(int), 0, len(f) - 2)
@@ -198,22 +231,25 @@ def profile(WL, ratio, ck, split):
     r2 = int(round(np.log(2.0) / lnr))
     rk = np.clip(np.round(np.log(ratio) / lnr).astype(int), -b0, WL.shape[0] - b0 - n0 - r2)
     acc = np.zeros((2, n0, nt), np.float32)                # before / after closest approach
-    cnt = np.zeros(nt, np.float32)
+    cnt = np.zeros((2, nt), np.float32)                    # usable points of each half at every placement
     both = (b0 + np.arange(n0) + rk.max() + r2) < n_real   # 2nd harmonic inside the spectrogram throughout
     for r, c in zip(rk, ck):
-        a = acc[0 if c < 0 else 1]
-        # column j of the result reads spectrogram column j + c (rolled: placements wrap around the recording)
-        a += np.roll(WL[b0 + r: b0 + r + n0], -c, axis=1)
-        a[both] += np.roll(WL[b0 + r + r2: b0 + r + r2 + n0][both], -c, axis=1)
-        cnt += np.roll(usable, -c)
-    norm = np.where(both, 2.0, 1.0)[:, None] * np.maximum(cnt, 1.0)[None, :]
-    S = (acc[0] + acc[1]) / norm
+        h = 0 if c < 0 else 1
+        # column j of the result reads spectrogram column j + c (rolled: placements go round the padded recording)
+        acc[h] += np.roll(WL[b0 + r: b0 + r + n0], -c, axis=1)
+        acc[h][both] += np.roll(WL[b0 + r + r2: b0 + r + r2 + n0][both], -c, axis=1)
+        cnt[h] += np.roll(usable, -c)
+    terms = np.where(both, 2.0, 1.0)[:, None]
+    mean = [acc[h] / (terms * np.maximum(cnt[h], 1.0)[None, :]) for h in (0, 1)]       # each half's own mean
+    tot = np.maximum(cnt[0] + cnt[1], 1.0)[None, :]
+    S = (cnt[0][None, :] * mean[0] + cnt[1][None, :] * mean[1]) / tot
     if split:                                              # a pitch step at closest approach, up to STEP_MAX
         k = int(round(np.log1p(STEP_MAX) / lnr))
-        S = np.maximum(S, (acc[0] + maximum_filter1d(acc[1], 2 * k + 1, axis=0, mode="nearest")) / norm)
+        after = maximum_filter1d(mean[1], 2 * k + 1, axis=0, mode="nearest")
+        S = np.maximum(S, (cnt[0][None, :] * mean[0] + cnt[1][None, :] * after) / tot)
     row = S.argmax(axis=0)
     best = S.max(axis=0)
-    best[cnt < COVER * len(ck)] = np.nan
+    best[(cnt[0] + cnt[1]) < COVER * len(ck)] = np.nan
     return best, row
 
 
@@ -318,16 +354,14 @@ def check(i):
         if ok.mean() < 0.8:
             continue                                         # the track does not cover the curve
         split = power_change(R.t[a:b], R.vel[a:b], up, te)
-        S, row = profile(WL, rr[ok], ck[ok], split)
-        if not np.isfinite(S[j0]):
-            continue                                         # the predicted moment itself is not usable audio
-        p = tail_p(S)
+        S, row = profile(WL, rr[ok], ck[ok], split)        # (unusable audio at the predicted moment: p = 1 there,
+        p = tail_p(S)                                      # as at any other placement; the pass still counts)
         if p is None:
             continue
         out.append({"label": label, "icao": icao, "cls": cls_, "heard_s": heard, "dist_m": float(rng[k]), "gs": v,
                     "fid": int(fid), "te": float(R.t[a + k]),
                     "half_s": half, "split": split, "j0": j0, "p": p, "S": S, "row": row})
-    res = {"i": i, "n_passes": len(out), "n_tests": 0, "passes": [], "T": None}
+    res = {"i": i, "n_passes": len(out), "n_tests": 0, "passes": [], "T": None, "T2": None}
     if not out:
         return res
     out.sort(key=lambda x: x["heard_s"])
@@ -345,6 +379,7 @@ def check(i):
         pc = np.minimum(np.min([np.roll(x["p"], -x["j0"]) for x in cl], axis=0) * len(cl), 1.0)
         E[c] = np.where(pc <= TRUNC, -np.log(pc), 0.0)
     T = E.sum(axis=0)
+    T2 = T - E.max(axis=0)                                   # without the best pass at that shift
     w = int(round(CLOCK_TOL / hop))
     win = np.r_[np.arange(0, w + 1), np.arange(nt - w, nt)]              # shifts within +-CLOCK_TOL
     tau = int(win[np.argmax(T[win])])
@@ -364,11 +399,11 @@ def check(i):
         f0 = G["f_lo"] * np.exp(G["lnr"] * (G["b0"] + int(x["row"][col])))
         plist.append({"plane": x["label"], "icao": x["icao"], "cls": x["cls"], "heard_s": round(x["heard_s"], 1),
                       "dist_m": round(x["dist_m"]), "gs": round(x["gs"], 1), "half_s": round(x["half_s"], 1),
-                      "f0": round(float(f0), 1), "brightness": round(float(x["S"][col]), 2),
+                      "f0": round(float(f0), 1), "brightness": round(float(np.nan_to_num(x["S"][col])), 2),
                       "p": float(min(1.0, x["p"][col] * len(cl))), "pitch_step_allowed": x["split"],
                       "fid": x["fid"], "te": x["te"],
                       "tracks_merged": len(cl), "confirmed": bool(E[c, tau] > 0)})
-    res.update(n_tests=len(clusters), T=T, tau=tau, shift_s=float((shift + fine) * hop), passes=plist)
+    res.update(n_tests=len(clusters), T=T, T2=T2, tau=tau, shift_s=float((shift + fine) * hop), passes=plist)
     return res
 
 
@@ -386,8 +421,8 @@ def refit(r, x, own, R):
         tcs.append(te)
     if len(events) < 2:
         return None
-    for p in x["passes"]:
-        if p["confirmed"] and not p["pitch_step_allowed"]:
+    for p in x["passes"]:                                   # a pass found by luck would steer the fit: ask for more
+        if p["confirmed"] and not p["pitch_step_allowed"] and p["p"] <= ALPHA / max(x["n_tests"], 1):
             events.append({"t_rec": p["heard_s"] + x["shift_s"], "f0": p["f0"]})
             fids.append(p["fid"])
             tcs.append(p["te"])
@@ -425,7 +460,8 @@ def refit(r, x, own, R):
 
 
 def candidates():
-    """Every search's hypotheses that reproduce the traced curves, best per distinct pair (up to N_PER_SEARCH)."""
+    """Every search's hypotheses that reproduce the traced curves: all spots of its best N_PER_SEARCH distinct
+    pairs (a pair has up to three: both sides of a track, points along a strip)."""
     searches = CFG.get("searches") or [{"dir": "", "events": [p.rsplit(".", 1)[0] for p in CFG["events"]]}]
     hyps = []
     for si, s in enumerate(searches):
@@ -435,19 +471,35 @@ def candidates():
             continue
         f0s = [float(read_json(REC / f"{n}.json")["constraints"]["f0"]) for n in s["events"]]
         traces = [read_trace(REC / f"{n}.csv") for n in s["events"]]      # the ridges that chose these candidates
-        seen, n0 = set(), len(hyps)
+        rank, n0 = {}, len(hyps)
         for r in read_json(path):
             key = (r["hex1"], r["hex2"])
-            if r["trace_check"]["consistent"] is False or key in seen:
+            if r["trace_check"]["consistent"] is False:
                 continue
-            seen.add(key)
-            r.update(search=si, search_dir=s["dir"], search_events=list(s["events"]), audio_rank=len(seen),
+            if CLOCK and abs(r["rec_start_utc"] - CLOCK["rec_start_utc"]) > CLOCK["tol_s"] + CLOCK_SLACK:
+                continue                                   # v3.1 option: the start time was given
+            if key not in rank:
+                if len(rank) >= N_PER_SEARCH:
+                    continue
+                rank[key] = len(rank) + 1
+            r.update(search=si, search_dir=s["dir"], search_events=list(s["events"]), audio_rank=rank[key],
                      own_f0=[f0s[0] * r["scales"][0], f0s[1] * r["scales"][1]], own_traces=traces)
             hyps.append(r)
-            if len(seen) >= N_PER_SEARCH:
-                break
-        print(f"  search {si + 1} ({' + '.join(s['events'])}): {len(hyps) - n0} candidates")
+        print(f"  search {si + 1} ({' + '.join(s['events'])}): {len(hyps) - n0} candidates from {len(rank)} pairs")
     return hyps
+
+
+def code_version():
+    """The commit this step ran from, and whether the folder had uncommitted changes."""
+    try:
+        here = str(REPO)
+        head = subprocess.run(["git", "-C", here, "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "-C", here, "status", "--porcelain", "--untracked-files=no"],
+                                    capture_output=True, text=True, check=True).stdout.strip())
+        return head + ("+uncommitted" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
 
 
 def main():
@@ -456,13 +508,14 @@ def main():
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
         write_json(WORK / "traffic.json", {"verdict": "not located: no candidate reproduces the traced curves",
-                                           "answers": [], "candidates": []})
+                                           "answers": [], "candidates": [], "code": code_version()})
         return
     L = log_spectrogram()
     WL, hop = L["WL"], L["hop"]
     nt = WL.shape[1]
     print(f"{len(hyps)} candidates; spectrogram {L['path'].rsplit('/', 1)[-1]}, {WL.shape[0]} pitch rows x {nt} "
-          f"columns of {hop:.1f} s ({int((~L['usable']).sum())} gated), brightness saturates at {L['sat']:.1f} dB")
+          f"columns of {hop:.1f} s ({int((~L['usable']).sum())} unusable, the padding included), brightness "
+          f"saturates at {L['sat']:.1f} dB")
     z, cls = load_cache()
     row_of = {str(h): k for k, h in enumerate(z["icao"])}
     S = resample(z, cls, tuple(QUIET_R))
@@ -489,8 +542,7 @@ def main():
             idx = idx[np.lexsort((S["t"][idx], S["fid"][idx]))]
             rng = np.linalg.norm(X[idx] - o, axis=1)
             # one pass = one closest approach: every local minimum of range (at least PASS_GAP apart) in a run of
-            # consecutive 4 s samples inside TR_R. A plane that circles, or comes back later, gives several
-            # (v3.1's step 5 tested only the closest sample of a track piece and so missed TS06's hold-out).
+            # consecutive 4 s samples inside TR_R. A plane that circles, or comes back later, gives several.
             brk = np.flatnonzero((np.diff(S["fid"][idx]) != 0) | (np.diff(S["t"][idx]) > 8.5)) + 1
             mins = []
             for run in np.split(np.arange(idx.size), brk):
@@ -533,7 +585,7 @@ def main():
              t0=L["t0"], hyps=hyps, passes=passes, own=own, R=R,
              b0=int(round(np.log(F0_BAND[0] / L["f_lo"]) / lnr)),
              n0=int(round(np.log(F0_BAND[1] / F0_BAND[0]) / lnr)) + 1)
-    with Pool(4) as pool:
+    with get_context("fork").Pool(4) as pool:              # the workers read G as it is now
         res = pool.map(check, range(len(hyps)), chunksize=1)
     print(f"traffic check done ({time.time() - t_start:.0f} s)")
 
@@ -541,15 +593,22 @@ def main():
     w = int(round(CLOCK_TOL / hop))
     g = int(round(GUARD_S / hop))
     nb = (nt - 2 * g) // (2 * w + 1)
-    Zobs = np.zeros(len(hyps))
-    Zblk = np.zeros((len(hyps), nb))
+    if nb < 1:
+        verdict = "not located: the recording is too short for the traffic check"
+        print(f"VERDICT: {verdict}")
+        write_json(WORK / "traffic.json", {"verdict": verdict, "answers": [], "candidates": [], "code": code_version()})
+        return
+    win = np.r_[np.arange(0, w + 1), np.arange(nt - w, nt)]
+    Zobs, Z1obs = np.zeros(len(hyps)), np.zeros(len(hyps))    # leave-best-out (the verdict's) and all passes
+    Zblk, Z1blk = np.zeros((len(hyps), nb)), np.zeros((len(hyps), nb))
     for i, x in enumerate(res):
         if x["T"] is None:
             continue
-        Z = tpm_z(x["T"], x["n_tests"])
-        Zobs[i] = Z[x["tau"]]
-        Zblk[i] = Z[g: g + nb * (2 * w + 1)].reshape(nb, 2 * w + 1).max(axis=1)
-        x["T"] = float(x["T"][x["tau"]])
+        for T_, n_, obs_, blk_ in ((x["T2"], x["n_tests"] - 1, Zobs, Zblk), (x["T"], x["n_tests"], Z1obs, Z1blk)):
+            Z = tpm_z(T_, n_)
+            obs_[i] = Z[win].max()
+            blk_[i] = Z[g: g + nb * (2 * w + 1)].reshape(nb, 2 * w + 1).max(axis=1)
+        x["T"], x["T2"] = float(x["T"][x["tau"]]), float(x["T2"][win].max())
         x["p_own_shifts"] = float((1 + (Zblk[i] >= Zobs[i] - 1e-9).sum()) / (nb + 1.0)) if Zobs[i] > 0 else 1.0
     group = list(range(len(hyps)))
     for i in range(len(hyps)):
@@ -560,12 +619,15 @@ def main():
                 old, new = group[i], group[k]
                 group = [new if q == old else q for q in group]
     groups = sorted(set(group))
-    best_of = {q: max((i for i in range(len(hyps)) if group[i] == q), key=lambda i: (Zobs[i], -i)) for q in groups}
-    order = sorted(groups, key=lambda q: (-Zobs[best_of[q]], best_of[q]))
-    Mblk = Zblk.max(axis=0)                                  # the null: best Z of ANY candidate, per block of shifts
+    best_of = {q: max((i for i in range(len(hyps)) if group[i] == q), key=lambda i: (Zobs[i], Z1obs[i], -i))
+               for q in groups}
+    order = sorted(groups, key=lambda q: (-Zobs[best_of[q]], -Z1obs[best_of[q]], best_of[q]))
+    Mblk = Zblk.max(axis=0)                                  # the null: best Z2 of ANY candidate, per block of shifts
     b = best_of[order[0]]
     m_star = float(Zobs[b])
     p_fw = float((1 + (Mblk >= m_star - 1e-9).sum()) / (nb + 1.0)) if m_star > 0 else 1.0
+    m1_star = float(Z1obs.max())                             # the same test with every pass counted
+    p_fw1 = float((1 + (Z1blk.max(axis=0) >= m1_star - 1e-9).sum()) / (nb + 1.0)) if m1_star > 0 else 1.0
     theta = float(np.quantile(Mblk, 1 - ALPHA))
     theta_weak = float(np.quantile(Mblk, 1 - ALPHA_WEAK))
 
@@ -583,7 +645,7 @@ def main():
                  rec_start_utc=r["rec_start_utc"], rec_start_refined_utc=r["rec_start_utc"] - x.get("shift_s", 0.0),
                  flight1=r["flight1"], flight2=r["flight2"], hex1=r["hex1"], hex2=r["hex2"],
                  search=r["search"], search_events=r["search_events"], audio_rank=r["audio_rank"],
-                 audio_score=r["total"], Z=float(Zobs[i]), T=x["T"] or 0.0)
+                 audio_score=r["total"], Z2=float(Zobs[i]), Z=float(Z1obs[i]), T=x["T"] or 0.0, T2=x["T2"] or 0.0)
         x.setdefault("p_own_shifts", 1.0)
     for rank, q in enumerate(order[:12]):
         i = best_of[q]
@@ -593,23 +655,31 @@ def main():
                         f"p {p['p']:.1e}" for p in conf)
         print(f"  {rank + 1:2d}. #{i + 1} [{'+'.join(r['search_events'])} #{r['audio_rank']}] "
               f"{r['flight1']} + {r['flight2']}: {len(conf)} of {x['n_tests']} predicted passes found, "
-              f"Z {x['Z']:.1f}" + (f" ({txt})" if txt else ""))
+              f"Z2 {x['Z2']:.1f} (Z {x['Z']:.1f})" + (f" ({txt})" if txt else ""))
     tested = sum(1 for q in groups if res[best_of[q]]["n_tests"] > 0)
     # the null checks itself: wrong answers' own-shift p must look uniform
     away = [best_of[q] for q in groups if not echo(best_of[q]) and res[best_of[q]]["n_tests"] > 0]
     lucky = sum(1 for i in away if res[i]["p_own_shifts"] <= 0.05)
     print(f"\n{len(hyps)} candidates form {len(groups)} distinct answers; {tested} have a predicted pass to test")
-    print(f"null: best Z of any answer in {nb} other blocks of shifts: median {np.median(Mblk):.1f}, "
+    print(f"null: best Z2 of any candidate in {nb} other blocks of shifts: median {np.median(Mblk):.1f}, "
           f"{100 * (1 - ALPHA_WEAK):.0f} % {theta_weak:.1f}, {100 * (1 - ALPHA):.0f} % {theta:.1f}, "
           f"max {Mblk.max():.1f}")
-    print(f"observed best Z {m_star:.1f}; family-wise p {p_fw:.4f}; rivals above the {100 * (1 - ALPHA):.0f} % "
+    print(f"observed best Z2 {m_star:.1f}; family-wise p {p_fw:.4f}; rivals above the {100 * (1 - ALPHA):.0f} % "
           f"level: {len(rivals)}")
+    print(f"with every pass counted: best Z {m1_star:.1f}, family-wise p {p_fw1:.4f}")
     lucky_max = int(binom.ppf(0.99, len(away), 0.05)) if away else 0
     leak = lucky > lucky_max
     print(f"self-check: answers away from the best whose own-shift p is <= 0.05: {lucky} of {len(away)} "
           f"(about {0.05 * len(away):.0f} expected, {lucky_max} allowed){' -> the null is leaking' if leak else ''}")
-    if not tested or m_star <= 0:
+    if not tested or (m_star <= 0 and m1_star <= 0):
         verdict, fin = "not located: no candidate has a predicted pass in the recording", []
+    elif m_star <= 0 or p_fw > ALPHA_WEAK:
+        if p_fw1 <= ALPHA:
+            b = int(np.argmax(Z1obs))
+            verdict, fin = ("ambiguous: the best candidate stands out only through one predicted pass (family-wise p "
+                            f"{p_fw1:.4f} with it, {p_fw:.2f} without)"), [b]
+        else:
+            verdict, fin = f"not located: no answer stands out from luck (family-wise p {p_fw:.2f})", []
     elif p_fw <= ALPHA and not rivals and not leak and nb >= MIN_BLOCKS:
         verdict = "located" if spread <= MERGE_KM else \
             f"located (region: echoes of the answer up to {spread:.1f} km away)"
@@ -619,10 +689,8 @@ def main():
         verdict, fin = f"ambiguous: the best answer stands out (family-wise p {p_fw:.4f}) but {why}", [b]
     elif p_fw <= ALPHA and rivals:
         verdict, fin = f"ambiguous: {len(rivals) + 1} different answers stand out from luck", [b] + rivals
-    elif p_fw <= ALPHA_WEAK:
-        verdict, fin = f"ambiguous: the best answer could be luck (family-wise p {p_fw:.3f})", [b]
     else:
-        verdict, fin = f"not located: no answer stands out from luck (family-wise p {p_fw:.2f})", []
+        verdict, fin = f"ambiguous: the best answer could be luck (family-wise p {p_fw:.3f})", [b]
     print(f"VERDICT: {verdict}")
     for i in fin:
         x = res[i]
@@ -641,7 +709,8 @@ def main():
                  f"too few found passes for a final fit; clock moved {-x['shift_s']:+.2f} s by the found passes"))
     write_json(WORK / "traffic.json",
                {"verdict": verdict, "answers": fin, "best": b, "p_family": p_fw, "Z_best": m_star,
-                "n_answers": len(groups),
+                "p_family_all_passes": p_fw1, "Z_best_all_passes": m1_star, "n_answers": len(groups),
+                "code": code_version(), "clock_given": bool(CLOCK),
                 "null": {"blocks": int(nb), "median": float(np.median(Mblk)), "q_weak": theta_weak, "q_alpha": theta,
                          "max": float(Mblk.max()), "values": [round(float(v), 2) for v in Mblk]},
                 "self_check": {"answers_away_from_best": len(away), "with_own_shift_p_le_0.05": lucky,

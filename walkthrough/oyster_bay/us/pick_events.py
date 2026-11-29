@@ -20,15 +20,18 @@
    strength; each holds out every other fly-over. Search k >= 2 gets its own config in recordings/<name>/S<k>/.
    Every detection box is listed in the config, for step 3's quiet check.
 
-v4 (after TS02-TS06 on v3.1, whose graded runs showed the picker, not the search, losing the true pair: real
-passes dropped at 1.2-1.4 % residual or as "implausible" at 154 m/s, passes split over two or three boxes, and
-too few fly-overs to search). Step 6 now tests every candidate against all the traffic the archive predicts
-there, so a doubtful fly-over costs search time instead of risking a wrong answer, and the picker can keep more:
+v4. These rules were written after the graded TS02-TS06 runs of v3.1 (BLIND.md), which showed the picker, not the
+search, losing the true pair: real passes dropped at 1.2-1.4 % residual or as "implausible" at 154 m/s, passes
+split over two or three boxes, and too few fly-overs to search. So TS01-TS06 are development data for this
+picker; RES_B and the 150-160 m/s band in particular were set with those cases in view. Step 6 now tests every
+candidate against all the traffic the archive predicts there, so a doubtful fly-over costs search time instead
+of risking a wrong answer, and the picker can keep more:
 - grade A: the v3 rule (residual <= 1 %, no afg warning). Grade B: residual up to RES_B (2 %); or a fitted
   speed above afg's 150 m/s warning level but inside the picker's own 160 m/s limit (a King Air cruises near
   150, and so does a misfit); or a union of touching boxes none of whose parts was usable alone. Grade A
-  fly-overs are always ranked ahead of grade B ones, so recordings with enough grade A fly-overs search the
-  same pairs as before.
+  fly-overs are ranked ahead of grade B ones. (A stronger grade B fly-over can still absorb a weaker grade A
+  one as "the same pass", and the primary partner must be 60 s to 20 min from the first, so a grade B partner
+  inside that window is preferred to a grade A one outside it.)
 - searches: MAX_SEARCHES (3) pairs, the v2 primary pair first, then the pairs of best-ranked fly-overs. One wrong
   or untracked fly-over among the best still leaves a pair of real ones. (v3.1 searched extra pairs only with
   five or more fly-overs, because its verdict needed several hold-outs per search; step 6 does not.)

@@ -23,12 +23,17 @@ import grade  # noqa: E402
 
 import common  # noqa: E402
 
+DEV = ("TS01", "TS02", "TS03", "TS04", "TS05", "TS06")      # graded before v4 was written (BLIND.md)
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("clip")
     ap.add_argument("--key", help="plaintext answer key outside the repo (or set ANSWER_KEY_FILE)")
+    ap.add_argument("--force", action="store_true", help="allow a clip that is not development data")
     a = ap.parse_args()
+    if a.clip not in DEV and not a.force:
+        sys.exit(f"{a.clip} is not development data ({', '.join(DEV)}): diagnosing it would open its answer")
     key = next(c for c in grade.load_key(a.key)["clips"] if c["clip"] == a.clip)
     site = grade.site_coords(key["zenodo_record"])
     t_true = dt.datetime.fromisoformat(key["true_start_utc"].replace("Z", "+00:00")).timestamp()
@@ -147,22 +152,23 @@ def main():
         fin = H.get("finalists", H.get("answers", []))
         for i in fin[:3]:
             c = cands[i]
-            t_c = c.get("rec_start_refined_utc", c["rec_start_utc"])
-            print(f"  answer #{i + 1}: {km(c):.2f} km off, clock {t_c - t_true:+.2f} s")
+            a_ = c.get("answer") or {"lat": c["lat"], "lon": c["lon"],
+                                     "rec_start_utc": c.get("rec_start_refined_utc", c["rec_start_utc"])}
+            print(f"  answer #{i + 1}: {km(a_) * 1000:.0f} m off, clock {a_['rec_start_utc'] - t_true:+.2f} s")
         if not near:
             print(f"  no candidate within 2 km of the site ({len(cands)} candidates)")
-        for i, c in near:
+        for i, c in near[:6]:
             if name == "holdout.json":
                 print(f"  true-site candidate #{i + 1} [{'+'.join(c['search_events'])} #{c['audio_rank']}]: "
                       f"{km(c) * 1000:.0f} m off, clock {c['rec_start_utc'] - t_true:+.2f} s, hold-outs "
                       f"{c['holdout_confirmed']}/{len(c['holdout_ids'])}, evidence {c['holdout_evidence']:.2f}")
             else:
-                better = sum(1 for o in cands if o["p"] < c["p"])
+                better = sum(1 for o in cands if o["Z2"] > c["Z2"])
                 conf = [q for q in c["passes"] if q["confirmed"]]
                 print(f"  true-site candidate #{i + 1} [{'+'.join(c['search_events'])} #{c['audio_rank']}]: "
                       f"{km(c) * 1000:.0f} m off, clock {c['rec_start_refined_utc'] - t_true:+.2f} s, "
-                      f"{len(conf)}/{c['n_tests']} passes found, T {c['T']:.1f}, p {c['p']:.2e} "
-                      f"({better} candidates have a smaller p)")
+                      f"{len(conf)}/{c['n_tests']} passes found, Z2 {c['Z2']:.1f}, Z {c['Z']:.1f}, own-shift p "
+                      f"{c['p_own_shifts']:.3f} ({better} candidates have a larger Z2)")
                 for q in c["passes"]:
                     print(f"      {q['heard_s']:7.1f} s {q['plane']:<16} {q['dist_m']:5d} m  brightness "
                           f"{q['brightness']:5.2f}  p {q['p']:.4f}  f0 {q['f0']:.0f} Hz"

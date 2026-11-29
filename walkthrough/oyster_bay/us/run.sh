@@ -31,11 +31,19 @@ run() {
     python -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
-# the picker also makes the spectrograms (work/NAME*.spec.npz); it runs again if they or its config are missing
-SPEC_FILE=$(cd "$U/../../.." && pwd)/work/$NAME.spec.npz
-{ [ -f "$RECORDING/config.json" ] && [ -f "$SPEC_FILE" ]; } || \
+# the picker makes the spectrograms (work/NAME*.spec.npz) and the config. A recording that already has a config
+# (hand-traced, or picked earlier) keeps it: only missing spectrograms are made again.
+REPO_ROOT=$(cd "$U/../../.." && pwd)
+if [ ! -f "$RECORDING/config.json" ]; then
     run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
-    ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
+        ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
+else
+    AFG_CLI=$REPO_ROOT/audio-flyover-geolocation/skills/en/audio-flyover-geolocation/scripts/afg_cli.py
+    mkdir -p "$REPO_ROOT/work"
+    [ -f "$REPO_ROOT/work/$NAME.spec.npz" ] || run spec "$AFG_CLI" spectrogram "$AUDIO" --out "$REPO_ROOT/work/$NAME"
+    [ -f "$REPO_ROOT/work/$NAME.local.spec.npz" ] || \
+        run spec_local "$AFG_CLI" spectrogram "$AUDIO" --out "$REPO_ROOT/work/$NAME.local" --local-hz 20
+fi
 grep -E "KEEP|search events" "$L.pick.log" 2>/dev/null | cut -c1-150
 run extract step1_extract.py
 [ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
@@ -49,12 +57,15 @@ for SUB in "$RECORDING"/S*/; do
     [ -f "$SUB/config.json" ] || continue
     k=$(basename "$SUB"); MAIN_REC=$RECORDING; export RECORDING=${SUB%/}
     echo "----- search $k: $(python -c "import json,sys; print(' + '.join(json.load(open(sys.argv[1]))['events']))" "$SUB/config.json")"
-    [ -f "$W/$k/pairs.npz" ] || run "$k.pairs" step2_pairs.py
-    grep -E "survive" "$L.$k.pairs.log"
-    [ -f "$W/$k/pairs_quiet.npz" ] || run "$k.quiet" step3_quiet.py
-    grep -E "pairs pass" "$L.$k.quiet.log"
-    [ -f "$W/$k/ranked.json" ] || run "$k.score" step4_score.py
-    grep -A1 "reproduce the traced" "$L.$k.score.log" | cut -c1-160
+    # an extra search that fails (no pair left to score, say) is skipped; steps 5 and 6 go on without it
+    (
+        [ -f "$W/$k/pairs.npz" ] || run "$k.pairs" step2_pairs.py
+        grep -E "survive" "$L.$k.pairs.log"
+        [ -f "$W/$k/pairs_quiet.npz" ] || run "$k.quiet" step3_quiet.py
+        grep -E "pairs pass" "$L.$k.quiet.log"
+        [ -f "$W/$k/ranked.json" ] || run "$k.score" step4_score.py
+        grep -A1 "reproduce the traced" "$L.$k.score.log" | cut -c1-160
+    ) || echo "      search $k failed and is skipped (see $L.$k.*.log)"
     export RECORDING=$MAIN_REC
 done
 [ -f "$W/holdout.json" ] || run holdout step5_holdout.py

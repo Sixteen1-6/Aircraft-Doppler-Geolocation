@@ -15,7 +15,7 @@ which lost the true pair of blind test 1: its tracks were 6 degrees from paralle
 Output: $WALK_DATA/us/<name>/pairs.npz, one row per flight pair (its best crossing point or strip).
 """
 import time
-from multiprocessing import Pool
+from multiprocessing import get_context
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -157,7 +157,8 @@ def main():
              tree=cKDTree(np.column_stack([X[ib], hb * tscale])), PA=np.column_stack([X[ia], (ha + gap) * tscale]),
              rad=np.hypot(2 * R_MAX, 2 * R_MAX))
     best, n_near, t0 = {}, 0, time.time()
-    with Pool(4) as pool:                     # v4: the chunks in 4 processes; merged in order, so the same result
+    with get_context("fork").Pool(4) as pool:     # v4: the chunks in 4 processes (they read G as it is now);
+        # merged in order, so the same result as the serial loop
         for part, n in pool.imap(_chunk, range(0, len(ia), CHUNK)):
             n_near += n
             for key, v in part.items():

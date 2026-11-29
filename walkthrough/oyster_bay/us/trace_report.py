@@ -61,7 +61,7 @@ def block_src(path, start, end, max_lines=60):
 
 def logs(prefix):
     out = {}
-    for k in ("pick", "pairs", "quiet", "score", "holdout"):
+    for k in ("pick", "pairs", "quiet", "score", "holdout", "traffic"):
         p = Path(f"{prefix}.{k}.log")
         out[k] = p.read_text() if p.exists() else ""
     return out
@@ -284,6 +284,84 @@ def fig_holdout_hits(spec, shown, hol_full, figdir):
                               f"hold-out's traced ridge.{step}", hit))
             break
     return out
+
+
+def traffic():
+    """Step 6's output and the candidate it reports (the answer, or the best candidate when it abstained)."""
+    p = WORK / "traffic.json"
+    if not p.exists():
+        return None, None
+    T = common.read_json(p)
+    if not T.get("candidates"):
+        return T, None
+    return T, T["candidates"][T["answers"][0] if T["answers"] else T["best"]]
+
+
+def fig_traffic_passes(spec, x, figdir, max_panels=6):
+    """Step 6 at one candidate: every found pass's stretch of the spectrogram with the curve its real ADS-B path
+    draws at that spot and clock, at the pitch the check found. Returns the file name, or None."""
+    found = sorted((p for p in x.get("passes", []) if p["confirmed"]), key=lambda p: p["p"])[:max_panels]
+    if not found or not (WORK / "tracks_traffic.npz").exists():
+        return None
+    R2 = Resampled(Flights(WORK / "tracks_traffic.npz"), dt=1.0)
+    obs = geodetic_to_ecef(x["lat"], x["lon"], x["elev"] + 2.0)
+    shift = x.get("shift_s", 0.0)
+    cols = min(3, len(found))
+    rows = int(np.ceil(len(found) / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(3.3 * cols, 2.9 * rows), squeeze=False)
+    for ax, p in zip(axes.ravel(), sorted(found, key=lambda p: p["heard_s"])):
+        a, b = R2.flight_slice(p["fid"], p["te"] - p["half_s"] - 60, p["te"] + p["half_s"] + 60)
+        t_rx, ratio, _ = doppler_from_track(R2.t[a:b], R2.ecef[a:b], R2.vel[a:b], obs, 1.0, C)
+        t, f, tc = t_rx - x["rec_start_utc"] + shift, p["f0"] * ratio, p["heard_s"] + shift
+        m = np.abs(t - tc) <= p["half_s"]
+        spec_crop(ax, spec, tc - p["half_s"] - 10, tc + p["half_s"] + 10, max(40, f[m].min() * 0.88),
+                  min(600, f[m].max() * 1.12))
+        ax.plot(t[m], f[m], "--", color="#5ee0ff", lw=1.0)
+        ax.set_title(f"{p['plane']}: {p['dist_m'] / 1000:.1f} km, p {p['p']:.0e}", fontsize=8)
+        ax.tick_params(labelsize=7)
+    for ax in axes.ravel()[len(found):]:
+        ax.axis("off")
+    fig.savefig(figdir / "traffic_passes.png")
+    plt.close(fig)
+    return "traffic_passes.png"
+
+
+def fig_traffic_null(T, figdir):
+    """Step 6's one test: the best Z of any candidate in every other block of shifts, and the observed best."""
+    vals = np.asarray(T.get("null", {}).get("values", []), float)
+    if vals.size == 0:
+        return None
+    fig, ax = plt.subplots(figsize=(6.4, 3.6))
+    hi = max(vals.max(), T["Z_best"]) * 1.08 + 0.5
+    ax.hist(vals, bins=np.linspace(0, hi, 45), color="#8f8ca3")
+    ax.axvline(T["null"]["q_alpha"], color="#2a6fdb", ls="--", lw=1.2, label="99 % of the null")
+    ax.axvline(T["Z_best"], color="#fb8761", lw=2.2, label=f"this run's best candidate: Z2 {T['Z_best']:.1f}")
+    ax.set_xlabel("best Z2 of any candidate, with every candidate's traffic moved to another time")
+    ax.set_ylabel("blocks of shifts")
+    ax.set_title(f"is the best candidate better than luck? family-wise p {T['p_family']:.4f}")
+    ax.legend(fontsize=8)
+    fig.savefig(figdir / "traffic_null.png")
+    plt.close(fig)
+    return "traffic_null.png"
+
+
+TRAFFIC_EQS = [
+    r"S(\tau)=\max_{f_0}\ \frac1K\sum_{k=1}^{K}\min\!\big(W(t_k+\tau,\ f_0\,\rho(t_k)),\ W_{99}\big),"
+    r"\qquad \rho(t)=\frac{1}{1+\dot r(t)/c}",
+    r"p=\frac{1+\#\{\tau':\ S(\tau')\ge S(\tau)\}}{1+\#\{\tau'\}},\qquad "
+    r"T_2=\sum_{p_j\le 0.05}\ln\frac1{p_j}-\max_j\ln\frac1{p_j},"
+    r"\qquad Z_2=-\ln P\big(T'\ge T_2\mid N-1\ \text{passes, luck}\big)",
+    r"p_\mathrm{fw}=\frac{1+\#\{\text{blocks } b:\ \max_c Z_{2,c}(b)\ \ge\ \max_c Z_{2,c}(0)\}}{1+\#\{\text{blocks}\}}"
+    r"\ \le\ 0.01\ \Rightarrow\ \text{located}"]
+TRAFFIC_PLAIN = (
+    "A candidate is a spot and a recording clock. The flight archive then says which other propeller planes and "
+    "helicopters passed within 10 km during the recording, when, and what Doppler curve each would draw at that "
+    "spot. Step 6 looks for each of those curves in the spectrogram itself, with the engine pitch left free. The "
+    "same curve laid at every other time of the recording shows how bright it gets by luck, which gives each pass "
+    "a p-value; the passes of a candidate are combined into one number, leaving out its single best pass so that "
+    "the answer never rests on one aircraft (Z2). Finally every candidate's whole set of passes is moved together "
+    "to every other time: if no shift gives any candidate a Z2 as good as the best one at its own clock, the best "
+    "candidate is not luck.")
 
 
 # ---------------------------------------------------------------- the report
@@ -590,6 +668,45 @@ def main():
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
                  block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]})
 
+    # 9 the traffic check (v4): the verdict
+    T, tb = traffic()
+    if T is not None:
+        rows = [("verdict", T["verdict"])]
+        figs = []
+        if tb is not None:
+            nl = T["null"]
+            rows += [("candidates checked", f"{len(T['candidates'])} ({T['n_answers']} distinct answers)"),
+                     ("best candidate", f"{tb['flight1']} + {tb['flight2']} (search "
+                                        f"{'+'.join(tb['search_events'])}, audio rank {tb['audio_rank']})"),
+                     ("its predicted passes", f"{sum(q['confirmed'] for q in tb['passes'])} of {tb['n_tests']} found, "
+                                              f"Z2 {tb['Z2']:.1f} without the best pass, Z {tb['Z']:.1f} with it"),
+                     ("null: best Z2 of any candidate at other shifts",
+                      f"{nl['blocks']} blocks: median {nl['median']:.1f}, 99 % {nl['q_alpha']:.1f}, "
+                      f"max {nl['max']:.1f}"),
+                     ("family-wise p", f"{T['p_family']:.4f} (with every pass counted: "
+                                       f"{T['p_family_all_passes']:.4f})")]
+            rows += [(f"{q['plane']} at {q['heard_s']:.0f} s",
+                      f"{q['dist_m'] / 1000:.1f} km, pitch {q['f0']:.0f} Hz, p {q['p']:.1e}"
+                      f"{' (found)' if q['confirmed'] else ''}") for q in tb["passes"]]
+            if tb.get("refit"):
+                rf = tb["refit"]
+                rows.append(("final fit", f"{rf['curves']} curves together: spot moved {rf['moved_m']:.0f} m, clock "
+                                          f"{rf['rec_start_utc'] - tb['rec_start_utc']:+.2f} s"))
+            figs = [(f, c) for f, c in (
+                (fig_traffic_passes(view, tb, out / "fig"),
+                 "Each found pass: the spectrogram around the predicted moment, with the curve the plane's real "
+                 "path draws at the candidate's spot and clock (cyan)."),
+                (fig_traffic_null(T, out / "fig"),
+                 "The one test of the run: the best Z2 of any candidate in every other block of shifts (grey), and "
+                 "the observed best (orange).")) if f]
+        steps.append({"title": "Traffic check and verdict (step 6)", "plain": TRAFFIC_PLAIN,
+                      "equations": TRAFFIC_EQS, "numbers": rows, "figures": figs,
+                      "code": [func_src(US / "step6_traffic.py", "profile"),
+                               func_src(US / "step6_traffic.py", "tail_p"),
+                               func_src(US / "step6_traffic.py", "tpm_z"),
+                               block_src(US / "step6_traffic.py", r"# ---- one scale for every candidate",
+                                         r"def echo", 40)]})
+
     if key:
         g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000
         rows = [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
@@ -602,8 +719,9 @@ def main():
 
     meta = {"title": f"Trace: {CFG['name']}",
             "query": html.escape(f"{CFG['name']} · UTC date {CFG['date']} · {CFG['rec_len']:.0f} s of audio"),
-            "verdict": html.escape(H["verdict"]
-                                   + (f" · answer {answer['lat']:.5f}, {answer['lon']:.5f}" if answer else ""))}
+            "verdict": html.escape((T["verdict"] if T is not None else H["verdict"])
+                                   + (f" · answer {answer['lat']:.5f}, {answer['lon']:.5f}"
+                                      if answer and T is None else ""))}
     (out / "index.html").write_text(page(meta, steps).replace("{{MATHJAX}}", local_mathjax(out)))
     print(out / "index.html")
 
