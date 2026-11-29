@@ -127,7 +127,7 @@ Rules:
 | Dev recordings and their runs | `walkthrough/oyster_bay/us/recordings/<name>/` (Oyster Bay, blind test 1) |
 | Test-suite clips and metadata | `test-suite/clips/TS01.flac` … `TS20.flac` (Git LFS), `test-suite/clips.json` |
 | Test-suite tools | `test-suite/tools/` (`blind_check.sh`, `grade.py`) |
-| Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`, `result.json`, logs) |
+| Test-suite blind run records | `test-suite/runs/<clip>_<pipeline-version>/` (`RUN.md`; a v4 run's result file and logs stay outside git) |
 | Redacted summaries of graded dev runs | `test-suite/runs/<clips>_<pipeline-version>_SUMMARY.md` (no aircraft identifiers, coordinates or absolute times, and no per-pass data derived from ADS-B at a candidate spot: an aircraft type with a time or a distance) |
 | Test-suite answers, build tools, gradings | TS01–TS10: historical copies and external grader copy; TS11–TS20: external curator records only. Hash-only fingerprints in `test-suite/sealed/MANIFEST.tsv` |
 | Evaluations of outside tools | `evaluations/` |
@@ -159,7 +159,8 @@ them. Blob ids are in [`test-suite/sealed/MANIFEST.tsv`](test-suite/sealed/MANIF
 | `walkthrough/oyster_bay/us/recordings/oyster_bay*/answer_key.json`, `walkthrough/oyster_bay/truth_check.py`, `truth_curves.png`, `audio/clips.json` | `main` | dev recording key, Oyster Bay | **stay**: the Oyster Bay answer is public (given in colsto's video) and intentionally known |
 
 Run records that hold only a blind verdict stay in the tree: `recordings/blind1*/` results and logs, and for the
-test suite `RUN.md`, `result.json` and logs.
+test suite `RUN.md`, `result.json` and logs. For v4 only `RUN.md` is committed: its result file holds the answer's
+spot and start time, and its logs hold coordinates, times and aircraft (see "How the answers are kept").
 
 ## How the answers are kept (decision: no encryption)
 

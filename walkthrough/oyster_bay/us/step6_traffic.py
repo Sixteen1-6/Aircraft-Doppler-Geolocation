@@ -5,8 +5,9 @@ and that is a much stronger prediction than those fly-overs test: the flight arc
 propeller planes and helicopters passed that spot during the recording, when, and what Doppler curve each
 would draw there. This step looks for every one of those curves in the spectrogram itself. The search for the
 other aircraft uses none of the picker's traces, so a pass the picker missed, dropped or misfitted still counts.
-The picker's traces and fits of the candidate's own two fly-overs are used only to blank their ridges (5
-below), to filter the second set of candidates, and in the final fit.
+The picker's traces and fits of the candidate's own two fly-overs are used only to blank their ridges and, for
+their traced half-spans, to leave out the passes that overlap them (5 below), to filter the second set of
+candidates, and in the final fit.
 
 Candidates, from every search:
 - step 4's hypotheses that reproduce the traced curves (ranked.json): all the spots it kept for each of its best
@@ -742,7 +743,7 @@ def code_version():
         here = str(REPO)
         head = subprocess.run(["git", "-C", here, "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "-C", here, "status", "--porcelain", "--untracked-files=no"],
+        dirty = bool(subprocess.run(["git", "--no-optional-locks", "-C", here, "status", "--porcelain", "--untracked-files=no"],
                                     capture_output=True, text=True, check=True).stdout.strip())
         return head + ("+uncommitted" if dirty else "")
     except (OSError, subprocess.CalledProcessError):

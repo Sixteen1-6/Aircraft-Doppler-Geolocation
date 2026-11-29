@@ -300,8 +300,9 @@ def traffic():
 def overlap_rule(T):
     """True when this traffic.json comes from the step 6 that leaves out every pass overlapping the candidate's own
     two fly-overs (it stores n_overlap_skipped). An older one left out only passes heard within SAME_DT (8 s) of
-    them."""
-    return any("n_overlap_skipped" in c for c in (T or {}).get("candidates", [])[:1])
+    them. With no candidate there is nothing to tell, and the answer is True."""
+    cs = (T or {}).get("candidates") or []
+    return not cs or "n_overlap_skipped" in cs[0]
 
 
 OLD_OVERLAP = ("This run's traffic.json was written by an older step 6, which left out only the passes heard within "
@@ -324,7 +325,7 @@ def self_check(T):
     word = "" if leak is None else ": failed" if leak else ": passed"
     if leak:
         say = ("The null fails its self-check: wrong answers do better at their own clock than chance allows, so "
-               "the p-values above may be too small, and the run cannot be called located.")
+               "step 6's p-values may be too small, and the run cannot be called located.")
     elif leak is False:
         say = "The null passes its self-check."
     else:
@@ -408,7 +409,8 @@ TRAFFIC_PLAIN = (
     "two fly-overs are blanked, and a predicted pass whose stretch of audio overlaps either of those two fly-overs "
     "is not counted, whatever the aircraft. The same curve laid at every other time of the recording, more than "
     "60 s from the predicted one, shows how bright it gets by luck, which gives each pass a p-value (j is the "
-    "pass, tau the time shift). The passes of a candidate are combined into one number Z, the best within 4 s of "
+    "pass, tau the time shift; when no placement that far away is as bright, an exponential tail fitted to the "
+    "brightest 1 % of them gives the p-value instead). The passes of a candidate are combined into one number Z, the best within 4 s of "
     "its own clock. Finally every candidate's whole set of passes is moved together to every other time. The "
     "candidates form two families (the pairs step 4 refined, and the pairs further down its coarse ranking), each "
     "tested on its own: a family's p counts the blocks of shifts in which one of its candidates does as well as "
@@ -734,7 +736,7 @@ def main():
                      ("its predicted passes", f"{sum(q['confirmed'] for q in tb['passes'])} of {tb['n_tests']} found, "
                                               f"Z {tb['Z']:.1f} (without the best pass: Z2 {tb['Z2']:.1f})"
                       + (f"; {tb['n_overlap_skipped']} left out: they overlap its own two fly-overs (those two "
-                         f"included)" if "n_overlap_skipped" in tb else "")),
+                         f"usually among them)" if "n_overlap_skipped" in tb else "")),
                      ("null: best Z of any candidate of its family at other shifts",
                       f"{nl['blocks']} blocks: median {nl['median']:.1f}, "
                       f"{100 - 1.0 / len(T.get('families', [1])):g} % level {nl['q_alpha']:.1f}, "

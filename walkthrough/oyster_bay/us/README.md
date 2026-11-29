@@ -80,14 +80,15 @@ clips the picker never offered the true pair at all.
   when, and what Doppler curve each would draw there. Step 6 looks for every one of those curves in the
   spectrogram itself, with the engine pitch left free. The search for these other aircraft uses none of the
   picker's traces, so a pass the picker missed or mismeasured still counts. (The traces and fits of the
-  candidate's own two fly-overs are used to blank their ridges, to filter the second family below, and in the
-  final fit.)
+  candidate's own two fly-overs are used to blank their ridges, for their traced half-spans in the overlap rule
+  below, to filter the second family below, and in the final fit.)
   - Each pass gets a p-value from the same curve laid at every other time of the recording. Passes heard within
     8 s of each other count once. At most the 40 nearest passes are tested per candidate.
   - Evidence must come from audio that did not choose the candidate. A pass's stretch of audio is its closest
     approach ± h, h = √3 × distance ÷ speed kept between 30 and 120 s. The pass is left out when that stretch
-    overlaps the stretch of one of the candidate's own two search fly-overs, that is the fly-over's time ± its
-    traced half-span (60 s if the fit file has none): |pass time − fly-over time| ≤ h + half-span. This holds for
+    overlaps the stretch of one of the candidate's own two search fly-overs, that is the time the candidate hears
+    that plane closest ± the fly-over's traced half-span (60 s if the fit file has none):
+    |pass time − own fly-over time| ≤ h + half-span. This holds for
     every aircraft, the candidate's own two planes included, and is applied before the nearest 40 are taken. The
     number left out is kept per candidate (`n_overlap_skipped` in `traffic.json`; it usually counts the two
     fly-overs themselves). The own fly-overs' ridges are also blanked in the spectrogram first.
@@ -121,7 +122,8 @@ clips the picker never offered the true pair at all.
   - The self-check. Every answer away from the best should be wrong, so its own value at its own clock should beat
     95 % of its own other blocks only by chance. With B blocks that chance is at most rate = floor(0.05 × (B + 1)) ÷
     (B + 1), 5 % or a little under. One candidate is counted per answer, the first in the list, a choice that does
-    not look at its traffic; the best candidate's own answer and its echoes are not counted. If more answers are
+    not look at its traffic. Not counted are the best candidate's own answer, its echoes, and any answer whose
+    counted candidate has no pass to test. If more answers are
     lucky than the 99 % binomial bound for that rate allows, the null is said to leak: "located" is withheld, and
     every verdict that reports a candidate says "the null fails its self-check". It is a coarse alarm, not a proof.
     The bound takes the answers as independent, and answers that share traffic are not. It cannot see a leak

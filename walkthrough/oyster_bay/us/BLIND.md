@@ -108,7 +108,7 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
   50 m/s, and an answer within 20 km and 68 s is an echo without sharing aircraft); the second family is modelled
   at its pair's nominal ground height (how much that matters has not been measured); the final fit of the spot and
   clock is not part of the test.
-- **Changed after a second code review, and before any run of the changed code.** Three rules, on validity
+- **Changed after a second code review, and chosen before the changed code was first run.** Three rules, on validity
   grounds: which passes are left out as overlapping the candidate's own fly-overs (before: only passes heard within
   8 s of them); judging every candidate against its own family's null (the best candidate, rivals and spread;
   before, each answer was judged by its best member only); and the exact rate in the self-check, with one candidate

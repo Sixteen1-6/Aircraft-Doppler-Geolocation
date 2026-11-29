@@ -20,10 +20,11 @@ To test a code change: run the clip again under a new tag (test-suite/tools/run_
 and names the first thing that differs. When a table's hash differs but its row count, its sums and its
 row-order sums agree to 1e-6, it says "rounding" (another machine or library version), not a change of result.
 
-Limits of that rounding test. Columns that say where, when or which aircraft have no sums. A table made only of
-such columns (the picker's detection boxes) is reported as changed whenever its hash differs. In a table that
-also has score columns, a change in the position, time or aircraft columns alone, with every score sum
-unchanged, would be called rounding; `check` says on each such table how many columns it could not compare.
+Limits of that rounding test. Columns that say where, when or which aircraft, and text columns (a fly-over's
+name and grade, aircraft addresses), have no sums. A table made only of such columns (the picker's detection
+boxes) is reported as changed whenever its hash differs. In a table that also has score columns, a change in
+those columns alone, with every score sum unchanged, would be called rounding; `check` lists every such table
+and says how many of its columns it could not compare.
 A snapshot taken before the row-order sums existed cannot show a change of row order; `check` says so on that
 table.
 
@@ -172,7 +173,8 @@ def compare_tables(a, b, path):
     if not sa:
         return [(path, "changed", "values differ; this table has no sums, so rounding cannot be told from a change")]
     blind = a.get("columns_without_sums", 0)
-    rest = f"; {blind} column(s) of positions, times or aircraft have no sums and are not compared" if blind else ""
+    rest = (f"; {blind} column(s) without sums (positions, times, aircraft or names) are not compared"
+            if blind else "")
     oa, ob = a.get("order_sums"), b.get("order_sums")
     if oa is None or ob is None:
         return [(path, "rounding", "same counts and sums; row order not checked (the snapshot has no row-order "
@@ -248,7 +250,7 @@ def main():
             print(f"{clip}: PASS  every step identical to the snapshot")
         elif not real:
             print(f"{clip}: PASS  identical up to rounding in {len(diffs)} place(s)")
-            for where, _kind, detail in diffs[:8]:
+            for where, _kind, detail in diffs:
                 print(f"         {where}: {detail}")
         else:
             failed += 1

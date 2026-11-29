@@ -25,3 +25,7 @@ GRADED.md
 test-suite/private/
 test-suite/**/answer-reference.json
 test-suite/**/answer_key.json
+
+# Run outputs that hold answers, coordinates, times or aircraft: only RUN.md is committed under test-suite/runs
+test-suite/runs/**/results_*.json
+test-suite/runs/**/*.log

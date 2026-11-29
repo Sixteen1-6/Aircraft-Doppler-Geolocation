@@ -98,7 +98,8 @@ No coordinates, aircraft or times are in a snapshot.
 The steps are written to give the same output for the same input, so the same code on the same machine should
 give the same hashes. No clip has been run twice from scratch on one commit with the result recorded here, so
 this is not yet a measured fact. The v4 snapshots of `TS01`–`TS04` come from runs whose steps were made by more
-than one commit under the same tag (each `RUN.md` says what is known), not from one commit run end to end.
+than one commit under the same tag, not from one commit run end to end (a `RUN.md` written by the current
+`run_record.py` says, step by step, what is known of the commit).
 
 To test a change, run a clip again under a new tag and compare it with the recorded run:
 
@@ -109,13 +110,15 @@ WALK_DATA=/folder/with/10GB python test-suite/tools/regress.py check mychange TS
 
 It walks the steps in the pipeline's order and names the first thing that differs. If a table's hash differs
 while its row count, sums and row-order sums agree to 1e-6, it reports rounding (another machine or library
-version), not a changed result. Two limits: columns of positions, times and aircraft have no sums, so a table
-made only of them (the picker's detection boxes) is reported as changed whenever its hash differs, and a change
-in such columns alone inside a table whose score sums all agree would pass as rounding (the tool says how many
-columns it could not compare). Against a snapshot taken before the row-order sums existed, row order is not
-checked, and step 6's newer fields show as "missing in the snapshot". A clip takes 15-50 minutes on four cores;
-TS03 is the quickest. After an intended change of results, record new snapshots with `regress.py snapshot TAG`.
-Without clip names the tools take `TS01`–`TS06`.
+version), not a changed result. Two limits: columns of positions, times and aircraft, and text columns, have no
+sums, so a table made only of them (the picker's detection boxes) is reported as changed whenever its hash
+differs, and a change in such columns alone inside a table whose score sums all agree would pass as rounding
+(the tool says how many columns it could not compare). Against a snapshot taken before the row-order sums
+existed, row order is not checked. Step 6's newer fields (self-check numbers, passes left out, step 3's bound)
+show as "missing in the snapshot" against an older snapshot, and `check` counts that as a difference. A clip
+takes 15-50 minutes on four cores; TS03 is the quickest. After an intended change of results, record new
+snapshots with `regress.py snapshot TAG`. Without clip names `run_suite.sh`, `run_record.py`, `run_table.py`,
+`collect_results.py` and `regress.py` take `TS01`–`TS06`.
 
 ## Grading (grader only)
 

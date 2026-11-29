@@ -856,7 +856,7 @@ def main():
               f"{len(T['candidates'])}, forming {T['n_answers']} distinct answers"),
              (f"{ans_v_name}: predicted passes", f"{tb['n_tests']}, of which {len(found)} found"
               + (f" ({tb['n_overlap_skipped']} more left out: they overlap its own two fly-overs, those two "
-                 "included)" if "n_overlap_skipped" in tb else "")),
+                 "usually among them)" if "n_overlap_skipped" in tb else "")),
              ("their combined evidence",
               f"Z = {tb['Z']:.1f} (without its best pass: Z2 = {tb['Z2']:.1f})")],
             reads=[D(WORK) + "/ranked.json, coarse.npz, pairs_quiet.npz, tracks_pairs.npz (every search)",
@@ -890,7 +890,8 @@ def main():
             "Every candidate's whole set of predicted passes is moved together to every other time of the recording. "
             "A wrong candidate's traffic has nothing to do with this recording, so for it the true clock is just one "
             "more shift.",
-            f"Grey: the best Z of any candidate of the same family ({html.escape(T.get('family_of_best', ''))}) in "
+            "Grey: the best Z of any candidate of the same family"
+            + (f" ({html.escape(T['family_of_best'])})" if T.get("family_of_best") else "") + " in "
             f"each of {nl['blocks']} other blocks of shifts. Orange: that family's best Z at the candidates' own "
             f"clocks. {k_reach} blocks reach it."],
             tr.TRAFFIC_EQS[2].split(r",\qquad "),
@@ -911,7 +912,7 @@ def main():
                 "Two fly-overs leave one direction in which a spot error and a clock error cancel. With the found "
                 "passes there are more curves at other headings, so the spot and the recording's start are fitted "
                 "once more on all of them together, on one shared clock.",
-                "The start time is therefore set by every aircraft heard, not by two."],
+                "The start time is then set by every curve fitted together, the two loud search fly-overs carrying most of the weight."],
                 [r"(\hat{\mathbf m},\hat T_0)=\arg\max_{\mathbf m,\,T_0}\ \sum_{j=1}^{N}"
                  r"\overline{W}\big(t,\ f_{0j}\,\rho_j(t+T_0;\mathbf m)\big),\qquad"
                  r"\lVert\hat{\mathbf m}-\mathbf m_\text{step 4}\rVert\le 400\ \mathrm m"],
@@ -938,7 +939,7 @@ def main():
                                    "two fly-overs. " if tr.overlap_rule(T) else
                                    "A candidate's Z leaves out the passes heard within 8 s of its own two fly-overs "
                                    "(the older step 6 that wrote this run's traffic.json). ")
-            + "For a family, p =(1 + the blocks of clock shifts in which one of its candidates reaches the "
+            + "For a family, p = (1 + the blocks of clock shifts in which one of its candidates reaches the "
             "family's best Z at the candidates' own clocks) / (1 + blocks). Located only if "
             + (f"{nf} x the smaller p" if nf > 1 else "p") + " is at most 0.01, no other answer has a candidate "
             f"above the {lvl} % level of its own family's null (answers within 20 km of the best, on the same clock "

@@ -36,7 +36,7 @@ of risking a wrong answer, and the picker can keep more:
   fly-overs are ranked ahead of grade B ones. (A stronger grade B fly-over can still absorb a weaker grade A
   one as "the same pass", and the primary partner must be 60 s to 20 min from the first, so a grade B partner
   inside that window is preferred to a grade A one outside it.)
-- searches: MAX_SEARCHES (3) pairs, the v2 primary pair first, then the pairs of best-ranked fly-overs. One wrong
+- searches: MAX_SEARCHES (3) pairs, the primary pair (rule 5) first, then the pairs of best-ranked fly-overs. One wrong
   or untracked fly-over among the best still leaves a pair of real ones. (v3.1 searched extra pairs only with
   five or more fly-overs, because its verdict needed several hold-outs per search; step 6 does not.)
 - the extra searches' pairs are at least MIN_GAP (60 s) apart, and the primary pair too whenever some kept
@@ -231,8 +231,8 @@ def main():
             if not why:
                 kept = [e if k is best else k for k in kept if k is best or k not in parts]
     # v4: grade A ahead of grade B; a stable sort keeps the order within each grade, which is detection strength,
-    # except that a union kept with no usable part was appended at the end (so it comes after every other grade B
-    # fly-over) and a union that replaced a part took that part's place
+    # except that a union kept with no usable part was appended at the end (so it comes after every single-box
+    # grade B fly-over and every union that replaced a part) and a union that replaced a part took that part's place
     kept.sort(key=lambda e: e["_grade"])
     if len(kept) < 2:
         raise SystemExit(f"only {len(kept)} usable fly-over(s): two are needed to search without a known clock")

@@ -84,8 +84,10 @@ def status(clip, version, clock):
         if clip in PICKER_RULES_FROM:
             why.append("The picker's rules were written from its grading.")
         return title + " (dev run, not blind)", " ".join(why + [given])
-    return title, ("Procedurally blind at best: TS01-TS10's answers are in git history (`REPO_MAP.md`, \"History "
-                   "decision\"), and this record cannot show what the session that ran the clip had seen. " + given)
+    history = ("TS01-TS10's answers are in git history (`REPO_MAP.md`, \"History decision\"), and "
+               if clip <= "TS10" else "")
+    return title, (f"Procedurally blind at best: {history}this record cannot show what the session that ran the "
+                   "clip had seen. " + given)
 
 
 def stamp(code, renamed):
@@ -101,8 +103,10 @@ def stamp(code, renamed):
 
 
 def step_outputs(work, rec, searches):
-    """[(step name as run.sh logs it, the file that step writes)]; step 1 has no file of its own to look for."""
-    out = [("pick", rec / "config.json"), ("extract", None), ("pairs", work / "pairs.npz"),
+    """[(step name as run.sh logs it, the file that step writes)]; step 1 has no file of its own to look for, and
+    the spectrograms (spec, spec_local: made only when a config already existed) are listed only when known."""
+    out = [("pick", rec / "config.json"), ("spec", None), ("spec_local", None), ("extract", None),
+           ("pairs", work / "pairs.npz"),
            ("quiet", work / "pairs_quiet.npz"), ("score", work / "ranked.json")]
     for s in searches:
         if s["dir"]:
@@ -122,6 +126,8 @@ def provenance(data, name, steps, logged, renamed):
         if step == "traffic" and outp.exists():
             own = load(outp).get("code", "unknown")
             code = own if own != "unknown" else code
+        if step in ("spec", "spec_local") and not code and step not in logged:
+            continue                                         # not made by run.sh in any recorded invocation
         made = outp is None or outp.exists()
         if code:
             how = stamp(code, renamed)
@@ -146,7 +152,7 @@ def self_check_line(sc, names):
     rate = sc.get("rate", 0.05)
     leak = sc.get("leak", lucky > allowed if allowed is not None else None)
     s = (f"- Self-check of the null: {lucky} of {n} answers away from the best look lucky at their own clock "
-         f"(own-shift p of 0.05 or less). About {sc.get('expected', rate * n):.0f} expected by luck at a rate of "
+         f"(own-shift p of 0.05 or less). About {sc.get('expected', rate * n):.1f} expected by luck at a rate of "
          f"{100 * rate:.2f} %, {'?' if allowed is None else allowed} allowed: ")
     s += ("outcome not recorded." if leak is None else "**passed**." if not leak else
           "**failed** (the null is leaking: wrong answers favour their own clock, so the family-wise p above is "
@@ -268,15 +274,17 @@ def record(data, clip, tag, version, renamed=None, guard=None):
                 "here): " + (", ".join(f"{p:.1e}" for p in sorted(q["p"] for q in c["passes"])) or "none") + "."]
         if c.get("n_overlap_skipped") is not None:
             out.append(f"- Left out of the test at the best candidate: {c['n_overlap_skipped']} predicted "
-                       "pass(es) whose stretch of audio overlaps one of the candidate's own two search fly-overs. "
-                       "That audio chose the candidate, so it cannot also count as evidence for it.")
+                       "pass(es) whose stretch of audio overlaps one of the candidate's own two search fly-overs "
+                       "(usually the two fly-overs themselves among them). That audio chose the candidate, so it "
+                       "cannot also count as evidence for it.")
         if T.get("self_check"):
             out.append(self_check_line(T["self_check"], names))
         if T.get("step3_selection"):
             out.append("- Step 3's selection effect. Step 3 dropped candidates with a nearby aircraft in a quiet "
                        "stretch of the recording. For a pass that step 3 tested, that raises a surviving wrong "
                        "candidate's chance of a match at its own clock by at most 1 / (1 - quiet share of the "
-                       "recording). By search: " + "; ".join(
+                       "recording), and evidence that needs k such passes by at most that to the power k. The "
+                       "statistic is not corrected for it. By search: " + "; ".join(
                            f"{names.get(q['search'], q['search'])}: at most {q['bound']:.2f} (quiet share "
                            f"{100 * q['quiet_share']:.0f} %)" for q in T["step3_selection"]) + ".")
         if c.get("refit"):
