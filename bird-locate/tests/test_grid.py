@@ -83,6 +83,14 @@ def test_a_place_off_the_grid_snaps_to_the_nearest_cell():
     cell, snap = g.locate_cell(36.0, -70.0)
     assert cell >= 0 and snap > DEFAULT.snap_flag_km
     assert snap == pytest.approx(float(grid.haversine_km(36.0, -70.0, g.lat[cell], g.lon[cell])))
+    # the nearest cell by great-circle distance, not by degrees (which would pick cell 8347, 587 km away)
+    assert cell == int(np.argmin(grid.haversine_km(36.0, -70.0, g.lat, g.lon))) == 3849
+    assert snap == pytest.approx(496.04, abs=0.01)
+    # just off the Florida Keys: outside every cell, but nearer than the 50 km flag
+    assert g.cell_of(25.0, -80.0) == -1
+    cell, snap = g.locate_cell(25.0, -80.0)
+    assert cell == int(np.argmin(grid.haversine_km(25.0, -80.0, g.lat, g.lon)))
+    assert 0 < snap < DEFAULT.snap_flag_km and snap == pytest.approx(46.83, abs=0.01)
 
 
 def test_coarse_grids_use_the_same_rules():

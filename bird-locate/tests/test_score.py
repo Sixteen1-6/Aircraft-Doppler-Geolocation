@@ -249,6 +249,47 @@ def test_one_strong_species_alone_is_not_a_usable_cue(frozen):
     assert res["verdict"] == "no_usable_bird_cue"
 
 
+def _pair(frozen, labels):
+    """Score the real recording with only these classes' range columns computed (the rest are then rejected)."""
+    k = [frozen.cand.index(lab) for lab in labels]
+    return score.score(frozen.species, frozen.joined, labels, frozen.r[:, :, k], frozen.grid.area_km2,
+                       frozen.grid.lat, frozen.grid.lon, frozen.cfg, date_known=True)
+
+
+def test_a_region_wider_than_half_of_conus_is_no_usable_cue(frozen):
+    """Two widespread birds give a 90 % region over half of CONUS; two coastal ones do not. Real columns."""
+    wide = _pair(frozen, ["Melospiza melodia_Song Sparrow", "Zenaida macroura_Mourning Dove"])
+    share = wide["regions"]["90"]["share_of_conus"]
+    assert len(wide["used_labels"]) == 2 and share > frozen.cfg.max_region_share
+    assert wide["verdict"] == "no_usable_bird_cue" and "of CONUS, more than 50 %" in wide["verdict_reason"]
+    assert not wide["conflict"]["flagged"]                         # the size rule alone made it abstain
+    coast = _pair(frozen, ["Corvus ossifragus_Fish Crow", "Leucophaeus atricilla_Laughing Gull"])
+    assert len(coast["used_labels"]) == 2 and coast["regions"]["90"]["share_of_conus"] <= frozen.cfg.max_region_share
+    assert coast["verdict"] == "region" and not coast["conflict"]["flagged"]
+
+
+def test_species_that_fit_no_one_place_are_no_usable_cue(frozen):
+    """The three wrong-continent classes of the real recording, forced in at trust 0.9 next to two used species:
+    at every place at least three used species are out of range, more than wrong identifications explain."""
+    res = frozen.score()
+    controls = [r["label"] for r in res["species"] if r["status"] == "not_expected_in_search_area"]
+    pair = ["Corvus ossifragus_Fish Crow", "Leucophaeus atricilla_Laughing Gull"]
+    q_pair = [r["q"] for r in _pair(frozen, pair)["species"] if r["label"] in pair]
+    labels = pair + controls
+    r_used = frozen.r[:, :, [frozen.cand.index(lab) for lab in labels]]
+    q = np.array(q_pair + [0.9] * len(controls))
+    area = frozen.grid.area_km2
+    p, a, s_q, out_count = score.posterior(r_used, q, area, frozen.cfg)
+    assert (score.soft_mask(r_used[:, :, 2:], frozen.cfg) < frozen.cfg.in_range).all()   # out of range everywhere
+    used = [{"label": lab} for lab in labels]
+    res2 = score._finish([], used, r_used, q, p, a, s_q, out_count, 1.0, 0.0, area, frozen.grid.lat,
+                         frozen.grid.lon, frozen.cfg, True)
+    m, bound = res2["conflict"]["min_out_of_range"], res2["conflict"]["bound"]
+    assert m >= 3 and m > bound == pytest.approx(float(np.sum(1 - q) + 2 * np.sqrt(np.sum(q * (1 - q)))))
+    assert res2["conflict"]["flagged"] and res2["verdict"] == "no_usable_bird_cue"
+    assert "do not fit one place" in res2["verdict_reason"]
+
+
 def test_tempering_is_on_the_likelihood_only(frozen):
     res = frozen.score()
     q = np.array([r["q"] for r in res["species"] if r["status"] == "used"])
@@ -297,6 +338,11 @@ def test_week_marginal_and_months(frozen48):
 
 def test_week_tie_rule_takes_plateaus_whole(frozen48):
     cfg = dataclasses.replace(frozen48["cfg"], max_week_set=48)
-    wk = score.week_summary(_score48(frozen48)["weeks"]["posterior"], cfg)
+    pw = _score48(frozen48)["weeks"]["posterior"]
+    wk = score.week_summary(pw, cfg)
     assert wk["verdict"] == "weeks" and wk["set90_mass"] >= 0.9 - 1e-9
+    # best week: the smallest expected circular distance to the true week, summed here by hand
+    cost = [sum(min(abs(b - w), 48 - abs(b - w)) * float(pw[w - 1]) for w in range(1, 49)) for b in range(1, 49)]
+    assert wk["best_week"] == 1 + int(np.argmin(cost)) == 26        # (argmax of the cost: week 2)
+    assert wk["expected_error_weeks"] == pytest.approx(min(cost), abs=1e-8)
     assert score.week_summary(np.full(48, 1 / 48), cfg)["best_week"] == 1         # exact tie: lowest week

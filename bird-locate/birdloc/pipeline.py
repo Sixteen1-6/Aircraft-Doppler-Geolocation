@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from birdloc import identify, rangemodel, report, score
+from birdloc import identify, paths, rangemodel, report, score
 from birdloc.config import GBIF_DEFAULT
 from birdloc.grid import grid_for, week_of
 
@@ -49,7 +49,9 @@ def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False
         result = _locate(Path(audio_path), date, out_dir, cfg, detections, allow_download, make_map,
                          config_modified, log, range_source, gbif_client)
     except Exception as exc:
-        error = f"{type(exc).__name__}: {exc}"
+        # no machine path in result.json: the data folder, the home folder and the audio's folder are scrubbed
+        # from the message (the full traceback stays in error.txt)
+        error = paths.scrub(f"{type(exc).__name__}: {exc}", folders=[Path(audio_path).parent])
         log(f"FAILED  {error}")
         with open(out_dir / "error.txt", "w", encoding="utf-8") as fh:
             fh.write(traceback.format_exc())

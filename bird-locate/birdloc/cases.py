@@ -110,7 +110,27 @@ def fetch_cases(ids):
         except net.NotObtained as exc:
             failed += 1
             print(f"{case['id']}: not obtained: {exc}")
+        except Exception as exc:          # anything else (a disk error, say) also ends this case only
+            failed += 1
+            print(f"{case['id']}: not obtained: {type(exc).__name__}: {exc}")
     return 1 if failed else 0
+
+
+def missing_models(cfg=DEFAULT, range_source="geomodel"):
+    """The model folders a locate run will need that hold no model file, as $FLYOVER_DATA/... paths.
+
+    The layout is the one birdnet 1.6.0 writes: <kind>-models/v<version>/ with a labels_raw-* table and an
+    onnx/ folder. The range model is not needed by the gbif source.
+    """
+    root = paths.models_dir()
+    specs = [cfg.acoustic_model] + ([cfg.geo_model] if range_source == "geomodel" else [])
+    missing = []
+    for spec in specs:
+        kind, version, backend = spec.split("/")
+        folder = root / f"{kind}-models" / f"v{version}"
+        if not list((folder / backend).glob("*.onnx")) or not list(folder.glob("labels_raw-*")):
+            missing.append(paths.shown(folder))
+    return missing
 
 
 def default_runs_dir(no_date, cfg=DEFAULT, range_source="geomodel"):
@@ -141,7 +161,7 @@ def run_case(case, out_dir, no_date, cfg=DEFAULT, range_source="geomodel"):
         if result_file.is_file():
             result = report.read_json(result_file)
         else:
-            tail = (done.stderr.strip() or done.stdout.strip())[-600:]
+            tail = paths.scrub(done.stderr.strip() or done.stdout.strip(), folders=[wav.parent])[-600:]
             result = report.failed_result(cfg, f"locate exited with code {done.returncode} and wrote no result: "
                                                f"{tail}", block)
     result.setdefault("input", block)["case_id"] = case["id"]
@@ -158,6 +178,12 @@ def run_cases(ids, no_date=False, runs_dir=None, cfg=DEFAULT, range_source="geom
         return 1
     if range_source == "gbif" and no_date:
         raise ValueError("the gbif range source needs the date: it is not built for date-unknown mode")
+    missing = missing_models(cfg, range_source)
+    if missing:                       # one clear stop, not one failed result per case
+        print(f"no model files under {', '.join(missing)}. run-cases never downloads; fetch them once with\n"
+              f"  python -m birdloc locate AUDIO --date YYYY-MM-DD --allow-download\n"
+              f"(any recording; without --detections it loads, and so downloads, both models, 394 MB)")
+        return 1
     runs_dir = Path(runs_dir) if runs_dir else default_runs_dir(no_date, cfg, range_source)
     commit, dirty = report.code_commit()
     print(f"birdloc v{cfg.version}, config {cfg.sha256()[:12]}, code {str(commit)[:10]}"

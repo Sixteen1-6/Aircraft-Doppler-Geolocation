@@ -1,15 +1,17 @@
 """Grading: the small statistics (hand arithmetic) and the grading of runs built from the frozen real tables."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
+import shutil
 import time
 
 import numpy as np
 import pytest
 from conftest import DATA, OYSTER_BAY, OYSTER_BAY_DATE
 
-from birdloc import grade, identify, pipeline, report, score
+from birdloc import cli, grade, identify, pipeline, report, score
 from birdloc.config import DEFAULT
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -130,6 +132,119 @@ def test_grade_one_run(runs, frozen):
     # a place at sea snaps to the nearest cell and is flagged
     sea = grade.grade_run(runs / "A1", 36.0, -70.0)
     assert sea["truth"]["truth_outside_grid"] and sea["truth"]["outside_search_area"]
+    # 291 km off New Jersey on this 1 degree grid: flagged (the flag is at 50 km, not ten times that)
+    shelf = grade.grade_run(runs / "A1", 38.0, -72.0)
+    assert 50 < shelf["truth"]["snap_km"] < 500 and shelf["truth"]["outside_search_area"]
+    # Lake Superior, 38 km from the nearest cell's evaluation point: off the grid, but not flagged
+    lake = grade.grade_run(runs / "A1", 47.0, -88.0)
+    assert lake["truth"]["truth_outside_grid"] and not lake["truth"]["outside_search_area"]
+    assert 0 < lake["truth"]["snap_km"] < DEFAULT.snap_flag_km
+
+
+def test_inside_a_region_is_decided_by_the_mass_strictly_denser(runs):
+    """A true cell whose own tie group straddles 50 % is inside the 50 % region (M_denser < 0.5 <= u)."""
+    _, cfg, grid, p = grade.load_run(runs / "A1")
+    stats = [score.rank_stats(p, grid.area_km2, c, cfg) for c in range(grid.n_cells)]
+    straddle = [c for c, st in enumerate(stats) if st["m_denser"] < 0.5 <= st["u"]]
+    assert straddle                                              # on this real map: one cell, 631
+    c = straddle[0]
+    g = grade.grade_run(runs / "A1", float(grid.lat[c]), float(grid.lon[c]))
+    assert g["truth"]["cell_index"] == c and g["u"] >= 0.5 and g["inside"]["50"]
+
+
+def test_a_run_made_on_another_grid_is_refused(runs, tmp_path):
+    out = tmp_path / "A1"
+    shutil.copytree(runs / "A1", out)
+    result = report.read_json(out / "result.json")
+    result["grid"]["n_cells"] += 1
+    report.write_json(out / "result.json", result)
+    with pytest.raises(ValueError, match="not the grid this code builds"):
+        grade.grade_run(out, *OYSTER_BAY)
+
+
+def test_the_grade_command_writes_what_grade_run_gives(runs, tmp_path, capsys):
+    out = tmp_path / "g"
+    code = cli.main(["grade", str(runs / "A1" / "result.json"), "--lat", str(OYSTER_BAY[0]), "--lon",
+                     str(OYSTER_BAY[1]), "--out", str(out)])
+    capsys.readouterr()
+    saved = json.loads((out / "grade.json").read_text(encoding="utf-8"))
+    assert code == 0 and saved["schema"] == grade.GRADE_SCHEMA
+    assert saved["cases"] == [json.loads(json.dumps(grade.grade_run(runs / "A1", *OYSTER_BAY)))]
+    assert (out / "map_graded.png").is_file()
+
+
+def test_cross_ranks_grade_every_map_against_every_place(runs, frozen, tmp_path):
+    """a[i][j] is case j's true place in case i's map; a failed run's row is all 0.5 (the uniform map)."""
+    failed = tmp_path / "F1"
+    failed.mkdir()
+    report.write_json(failed / "result.json", report.failed_result(frozen.cfg, "FileNotFoundError: no such audio",
+                                                                    {"case_id": "F1", "date": OYSTER_BAY_DATE}))
+    nevada = (39.5, -117.0)
+    truths = [{"lat": OYSTER_BAY[0], "lon": OYSTER_BAY[1]}, {"lat": nevada[0], "lon": nevada[1]},
+              {"lat": OYSTER_BAY[0], "lon": OYSTER_BAY[1]}]
+    dirs = [runs / "A1", runs / "A2", failed]
+    a = grade.cross_ranks(dirs, truths)
+    for i, d in enumerate(dirs):
+        for j, t in enumerate(truths):
+            assert a[i, j] == pytest.approx(grade.grade_run(d, t["lat"], t["lon"])["area_rank"], abs=5e-5), (i, j)
+    assert np.allclose(a[2], 0.5) and a[0, 0] < 0.01 < 0.5 < a[0, 1]
+    # two site clusters: the matrix of the skill test is a, cluster by cluster
+    two = tmp_path / "two"
+    for name in ("A1", "A2"):
+        shutil.copytree(runs / name, two / name)
+    truth_file = tmp_path / "truth.json"
+    truth_file.write_text(json.dumps({"schema": "birdloc.truth/1", "truth": {
+        "A1": {"lat": OYSTER_BAY[0], "lon": OYSTER_BAY[1]}, "A2": {"lat": nevada[0], "lon": nevada[1]}}}),
+        encoding="utf-8")
+    s = grade.grade_cases(two, truth_file, tmp_path / "out")["summary"]
+    assert s["clusters"]["n"] == 2
+    a2 = grade.cross_ranks([two / "A1", two / "A2"], truths[:2])
+    assert s["cluster_matrix"] == [[round(float(x), 4) for x in row] for row in a2]
+    assert s["skill_test"]["t_obs"] == pytest.approx((a2[0, 0] + a2[1, 1]) / 2)
+    assert s["skill_test"]["mean_off_diagonal"] == pytest.approx((a2[0, 1] + a2[1, 0]) / 2)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# a date-unknown run from the frozen 48-week table (3 degree grid), graded with the true date
+
+
+def _run48(f, out_dir, date, cfg):
+    weeks = [34] if date else list(range(1, 49))
+    r = f["r"][[w - 1 for w in weeks]]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    models = {"birdnet": None, "onnxruntime": None, "acoustic_file": None, "geo_file": "frozen table",
+              "geo_threads": cfg.geo_threads, "detections_reused": True}
+    result = pipeline.assemble(out_dir, cfg, "oyster_bay_48k_mono.wav", date, {"audio_sha256": None,
+                               "duration_s": None}, f["species"], f["joined"], f["labels"], r, f["grid"],
+                               {"identify": 0.0, "range": 0.0}, time.time(), models, {}, make_map=False,
+                               log=lambda *_: None)
+    report.write_json(out_dir / "result.json", result)
+    return result
+
+
+def test_the_week_is_graded_on_the_circle_and_paired_with_the_date_known_run(frozen48, tmp_path):
+    cfg = dataclasses.replace(frozen48["cfg"], max_week_set=48)       # so that a best week is named
+    unknown = _run48(frozen48, tmp_path / "U" / "C1", None, cfg)
+    wk = unknown["weeks"]
+    assert wk["best_week"] == 26
+    g = grade.grade_run(tmp_path / "U" / "C1", *OYSTER_BAY, OYSTER_BAY_DATE)
+    assert g["week"]["true_week"] == 34 and g["week"]["error_weeks"] == 8
+    assert g["week"]["in_set90"] == (34 in wk["set90_weeks"]) and g["week"]["p_true_week"] == wk["posterior"][33]
+    # 1 January is week 1: 25 weeks from week 26 one way, 23 the other way round the year
+    assert grade.grade_run(tmp_path / "U" / "C1", *OYSTER_BAY, "2026-01-01")["week"]["error_weeks"] == 23
+    # paired: the change in area rank against the date-known run of the same case
+    _run48(frozen48, tmp_path / "K" / "C1", OYSTER_BAY_DATE, cfg)
+    known = grade.grade_run(tmp_path / "K" / "C1", *OYSTER_BAY)
+    diff = g["area_rank"] - known["area_rank"]
+    assert diff != 0
+    truth_file = tmp_path / "truth.json"
+    truth_file.write_text(json.dumps({"schema": "birdloc.truth/1", "truth": {
+        "C1": {"lat": OYSTER_BAY[0], "lon": OYSTER_BAY[1]}}}), encoding="utf-8")
+    s = grade.grade_cases(tmp_path / "U", truth_file, tmp_path / "out", dates={"C1": OYSTER_BAY_DATE},
+                          paired_runs_dir=tmp_path / "K")["summary"]
+    assert s["paired_with_date_known"] == {"n_pairs": 1, "mean_change_in_area_rank": round(diff, 4),
+                                           "n_worse_without_date": int(diff > 0)}
+    assert s["weeks"]["n_with_best_week"] == 1 and s["weeks"]["mean_error_weeks"] == 8.0
 
 
 def test_failed_run_is_graded_as_the_uniform_map(runs, frozen, tmp_path):

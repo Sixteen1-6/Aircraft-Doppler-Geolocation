@@ -21,4 +21,4 @@ the real Oyster Bay recording (the repository's development clip, whose true pla
 
 Columns. Detections: `start_s, end_s, label, scientific_name, common_name, taxon_group, confidence` (confidence to 4 decimals; the taxon group comes from the label table shipped with the identifier). Range tables: `week, cell, lat, lon`, then one column per class label; `lat, lon` are the grid's evaluation points (the mean of a cell's land sample points) and values are rounded to 4 decimals.
 
-The coarse grids are built by `birdloc.grid.build_grid` with the same rules as the 0.25 degree grid; they only keep the tables small. `tests/test_models_live.py` (marker `model`) recomputes these tables from the models and compares them.
+The coarse grids are built by `birdloc.grid.build_grid` with the same rules as the 0.25 degree grid; they only keep the tables small. `tests/test_models_live.py` (marker `model`) recomputes the two range tables, the join and the 3-minute detections from the models and compares them; the whole hour's detections are recomputed by its one slow test (markers `model` and `devdata`, a few minutes).

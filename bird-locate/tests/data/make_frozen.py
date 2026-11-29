@@ -124,8 +124,9 @@ def main():
         "evaluation points (the mean of a cell's land sample points) and values are rounded to 4 decimals.",
         "",
         "The coarse grids are built by `birdloc.grid.build_grid` with the same rules as the 0.25 degree grid; "
-        "they only keep the tables small. `tests/test_models_live.py` (marker `model`) recomputes these tables "
-        "from the models and compares them.",
+        "they only keep the tables small. `tests/test_models_live.py` (marker `model`) recomputes the two range "
+        "tables, the join and the 3-minute detections from the models and compares them; the whole hour's "
+        "detections are recomputed by its one slow test (markers `model` and `devdata`, a few minutes).",
         "",
     ]
     with open(HERE / "PROVENANCE.md", "w", encoding="utf-8", newline="\n") as fh:

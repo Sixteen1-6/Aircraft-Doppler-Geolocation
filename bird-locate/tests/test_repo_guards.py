@@ -25,7 +25,8 @@ def _tracked():
 def test_no_machine_paths_audio_or_gradings_in_the_tree():
     files = _tracked()
     assert len(files) > 20
-    machine = re.compile(r"Users\\|/Users/|/home/|[A-Za-z]:[\\/](?:Users|tmp|home)")
+    # any drive path (not only one under Users), and the usual POSIX home folders; "https://" is not a drive
+    machine = re.compile(r"Users\\|/Users/|/home/|(?<![A-Za-z0-9])[A-Za-z]:[\\/]")
     for f in files:
         assert f.suffix.lower() not in AUDIO_EXT, f.name
         assert f.suffix.lower() not in (".npz", ".npy", ".onnx", ".tflite"), f.name

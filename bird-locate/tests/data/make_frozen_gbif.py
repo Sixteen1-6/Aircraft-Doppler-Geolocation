@@ -1,6 +1,7 @@
 """Rebuild the frozen real GBIF tables in this folder (the second range source, `--range gbif`).
 
-    python tests/data/make_frozen_gbif.py       (from the bird-locate/ folder; needs the network the first time)
+    python tests/data/make_frozen_gbif.py [--offline]   (from the bird-locate/ folder; needs the network the
+                                                         first time; --offline: from the cache only)
 
 Nothing here is invented: every count is what GBIF answered for the eBird Observation Dataset, for the bird
 classes the identifier heard in the Oyster Bay recording and the month it was made in (September). Answers are
@@ -29,6 +30,7 @@ COUNTED = [                           # the classes whose per-cell counts are fr
 TILE_SPECIES = "Pitangus sulphuratus"     # its two September tiles are small enough to keep whole, as hex
 OLD_NAME = ("(old name, not a label of the identifier) Cooper's Hawk", "Accipiter cooperii")
 # ... the dataset files Cooper's Hawk under Astur cooperii; the old name finds nothing by name or by key
+EMPTY_TILE_SPECIES = "Larus glaucescens"  # September: tile 0 has records, tile 1 was answered HTTP 204 (none)
 
 
 def _write(path, header, rows):
@@ -46,7 +48,7 @@ def main():
     from birdloc.config import GBIF_DEFAULT as gcfg
     from birdloc.grid import grid_for
 
-    client = gbif.Client(gcfg)
+    client = gbif.Client(gcfg, offline="--offline" in sys.argv[1:])
     grid = grid_for(cfg)
     index = gbif.cell_index(grid, gcfg)
     species = identify.summarise(identify.read_detections(HERE / "oyster_bay_detections.csv"), cfg)
@@ -105,6 +107,26 @@ def main():
     if tile_total != search_total:
         raise SystemExit(f"tile sum {tile_total} differs from the search count {search_total}")
 
+    # 4. answers exactly as GBIF gave them, for the test server to replay: the species-match replies of every
+    #    name the rule looked up by key, and both September tiles of one species whose tile 1 GBIF answered with
+    #    HTTP 204 (no records). The HTTP status is the one in the cache's log (requests.tsv).
+    logged = {}
+    for line in (client.dir / "requests.tsv").read_text(encoding="utf-8").splitlines():
+        when, status, _size, _file, url = line.split("\t")
+        logged[url] = (when, int(status))
+    wanted = [("species_match", client.match_url(row[1]), ".json") for row in names if row[2] != "verbatim_name"]
+    wanted += [("tile", client.tile_url("occurrence", x, {"verbatimScientificName": EMPTY_TILE_SPECIES}, MONTH),
+                ".mvt") for x in (0, 1)]
+    replies = []
+    for what, url, suffix in wanted:
+        body = client._fetch(url, suffix)
+        when, status = logged[url]
+        replies.append([what, url.removeprefix(gcfg.api), status, when, len(body), hashlib.sha256(body).hexdigest(),
+                        body.hex()])
+    n_replies = _write(HERE / "gbif_replies.csv", ["kind", "path_and_query", "http_status", "answered_utc", "bytes",
+                                                   "sha256", "hex"], replies)
+    statuses = ", ".join(f"HTTP {s}: {sum(r[2] == s for r in replies)}" for s in sorted({r[2] for r in replies}))
+
     meta = client.dataset()
     cover = meta["temporalCoverages"][0]
     how = {}
@@ -143,6 +165,9 @@ def main():
         f"| `gbif_tile_sample.csv` | {n_tiles[0]} | {n_tiles[1]} | the two month-{MONTH} tiles of {TILE_SPECIES} as "
         f"received (hex), with the search API's count of the same records ({search_total}), which the decoded tiles "
         "add up to |",
+        f"| `gbif_replies.csv` | {n_replies[0]} | {n_replies[1]} | answers replayed byte for byte by the tests' server "
+        f"({statuses}): GBIF's species-match reply for each name the rule looked up by key, and both month-{MONTH} "
+        f"tiles of {EMPTY_TILE_SPECIES} (tile 1 answered HTTP 204, no records); with the time each was answered |",
     ]
     text = "\n".join(lines) + "\n"
     with open(HERE / "PROVENANCE_GBIF.md", "w", encoding="utf-8", newline="\n") as fh:

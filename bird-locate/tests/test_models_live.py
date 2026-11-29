@@ -84,3 +84,15 @@ def test_locate_end_to_end_on_the_excerpt(need_models, need_devdata, tmp_path, c
     assert set(result["timing_s"]) == {"identify", "range", "score", "report", "total"}
     g = grade.grade_run(out, *OYSTER_BAY)
     assert g["truth"]["snap_km"] == 0.0 and g["area_rank"] < 0.5        # better than no information
+
+
+@pytest.mark.devdata
+def test_identifier_recomputes_the_whole_hour(need_models, need_devdata, tmp_path):
+    """The table most default tests rest on: every window detection of the hour (a few minutes)."""
+    identify.run(need_devdata, tmp_path / "out", DEFAULT)
+    live = identify.read_detections(tmp_path / "out" / "detections.csv")
+    frozen = identify.read_detections(DATA / "oyster_bay_detections.csv")
+    assert len(live) == len(frozen) == 1703
+    for a, b in zip(live, frozen):
+        assert (a["start_s"], a["label"], a["taxon_group"]) == (b["start_s"], b["label"], b["taxon_group"])
+        assert float(a["confidence"]) == pytest.approx(float(b["confidence"]), abs=1e-3)

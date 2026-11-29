@@ -3,6 +3,7 @@ the same rule as scripts/fetch_data.py. Folders are created when asked for, neve
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -46,6 +47,23 @@ def shown(path):
         return "$FLYOVER_DATA/" + p.relative_to(data_root().resolve()).as_posix()
     except ValueError:
         return p.name
+
+
+def scrub(text, folders=()):
+    """Error text as it goes into a result.json: the data folder becomes $FLYOVER_DATA, the home folder ~, and
+    each of `folders` (for example the folder of the audio file) is dropped, so that a failed run carries no
+    machine path. Every spelling a message may use is replaced: either slash, and the doubled backslashes of a
+    repr. The full text stays in error.txt and run.log, which are not copied into the repository."""
+    bases = [(str(Path(f).resolve()), "") for f in folders]
+    bases += [(str(data_root().resolve()), "$FLYOVER_DATA"), (str(Path.home().resolve()), "~")]
+    flags = re.IGNORECASE if os.name == "nt" else 0
+    for base, name in sorted(bases, key=lambda b: -len(b[0])):          # the longest (most specific) first
+        if len(base) < 4:                                                # never a bare drive or "/"
+            continue
+        for form in {base, base.replace("\\", "/"), base.replace("\\", "\\\\")}:
+            sep = "" if name else r"[\\/]{0,2}"                          # a dropped folder takes its separator
+            text = re.sub(re.escape(form) + sep, lambda _m, n=name: n, text, flags=flags)
+    return text
 
 
 def set_model_env(allow_download=False):

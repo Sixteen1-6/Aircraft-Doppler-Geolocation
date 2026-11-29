@@ -26,7 +26,7 @@ from birdloc.grid import grid_for, haversine_km
 
 MONTH = 9
 V01_SHA = "29e77938847fedf39f28fb3697976b8fed0f6f6f6da3423a4e78e7022a96e0b4"
-EMPTY_400 = "Tile is missing the expected layer: occurrence"
+EMPTY_400 = "Tile is missing the expected layer: occurrence"   # the text GBIF sends (gbif.EMPTY_TILE_TEXT)
 
 
 def _rows(name):
@@ -37,6 +37,7 @@ def _rows(name):
 NAMES = _rows("gbif_names.csv")
 COUNTS = _rows("gbif_m09_counts.csv")
 TILES = _rows("gbif_tile_sample.csv")
+REPLIES = {r["path_and_query"]: r for r in _rows("gbif_replies.csv")}      # GBIF's own answers, byte for byte
 COUNTED = [c for c in COUNTS[0] if c not in ("ix", "iy", "checklists")]      # scientific names with frozen counts
 
 
@@ -66,13 +67,12 @@ class _Gbif(http.server.BaseHTTPRequestHandler):
         q = dict(urllib.parse.parse_qsl(url.query))
         self.seen.append((url.path, q, self.headers.get("User-Agent")))
         name, key = q.get("verbatimScientificName"), q.get("taxonKey")
+        if self.path in REPLIES:                                  # replayed as GBIF answered, status included
+            row = REPLIES[self.path]
+            kind = "application/x-protobuf" if url.path.endswith(".mvt") else "application/json"
+            return self._send(int(row["http_status"]), bytes.fromhex(row["hex"]), kind)
         if url.path == "/v1/species/match":
-            row = next((r for r in NAMES if r["scientific_name"] == q["name"] and r["gbif_species_key"]), None)
-            doc = {"matchType": "NONE"}
-            if row:
-                doc = {"matchType": "EXACT", "rank": "SPECIES", "class": "Aves",
-                       "speciesKey": int(row["gbif_species_key"])}
-            return self._send(200, json.dumps(doc).encode())
+            return self._send(404, b'{"error": "no frozen reply for this name"}')
         if url.path == "/v1/occurrence/search":
             row = next((r for r in NAMES if (name and r["scientific_name"] == name)
                         or (key and r["gbif_species_key"] == key)), None)
@@ -82,8 +82,11 @@ class _Gbif(http.server.BaseHTTPRequestHandler):
             return self._send(200, json.dumps({"count": int(row[column])}).encode())
         if url.path.endswith(".mvt"):
             tile_x = url.path.split("/")[-2]
-            if name == "Larus glaucescens":                       # GBIF's two ways of saying "no records here"
-                return self._send(204) if tile_x == "1" else self._send(400, EMPTY_400.encode(), "text/plain")
+            if name == "empty-400":
+                # GBIF's other way of saying "no records here". The status is real (it answered HTTP 400 twice in the
+                # test run, e.g. Auriparus flaviceps, January, tile 1), but the client keeps no body, so the text
+                # sent here is the one quoted in the README, under a name that is obviously not a species.
+                return self._send(400, EMPTY_400.encode(), "text/plain")
             if name == "broken":
                 return self._send(400, b"Invalid request: some other problem", "text/plain")
             if name == "busy" and sum(s[1].get("verbatimScientificName") == "busy" for s in self.seen) == 1:
@@ -219,14 +222,23 @@ def test_requests_are_cached_and_carry_only_the_filters(server, tmp_path):
 def test_both_empty_answers_mean_zero_and_other_refusals_are_errors(server, tmp_path, monkeypatch):
     base, seen = server
     c = gbif.Client(dataclasses.replace(GBIF_DEFAULT, api=base), cache_dir=tmp_path / "cache")
-    # HTTP 400 "missing the expected layer" on one tile and HTTP 204 on the other: no records, and cached as such
-    assert c.tile_counts("occurrence", {"verbatimScientificName": "Larus glaucescens"}, MONTH) == {}
-    assert c.tile_counts("occurrence", {"verbatimScientificName": "Larus glaucescens"}, MONTH) == {}
-    assert len(seen) == 2 and sorted(f.stat().st_size for f in (tmp_path / "cache").glob("*.mvt")) == [0, 0]
+    # GBIF's real answers for Glaucous-winged Gull in September: records in tile 0, HTTP 204 for tile 1, which
+    # means no records there and is cached as an empty tile
+    gull = {"verbatimScientificName": "Larus glaucescens"}
+    tile0 = bytes.fromhex(REPLIES[c.tile_url("occurrence", 0, gull, MONTH).removeprefix(base)]["hex"])
+    tile1 = REPLIES[c.tile_url("occurrence", 1, gull, MONTH).removeprefix(base)]
+    assert len(tile0) == 4275 and (tile1["http_status"], tile1["bytes"]) == ("204", "0")
+    cells = c.tile_counts("occurrence", gull, MONTH)
+    assert cells and cells == gbif.tile_cells(tile0, 0, GBIF_DEFAULT)          # everything comes from tile 0
+    assert c.tile_counts("occurrence", gull, MONTH) == cells and len(seen) == 2
+    assert sorted(f.stat().st_size for f in (tmp_path / "cache").glob("*.mvt")) == [0, 4275]
+    # HTTP 400 "missing the expected layer" on both tiles: no records, cached as such
+    assert c.tile_counts("occurrence", {"verbatimScientificName": "empty-400"}, MONTH) == {}
+    assert len(seen) == 4 and sorted(f.stat().st_size for f in (tmp_path / "cache").glob("*.mvt")) == [0, 0, 0, 4275]
     # any other HTTP 400 is not obtained, with the server's own words, and nothing is cached for it
     with pytest.raises(net.NotObtained, match="HTTP 400 from GBIF: 'Invalid request: some other problem'"):
         c.tile_counts("occurrence", {"verbatimScientificName": "broken"}, MONTH)
-    assert len(list((tmp_path / "cache").glob("*.mvt"))) == 2
+    assert len(list((tmp_path / "cache").glob("*.mvt"))) == 4
     # HTTP 429 is waited out and asked again
     waits = []
     monkeypatch.setattr(net.time, "sleep", waits.append)
