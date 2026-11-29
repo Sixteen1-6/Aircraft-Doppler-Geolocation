@@ -865,7 +865,7 @@ def main():
             "more shift.",
             f"Grey: the best Z of any candidate in each of {nl['blocks']} other blocks of shifts. Orange: the best Z "
             f"at the candidates' own clocks. {max(k_reach, 0)} blocks reach it."],
-            [tr.TRAFFIC_EQS[2]],
+            tr.TRAFFIC_EQS[2].split(r",\qquad "),
             [("observed best Z", f"{T['Z_best']:.1f} ({T.get('family_of_best', '')})"),
              (f"null: median, {100 - 1.0 / n_fam:g} %, max",
               f"{nl['median']:.1f}, {nl['q_alpha']:.1f}, {nl['max']:.1f}"),
@@ -926,7 +926,7 @@ def main():
     if T is not None:                 # the zoom maps show the verdict's answer: its spot and its own two planes
         ans, R, ans_short = dict(ans_v, lat=final["lat"], lon=final["lon"]), Rv, ans_v_name.split(" (")[0]
 
-    # ---- 13-15 zoom on the answer
+    # ---- zoom on the answer (13-15, or 14-16 after step 6)
     lines = []
     planes = ((ans["fid1"], ans["t1_cpa"], "#fb8761"), (ans["fid2"], ans["t2_cpa"], "#2a6fdb"))
     for k, (fid, tc0, col) in enumerate(planes):
@@ -947,15 +947,16 @@ def main():
                 style=style, km=km)
     gk = (f" The truth (red ×) is {g_km(ans) * 1000:,.0f} m from the star." if show_truth else
           (" The truth is not drawn: this answer key is private." if key else ""))
-    deck.append(S("13 · Zoom: the region", "zoom_region.png", [
+    z0 = 14 if T is not None else 13                  # step 6's slides are 13
+    deck.append(S(f"{z0} · Zoom: the region", "zoom_region.png", [
         "Orange: the E1 plane's path; blue: the E2 plane's, from their ADS-B records. The star is where both are heard "
         "exactly as recorded." + gk,
         "<code>run.kml</code>, saved next to this deck, opens both paths in Google Earth in 3-D, at their real "
         "heights, with the answer and every finalist."],
         reads=[D(WORK / "tracks_pairs.npz")], writes=["run.kml"]))
-    deck.append(S("14 · Zoom: local streets", "zoom_local.png", [
+    deck.append(S(f"{z0 + 1} · Zoom: local streets", "zoom_local.png", [
         "1 km scale bar. The two paths pass on either side; where both are heard as recorded is the spot."]))
-    deck.append(S("15 · Zoom: satellite close-up", "zoom_sat.png", [
+    deck.append(S(f"{z0 + 2} · Zoom: satellite close-up", "zoom_sat.png", [
         "100 m scale bar. The search refines to 25 m; the real error also includes the ADS-B position and timing error."
         + gk]))
 

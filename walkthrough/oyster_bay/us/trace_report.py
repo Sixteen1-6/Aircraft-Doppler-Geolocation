@@ -306,16 +306,18 @@ def fig_traffic_passes(spec, x, figdir, max_panels=6):
     R2 = Resampled(Flights(WORK / "tracks_traffic.npz"), dt=1.0)
     obs = geodetic_to_ecef(x["lat"], x["lon"], x["elev"] + 2.0)
     shift = x.get("shift_s", 0.0)
-    cols = min(3, len(found))
+    cols = len(found) if len(found) <= 4 else int(np.ceil(len(found) / 2))      # one row up to four panels
     rows = int(np.ceil(len(found) / cols))
-    fig, axes = plt.subplots(rows, cols, figsize=(3.3 * cols, 2.9 * rows), squeeze=False)
+    fig, axes = plt.subplots(rows, cols, figsize=(3.3 * cols, 2.7 * rows), squeeze=False, layout="constrained")
+    dur = float(spec["t"][-1])
     for ax, p in zip(axes.ravel(), sorted(found, key=lambda p: p["heard_s"])):
         a, b = R2.flight_slice(p["fid"], p["te"] - p["half_s"] - 60, p["te"] + p["half_s"] + 60)
         t_rx, ratio, _ = doppler_from_track(R2.t[a:b], R2.ecef[a:b], R2.vel[a:b], obs, 1.0, C)
         t, f, tc = t_rx - x["rec_start_utc"] + shift, p["f0"] * ratio, p["heard_s"] + shift
         m = np.abs(t - tc) <= p["half_s"]
-        spec_crop(ax, spec, tc - p["half_s"] - 10, tc + p["half_s"] + 10, max(40, f[m].min() * 0.88),
-                  min(600, f[m].max() * 1.12))
+        m &= (t >= 0) & (t <= dur)                           # the part of the pass that is inside the recording
+        spec_crop(ax, spec, max(0.0, tc - p["half_s"] - 10), min(dur, tc + p["half_s"] + 10),
+                  max(40, f[m].min() * 0.88), min(600, f[m].max() * 1.12))
         ax.plot(t[m], f[m], "--", color="#5ee0ff", lw=1.0)
         ax.set_title(f"{p['plane']}: {p['dist_m'] / 1000:.1f} km, p {p['p']:.0e}", fontsize=8)
         ax.tick_params(labelsize=7)
