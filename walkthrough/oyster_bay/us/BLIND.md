@@ -77,8 +77,10 @@ redacted summary is in `test-suite/runs/`). v4 was written with those gradings a
 **TS01-TS06 are development data for v4**. TS07-TS10 had not been run or graded by anyone when v4 was frozen.
 
 - **Step 6, the traffic check, gives the verdict** (`step6_traffic.py`; its header states the rule, its known
-  limits and where each setting came from). It was debugged on TS01, and TS01 decided between variants: the
-  brightness cap, the tail of the p-values, and leaving out a candidate's best pass.
+  limits and where each setting came from). It was debugged on TS01-TS03, and they decided between variants: the
+  brightness cap, the tail of the p-values, counting every pass (leaving out the best one was tried and dropped
+  after TS03), and the second family of candidates from further down the coarse ranking (added after TS02, whose
+  true pair ranked 594th of 20,673 and never reached the fine pass; its depth, 1,000, was set with that in view).
 - **Picker rules written from the TS02-TS06 gradings:** grade B fly-overs (residual up to 2 %; the gradings showed
   real passes dropped at 1.2-1.4 %), the 150-160 m/s band (a real pass fitted at 154 m/s had been called
   implausible), unions of touching boxes whose parts were unusable (passes split across closest approach), and

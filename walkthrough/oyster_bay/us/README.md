@@ -80,10 +80,15 @@ clips the picker never offered the true pair at all.
   spectrogram itself, with the engine pitch left free. It does not use the picker's traces, so a pass the picker
   missed or mismeasured still counts.
   - Each pass gets a p-value from the same curve laid at every other time of the recording.
-  - A candidate's passes are combined leaving out its single best one, so an answer never rests on one aircraft.
+  - A candidate's passes are combined into one number, Z. (Z2, the same without its best pass, is reported too: it
+    says whether the answer rests on one aircraft.)
   - Every candidate's whole set of passes is then moved together to every other time. "Located" needs the best
     candidate at its own clock to beat the best of all candidates in at least 99 % of those shifts (family-wise
     p ≤ 0.01), with no rival answer elsewhere. Between 1 % and 10 % the best candidate is reported as "ambiguous".
+  - Candidates come from step 4's fine pass (its best 100 pairs per search) and, as a second family tested on its
+    own, from the pairs down to rank 1,000 of step 4's coarse ranking, each refined quickly. Brightness under two
+    curves cannot order twenty thousand pairs finely enough for a cut at 100: true pairs have ranked 40th and
+    594th. Both families are paid for together (Bonferroni).
   - The answer's spot and start time come from one last fit over its two search fly-overs and every clearly found
     pass together, so the start time is set by every aircraft heard, not by two.
 - **0, picking fly-overs.** Fly-overs come in two grades. Grade A is the v3 rule. Grade B keeps what v3.1 dropped
