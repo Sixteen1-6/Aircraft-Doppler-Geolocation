@@ -19,7 +19,20 @@ import time
 import numpy as np
 from scipy.spatial import cKDTree
 
-from common import ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, PAIR_CLASSES, R_MAX, WORK, C, events, load_cache, resample
+from common import (
+    ALIGN_TOL,
+    CLOCK,
+    CLOCK_SLACK,
+    GAP_TOL,
+    MIN_CROSS_DEG,
+    PAIR_CLASSES,
+    R_MAX,
+    WORK,
+    C,
+    events,
+    load_cache,
+    resample,
+)
 
 from flyloc import geo
 
@@ -31,6 +44,9 @@ def main():
         print(f"{e['name']}: heard closest at {e['t_rec']:.1f} s, speed {e['v_min']:.0f}-{e['v_max']:.0f} m/s, "
               f"k {e['k_min']:.2f}-{e['k_max']:.2f}, slant {e['d_min']:.0f}-{e['d_max']:.0f} m")
     print(f"gap {gap:.1f} s (+-{GAP_TOL:.0f})")
+    if CLOCK:
+        given = CLOCK.get("given", CLOCK["rec_start_utc"])
+        print(f"clock given: recording t = 0 at UTC {given} +- {CLOCK['tol_s']:g} s")
     t0 = time.time()
     z, cls = load_cache()
     S = resample(z, cls, PAIR_CLASSES)
@@ -44,6 +60,10 @@ def main():
         k_mid = 0.5 * (e["k_min"] + e["k_max"])
         d_nom = S["gs"] ** 2 / k_mid
         m &= (hagl < e["d_max"]) & (d_nom > e["d_min"] * 0.8) & (d_nom < e["d_max"] * 1.2)
+        if CLOCK:                                         # v3.1: heard at a known UTC moment (any slant in the window)
+            t_heard = CLOCK["rec_start_utc"] + e["t_rec"]
+            pad = CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK
+            m &= (S["t"] >= t_heard - pad - e["d_max"] / C) & (S["t"] <= t_heard + pad - e["d_min"] / C)
         idx = np.flatnonzero(m)
         return idx, S["t"][idx] + d_nom[idx] / C              # when this sample would be heard
 
@@ -114,6 +134,10 @@ def main():
         ok &= (kB >= e2["k_min"]) & (kB <= e2["k_max"]) & (dB >= e2["d_min"]) & (dB <= e2["d_max"])
         dgap = (S["t"][b] + dB / C) - (S["t"][a] + dA / C) - gap
         ok &= np.abs(dgap) < GAP_TOL + 2 * half / C               # a strip spans a range of heard times
+        if CLOCK:                                                 # v3.1: the pair's implied clock = the given one
+            for pl, d_, e in ((a, dA, e1), (b, dB, e2)):
+                off = S["t"][pl] + d_ / C - e["t_rec"] - CLOCK["rec_start_utc"]
+                ok &= np.abs(off) <= CLOCK["tol_s"] + e.get("t_tol", 5.0) + CLOCK_SLACK + 2 * half / C
         if not ok.any():
             continue
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])

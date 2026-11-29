@@ -26,12 +26,42 @@ Verdict (fixed on the dev recordings before blind test 2):
   ambiguous    several finalists tie, or luck could reach the best evidence
   not located  no finalist confirms a hold-out (or, with no hold-outs, the audio's #1 leads #2 by less
                than 10 %)
+
+v3 (after TS01, so tuned on a recording whose answer is known):
+- Engine power can change during a pass (TS01's H1: the plane began a descent at closest approach and its pitch
+  fell ~15 % on top of the Doppler drop). When the plane's ADS-B climb rate changes by >= STEP_GATE_VZ across
+  the pass, or the fly-over's fitted speed is >= STEP_GATE_V x the plane's real speed (a pitch drop too big
+  for its speed), the curve check may use a separate pitch before and after a step near closest approach
+  (+-SPLIT_DT), the step at most STEP_MAX. The luck check uses the same rule, so the extra freedom is paid for.
+- Several searches (config "searches": pairs of fly-overs, each holding out the rest). Every search gives its
+  top N_CHECK distinct pairs; each is checked on the fly-overs its own search did not use. A fly-over's luck
+  rate is counted over every finalist that held it out. Finalists from different searches that agree (spots
+  within MERGE_KM, clocks within MERGE_S) are one answer, with the evidence of its best member (not summed).
+  E[others] sums, over every other answer, the chance that luck alone gives it the best evidence.
+
+v3.1 (after reviewing v3 on TS01; still dev):
+- Evidence on one scale: each answer's p_luck = the chance that luck alone gives it at least its evidence over its
+  own hold-outs. Answers are ranked by p_luck (raw ln(1/q) sums from different hold-out sets are not comparable),
+  and E[others] = sum over every other answer of P(luck gives it a p_luck <= the best one's).
+- Agreement counts: an answer found by several searches takes the union of its members' confirmed hold-outs
+  (each fly-over once) over the union of their hold-out sets, not the best member's evidence.
+- A fly-over that the primary search's finalists confirm only with a pitch step (a power change) is suspect;
+  finalists of any search built on it are left out (they cannot contain a plane flying at the fly-over's speed).
+- The pitch step no longer widens a constant pitch: the mean pitch scale stays within 1 +- F_REL, only the step
+  between the two halves may reach STEP_MAX (v3 accepted a constant pitch up to 20.5 % off).
+- Luck shifts that would land a hold-out within HOLD_TOL + 5 s of another measured fly-over are skipped (one TS01
+  shift put H1 on E1's own plane at every primary finalist).
+- With a given clock (config "clock"), finalists whose start is off by more than tol + CLOCK_SLACK are left out.
 """
+
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from common import (
+    CFG,
+    CLOCK,
+    CLOCK_SLACK,
     F_REL,
     HOLD_R,
     HOLD_TOL,
@@ -41,9 +71,13 @@ from common import (
     QUIET_R,
     REC,
     REC_LEN,
+    STEP_GATE_V,
+    STEP_GATE_VZ,
+    STEP_MAX,
     WORK,
     C,
     afg_tracks,
+    dist_m,
     grade,
     load_cache,
     read_json,
@@ -60,37 +94,42 @@ from flyloc import geo
 
 CURVE_HALF = 60.0                       # s of trace either side of the hold-out compared with the model
 SHIFTS = np.random.default_rng(7).uniform(120, 900, 20) * np.random.default_rng(8).choice([-1, 1], 20)
+SPLIT_DT = (-10.0, 0.0, 10.0)           # v3: s, where the pitch step may sit relative to closest approach
+MERGE_KM, MERGE_S = 2.0, 10.0           # v3: finalists of different searches that are the same answer
+GATE_S = 60.0                           # v3: s of ADS-B before and after closest approach for the power gate
 
 
-def curve_ok(R, owner, row, te, r, h):
-    """Does this plane's real curve at candidate r run along hold-out h's traced ridge?"""
-    obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
-    best = (np.inf, 0.0)
-    for f in [f for f, (rw, a, b) in owner.items() if rw == row and a - 30 <= te <= b + 30]:
-        a, b = R.flight_slice(f, te - CURVE_HALF - 90, te + CURVE_HALF + 90)
-        if b - a >= 10:
-            t_rx, ratio, _ = doppler_from_track(R.t[a:b], R.ecef[a:b], R.vel[a:b], obs, 1.0, C)
-            best = min(best, curve_fits(t_rx, ratio, r["rec_start_utc"], h))
-    return best[0] <= max(4 * h["rms"], h["rms"] + 1.0)
-
-
-def load_holdouts():
+def flyovers():
+    """Every measured fly-over of the recording, by name: its time, fitted speed, and the traced ridge within
+    +-CURVE_HALF of it (v3; v2 configs list only events and hold-outs, which is the same set)."""
+    items = CFG.get("flyovers")
+    if not items:
+        items = [{"name": p.rsplit(".", 1)[0], "fit": p} for p in CFG["events"]]
+        items += [{"name": (h.get("fit") or f"H{k + 1}").rsplit(".", 1)[0], "fit": h.get("fit"), "t": h["t"]}
+                  for k, h in enumerate(HOLDOUTS)]
     out = []
-    for h in HOLDOUTS:
-        d = {"t": float(h["t"]), "trace": None}
-        if h.get("fit"):
-            e = read_json(REC / h["fit"])
-            t, f = read_trace(REC / e["trace_csv"]).T
+    for it in items:
+        d = {"name": it["name"], "fit": it.get("fit"), "t": it.get("t"), "trace": None, "v": None}
+        if it.get("fit"):
+            e = read_json(REC / it["fit"])
+            d["t"] = float(e["fit"]["t_cpa_rx"]) if d["t"] is None else float(d["t"])
+            t, f = read_trace((REC / it["fit"]).parent / e["trace_csv"]).T
             sel = np.abs(t - d["t"]) <= CURVE_HALF
-            d.update(trace=(t[sel], f[sel]), f0=float(e["fit"]["f0"]), rms=float(e["fit"]["rms_hz"]))
+            d.update(trace=(t[sel], f[sel]), f0=float(e["fit"]["f0"]), rms=float(e["fit"]["rms_hz"]),
+                     v=float(e["fit"]["v"]))
         out.append(d)
     return out
 
 
-def curve_fits(t_rx, ratio, rec0, h):
-    """Best (robust rms, coverage) of the model pitch along the hold-out's traced points."""
+def _robust(res):
+    return 1.4826 * np.median(np.abs(res), axis=-1)
+
+
+def curve_fits(t_rx, ratio, rec0, h, rng=None, split=False):
+    """Best (robust rms, coverage, step) of the model pitch along the hold-out's traced points. One pitch for the
+    whole pass; with split (v3), also a separate pitch before and after a step near closest approach."""
     tt, ff = h["trace"]
-    best = (np.inf, 0.0)
+    best = (np.inf, 0.0, 0.0)
     scales = 1 + np.linspace(-F_REL, F_REL, 33)
     for delta in np.arange(-5.0, 5.01, 0.5):
         r = np.interp(tt + rec0 + delta, t_rx, ratio, left=np.nan, right=np.nan)
@@ -99,33 +138,126 @@ def curve_fits(t_rx, ratio, rec0, h):
         if cov < 0.5:
             continue
         res = ff[ok][None, :] - scales[:, None] * h["f0"] * r[ok][None, :]
-        rob = 1.4826 * np.median(np.abs(res), axis=1)
+        rob = _robust(res)
         j = int(np.argmin(rob))
         if rob[j] < best[0]:
-            best = (float(rob[j]), float(cov))
+            best = (float(rob[j]), float(cov), 0.0)
+    if not split or rng is None:
+        return best
+    wide = 1 + np.arange(-0.25, 0.2501, 0.005)
+    mean = np.sqrt(wide[:, None] * wide[None, :])                             # [approach scale, recede scale]
+    ratio_ok = (np.abs(wide[None, :] / wide[:, None] - 1) <= STEP_MAX) & (np.abs(mean - 1) <= F_REL)   # v3.1
+    t_cpa = t_rx[int(np.argmin(rng))] - rec0                                 # closest approach, recording time
+    for delta in np.arange(-5.0, 5.01, 1.0):
+        r = np.interp(tt + rec0 + delta, t_rx, ratio, left=np.nan, right=np.nan)
+        ok = np.isfinite(r)
+        cov = ok.mean() if ok.size else 0.0
+        if cov < 0.5:
+            continue
+        for dts in SPLIT_DT:
+            a = ok & (tt < t_cpa - delta + dts)
+            b = ok & (tt >= t_cpa - delta + dts)
+            na, nb = int(a.sum()), int(b.sum())
+            if na < 10 or nb < 10:
+                continue
+            ra = _robust(ff[a][None, :] - wide[:, None] * h["f0"] * r[a][None, :])
+            rb = _robust(ff[b][None, :] - wide[:, None] * h["f0"] * r[b][None, :])
+            comb = np.sqrt((na * ra[:, None] ** 2 + nb * rb[None, :] ** 2) / (na + nb))
+            comb = np.where(ratio_ok, comb, np.inf)
+            i, k = np.unravel_index(int(np.argmin(comb)), comb.shape)
+            if comb[i, k] < best[0]:
+                best = (float(comb[i, k]), float(cov), float(wide[k] / wide[i] - 1))
     return best
 
 
-def main():
-    ranked = [r for r in read_json(WORK / "ranked.json") if r["trace_check"]["consistent"] is not False]
-    hyps, seen = [], set()
-    for r in ranked:                                   # best hypothesis per distinct pair
-        key = (r["hex1"], r["hex2"])
-        if key not in seen:
+def power_gate(R, a, b, obs, te, h):
+    """v3: may this plane's engine pitch have changed during the pass? Its ADS-B climb rate changes by
+    >= STEP_GATE_VZ across closest approach, or the fly-over's fitted speed is >= STEP_GATE_V x its speed."""
+    up = obs / np.linalg.norm(obs)
+    t = R.t[a:b]
+    vz = R.vel[a:b] @ up
+    before, after = (t >= te - GATE_S) & (t < te), (t > te) & (t <= te + GATE_S)
+    if before.sum() < 5 or after.sum() < 5:
+        return False
+    if abs(float(np.median(vz[after]) - np.median(vz[before]))) >= STEP_GATE_VZ:
+        return True
+    gs = float(np.median(np.linalg.norm(R.vel[a:b][before | after], axis=1)))
+    return h.get("v") is not None and h["v"] >= STEP_GATE_V * gs
+
+
+def curve_check(R, owner, row, te, r, h):
+    """Best fit of this plane's real curve at candidate r to hold-out h's ridge: (robust rms, step, gated)."""
+    obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
+    best = (np.inf, 0.0, False)
+    for f in [f for f, (rw, a, b) in owner.items() if rw == row and a - 30 <= te <= b + 30]:
+        a, b = R.flight_slice(f, te - CURVE_HALF - 90, te + CURVE_HALF + 90)
+        if b - a < 10:
+            continue
+        t_rx, ratio, rng = doppler_from_track(R.t[a:b], R.ecef[a:b], R.vel[a:b], obs, 1.0, C)
+        gate = power_gate(R, a, b, obs, te, h)
+        fit = curve_fits(t_rx, ratio, r["rec_start_utc"], h, rng, gate)
+        if fit[0] < best[0]:
+            best = (fit[0], fit[2], gate)
+    return best
+
+
+def ok_rule(rms, h):
+    return rms <= max(4 * h["rms"], h["rms"] + 1.0)
+
+
+def finalists():
+    """Each search's top N_CHECK distinct pairs that reproduce the traced curves (v3: every search)."""
+    names = [f["name"] for f in FLY]
+    searches = CFG.get("searches") or [{"dir": "", "events": [p.rsplit(".", 1)[0] for p in CFG["events"]]}]
+    hyps = []
+    for si, s in enumerate(searches):
+        path = WORK / s["dir"] / "ranked.json" if s["dir"] else WORK / "ranked.json"
+        if not path.exists():
+            print(f"  search {si + 1} ({' + '.join(s['events'])}): no ranked.json, skipped")
+            continue
+        ranked = [r for r in read_json(path) if r["trace_check"]["consistent"] is not False]
+        if CLOCK:                                      # v3.1: the start time is given
+            n_all = len(ranked)
+            ranked = [r for r in ranked if abs(r["rec_start_utc"] - CLOCK["rec_start_utc"])
+                      <= CLOCK["tol_s"] + CLOCK_SLACK]
+            print(f"  search {si + 1}: {len(ranked)} of {n_all} consistent hypotheses start within "
+                  f"{CLOCK['tol_s'] + CLOCK_SLACK:g} s of the given clock")
+        seen, n0 = set(), len(hyps)
+        for r in ranked:                               # best hypothesis per distinct pair
+            key = (r["hex1"], r["hex2"])
+            if key in seen:
+                continue
             seen.add(key)
+            r.update(search=si, search_dir=s["dir"], search_events=list(s["events"]),
+                     holdout_ids=[j for j, n in enumerate(names) if n not in s["events"]], audio_rank=len(seen))
             hyps.append(r)
-    hyps = hyps[:N_CHECK]
+            if len(seen) >= N_CHECK:
+                break
+        print(f"  search {si + 1} ({' + '.join(s['events'])}): {len(hyps) - n0} finalists")
+    return hyps
+
+
+def main():
+    global FLY
+    FLY = flyovers()
+    hyps = finalists()
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
         return
-    hol = load_holdouts()
+    # v3.1: luck shifts that would land a hold-out on another measured fly-over are not used
+    OKS = [{q for q, sh in enumerate(SHIFTS)
+            if all(abs(f["t"] + sh - g["t"]) > HOLD_TOL + 5.0 for g in FLY if g is not f)} for f in FLY]
+    for f, ok in zip(FLY, OKS):
+        if len(ok) < len(SHIFTS):
+            print(f"  luck shifts for {f['name']}: {len(SHIFTS) - len(ok)} of {len(SHIFTS)} skipped (land on another "
+                  f"fly-over)")
     z, cls = load_cache()
     S = resample(z, cls, tuple(QUIET_R))
     X = geo.ecef(S["lat"], S["lon"], S["h"])
     tree = cKDTree(X)
 
     # pass 1: timing matches, and traffic near each spot around the recording
-    timing = []                                        # (candidate i, hold-out j, cache row, utc heard, range m)
+    timing = []                                        # (candidate i, fly-over j, cache row, utc heard, range m)
     null = []                                          # (i, j, shift q, row, utc, range) at deliberately wrong times
     for i, r in enumerate(hyps):
         o = geo.ecef(r["lat"], r["lon"], r["elev"] - 30.0 + 2.0)
@@ -142,12 +274,13 @@ def main():
                 heard = S["t"][s_] + rng[k] / C - r["rec_start_utc"]
                 if -3600 <= heard <= REC_LEN + 3600:
                     n_hour += 1
-                for j, h in enumerate(hol):
+                for j in r["holdout_ids"]:
+                    h = FLY[j]
                     if abs(heard - h["t"]) <= HOLD_TOL:
                         timing.append((i, j, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
                     if h["trace"] is not None:                 # luck check: the same hold-out at wrong times
                         for q, sh in enumerate(SHIFTS):
-                            if abs(heard - h["t"] - sh) <= HOLD_TOL:
+                            if q in OKS[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
                                 null.append((i, j, q, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
         r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
 
@@ -162,81 +295,146 @@ def main():
         fl = Flights(WORK / "tracks_holdout.npz")
         R = Resampled(fl, dt=1.0)
         for i, j, row, te, rng in timing:
-            r, h = hyps[i], hol[j]
+            r, h = hyps[i], FLY[j]
             label = f"{z['reg'][row] or z['icao'][row]} {z['type'][row]}"
             if h["trace"] is None:
-                conf.setdefault((i, j), []).append((label, rng, None, True, row, te))
+                conf.setdefault((i, j), []).append((label, rng, None, True, row, te, 0.0, False))
                 continue
-            fids = [f for f, (rw, a, b) in owner.items() if rw == row and a - 30 <= te <= b + 30]
-            obs = geodetic_to_ecef(r["lat"], r["lon"], r["elev"] + 2.0)
-            best = (np.inf, 0.0)
-            for f in fids:
-                a, b = R.flight_slice(f, te - CURVE_HALF - 90, te + CURVE_HALF + 90)
-                if b - a < 10:
-                    continue
-                t_rx, ratio, _ = doppler_from_track(R.t[a:b], R.ecef[a:b], R.vel[a:b], obs, 1.0, C)
-                fit = curve_fits(t_rx, ratio, r["rec_start_utc"], h)
-                best = min(best, fit)
-            ok = best[0] <= max(4 * h["rms"], h["rms"] + 1.0)
-            conf.setdefault((i, j), []).append((label, rng, best[0], ok, row, te))
+            rms, step, gate = curve_check(R, owner, row, te, r, h)
+            conf.setdefault((i, j), []).append((label, rng, rms, ok_rule(rms, h), row, te, step, gate))
         for i, j, q, row, te, _rng in null:
-            r, h = hyps[i], hol[j]
-            hs = dict(h, trace=(h["trace"][0] + SHIFTS[q], h["trace"][1]))
-            if curve_ok(R, owner, row, te, r, hs):
+            r, h = hyps[i], FLY[j]
+            hs = dict(h, trace=(h["trace"][0] + SHIFTS[q], h["trace"][1]), t=h["t"] + SHIFTS[q])
+            if ok_rule(curve_check(R, owner, row, te, r, hs)[0], h):
                 null_conf.add((i, j, q))
 
-    print(f"hold-outs at {[round(h['t'], 1) for h in hol]} s ({sum(h['trace'] is not None for h in hol)} with traces); "
-          f"a match needs a plane heard within +-{HOLD_TOL:.0f} s, within {HOLD_R / 1000:.0f} km, whose curve fits:")
-    nh = len(hol)
-    cmat = np.zeros((len(hyps), nh), bool)             # confirmed hold-outs per finalist
+    nf = len(FLY)
+    fly_txt = ", ".join(f"{f['name']} {f['t']:.1f} s" for f in FLY)
+    print(f"fly-overs {fly_txt}; a match needs a plane heard within "
+          f"+-{HOLD_TOL:.0f} s, within {HOLD_R / 1000:.0f} km, whose curve fits (v3: a pitch step up to "
+          f"{STEP_MAX * 100:.0f} % at closest approach when ADS-B shows a power change):")
+    cmat = np.zeros((len(hyps), nf), bool)             # confirmed fly-overs per finalist (only its hold-outs)
     notes_all = []
     for i, r in enumerate(hyps):
         notes, r["holdout_hits"] = [], []
-        for j in range(nh):
+        for j in r["holdout_ids"]:
             c = conf.get((i, j), [])
             good = [x for x in c if x[3]]
+            name = FLY[j]["name"]
             if good:
                 cmat[i, j] = True
                 x = min(good, key=lambda x: x[2] if x[2] is not None else 0)
-                r["holdout_hits"].append({"holdout": j, "plane": x[0], "icao": str(z["icao"][x[4]]), "utc": x[5],
-                                          "dist_m": x[1], "rms_hz": x[2]})
+                prim = [k for k, hh in enumerate(HOLDOUTS) if hh.get("fit") == FLY[j]["fit"]]
+                r["holdout_hits"].append({"holdout": prim[0] if prim else -1, "flyover": j, "name": name,
+                                          "fit": FLY[j]["fit"], "plane": x[0], "icao": str(z["icao"][x[4]]),
+                                          "utc": x[5], "dist_m": x[1], "rms_hz": x[2], "pitch_step": x[6]})
                 fit_note = f" {x[2]:.2f} Hz" if x[2] is not None else " timing"
-                notes.append(f"H{j + 1} {x[0]} {x[1] / 1000:.1f} km{fit_note}")
+                step_note = f", pitch step {x[6] * 100:+.0f} %" if x[6] else ""
+                notes.append(f"{name} {x[0]} {x[1] / 1000:.1f} km{fit_note}{step_note}")
             elif c:
                 x = min(c, key=lambda x: x[2] if x[2] is not None else 0)
-                notes.append(f"H{j + 1} {x[0]} curve off {x[2]:.1f} Hz" if x[2] is not None and np.isfinite(x[2])
-                             else f"H{j + 1} {x[0]} no track")
+                notes.append(f"{name} {x[0]} curve off {x[2]:.1f} Hz{' (power gate open)' if x[7] else ''}"
+                             if x[2] is not None and np.isfinite(x[2]) else f"{name} {x[0]} no track")
         notes_all.append(notes)
 
-    # luck per hold-out, measured at wrong times; untraced hold-outs fall back to the timing chance
-    per = len(hyps) * len(SHIFTS)
-    q = np.array([(sum(1 for (i, jj, k) in null_conf if jj == j) + 1) / (per + 1) if h["trace"] is not None
-                  else float(np.mean([r["holdout_chance_each"] for r in hyps])) for j, h in enumerate(hol)])
+    # luck per hold-out, measured at wrong times at every finalist that held it out
+    tries = np.array([sum(1 for r in hyps if j in r["holdout_ids"]) * len(OKS[j]) for j in range(nf)])
+    held = tries > 0
+    timing_q = float(np.mean([r["holdout_chance_each"] for r in hyps]))
+    q = np.array([(sum(1 for (i, jj, k) in null_conf if jj == j) + 1) / (tries[j] + 1)
+                  if FLY[j]["trace"] is not None else timing_q for j in range(nf)])
+    q = np.where(held, q, 1.0)
     w = np.log(1.0 / np.clip(q, 1e-9, 1.0))            # evidence of one confirmation: how rare it is by luck
-    ev = cmat.astype(float) @ w if nh else np.zeros(len(hyps))
-    print(f"luck check: each hold-out repeated at {len(SHIFTS)} wrong times at all {len(hyps)} finalists; "
-          f"chance a random plane confirms it: " + ", ".join(f"H{j + 1} {q[j]:.4f}" for j in range(nh)))
+    ev = cmat.astype(float) @ w
+    print(f"luck check: each hold-out repeated at up to {len(SHIFTS)} wrong times at every finalist that held it out; "
+          f"chance a random plane confirms it: "
+          + ", ".join(f"{FLY[j]['name']} {q[j]:.4f} ({tries[j]} tries)" for j in range(nf) if held[j]))
     for i, r in enumerate(hyps):
         r["holdout_confirmed"], r["holdout_evidence"] = int(cmat[i].sum()), float(ev[i])
+        r["holdout_names"] = [FLY[j]["name"] for j in r["holdout_ids"]]
         note_txt = f" ({'; '.join(notes_all[i])})" if notes_all[i] else ""
-        print(f"  {i + 1:2d}. {r['flight1']} + {r['flight2']}  score {r['total']:.2f}: "
-              f"{int(cmat[i].sum())}/{nh} confirmed, evidence {ev[i]:.1f}{note_txt}")
+        print(f"  {i + 1:3d}. [{'+'.join(r['search_events'])} #{r['audio_rank']}] {r['flight1']} + {r['flight2']}  "
+              f"score {r['total']:.2f}: {int(cmat[i].sum())}/{len(r['holdout_ids'])} confirmed, evidence "
+              f"{ev[i]:.1f}{note_txt}")
 
-    margin = (hyps[0]["total"] - hyps[1]["total"]) / hyps[0]["total"] if len(hyps) > 1 else 1.0
-    best_e = float(ev.max()) if nh else 0.0
-    fin = [i for i in range(len(hyps)) if nh and ev[i] >= best_e - 1e-9 and best_e > 0]
-    # chance that luck alone gives one other finalist at least best_e: every subset of hold-outs, exactly
-    p_null = 0.0
-    if nh and best_e > 0:
-        for mask in range(1, 2 ** nh):
-            sel = np.array([(mask >> j) & 1 for j in range(nh)], bool)
-            if w[sel].sum() >= best_e - 1e-9:
-                p_null += float(np.prod(np.where(sel, q, 1 - q)))
-    others = (len(hyps) - 1) * p_null
-    if not hol:
+    # v3.1: a fly-over the primary finalists confirm only with a pitch step is suspect (power change: its fitted
+    # speed is wrong), so a search built on it cannot hold the right plane; its finalists are left out
+    suspect = set()
+    for j in range(nf):
+        hits = [h for i, r in enumerate(hyps) if r["search"] == 0 for h in r["holdout_hits"] if h["flyover"] == j]
+        if hits and all(h["pitch_step"] for h in hits):
+            suspect.add(FLY[j]["name"])
+    live = [i for i, r in enumerate(hyps) if not (set(r["search_events"]) & suspect)]
+    for i, r in enumerate(hyps):
+        bad = ", ".join(sorted(set(r["search_events"]) & suspect))
+        r["left_out"] = "" if i in live else f"search built on suspect fly-over {bad}"
+    if suspect:
+        print(f"suspect fly-overs (confirmed only with a pitch step): {', '.join(sorted(suspect))}; "
+              f"{len(hyps) - len(live)} finalists of searches built on them left out")
+
+    def p_luck(js, e_min):
+        """Chance that luck alone confirms a subset of hold-outs js worth at least e_min."""
+        if e_min <= 0:
+            return 1.0
+        qq, ww = q[js], w[js]
+        p = 0.0
+        for mask in range(1, 2 ** len(js)):
+            sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
+            if ww[sel].sum() >= e_min - 1e-9:
+                p += float(np.prod(np.where(sel, qq, 1 - qq)))
+        return p
+
+    def p_reach(js, p_star):
+        """Chance that luck alone gives an answer with hold-outs js a p_luck <= p_star."""
+        out = 0.0
+        for mask in range(1, 2 ** len(js)):
+            sel = np.array([(mask >> k) & 1 for k in range(len(js))], bool)
+            if p_luck(js, float(w[js][sel].sum())) <= p_star + 1e-12:
+                out += float(np.prod(np.where(sel, q[js], 1 - q[js])))
+        return out
+
+    # finalists of different searches that agree are one answer; v3.1: its evidence is the union of the fly-overs
+    # its members confirmed (each once), over the union of their hold-out sets
+    group = {i: i for i in live}
+    for x in live:
+        for y in live:
+            if y >= x:
+                break
+            a_, b_ = hyps[x], hyps[y]
+            if a_["search"] != b_["search"] and abs(a_["rec_start_utc"] - b_["rec_start_utc"]) <= MERGE_S and \
+                    dist_m(a_["lat"], a_["lon"], b_["lat"], b_["lon"]) <= MERGE_KM * 1000:
+                old_g, new_g = group[x], group[y]
+                group = {k: (new_g if g == old_g else g) for k, g in group.items()}
+    groups = sorted(set(group.values()))
+    G = {}
+    for g in groups:
+        mem = [i for i in live if group[i] == g]
+        js = sorted({j for i in mem for j in hyps[i]["holdout_ids"]})
+        conf_js = sorted({j for i in mem for j in np.flatnonzero(cmat[i])})
+        e_g = float(w[conf_js].sum()) if conf_js else 0.0
+        G[g] = {"members": mem, "holdouts": js, "confirmed": conf_js, "evidence": e_g,
+                "p": p_luck(js, e_g) if e_g > 0 else 1.0, "rep": min(mem, key=lambda i: hyps[i]["audio_rank"] + 1000 *
+                                                                     hyps[i]["search"])}
+    for g, d in G.items():
+        for i in d["members"]:
+            r = hyps[i]
+            r["answer_group"], r["answer_p_luck"], r["answer_evidence"] = int(groups.index(g)), d["p"], d["evidence"]
+            r["answer_holdouts"] = [FLY[j]["name"] for j in d["holdouts"]]
+            r["explains"] = sorted({n for k in d["members"] for n in hyps[k]["search_events"]}
+                                   | {FLY[j]["name"] for j in d["confirmed"]})
+            r["answer_searches"] = sorted({hyps[k]["search"] for k in d["members"]})
+
+    prim = [i for i, r in enumerate(hyps) if r["search"] == 0]
+    margin = (hyps[prim[0]]["total"] - hyps[prim[1]]["total"]) / hyps[prim[0]]["total"] if len(prim) > 1 else 1.0
+    confirmed_g = [g for g in groups if G[g]["evidence"] > 0]
+    p_star = min((G[g]["p"] for g in confirmed_g), default=1.0)
+    fin_g = [g for g in confirmed_g if G[g]["p"] <= p_star + 1e-12]
+    others = sum(p_reach(G[g]["holdouts"], p_star) for g in groups if g not in fin_g[:1]) if confirmed_g else 0.0
+    fin = [G[g]["rep"] for g in fin_g]
+    if not any(held):
         verdict = "located (audio only)" if margin >= 0.10 else "not located: no hold-out and audio margin < 10 %"
-        fin = [0] if margin >= 0.10 else []
-    elif best_e == 0:
+        fin = [prim[0]] if margin >= 0.10 and prim else []
+    elif not confirmed_g:
         verdict = "not located: no candidate confirms a hold-out"
     elif len(fin) == 1 and others < 0.5:
         verdict = "located"
@@ -244,16 +442,30 @@ def main():
         verdict = f"ambiguous: the evidence could be luck ({others:.2f} other finalists expected to reach it)"
     else:
         verdict = f"ambiguous: {len(fin)} candidates have the same hold-out evidence"
-    print(f"\naudio margin #1 over #2: {margin * 100:.1f} %; best hold-out evidence {best_e:.1f}; other finalists "
-          f"expected to reach it by luck: {others:.3f}")
+    best_e = max((G[g]["evidence"] for g in fin_g), default=0.0)
+    print(f"\n{len(hyps)} finalists from {len({r['search'] for r in hyps})} searches ({len(live)} kept) form "
+          f"{len(groups)} distinct answers; {len(confirmed_g)} confirm at least one hold-out")
+    print(f"audio margin #1 over #2 (primary search): {margin * 100:.1f} %; best answer: evidence {best_e:.1f}, "
+          f"chance of luck p {p_star:.4f}; other answers expected to do as well by luck: {others:.3f}")
     print(f"VERDICT: {verdict}")
     for i in fin:
         r = hyps[i]
-        print(f"  finalist (audio #{i + 1}): {r['lat']:.5f}, {r['lon']:.5f}, recording start "
-              f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}")
+        print(f"  finalist (#{i + 1}, search {'+'.join(r['search_events'])}, audio #{r['audio_rank']}): "
+              f"{r['lat']:.5f}, {r['lon']:.5f}, recording start "
+              f"{np.datetime64(int(round(r['rec_start_utc'])), 's')} UTC, {r['flight1']} + {r['flight2']}; "
+              f"explains {', '.join(r['explains'])}; p_luck {r['answer_p_luck']:.4f}")
+    names = [f["name"] for f in FLY]
+    prim_hold = [names.index((h.get("fit") or "").rsplit(".", 1)[0]) if (h.get("fit") or "").rsplit(".", 1)[0]
+                 in names else -1 for h in HOLDOUTS]
     write_json(WORK / "holdout.json",
                {"verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
-                "luck": {"shifts": len(SHIFTS), "per_holdout": q.tolist(), "evidence_weight": w.tolist()},
+                "best_p_luck": p_star, "suspect_flyovers": sorted(suspect),
+                "flyovers": [{"name": f["name"], "t": f["t"], "fit": f["fit"]} for f in FLY],
+                "luck": {"shifts": len(SHIFTS), "per_holdout": [float(q[j]) for j in prim_hold if j >= 0],
+                         "evidence_weight": [float(w[j]) for j in prim_hold if j >= 0],
+                         "per_flyover": {FLY[j]["name"]: float(q[j]) for j in range(nf) if held[j]},
+                         "tries_per_flyover": {FLY[j]["name"]: int(tries[j]) for j in range(nf) if held[j]},
+                         "weight_per_flyover": {FLY[j]["name"]: float(w[j]) for j in range(nf) if held[j]}},
                 "candidates": hyps}, indent=1, default=float)
     key = truth()
     if key is None:
@@ -262,8 +474,10 @@ def main():
     print("\nanswer key (grading only):")
     for i, r in enumerate(hyps):
         tag = "TRUE PAIR" if [r["hex1"], r["hex2"]] == list(key.get("pair", [])) else ""
-        print(f"  {i + 1:2d}. {grade(r['lat'], r['lon']) / 1000:8.2f} km from the answer  {tag}")
+        print(f"  {i + 1:3d}. {grade(r['lat'], r['lon']) / 1000:8.2f} km from the answer  {tag}")
 
+
+FLY = []
 
 if __name__ == "__main__":
     main()

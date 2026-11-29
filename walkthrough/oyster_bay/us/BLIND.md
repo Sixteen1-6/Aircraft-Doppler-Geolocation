@@ -48,3 +48,28 @@ Settings tuned after seeing Oyster Bay results (so Oyster Bay is not a blind res
 - hold-outs judged by timing only;
 - `pick_events.py` trying 25 detections;
 - the verdict rule in `step5_holdout.py`.
+
+## v3 and v3.1 (after TS01; dev, not blind)
+
+TS01 (test suite) was run blind on v2 ("not located") and then graded, so v3 and v3.1 were written with its answer
+known. Measuring them needs clips that were not used to tune them.
+
+- **v3**: hold-out checks allow one engine-pitch step (up to 25 %) at closest approach when ADS-B shows a power change
+  (a climb-rate change, or a fitted speed too high for the plane). Multi-pair search: several pairs of fly-overs are
+  searched, each holding out the rest (`recordings/<name>/S<k>/`; run.sh loops them). The picker refuses fly-overs
+  beyond 10 km, needs matching time and speed for "same pass", and tries touching boxes merged (kept only if they
+  fit better). The fine pass covers 100 pairs, and 25 finalists per search are checked.
+- **v3.1**: extra searches only with 5 or more fly-overs. A search built on a fly-over that the primary finalists
+  confirm only with a pitch step is dropped. Answers are ranked by p_luck (the chance of their evidence by luck over
+  their own hold-outs), with E[others] on that scale. Answers found by several searches combine their confirmations.
+  The pitch step no longer widens a constant pitch beyond ±8 %. Luck shifts that land on another fly-over are skipped.
+- **Clock option (v3.1)**: when the start time is known, `START_UTC=YYYY-MM-DDTHH:MM:SS[.s] CLOCK_TOL=3 ./run.sh ...`
+  (picker `--start-utc`, config `clock`). Step 2 keeps only pairs heard at the given moments; step 5 keeps only
+  finalists whose start is within the tolerance + 4 s.
+
+TS01 on v3.1 (dev): without a clock, ambiguous (the true pair is one of 4 tied finalists); with the true start
+time ±3 s, located 110 m from the site, clock +2.0 s (10 flight pairs instead of 9,503).
+
+When publishing results of a test clip, coordinates are not the only leak: the true pair's identifiers plus the
+absolute start time locate the site through public ADS-B, and graded distances next to logged finalist coordinates
+allow trilateration. Keep those out of committed files.
