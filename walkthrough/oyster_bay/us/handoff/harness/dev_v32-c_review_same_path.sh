@@ -3,8 +3,8 @@
 # synthetic steps 2+5 harnesses (heights variants, PR-2 e2e), the picker on afg simulate seed 7 (plain, clock),
 # and run.sh with a stand-in interpreter; every record hashed with the base's golden.py.
 set -u
-S=/tmp/claude-1000/-home-oaydas-Aircraft-Geolocation-Aircraft-Doppler-Geolocation/9931eeb5-c62c-43fc-a963-0e34022807db/scratchpad
-R=/home/oaydas/Aircraft-Geolocation/Aircraft-Doppler-Geolocation; W=$S/wt_v32cr; PY=$S/venv/bin/python
+S=${SCRATCH:?set SCRATCH to a scratch folder outside the repo}
+R=${REPO:?set REPO to the repository root}; W=$S/wt_v32cr; PY=$S/venv/bin/python
 mkdir -p $S/v32cr
 GOLD=$S/v32cr/golden_base.py
 git -C $R show 26565bd:walkthrough/oyster_bay/us/dev/golden.py > $GOLD

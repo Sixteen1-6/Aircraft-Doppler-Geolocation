@@ -35,6 +35,7 @@ Writes WORK/result_k.json and prints one "VERDICT (K): ..." (or "(C)") line, the
 in a decoy run. `kt_verdict.py --decoys` prints "DECOYS <n>" (run.sh runs that many decoy runs first).
 """
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -166,6 +167,24 @@ def decide(mode, ev, decoys, hold_a, tau):
     return out
 
 
+def same_measurement(work, decoy_dirs):
+    """Mode K (5d review): the given run and every decoy run were seeded from the same fit list, kt_measure.py's or
+    the picker's (seeds_k.json "measured", None for the picker's; a seeds_k.json from before PR-5d has no such key and
+    counts as different). A K folder resumed across that change could otherwise compare the given time and its decoys
+    under different procedures. Refuses (SystemExit) naming the folders to delete."""
+    def measured(d):
+        p = Path(d) / "seeds_k.json"
+        if not p.exists():
+            return "missing"
+        return read_json(p).get("measured", "before PR-5d")
+    want = measured(work)
+    bad = [str(d) for d in decoy_dirs if (Path(d) / "seeds_k.json").exists() and measured(d) != want]
+    if bad:
+        raise SystemExit(f"kt_verdict.py: the given run was seeded from {want!r} but decoy run(s) {', '.join(bad)} "
+                         f"were not: delete {work}'s seeds_k.json, ranked_k.json, evidence_k.json and D*/, then "
+                         "run mode K again")
+
+
 def given_tau(run):
     """The given start's tolerance (the run's first searched window's, when the given start is another mode's)."""
     ws = [w for w in run["windows"] if w.get("searched", True)]
@@ -182,6 +201,8 @@ def main(argv=None):
     if RUN.get("decoy"):
         raise SystemExit("kt_verdict.py reads the decoys: run it without KC_DECOY")
     ev = read_json(WORK / "evidence_k.json")
+    if RUN["mode"] == "K":
+        same_measurement(WORK, [WORK / decoy_folder(d["k"]) for d in RUN["decoys"]])
     decoys, missing = [], []
     for d in RUN["decoys"]:
         p = WORK / decoy_folder(d["k"]) / "evidence_k.json"

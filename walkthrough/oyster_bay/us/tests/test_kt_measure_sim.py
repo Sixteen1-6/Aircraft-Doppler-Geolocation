@@ -100,7 +100,7 @@ def test_a_pass_split_in_two_boxes_is_merged(sim, tmp_path):
     tag = "+".join(sorted(halves, key=lambda g: next(b["t0"] for b in fall if b["tag"] == g)))
     by = {r["tag"]: r for r in rows}
     assert merges == [{"tag": tag, "parts": tag.split("+"), "used": True, "why": []}]
-    assert by[tag]["status"] == "merged" and not by[tag]["admit"] and not by[tag]["seed"]
+    assert by[tag]["status"] == "merged" and not by[tag]["admit"] and not by[tag]["seed_why"]
     assert all(by[h]["status"] == "replaced" and by[h]["replaced_by"] == tag for h in halves)
     assert any(by[h]["admit"] for h in halves)                     # a half alone is no usable fly-over
     j = next(j for j in joins if j["piece"] in halves and j["joined"])

@@ -237,11 +237,15 @@ boxes again for K (the same MAX_TRY falling boxes and tags, into `K-<hash>/measu
 flat approach and departure the steady view removes), afg fit, and, in place of `MERGE_GAP`, a physical merge of
 consecutive pieces in time order: the later one starts below the earlier one's end within afg detect's rise
 tolerance max(3 Hz, 3 %), the jump is at most 10 Hz/s x gap + 2 Hz, the gap lies where the joint curve's
-|u| = |v (t - t_cpa) / d| <= 1 (where window smear or a transient gate cuts a pass), and the chain falls by at most
-2v/(c+v) at the top of afg's speed window; a chain replaces its pieces when its fit is admitted. `kt_seed.py` then
-reads that list (`measure_k.json`) instead of candidates.json (rows standing for a picker's kept fit keep its name),
-in the given run and in every decoy. A fit seeds a search unless even v - 3 sigma_v > 150 m/s or d + 3 sigma_d < 150 m
-(the picker's cuts, sigma-aware); such a fit is still a hold-out. No residual or "implausible" cut, no new sigma
+|u| = |v (t - t_cpa) / d| <= 1 (where window smear cuts a pass) or is a gate's hole (its ungated frames add up to no
+more than one analysis window), the joint curve lies inside each piece's own afg search windows (v, k = v^2/d and
+t_cpa from search_constraints of the piece's own fit: one pass, not two planes; 5d review), and the chain falls by at
+most 2v/(c+v) at the top of afg's speed window. Every later piece is tried, and the passing one with the smallest gap
+joins. A chain replaces its pieces when its fit is admitted. `kt_seed.py` then reads that list (`measure_k.json`)
+instead of candidates.json (rows standing for a picker's kept fit keep its name; when K refuses such a row's fit, the
+picker's own kept fit stands in), in the given run and in every decoy. A fit seeds a search unless afg's whole speed
+window for it is faster than 150 m/s or its whole distance window nearer than 150 m (the picker's cuts, on
+search_constraints' floored windows); such a fit is still a hold-out. No residual or "implausible" cut, no new sigma
 inflation.
 
 **Evidence, decoys and the K/C verdict (PR-5c, PLAN_v3.2 §1.2 steps 4-6, §1.4).** `kt_evidence.py` (K and C) tests

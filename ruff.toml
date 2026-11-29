@@ -6,7 +6,8 @@
 
 line-length = 120
 target-version = "py310"
-extend-exclude = ["work", "dist"]
+extend-exclude = ["work", "dist", "walkthrough/oyster_bay/us/handoff/harness"]   # handoff/harness: scratch
+# scripts kept as a record of how each stage was checked (hard-coded scratch paths), not code that runs here
 
 [lint]
 select = [

@@ -59,7 +59,6 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     K_MERGE_SMOOTH_S,
     K_MERGE_U,
     K_MIN_NEFF,
-    K_SEED_NSIG,
     K_SHIFT_RANGE,
     K_SHIFT_STEP,
     K_TOP_PLANES,

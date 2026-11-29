@@ -1,7 +1,7 @@
 """Old step 3 main (dev/harness) vs new main_v2 on synthetic flights: every output array and the log must match."""
 import contextlib, io, os, sys, tempfile
 from pathlib import Path
-US = Path("/home/oaydas/Aircraft-Geolocation/Aircraft-Doppler-Geolocation/walkthrough/oyster_bay/us")
+US = Path(__file__).resolve().parents[2]
 tmp = Path(tempfile.mkdtemp())
 sys.path[:0] = [str(US / "tests"), str(US), str(Path(__file__).parent)]
 import conftest  # noqa  (fixture recording, temp WALK_DATA, no network)

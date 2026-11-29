@@ -1,6 +1,6 @@
 import sys
-sys.path[:0] = ["/home/oaydas/Aircraft-Geolocation/Aircraft-Doppler-Geolocation/walkthrough/oyster_bay/us/tests",
-                "/home/oaydas/Aircraft-Geolocation/Aircraft-Doppler-Geolocation/walkthrough/oyster_bay/us"]
+sys.path[:0] = [str(__import__("pathlib").Path(__file__).resolve().parents[2]) + "/tests",
+                str(__import__("pathlib").Path(__file__).resolve().parents[2]) + ""]
 import conftest  # noqa
 import numpy as np
 import quiet_heard as qh

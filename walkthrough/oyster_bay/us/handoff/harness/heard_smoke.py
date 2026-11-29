@@ -1,6 +1,6 @@
 import os, sys
 from pathlib import Path
-US = Path("/home/oaydas/Aircraft-Geolocation/Aircraft-Doppler-Geolocation/walkthrough/oyster_bay/us")
+US = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(US / "tests"), str(US), str(Path(__file__).parent)]
 import conftest  # noqa
 os.environ["QUIET_WORKERS"] = "2"; os.environ["HEARD_Z"] = "5.0"

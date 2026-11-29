@@ -23,8 +23,8 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-d` | 5d: K-only picker (plain re-trace (afg edit), physical merge, σ-aware seed guard) | **implemented, NOT reviewed** |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
-`harness/` holds the synthetic scripts used for those checks. They have scratch paths hard-coded; adjust them before
-reusing.
+`harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
+from `SCRATCH` and `REPO` (the shell scripts) or from their own location (the Python ones); set those before reusing.
 
 ## Still to do (in order)
 
@@ -34,7 +34,9 @@ reusing.
    - `regress.py` runs K and C at τ ∈ {3, 15, 60} plus the `--wrong-time` and `--wrong-date` options;
    - `dev/selftest_shift.py`;
    - a K/C section in `trace_report.py` and `slides.py`, with mode-A HTML unchanged;
-   - `us/V3.2.md` (every setting with its source, plus the real-data checks owed).
+   - `us/V3.2.md` (every setting with its source, plus the real-data checks owed);
+   - `regress.py` grading reports (fit − truth)/σ for v, d and t_cpa of K's measured fits and of the picker's fits,
+     from `DEV_TRUTH`, as a check and never as a setting (PLAN PR-5; 5d review). Only aggregates may be committed.
 3. **PR-6 blind protocol** (plan §2 PR-6, §4): a grader tool for opaque-label `inputs.json` with a salted commitment,
    pre-registered rules in BLIND.md, a machine check in `blind_check.sh`, the batch script, and a dress rehearsal.
 4. **On a machine with the data (≥ 15 GB RAM, ffmpeg, about 10 GB disk for two ADS-B days):**

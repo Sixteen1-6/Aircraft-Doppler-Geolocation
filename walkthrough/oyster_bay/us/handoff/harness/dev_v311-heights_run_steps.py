@@ -37,7 +37,7 @@ from afg.physics import doppler_from_track  # noqa: E402
 from flyloc import geo  # noqa: E402
 
 LAT, LON, C = 38.2, -97.4, 343.0
-REC0 = float(np.datetime64("2024-04-06T15:00:00", "s").astype("int64"))
+REC0 = float(np.datetime64("2024-01-01T12:00:00", "s").astype("int64"))
 REC_LEN = 2400.0
 DT = 2.0
 rng = np.random.default_rng(3)
@@ -150,7 +150,7 @@ event("E1", 0, 120.0, 600.0, 60.0, 1530.0, 1.5, 3.5)
 event("E2", 1, 140.0, 1500.0, 70.0, 1900.0, 1.6, 3.6)
 event("H1", 2, 100.0, 1000.0, 66.0, 2040.0, 0.8, 2.0)          # fitted speed 66 >= 1.25 x 50: the speed gate opens
 event("H2", 3, 90.0, 300.0, 55.0, 2550.0, 0.8, 2.0)
-cfg = {"name": "synth", "date": "2024-04-06", "rec_len": REC_LEN, "spec": "work/synth.spec.npz",
+cfg = {"name": "synth", "date": "2024-01-01", "rec_len": REC_LEN, "spec": "work/synth.spec.npz",
        "events": ["E1.json", "E2.json"],
        "holdouts": [{"t": 300.0, "fit": "H2.json"}, {"t": 1000.0, "fit": "H1.json"}], "holdout_s": [300.0, 1000.0],
        "flyovers": [{"name": n, "fit": f"{n}.json", "t": t, "z": 10.0} for n, t in

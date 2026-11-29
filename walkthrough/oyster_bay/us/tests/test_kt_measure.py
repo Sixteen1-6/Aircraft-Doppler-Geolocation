@@ -90,8 +90,8 @@ def test_up_to_every_consecutive_piece_is_chained_and_an_overlapping_line_is_ski
     pcs = [{"tag": k, "t": p[0], "f": p[1]} for k, p in (("c4", b), ("c1", a), ("c2", h), ("c3", m), ("c5", other))]
     found, joins = kt_measure.chains(pcs, corr=np.sqrt(5.0))
     assert [tags for tags, *_ in found] == [["c1", "c3", "c4"], ["c2"], ["c5"]]
-    assert [(j["after"], j["piece"], j["joined"]) for j in joins] == [
-        ("c1", "c3", True), ("c1+c3", "c4", True), ("c1+c3+c4", "c5", False), ("c2", "c5", False)]
+    assert [(j["after"], j["piece"]) for j in joins if j["joined"]] == [("c1", "c3"), ("c1+c3", "c4")]
+    assert ("c2", "c5") in [(j["after"], j["piece"]) for j in joins]          # every candidate is tried and logged
     _tags, t, _f, s = found[0]
     assert t.size == a[0].size + m[0].size + b[0].size and np.all(np.diff(t) > 0) and s.shape == t.shape
 
@@ -128,20 +128,28 @@ def test_picker_notes_link_rows_to_the_kept_fits():
 
 # ---- seeds: the picker's speed and distance cuts, sigma-aware -----------------------------------------------------
 
-def test_seed_guard_is_sigma_aware():
+def test_seed_guard_reads_afgs_floored_windows():
+    """5d review: refused only when afg's whole window (nsig 3 with its 20 % + 4 % speed floor, its d window) lies
+    beyond the picker's cuts. 160 m/s with sigma 2: afg's window starts at 160 - (max(6, 32) + 6.4) = 121.6 m/s,
+    so a 150 m/s plane fits it: a seed."""
     f = lambda v, d, sv, sd: {"v": v, "d": d, "sigma": {"v": sv, "d": sd}}
-    assert kt_fits.seed_reasons(f(160, 1000, 2.0, 50)) == ["speed 160 m/s: v - 3 sigma > 150"]
-    assert kt_fits.seed_reasons(f(160, 1000, 4.0, 50)) == []            # 160 - 12 = 148: may be a fast GA plane
-    assert kt_fits.seed_reasons(f(80, 100, 1.0, 10.0)) == ["distance 100 m: d + 3 sigma < 150"]
-    assert kt_fits.seed_reasons(f(80, 100, 1.0, 20.0)) == []
-    assert kt_fits.seed_reasons(f(170, 100, float("nan"), None)) == []   # afg's fallbacks: 10 % of v, 30 % of d
-    assert kt_fits.seed_reasons(f(220, 100, float("nan"), None))[0].startswith("speed")
-    assert kt_fits.seed_reasons(f(80, 100, 1.0, 10.0), nsig=6) == []
+    assert kt_fits.seed_reasons(f(160, 1000, 2.0, 50)) == []
+    w = physics.search_constraints({"v": 160.0, "d": 1000.0, "t_cpa_rx": 0.0, "f0": 100.0,
+                                    "sigma": {"v": 2.0, "d": 50.0, "t_cpa_rx": 0.5, "f0": 0.1}})
+    assert w["v_min"] == pytest.approx(121.6)
+    assert kt_fits.seed_reasons(f(187, 1000, 2.0, 50)) == []             # 187 - (37.4 + 7.5) = 142.1 <= 150
+    assert kt_fits.seed_reasons(f(200, 1000, 2.0, 50))[0].startswith("speed")   # 200 - (40 + 8) = 152 > 150
+    assert kt_fits.seed_reasons(f(170, 100, float("nan"), None)) == []   # afg's fallbacks for a missing sigma
+    assert kt_fits.seed_reasons(f(300, 1000, float("nan"), None))[0].startswith("speed")
+    # the distance window reaches v_max^2 / k_min, far beyond d: the d cut binds only for a slow, near, tight fit
+    w = physics.search_constraints({"v": 10.0, "d": 20.0, "t_cpa_rx": 0.0, "f0": 100.0,
+                                    "sigma": {"v": 0.1, "d": 0.5, "t_cpa_rx": 0.5, "f0": 0.1}})
+    want = ["distance"] if w["d_max"] < settings.D_MIN else []
+    assert [x.split()[0] for x in kt_fits.seed_reasons(f(10.0, 20.0, 0.1, 0.5))] == want
 
 
 def test_seed_nsig_is_afgs():
-    nsig = inspect.signature(physics.search_constraints).parameters["nsig"].default
-    assert settings.K_SEED_NSIG == nsig == 3.0
+    assert not hasattr(settings, "K_SEED_NSIG")            # the seed guard reads afg's windows (5d review)
     assert (settings.K_MERGE_RISE_HZ, settings.K_MERGE_RISE_REL) == (3.0, 0.03)
     src = inspect.getsource(__import__("afg.audio", fromlist=["x"]))
     assert "max(3.0, 0.03 * float(np.median(sm)))" in src and "max_jump_hz = max(10.0 * hop, 2 * df)" in src
@@ -223,3 +231,119 @@ def test_mode_c_never_reads_the_measured_list():
     import kt_evidence
     src = inspect.getsource(kt_evidence)
     assert "measured" not in src and "load_fits(CFG, REC, PICK_WORK, NAME)" in src
+
+
+# ---- 5d review fixes -----------------------------------------------------------------------------------------------
+
+def test_two_planes_are_not_one_pass():
+    """5d review: plane A (120 Hz, 60 m/s, 600 m, closest at 300 s) traced over 250-300 s and plane B (95 Hz, 50 m/s,
+    900 m, closest at 340 s) over 310-400 s pass the rise, jump, |u| and fall tests on their joint fit, but the joint
+    curve lies outside each piece's own afg windows."""
+    a = piece(250, 300)
+    b = piece(310, 400, true=(95.0, 50.0, 900.0, 340.0), seed=1)
+    ok, info, _ = join(a, b)
+    assert not ok and any(w.startswith("not one pass") for w in info["why"]), info["why"]
+    assert all(w is not None for w in info["own_windows"])
+    ok, info, _ = join(piece(220, 296), piece(304, 380, seed=1))       # a true split still joins
+    assert ok, info["why"]
+
+
+def test_a_short_piece_gives_no_window():
+    assert kt_measure.own_window(*piece(300, 301)) is None              # 5 points: n_eff < 8 or no fit
+    assert kt_measure.own_window(*piece(220, 296), corr=np.sqrt(5.0)) is not None
+
+
+def test_an_overlapping_foreign_line_does_not_block_the_continuation():
+    """5d review: a pass split into c1 (220-296 s) and c2 (304-380 s) with another plane's line c3 (about 200 Hz,
+    250-420 s) overlapping c1's end: every candidate is tried, so c1 + c2 still join."""
+    pcs = [{"tag": "c1", "t": piece(220, 296)[0], "f": piece(220, 296)[1]},
+           {"tag": "c2", "t": piece(304, 380, seed=1)[0], "f": piece(304, 380, seed=1)[1]},
+           {"tag": "c3", "t": piece(250, 420, true=(200.0, 70.0, 3000.0, 335.0), seed=2)[0],
+            "f": piece(250, 420, true=(200.0, 70.0, 3000.0, 335.0), seed=2)[1]}]
+    found, joins = kt_measure.chains(pcs, corr=np.sqrt(5.0))
+    assert sorted(tags for tags, *_ in found) == [["c1", "c2"], ["c3"]]
+    tried = [(j["after"], j["piece"], j["joined"]) for j in joins]
+    assert ("c1", "c3", False) in tried and ("c1", "c2", True) in tried
+
+
+def test_a_gates_hole_joins_outside_the_steep_middle():
+    """The plan's other hole: a transient gate. A gap on the flat approach (|u| > 1) joins when afg gated it, i.e.
+    its ungated frames add up to no more than one analysis window (win_s); half gated over 8 s does not."""
+    a, b = piece(200, 268), piece(276, 380, seed=1)                    # gap at u -3.2 .. -2.4
+    args = (a[0], a[1], a[0], a[1], b[0], b[1])
+    ok, info, _ = kt_measure.join_check(*args, corr=np.sqrt(5.0), gated=lambda t0, t1: 0.95, win_s=1.0)
+    assert ok and info["gate_hole"], info["why"]
+    ok, info, _ = kt_measure.join_check(*args, corr=np.sqrt(5.0), gated=lambda t0, t1: 0.5, win_s=1.0)
+    assert not ok and not info["gate_hole"] and any("not a gate's hole" in w for w in info["why"])
+    ok, info, _ = kt_measure.join_check(*args, corr=np.sqrt(5.0), gated=None, win_s=1.0)   # no gate mask: |u| only
+    assert not ok
+
+
+def test_the_strongest_box_failing_does_not_stop_the_measurement(tmp_path):
+    """5d review: measure() took corr from the first row, which has no trace when its afg trace failed."""
+    boxes = [{"tag": f"c{i}", "t0": t0, "t1": t1, "core_t0": t0, "core_t1": t1, "fmin": 50, "fmax": 200,
+              "score_z": 10.0 - i} for i, (t0, t1) in enumerate(((100, 200), (220, 296), (304, 380)), 1)]
+
+    def afg(cmd, *args):
+        args = [str(a) for a in args]
+        out = args[args.index("--out") + 1]
+        if cmd == "trace":
+            t0 = float(args[args.index("--t0") + 1])
+            if t0 == 100:
+                raise RuntimeError("afg trace failed: no ridge")
+            t, f = piece(t0, float(args[args.index("--t1") + 1]), seed=int(t0))
+            with open(out, "w") as fh:
+                fh.write("# afg trace win_s=1.0 hop_s=0.2\nt,f,snr_db\n")
+                fh.writelines(f"{a:.3f},{b:.4f},10.00\n" for a, b in zip(t, f))
+        else:
+            t, f = np.loadtxt(args[0], delimiter=",", skiprows=2, usecols=(0, 1)).T
+            fit = physics.fit_linear(t, f, corr_factor=np.sqrt(5.0))
+            js = {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in fit.items()}
+            with open(out, "w") as fh:
+                json.dump({"fit": js, "implausible": None, "notes": []}, fh, default=float)
+    rows, _joins, _merges = kt_measure.measure(boxes, tmp_path, "syn", "spec.npz", afg=afg)
+    st = {r["tag"]: r["status"] for r in rows}
+    assert st["c1"] == "failed" and "no ridge" in next(r for r in rows if r["tag"] == "c1")["error"]
+    assert st.get("c2+c3") == "merged" and st["c2"] == st["c3"] == "replaced", st
+
+
+def test_a_refused_remeasure_gives_way_to_the_pickers_kept_fit(tmp_path):
+    """5d review: a row standing for kept fit E2 that K's admission refuses (n_eff 5) no longer drops E2: the
+    picker's own E2 stands in, marked; a row refused as the same pass as a fit already taken does not."""
+    rec = write_recording(tmp_path / "recs", "syn")
+    for n in ("E1", "E2", "H1"):
+        e = json.loads((rec / f"{n}.json").read_text())
+        e["fit"]["n_eff"] = 30.0
+        (rec / f"{n}.json").write_text(json.dumps(e))
+    cfg = json.loads((rec / "config.json").read_text())
+    t_e2 = json.loads((rec / "E2.json").read_text())["fit"]["t_cpa_rx"]
+    work = tmp_path / "m"
+    work.mkdir()
+    rows = [_row(work, "c2", t_e2, kept=["E2"], n_eff=5.0)]
+    fits, dropped = kt_fits.load_fits(cfg, rec, tmp_path / "nowork", "syn", measured={"rows": rows})
+    names = [f["name"] for f in fits]
+    assert "E2" in names and names.index("E2") == 0
+    e2 = fits[0]
+    assert e2["measured"]["used"] == "picker" and e2["measured"]["status"] == "refused"
+    assert e2["trace_csv"] == str(rec / "E2.csv")
+    assert any(d["tag"] == "c2" and d["why"] == ["n_eff 5.0 < 8"] for d in dropped)
+
+
+def test_seed_why_is_named_as_in_kt_seed():
+    src = inspect.getsource(kt_measure.fit_row)
+    assert 'row["seed_why"]' in src and 'row["seed"]' not in src
+
+
+def test_the_verdict_refuses_decoys_seeded_from_another_measurement(tmp_path):
+    """5d review: a K folder resumed across PR-5d could hold a given run seeded from one fit list and decoys from
+    another; the verdict refuses it."""
+    import kt_verdict
+    given, d1, d2 = tmp_path, tmp_path / "D01", tmp_path / "D02"
+    for d in (d1, d2):
+        d.mkdir()
+    for d in (given, d1, d2):
+        (d / "seeds_k.json").write_text(json.dumps({"measured": "/w/measure/measure_k.json"}))
+    kt_verdict.same_measurement(given, [d1, d2])
+    (d2 / "seeds_k.json").write_text(json.dumps({"fits": []}))            # a pre-5d decoy: no "measured" key
+    with pytest.raises(SystemExit, match="D02"):
+        kt_verdict.same_measurement(given, [d1, d2])

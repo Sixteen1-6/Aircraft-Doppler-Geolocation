@@ -23,7 +23,7 @@ its list stands in for candidates.json's rows: every box the picker tried, trace
 on the plain spectrogram, and boxes split across closest approach merged by a physical check instead of MERGE_GAP
 (load_fits, measured=). Mode C never reads it.
 Every admitted fit is a hold-out of the others, and a seed (kt_seed.py: a search of its own) unless seed_reasons
-refuses it (PR-5d: the picker's V_MAX and D_MIN cuts, sigma-aware). Hold-outs whose
+refuses it (PR-5d: the picker's V_MAX and D_MIN cuts, on afg's floored search windows). Hold-outs whose
 +-HOLD_TOL windows overlap (heard closer than K_GROUP_GAP = 2 HOLD_TOL) form one group (group_holdouts): one test,
 scored as the best of the group, whose luck null shifts the whole group by one shared shift (shift_group). The
 evidence itself is PR-5c's (kt_evidence.py).
@@ -44,7 +44,6 @@ from settings import (
     FIT_D_BOUNDS,
     K_GROUP_GAP,
     K_MIN_NEFF,
-    K_SEED_NSIG,
     K_V_MAX_C,
     MIN_POINTS,
     V_MAX,
@@ -76,22 +75,27 @@ def admit_reasons(fit, points, c=C):
     return why
 
 
-def seed_reasons(fit, nsig=K_SEED_NSIG):
+def seed_reasons(fit):
     """Why an admitted fit does not seed a search of its own (PLAN_v3.2 PR-5d; an empty list seeds). The picker's
-    speed and distance cuts, sigma-aware: refused only when even v - nsig sigma_v is faster than V_MAX, or even
-    d + nsig sigma_d is nearer than D_MIN (nsig = 3, afg search_constraints'; a missing sigma takes that function's own
-    fallbacks, 10 % of v and 30 % of d). A fit that seeds nothing is still a hold-out of the other seeds."""
-    s = fit.get("sigma") or {}
+    speed and distance cuts, applied to afg's own search windows for the fit (physics.search_constraints: nsig 3 and
+    its floors, v +- (max(3 sigma_v, 20 %) + 4 %), d up to max(d + max(3 sigma_d, 15 %) + 4 %, v_max^2 / k_min); a
+    missing sigma takes that function's own fallbacks): refused only when the whole speed window is faster than
+    V_MAX (v_min > V_MAX), or the whole distance window nearer than D_MIN (d_max < D_MIN), so no plane the picker
+    could keep fits it (5d review: PLAN PR-5 "sigma-based rules keep afg's existing window floors"). The plan's
+    §1.2 step 1 seeds every usable fit; this guard is a judgement call beyond it (see the PR). A fit that seeds
+    nothing is still a hold-out of the other seeds."""
+    from afg import physics  # afg is on sys.path once common.py (or the tests' conftest) ran
 
-    def sig(k, rel):
-        x = s.get(k)
-        return float(x) if isinstance(x, (int, float)) and math.isfinite(x) else rel * float(fit[k])
-
+    sig, cov = fit.get("sigma") or {}, fit.get("cov")
+    clean = lambda x: float(x) if isinstance(x, (int, float)) and math.isfinite(x) else float("nan")
+    f = {"t_cpa_rx": 0.0, "f0": 1.0, **fit, "sigma": {k: clean(sig.get(k)) for k in ("v", "d", "t_cpa_rx", "f0")},
+         "cov": None if cov is None else np.asarray(cov, float)}      # (t and f0 do not enter the v and d windows)
+    w = physics.search_constraints(f)
     why = []
-    if fit["v"] - nsig * sig("v", 0.1) > V_MAX:
-        why.append(f"speed {fit['v']:.0f} m/s: v - {nsig:g} sigma > {V_MAX:g}")
-    if fit["d"] + nsig * sig("d", 0.3) < D_MIN:
-        why.append(f"distance {fit['d']:.0f} m: d + {nsig:g} sigma < {D_MIN:g}")
+    if w["v_min"] > V_MAX:
+        why.append(f"speed {fit['v']:.0f} m/s: afg's whole speed window ({w['v_min']:.0f} m/s and up) > {V_MAX:g}")
+    if w["d_max"] < D_MIN:
+        why.append(f"distance {fit['d']:.0f} m: afg's whole distance window (up to {w['d_max']:.0f} m) < {D_MIN:g}")
     return why
 
 
@@ -206,7 +210,7 @@ def load_fits(cfg, rec, pick_work, name, same_pass=None, measured=None):
             points = _count_points(fc)
         why = admit_reasons(fit, points) if fit is not None else []
         if fit is not None and not why and same_pass(fit, fits):
-            why = ["same pass as one already taken"]
+            why = [SAME_PASS]
         if not why and not have:
             why = ["fit or trace file missing"]
         if why:
@@ -220,7 +224,13 @@ def load_fits(cfg, rec, pick_work, name, same_pass=None, measured=None):
         kept_cfg.append((e.get("name", Path(path).stem), rec / path, (rec / path).parent / e["trace_csv"]))
     from_config = bool(kept_cfg)
     if measured is not None:
-        _take_measured(measured, kept_cfg, take, dropped, fits)
+        def fallback(n):                            # a stopped pick: the picker's kept row of candidates.json
+            for r in read_candidates(pick_work, name, False):
+                if r.get("status") == "kept" and (r.get("name") or r["tag"]) == n:
+                    take(n, "kept", pick_work / f"{name}.{r['tag']}.json", pick_work / f"{name}.{r['tag']}.csv",
+                         r.get("points"), r["tag"], r.get("fit"))
+                    return
+        _take_measured(measured, kept_cfg, take, dropped, fits, None if from_config else fallback)
         return fits, dropped
     rows = read_candidates(pick_work, name, from_config)
     for n, fj, fc in kept_cfg:                      # the picker's kept fits first
@@ -245,9 +255,17 @@ def load_fits(cfg, rec, pick_work, name, same_pass=None, measured=None):
     return fits, dropped
 
 
-def _take_measured(measured, kept_cfg, take, dropped, fits):
+SAME_PASS = "same pass as one already taken"         # take()'s reason when same_pass refuses a fit
+
+
+def _take_measured(measured, kept_cfg, take, dropped, fits, fallback=None):
     """load_fits with kt_measure's list: the rows standing for a kept fit first (under its name), then the config's
-    kept fits no row stands for, then the other rows."""
+    kept fits no row stands for, then the other rows. A standing row that K's admission refuses (n_eff, points, the
+    fit's bounds) gives way to the picker's own kept fit for each name it stood for (5d review: the plain re-trace
+    can be worse than the picker's, e.g. a steady tone in its corridor; that pass would otherwise be in neither the
+    seeds nor the hold-outs), marked fits[-1]["measured"]["used"] = "picker"; one refused as the same pass as a fit
+    already taken does not (that pass is in). fallback(name): the picker's kept fit without a config (a stopped
+    pick: candidates.json's kept row), None to skip."""
     rows = measured["rows"]
     usable = [i for i, r in enumerate(rows) if r.get("status") in ("measured", "merged") and r.get("fit")]
     stands, owner = {}, {}
@@ -269,10 +287,24 @@ def _take_measured(measured, kept_cfg, take, dropped, fits):
         take(label, source, r["fit_json"], r["trace_csv"], r.get("points"), r["tag"], r["fit"])
         if len(fits) > n:                           # where the fit comes from: kt_measure's row (its boxes)
             fits[-1]["measured"] = {"tag": r["tag"], "parts": r.get("parts"), "status": r["status"]}
+        return len(fits) > n
 
+    cfg_fit = {n: (fj, fc) for n, fj, fc in kept_cfg}
     for i in usable:
-        if i in stands:
-            take_row(i, "+".join(stands[i]), "kept")
+        if i not in stands:
+            continue
+        if take_row(i, "+".join(stands[i]), "kept") or dropped[-1]["why"] == [SAME_PASS]:
+            continue
+        why = dropped[-1]["why"]
+        for n in stands[i]:                         # the re-measure was refused: the picker's own kept fit instead
+            m = len(fits)
+            if n in cfg_fit:
+                take(n, "kept", *cfg_fit[n])
+            elif fallback is not None:
+                fallback(n)
+            if len(fits) > m:
+                fits[-1]["measured"] = {"tag": rows[i]["tag"], "parts": rows[i].get("parts"), "status": "refused",
+                                        "why": why, "used": "picker"}
     for n, fj, fc in kept_cfg:
         if n not in owner:
             take(n, "kept", fj, fc)
