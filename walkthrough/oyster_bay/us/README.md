@@ -68,6 +68,15 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
+### What v3.1.1 changes (PLAN_v3.2 PR-4a)
+
+- **5, every pass is tested.** v3.1 matched each ADS-B piece only at its closest sample, so a plane that flew a
+  circuit and came back was tested on the wrong pass. Step 5 now tests every local range minimum of each piece
+  (afg's `cpa_events`), in the timing test, the luck check and `n_hour` alike, so the extra chances also raise the
+  luck rate. Minima at a track end count for hold-outs with a trace; a hold-out without one keeps v3.1's one test per
+  piece. The curve check's pitch step sits at the closest approach of the pass being tested. Every v3.1 match is
+  still made. `WORK/VERSION` says v3.1.1, so a v3.1 work folder is refused: use a new `WALK_DATA`.
+
 ## The top of the ranking (v2)
 
 | # | Pair | Audio score | Held-out fly-over | Distance from the answer |
@@ -258,8 +267,8 @@ every call that builds or writes one goes through `diagnostics.guarded`: an erro
 - `$WALK_DATA/us/NAME/holdout_diag.json` (step 5): every curve check of a timed plane, with which criterion opened
   the power gate (climb-rate change, speed ratio, both, closed) and whether it would still confirm without the
   speed criterion; every luck trial's best rms, with and without it (so the luck q without it is there too); and
-  per finalist and ADS-B piece, the local range minima inside the `n_hour` window (pass 1 matches only each
-  piece's closest sample). Planes are cache rows and times recording seconds.
+  per finalist and ADS-B piece, the local range minima inside the `n_hour` window (v3.1's pass 1 matched only each
+  piece's closest sample; v3.1.1 tests every one). Planes are cache rows and times recording seconds.
 
 The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
 redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the

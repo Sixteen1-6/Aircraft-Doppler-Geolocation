@@ -51,7 +51,7 @@ def test_values_are_v31s():
     assert (settings.GUARD, settings.HOLD_HALF, settings.DET_PAD, settings.CLOCK_SLACK) == (25.0, 100.0, 30.0, 4.0)
     assert (settings.STEP_MAX, settings.STEP_GATE_VZ, settings.STEP_GATE_V) == (0.25, 1.5, 1.25)
     assert settings.QUIET_R == {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}
-    assert settings.PIPELINE_VERSION == "v3.1"
+    assert settings.PIPELINE_VERSION == "v3.1.1"           # PLAN_v3.2 PR-4a changes results: v3.1.1 (the only change)
 
 
 def test_dev_tools_read_the_same_values():
@@ -98,28 +98,28 @@ def test_run_sh_falls_back_to_flyover_data(tmp_path):
 
 def test_version_is_written_on_first_use(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "_git_short", lambda where=None: "abc1234")
-    assert common.check_version(tmp_path) == "v3.1"
-    assert (tmp_path / "VERSION").read_text() == "v3.1 abc1234\n"
-    assert common.check_version(tmp_path) == "v3.1"                   # reused by the same version
-    assert (tmp_path / "VERSION").read_text() == "v3.1 abc1234\n"
+    assert common.check_version(tmp_path) == "v3.1.1"
+    assert (tmp_path / "VERSION").read_text() == "v3.1.1 abc1234\n"
+    assert common.check_version(tmp_path) == "v3.1.1"                 # reused by the same version
+    assert (tmp_path / "VERSION").read_text() == "v3.1.1 abc1234\n"
 
 
 def test_version_without_git(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "_git_short", lambda where=None: "")
     common.check_version(tmp_path)
-    assert (tmp_path / "VERSION").read_text() == "v3.1\n"
+    assert (tmp_path / "VERSION").read_text() == "v3.1.1\n"
 
 
 def test_another_version_is_refused(tmp_path, monkeypatch):
-    (tmp_path / "VERSION").write_text("v3.1.1 0000000\n")
-    with pytest.raises(SystemExit, match=r"made by pipeline v3\.1\.1, this is v3\.1"):
-        common.check_version(tmp_path)
-    assert (tmp_path / "VERSION").read_text() == "v3.1.1 0000000\n"
-    other = tmp_path / "other"                                    # a later version meets a v3.1 folder
-    other.mkdir()
-    (other / "VERSION").write_text("v3.1 abc1234\n")
+    (tmp_path / "VERSION").write_text("v3.1 0000000\n")             # v3.1.1 (the default) meets a v3.1 folder
     with pytest.raises(SystemExit, match=r"made by pipeline v3\.1, this is v3\.1\.1"):
-        common.check_version(other, version="v3.1.1")
+        common.check_version(tmp_path)
+    assert (tmp_path / "VERSION").read_text() == "v3.1 0000000\n"
+    other = tmp_path / "other"                                    # an earlier version meets a v3.1.1 folder
+    other.mkdir()
+    (other / "VERSION").write_text("v3.1.1 abc1234\n")
+    with pytest.raises(SystemExit, match=r"made by pipeline v3\.1\.1, this is v3\.1"):
+        common.check_version(other, version="v3.1")
     (other / "VERSION").write_text("")
     with pytest.raises(SystemExit, match=r"made by pipeline \(unnamed\)"):
         common.check_version(other)
@@ -129,14 +129,14 @@ def test_a_folder_from_before_version_files_is_reused_and_labelled(tmp_path, mon
     monkeypatch.setattr(common, "_git_short", lambda where=None: "abc1234")
     (tmp_path / "pairs.npz").write_bytes(b"")
     (tmp_path / "terrain").mkdir()
-    assert common.check_version(tmp_path) == "v3.1"
+    assert common.check_version(tmp_path, version="v3.1") == "v3.1"  # v3.1's code (v3.1.1 refuses it: next test)
     assert (tmp_path / "VERSION").read_text() == "v3.1 (folder made before VERSION existed)\n"   # no commit: unknown
-    assert common.check_version(tmp_path) == "v3.1"                   # and reused again
+    assert common.check_version(tmp_path, version="v3.1") == "v3.1"  # and reused again
     only_tiles = tmp_path / "t"
     (only_tiles / "terrain").mkdir(parents=True)
     (only_tiles / "terrain" / "9_1_2.png").write_bytes(b"tile")
     common.check_version(only_tiles)
-    assert (only_tiles / "VERSION").read_text() == "v3.1 abc1234\n"   # tiles alone are not outputs
+    assert (only_tiles / "VERSION").read_text() == "v3.1.1 abc1234\n"  # tiles alone are not outputs
 
 
 def test_a_later_version_refuses_a_folder_from_before_version_files(tmp_path, monkeypatch):

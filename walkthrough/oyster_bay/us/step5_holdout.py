@@ -62,11 +62,29 @@ v3.2 PR-2 (diagnostics only; holdout.json and every printed line are unchanged):
 - every luck trial with a timed plane ("null"): the best rms over its planes, with and without the speed
   criterion, and whether it confirmed each way (so 4e sees the luck q move too);
 - per finalist, its n_hour and the local range minima of each ADS-B piece within HOLD_R whose heard time falls in the
-  n_hour window [-3600, length + 3600] s ("minima"): pass 1 keeps only each piece's closest sample (PLAN_v3.2 4a).
+  n_hour window [-3600, length + 3600] s ("minima"): v3.1's pass 1 kept only each piece's closest sample (PLAN_v3.2
+  4a, fixed in v3.1.1 below).
 Every diagnostics call goes through diagnostics.guarded: an error there prints one line on stderr and the verdict,
 holdout.json and the grade lines come out as in v3.1.
+
+v3.1.1 (PLAN_v3.2 4a: the matcher tests every pass; found by reading the code against this docstring's "a real plane
+is heard closest within +-15 s of each of them", seen on one dev clip):
+- Pass 1 tests every local range minimum of each ADS-B piece within HOLD_R of the spot, not only the piece's closest
+  sample: planes fly circuits and come back, so the day's closest approach is often not the pass that was heard. The
+  minima are afg's cpa_events (the minima code of afg's own search and of the heard check) on a read-only view of
+  the 4 s samples, matched on the sample's own time and range (no parabola), so every v3.1 match is still made. The same
+  candidates feed the timing test, the luck null and n_hour, each with its own HOLD_V check and heard time, so the
+  extra chances are paid for in q. No new number: the n_hour window [-3600, length + 3600] s already bounds them.
+- A minimum at a track end is kept for a hold-out with a trace (the curve check's 50 % coverage rule rejects a pass
+  that fell in an ADS-B gap). A hold-out without a trace keeps v3.1's one test per piece, its closest sample:
+  nothing could reject a track end at an airport.
+- The curve check is centred on each minimum's own time (its window always was), and so is the pitch split: its
+  closest approach is the 1 s range minimum nearest the matched sample, not the slice's closest sample, which on an
+  out-and-back within +-(CURVE_HALF + 90) s can be the other pass.
 """
 
+
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -102,6 +120,7 @@ from common import (
 
 from afg.geo import geodetic_to_ecef
 from afg.physics import doppler_from_track
+from afg.search import cpa_events
 from afg.tracks import Flights, Resampled
 from flyloc import geo
 
@@ -140,9 +159,10 @@ def _robust(res):
     return 1.4826 * np.median(np.abs(res), axis=-1)
 
 
-def curve_fits(t_rx, ratio, rec0, h, rng=None, split=False):
+def curve_fits(t_rx, ratio, rec0, h, rng=None, split=False, k_cpa=None):
     """Best (robust rms, coverage, step) of the model pitch along the hold-out's traced points. One pitch for the
-    whole pass; with split (v3), also a separate pitch before and after a step near closest approach."""
+    whole pass; with split (v3), also a separate pitch before and after a step near closest approach: sample k_cpa
+    of t_rx (v3.1.1: cpa_index, the pass being tested), or with k_cpa None the closest sample of rng (v3.1)."""
     tt, ff = h["trace"]
     best = (np.inf, 0.0, 0.0)
     scales = 1 + np.linspace(-F_REL, F_REL, 33)
@@ -162,7 +182,8 @@ def curve_fits(t_rx, ratio, rec0, h, rng=None, split=False):
     wide = 1 + np.arange(-0.25, 0.2501, 0.005)
     mean = np.sqrt(wide[:, None] * wide[None, :])                             # [approach scale, recede scale]
     ratio_ok = (np.abs(wide[None, :] / wide[:, None] - 1) <= STEP_MAX) & (np.abs(mean - 1) <= F_REL)   # v3.1
-    t_cpa = t_rx[int(np.argmin(rng))] - rec0                                 # closest approach, recording time
+    k = int(np.argmin(rng)) if k_cpa is None else int(k_cpa)
+    t_cpa = t_rx[k] - rec0                                                   # closest approach, recording time
     for delta in np.arange(-5.0, 5.01, 1.0):
         r = np.interp(tt + rec0 + delta, t_rx, ratio, left=np.nan, right=np.nan)
         ok = np.isfinite(r)
@@ -183,6 +204,19 @@ def curve_fits(t_rx, ratio, rec0, h, rng=None, split=False):
             if comb[i, k] < best[0]:
                 best = (float(comb[i, k]), float(cov), float(wide[k] / wide[i] - 1))
     return best
+
+
+def cpa_index(t, rng, te):
+    """v3.1.1 (PLAN_v3.2 4a): where a pitch split's closest approach is, as an index into one piece's 1 s samples (t
+    UTC, rng their ranges): the local range minimum nearest te (the 4 s sample pass 1 matched), counted as afg's
+    cpa_events counts them: no farther than the sample before and nearer than the one after, a slice end counting
+    when its one neighbour is farther. Equal distances to te go to the nearer minimum. v3.1 took the slice's closest
+    sample, which on a plane flying out and back within the slice can be the other pass."""
+    t, rng = np.asarray(t, float), np.asarray(rng, float)
+    k = np.flatnonzero((rng <= np.r_[np.inf, rng[:-1]]) & (rng < np.r_[rng[1:], np.inf]))
+    if not k.size:                                     # only a flat run ending in a tie: the closest sample, as v3.1
+        return int(np.argmin(rng))
+    return int(k[np.lexsort((rng[k], np.abs(t[k] - te)))[0]])
 
 
 def power_gate(R, a, b, obs, te, h):
@@ -246,7 +280,7 @@ def curve_check(R, owner, row, te, r, h, diag=None):
             continue
         t_rx, ratio, rng = doppler_from_track(R.t[a:b], R.ecef[a:b], R.vel[a:b], obs, 1.0, C)
         gate = power_gate(R, a, b, obs, te, h)
-        fit = curve_fits(t_rx, ratio, r["rec_start_utc"], h, rng, gate)
+        fit = curve_fits(t_rx, ratio, r["rec_start_utc"], h, rng, gate, cpa_index(R.t[a:b], rng, te))
         if diag is not None:                           # diagnostics only: nothing here or above reads it
             guarded("holdout_diag", _gate_diag, diag, fit, fit[0] < best[0], gate, R, a, b, obs, te, h, t_rx, ratio,
                     r["rec_start_utc"])
@@ -255,17 +289,54 @@ def curve_check(R, owner, row, te, r, h, diag=None):
     return best
 
 
+def samples_view(S, X, dt=4.0):
+    """v3.1.1 (PLAN_v3.2 4a): common.resample's samples S (X: their ECEF positions, dt: resample's step) as afg's
+    cpa_events reads a Resampled: ecef, t, dt, gs, fid, has_prev, has_next. A piece's samples are consecutive in S, so
+    a sample has a previous (next) one when its neighbour belongs to the same piece. Read-only: the arrays are views
+    that cannot be written, and only the two flags are new."""
+    def ro(x):
+        v = np.asarray(x).view()
+        v.flags.writeable = False
+        return v
+    fid = ro(S["fid"])
+    same = fid[1:] == fid[:-1]
+    return SimpleNamespace(ecef=ro(X), t=ro(S["t"]), dt=float(dt), gs=ro(S["gs"]), fid=fid,
+                           has_prev=ro(np.r_[False, same]), has_next=ro(np.r_[same, False]))
+
+
+def pass_samples(V, o, idx, rng, tree):
+    """v3.1.1 (PLAN_v3.2 4a): the samples pass 1 tests at spot o (ECEF), as (samples, closest), sorted by piece and
+    time. idx: the samples within HOLD_R of o, rng their ranges; V: samples_view; tree: step 5's cKDTree on V.ecef.
+      samples  every local range minimum of each piece in reach (afg's cpa_events, its neighbours' ranges from the
+               full arrays, so a minimum is the same however the ball cuts the piece; track ends included), at the
+               4 s sample itself, plus each piece's closest sample (v3.1's one test). The closest sample is a
+               minimum except when it ties exactly with the next one; it is kept then too, so every v3.1 match stays.
+      closest  bool per sample: it is its piece's closest (v3.1's sample, chosen as v3.1 chose it)
+    """
+    fid = V.fid[idx]
+    order = np.lexsort((rng, fid))
+    near = idx[order[np.concatenate([[True], np.diff(fid[order]) != 0])]]   # v3.1: closest sample per piece
+    ev = cpa_events(o[None, :], V, np.arange(len(V.t)), HOLD_R, c=C, tree=tree)
+    out = np.union1d(near, ev["j"]).astype(np.int64)
+    out = out[np.lexsort((V.t[out], V.fid[out]))]
+    return out, np.isin(out, near)
+
+
 def pass1(hyps, fly, oks, S, X, tree):
     """Pass 1: timing matches, and traffic near each spot around the recording (v3.2 PR-3: a function of its own,
     as it was in main()). For each finalist r of hyps, every ADS-B piece (S: common.resample's samples, X their
-    ECEF positions, tree a cKDTree on X) with a sample within HOLD_R of the spot gives its closest sample; at a
-    speed inside HOLD_V, it is a timing match of fly-over j (fly[j], one of r's hold-outs) when it is heard within
+    ECEF positions, tree a cKDTree on X) with a sample within HOLD_R of the spot gives its passes (v3.1.1,
+    pass_samples: every local range minimum and its closest sample; v3.1: the closest sample only). A pass at a
+    speed inside HOLD_V is a timing match of fly-over j (fly[j], one of r's hold-outs) when it is heard within
     HOLD_TOL of it, and a luck trial when it is heard within HOLD_TOL of the fly-over moved by SHIFTS[q] (q in
-    oks[j], fly-overs with a trace only). Sets r["holdout_chance_each"] from the pieces heard within an hour of the
-    recording (n_hour). Returns (timing, null, minima):
+    oks[j], fly-overs with a trace only). A fly-over without a trace is matched only by each piece's closest sample,
+    as in v3.1 (no curve can reject a track end at an airport). Sets r["holdout_chance_each"] from the passes heard
+    within an hour of the recording (n_hour: every pass, as the traced test and the luck null see them).
+    Returns (timing, null, minima):
       timing  (candidate i, fly-over j, cache row, utc of the sample, range m)
       null    (i, j, shift q, row, utc, range), at deliberately wrong times
       minima  v3.2 PR-2 diagnostics: range minima per finalist and piece (holdout_diag.json)"""
+    V = samples_view(S, X)
     timing, null, minima = [], [], []
     for i, r in enumerate(hyps):
         o = geo.ecef(r["lat"], r["lon"], r["elev"] - 30.0 + 2.0)
@@ -274,24 +345,27 @@ def pass1(hyps, fly, oks, S, X, tree):
         mrow = {"finalist": i, "pieces_in_reach": 0, "pieces": []}
         if idx.size:
             rng = np.linalg.norm(X[idx] - o, axis=1)
-            fid = S["fid"][idx]
             guarded("holdout_diag", minima_row, mrow, X, S, idx, rng, o, r["rec_start_utc"])
-            order = np.lexsort((rng, fid))
-            for k in order[np.concatenate([[True], np.diff(fid[order]) != 0])]:     # closest sample per piece
-                s_ = idx[k]
+            cand, closest = pass_samples(V, o, idx, rng, tree)
+            d_cand = np.linalg.norm(X[cand] - o, axis=1)
+            for s_, d_, near in zip(cand, d_cand, closest):
                 if not HOLD_V[0] <= S["gs"][s_] <= HOLD_V[1]:
                     continue
-                heard = S["t"][s_] + rng[k] / C - r["rec_start_utc"]
+                heard = S["t"][s_] + d_ / C - r["rec_start_utc"]
                 if -3600 <= heard <= REC_LEN + 3600:
                     n_hour += 1
+                row = int(S["src"][S["fid"][s_]])
                 for j in r["holdout_ids"]:
                     h = fly[j]
+                    if h["trace"] is None:                     # timing only: v3.1's one test per piece
+                        if near and abs(heard - h["t"]) <= HOLD_TOL:
+                            timing.append((i, j, row, float(S["t"][s_]), float(d_)))
+                        continue
                     if abs(heard - h["t"]) <= HOLD_TOL:
-                        timing.append((i, j, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
-                    if h["trace"] is not None:                 # luck check: the same hold-out at wrong times
-                        for q, sh in enumerate(SHIFTS):
-                            if q in oks[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
-                                null.append((i, j, q, int(S["src"][S["fid"][s_]]), float(S["t"][s_]), float(rng[k])))
+                        timing.append((i, j, row, float(S["t"][s_]), float(d_)))
+                    for q, sh in enumerate(SHIFTS):            # luck check: the same hold-out at wrong times
+                        if q in oks[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
+                            null.append((i, j, q, row, float(S["t"][s_]), float(d_)))
         r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
         mrow["n_hour"] = n_hour
         minima.append(mrow)
