@@ -11,6 +11,10 @@ wrote the file and wherever it sits:
 Hashed: every npz/json of the run's work folder, and the picker's files of its recording folder (config.json,
 E*/H* .json/.csv, S*/config.json; not answer_key.json or results/), plus the verdict lines of step 5's log (VERDICT
 and finalist lines). Figures, reports, logs (they hold timings) and the terrain tiles are not hashed.
+Diagnostics sidecars (v3.2 PR-2: *_diag.json, such as pairs_diag.json and holdout_diag.json) are hashed apart, under
+"diag": they describe a run and no result depends on them, so 'compare' does not count them as a difference, and a
+record made before they existed still compares equal. (The picker's work/NAME.candidates.json is outside the run's
+work folder and is not hashed.)
 
 'record' also writes the environment a run depends on: interpreter, numpy/scipy/matplotlib/pillow versions, the
 BLAS build and thread variables, PYTHONHASHSEED, the git commit, and SHA-256 of the aircraft type table, of the
@@ -43,6 +47,7 @@ US = HERE.parent
 REPO = US.parents[2]
 CONUS = (24.0, -125.0, 50.0, -66.0)      # = common.CONUS (common is not imported: it reads a config at import)
 SKIP_DIRS = {"terrain", "report", "tiles", "__pycache__"}
+DIAG_FILES = ("*_diag.json",)            # v3.2 PR-2 diagnostics sidecars: hashed under "diag", never compared
 BLAS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS",
             "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "MKL_CBWR", "OPENBLAS_CORETYPE")
 
@@ -159,15 +164,16 @@ def run_hashes(name, work, rec, holdout_log, roots=()):
     """Hashes of one run: every npz/json under its work folder, the picker's files in its recording folder,
     and the verdict lines. (name: the run's NAME, kept for the callers; paths are stripped by root.)"""
     roots = tuple(str(r) for r in roots if r)
-    files = {}
+    files, diag = {}, {}
     if Path(work).is_dir():
         for p in _files(work, ("*.npz", "*.json")):
-            files["work/" + p.relative_to(work).as_posix()] = file_hash(p, roots)
+            to = diag if any(p.match(x) for x in DIAG_FILES) else files
+            to["work/" + p.relative_to(work).as_posix()] = file_hash(p, roots)
     if Path(rec).is_dir():
         for p in rec_files(rec):
             files["rec/" + p.relative_to(rec).as_posix()] = file_hash(p, roots)
     lines = verdict_lines(holdout_log)
-    return {"files": files, "verdict": next((ln for ln in lines if ln.startswith("VERDICT")), None),
+    return {"files": files, "diag": diag, "verdict": next((ln for ln in lines if ln.startswith("VERDICT")), None),
             "verdict_lines_sha256": _h_text("\n".join(lines))}
 
 

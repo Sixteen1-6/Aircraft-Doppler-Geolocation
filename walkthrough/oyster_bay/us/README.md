@@ -234,6 +234,21 @@ Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that
   both planes' 3-D paths in Google Earth. `--pdf` also prints the deck to `slides.pdf`.
 - `trace/index.html`, the trace (`trace_report.py`): every step with all its equations, code and numbers.
 
+Three diagnostics files (v3.2 PR-2) say what a run tried and why; no result reads them, and `dev/golden.py` hashes
+them apart (`*_diag.json`), so they never count as a changed output. Their counting is in `diagnostics.py`.
+
+- `work/NAME.candidates.json` (the picker, next to `boxes.json`): every box tried, single or merged, with its fit
+  (sigmas included), drop reasons, the share of its frames afg gated, the traced and fitted pitch slopes over the
+  first and last 10 s of its trace, and whether it was kept (as E1, H2, ...), dropped, replaced or failed. It is
+  also written when the picker stops with fewer than two fly-overs.
+- `$WALK_DATA/us/NAME/pairs_diag.json` (step 2): flight pairs with a valid crossing more than 1.6 km (step 4's
+  grid, `NODE_HALF` x `NODE_STEP`) from the one kept, and how many of those lie 2 min or more apart in time
+  (another meeting of the same planes rather than one meeting's spread).
+- `$WALK_DATA/us/NAME/holdout_diag.json` (step 5): every curve check of a timed plane, with which criterion opened
+  the power gate (climb-rate change, speed ratio, both, closed) and its best rms with one pitch; every luck trial's
+  best rms; and per finalist and ADS-B piece, the local range minima inside the `n_hour` window (pass 1 matches
+  only each piece's closest sample). Planes are cache rows and times recording seconds.
+
 The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
 redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the
 scorer's score, the luck sum matches step 5). Both reports open by double-clicking `index.html`; keep its folder

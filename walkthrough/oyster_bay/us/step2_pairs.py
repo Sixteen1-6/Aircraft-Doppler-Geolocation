@@ -13,6 +13,9 @@ middle and half-length are kept, and step 4 lays its spots along the whole strip
 which lost the true pair of blind test 1: its tracks were 6 degrees from parallel.)
 
 Output: $WALK_DATA/us/<name>/pairs.npz, one row per flight pair (its best crossing point or strip).
+v3.2 PR-2 (diagnostics only; pairs.npz and the printed lines are unchanged): $WALK_DATA/us/<name>/pairs_diag.json
+counts the piece pairs with valid crossings more than NODE_HALF x NODE_STEP (1.6 km) from the one kept: another
+meeting of the same two planes (a circuit flown twice) that step 4's grid around the kept spot does not reach.
 """
 import time
 
@@ -25,6 +28,8 @@ from common import (
     CLOCK_SLACK,
     GAP_TOL,
     MIN_CROSS_DEG,
+    NODE_HALF,
+    NODE_STEP,
     PAIR_CLASSES,
     R_MAX,
     WORK,
@@ -32,9 +37,15 @@ from common import (
     events,
     load_cache,
     resample,
+    write_json,
 )
 
 from flyloc import geo
+
+from diagnostics import clean, far_crossings
+
+ANOTHER_S = 120.0                    # s, v3.2 PR-2 diagnostics only: far crossings this far apart in time are
+                                     # another meeting of the two planes (see write_pairs_diag)
 
 
 def main():
@@ -77,6 +88,7 @@ def main():
     PA = np.column_stack([X[ia], (ha + gap) * tscale])
     rad = np.hypot(2 * R_MAX, 2 * R_MAX)
     best, n_near, t0 = {}, 0, time.time()
+    valid = []                                       # v3.2 PR-2 diagnostics: every valid crossing (pieces, spot)
     for s in range(0, len(ia), 20000):
         nb = tree.query_ball_point(PA[s:s + 20000], rad)
         a_loc = np.repeat(np.arange(s, min(s + 20000, len(ia))), [len(x) for x in nb])
@@ -142,6 +154,7 @@ def main():
             continue
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])
         cost = (dgap[ok] / GAP_TOL) ** 2
+        valid.append((S["fid"][a][ok], S["fid"][b][ok], mlat, mlon, S["t"][a][ok]))
         for j, (fa, fb) in enumerate(zip(S["fid"][a][ok], S["fid"][b][ok])):
             key = (int(fa), int(fb))
             if key not in best or cost[j] < best[key][0]:
@@ -155,6 +168,33 @@ def main():
              lon=v[:, 2], t_a=v[:, 3], t_b=v[:, 4], d_a=v[:, 5], d_b=v[:, 6], dgap=v[:, 7], strip=v[:, 8],
              strip_e=v[:, 9], strip_n=v[:, 10])
     print(f"wrote {WORK / 'pairs.npz'}")
+    write_pairs_diag(keys, v, valid)
+
+
+def write_pairs_diag(keys, v, valid, path=None):
+    """v3.2 PR-2: pairs_diag.json. keys, v: the kept pairs and their rows as saved in pairs.npz (v[:, 1:3] the spot,
+    v[:, 3] plane A's sample time, v[:, 8] the strip half-length); valid: the valid crossings, per chunk (pieces a and
+    b, spot, plane A's sample time). A pair is listed by its row in pairs.npz. "another_meeting": far crossings at
+    least ANOTHER_S apart in time from the kept one (choice: a GA circuit takes several minutes, while one meeting's
+    crossings span the gap window, +-GAP_TOL plus the slant-time spread)."""
+    far_m = NODE_HALF * NODE_STEP
+    cat = [np.concatenate([x[k] for x in valid]) if valid else np.zeros(0) for k in range(5)]
+    count, far, far_dt = far_crossings(cat[0], cat[1], cat[2], cat[3], keys, v[:, 1], v[:, 2], far_m, cat[4], v[:, 3])
+    strip = v[:, 8] > 0
+    multi = far > far_m
+    other = multi & (far_dt >= ANOTHER_S)
+    order = np.argsort(-far[multi], kind="stable")[:500]
+    write_json(path or WORK / "pairs_diag.json", clean({
+        "pairs": len(keys), "valid_crossings": int(cat[0].size), "far_m": far_m,
+        "pairs_with_several_crossings": int((count > 1).sum()),
+        "pairs_with_a_crossing_beyond_far_m": int(multi.sum()),
+        "of_which_crossing_pairs": int((multi & ~strip).sum()), "of_which_strips": int((multi & strip).sum()),
+        "another_meeting_s": ANOTHER_S, "of_which_another_meeting": int(other.sum()),
+        "farthest_km_quantiles": {f"p{p}": float(np.percentile(far[multi], p)) / 1000 for p in (50, 90, 100)}
+        if multi.any() else None,
+        "columns": ["pair", "crossings", "farthest_km", "farthest_dt_s", "strip"],
+        "largest": [[int(k), int(count[k]), float(far[k]) / 1000, float(far_dt[k]), bool(strip[k])]
+                    for k in np.flatnonzero(multi)[order]]}), indent=1)
 
 
 if __name__ == "__main__":
