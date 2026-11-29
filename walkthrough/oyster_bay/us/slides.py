@@ -361,6 +361,15 @@ def main():
         ans_name = f"{ans_short} (tied with {len(fin_idx) - 1} more, not confirmed)"
     else:
         ans_short, ans_name = "best by audio", "best by audio (not confirmed)"
+    ans_v, ans_v_name = ans, ans_name                     # the verdict's answer
+    if ans.get("search_dir"):
+        # v3: the answer came from another search (another pair of fly-overs). The deck walks through the primary
+        # search's steps, so its worked examples follow the primary search's best finalist; the verdict shows both.
+        prim = [r for r in finals if not r.get("search_dir")]
+        ans = max(prim, key=lambda r: (r.get("holdout_evidence", 0.0), r["total"]))
+        ans_short = "primary search's best finalist"
+        ans_name = (f"{ans_short} (the verdict's {ans_v_name} came from search "
+                    f"{'+'.join(ans_v['search_events'])})")
     R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
     score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
@@ -472,7 +481,7 @@ def main():
         f"Hold-outs, kept back to check the answer: {', '.join(f'{t:.0f}' for t in common.HOLDOUT_S)} s."],
         [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le160\ \mathrm{m/s},\ \ 150\le d\le15000\ \mathrm m"],
         rows, reads=[Rp(REPO / CFG["spec"])], writes=[Rp(boxes_path)] + rec_files,
-        code=[tr.block_src(US / "pick_events.py", r"for i, b in enumerate\(\[b for b in boxes", r"if len\(kept\) < 2"),
+        code=[tr.block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
               tr.block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]))
 
     # ---- 3 the two search fly-overs
@@ -634,6 +643,8 @@ def main():
 
     # ---- 11 hold-out check
     q = H.get("luck", {}).get("per_holdout", [])
+    qf = H.get("luck", {}).get("per_flyover", {})        # v3: every fly-over some search held out
+    tt_fly = {f["name"]: f["t"] for f in H.get("flyovers", [])}
     hits = tr.fig_holdout_hits(spec, ans, hol_full, out / "fig")
     deck.append(S("11 · Checking with fly-overs the search never saw", None, [
         "Each finalist implies a spot and a clock. At every hold-out's moment, on that clock, a real plane must pass "
@@ -642,31 +653,41 @@ def main():
         "ln(1/luck rate): a flat trace any distant plane can match counts little, a sharp sweep a lot."],
         [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
-         r"\mathbb E[\text{other finalists reaching it by luck}]"
-         r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5"],
-        [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
-         for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
+         (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt 0.5"
+          if qf else r"\mathbb E[\text{other finalists reaching it by luck}]"
+          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5")],
+        ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
+          for n, qq in qf.items()] if qf else
+         [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
+          for j, t in enumerate(common.HOLDOUT_S) if j < len(q)])
         + [(f"#{i + 1} {short(r)}",
             f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
            for i, r in enumerate(finals) if r.get("holdout_evidence", 0) > 0 or i < 3],
         reads=[D(WORK / "ranked.json"), Rp(REC / "config.json") + " (hold-outs)"], writes=[D(WORK / "holdout.json")],
         code=[tr.func_src(US / "step5_holdout.py", "curve_fits"),
-              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"if not hol:", 40)]))
+              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]))
     deck.append(H_("11 · Luck rates, evidence and the verdict", by_hand.luck(H, finals),
                    reads=[D(WORK / "holdout.json")], code=[tr.func_src(US / "by_hand.py", "luck")]))
     for name, _, hit in hits:
         j = hit["holdout"]
-        deck.append(S(f"12 · Hold-out H{j + 1} confirms the {ans_short}", name, [
+        lab = hit.get("name", f"H{j + 1}")
+        qj = qf.get(lab) if qf else (q[j] if 0 <= j < len(q) else None)
+        fit_path = hit.get("fit") or CFG["holdouts"][j]["fit"]
+        deck.append(S(f"12 · Hold-out {lab} confirms the {ans_short}", name, [
             f"{html.escape(hit['plane'])} passes {hit['dist_m'] / 1000:.1f} km from the spot at {utc(hit['utc'])}, and "
-            f"is heard exactly when H{j + 1} is.",
-            f"Its real curve misses H{j + 1}'s traced ridge by {hit['rms_hz']:.2f} Hz (robust rms).",
-            f"At wrong times a match like this turned up with probability {q[j]:.4f}." if j < len(q) else ""],
-            reads=[D(WORK / "tracks_holdout.npz"), Rp(REC / CFG["holdouts"][j]["fit"])]))
+            f"is heard exactly when {lab} is.",
+            f"Its real curve misses {lab}'s traced ridge by {hit['rms_hz']:.2f} Hz (robust rms)"
+            + (f", with the engine pitch stepping {hit['pitch_step'] * 100:+.0f} % at closest approach (a power "
+               f"change, allowed because ADS-B shows one)." if hit.get("pitch_step") else "."),
+            f"At wrong times a match like this turned up with probability {qj:.4f}." if qj is not None else ""],
+            reads=[D(WORK / "tracks_holdout.npz"), Rp(REC / fit_path)]))
 
     # ---- verdict
     deck.append(S("Verdict", None, [
         f"<b class='big'>{html.escape(H['verdict'])}</b>",
-        f"{ans_name}: {ans['lat']:.5f}, {ans['lon']:.5f}; recording started {utc(ans['rec_start_utc'])}.",
+        f"{ans_v_name}: {ans_v['lat']:.5f}, {ans_v['lon']:.5f}; recording started {utc(ans_v['rec_start_utc'])}"
+        + (f"; found by search {'+'.join(ans_v['search_events'])}, explains {', '.join(ans_v.get('explains', []))}."
+           if ans_v.get("search_events") else "."),
         f"Audio lead of #1 over #2: {H['margin'] * 100:.1f} %. Other finalists expected to match the best hold-out "
         f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
         "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "

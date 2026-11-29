@@ -1,7 +1,9 @@
 #!/bin/bash
 # One recording, end to end: pick the fly-overs, steps 1-5, then the trace report and the slide deck.
+# v3: steps 2-4 run once per search (pairs of fly-overs); step 5 checks every search's finalists.
 #
 #   WALK_DATA=/folder/with/10GB ./run.sh NAME AUDIO DATE [ANSWER_KEY.json]
+#   v3.1 option, when the start time is known: START_UTC=2024-01-01T12:00:00.0 [CLOCK_TOL=3] ./run.sh ...
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -27,7 +29,8 @@ run() {
     python -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
-[ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE"
+[ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
+    ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
 run extract step1_extract.py
 [ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
@@ -36,6 +39,19 @@ grep -E "survive|strips" "$L.pairs.log"
 grep -E "pairs pass" "$L.quiet.log"
 [ -f "$W/ranked.json" ] || run score step4_score.py
 grep -A3 "reproduce the traced" "$L.score.log" | cut -c1-160
+# v3: the other searches (pairs of fly-overs; recordings/NAME/S<k>/config.json), each holding out the rest
+for SUB in "$RECORDING"/S*/; do
+    [ -f "$SUB/config.json" ] || continue
+    k=$(basename "$SUB"); MAIN_REC=$RECORDING; export RECORDING=${SUB%/}
+    echo "----- search $k: $(python -c "import json,sys; print(' + '.join(json.load(open(sys.argv[1]))['events']))" "$SUB/config.json")"
+    [ -f "$W/$k/pairs.npz" ] || run "$k.pairs" step2_pairs.py
+    grep -E "survive" "$L.$k.pairs.log"
+    [ -f "$W/$k/pairs_quiet.npz" ] || run "$k.quiet" step3_quiet.py
+    grep -E "pairs pass" "$L.$k.quiet.log"
+    [ -f "$W/$k/ranked.json" ] || run "$k.score" step4_score.py
+    grep -A1 "reproduce the traced" "$L.$k.score.log" | cut -c1-160
+    export RECORDING=$MAIN_REC
+done
 [ -f "$W/holdout.json" ] || run holdout step5_holdout.py
 grep -E "^VERDICT|^  finalist" "$L.holdout.log"
 run trace trace_report.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/report/trace"

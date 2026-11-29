@@ -74,7 +74,7 @@ def num(pattern, text, cast=float, default=None):
 
 def load_event(path):
     e = common.read_json(REC / path)
-    return e, common.read_trace(REC / e["trace_csv"], 3)
+    return e, common.read_trace((REC / path).parent / e["trace_csv"], 3)
 
 
 # ---------------------------------------------------------------- figures
@@ -250,9 +250,13 @@ def fig_holdout_hits(spec, shown, hol_full, figdir):
     obs = geodetic_to_ecef(shown["lat"], shown["lon"], shown["elev"] + 2.0)
     for hit in shown["holdout_hits"]:
         j = hit["holdout"]
-        if j >= len(hol_full):
+        if hit.get("fit"):                               # v3: any fly-over the finalist's search held out
+            e, tr = load_event(hit["fit"])
+        elif 0 <= j < len(hol_full):
+            e, tr = hol_full[j]
+        else:
             continue
-        e, tr = hol_full[j]
+        label = hit.get("name", f"H{j + 1}")
         for fid in np.flatnonzero(F2.hex == hit["icao"]):
             a, b = R2.flight_slice(fid, hit["utc"] - 200, hit["utc"] + 200)
             if b - a < 10:
@@ -269,13 +273,15 @@ def fig_holdout_hits(spec, shown, hol_full, figdir):
                     rob = 1.4826 * np.median(np.abs(ff[okk] - sc * e["fit"]["f0"] * rr[okk]))
                     if rob < best[0]:
                         best = (rob, sc, dl)
-            name = f"hold_H{j + 1}.png"
-            fig_event(spec, e, tr, f"H{j + 1}: confirmed by {hit['plane']} ({hit['dist_m'] / 1000:.1f} km)",
+            name = f"hold_{label}.png"
+            fig_event(spec, e, tr, f"{label}: confirmed by {hit['plane']} ({hit['dist_m'] / 1000:.1f} km)",
                       figdir / name,
                       (t_rx - shown["rec_start_utc"] - best[2], best[1] * e["fit"]["f0"] * ratio,
                        f"{hit['plane']}: real-path curve, miss {best[0]:.2f} Hz"))
-            out.append((name, f"Hold-out H{j + 1} at the finalist: the confirming plane's real curve (cyan) on the "
-                              f"hold-out's traced ridge.", hit))
+            step = (f" The check allowed a pitch step of {hit['pitch_step'] * 100:+.0f} % at closest approach (a "
+                    f"power change); this figure shows one pitch.") if hit.get("pitch_step") else ""
+            out.append((name, f"Hold-out {label} at the finalist: the confirming plane's real curve (cyan) on the "
+                              f"hold-out's traced ridge.{step}", hit))
             break
     return out
 
@@ -400,7 +406,7 @@ def main():
                     ("search fly-overs (s)", ", ".join(f"{e['fit']['t_cpa_rx']:.1f}" for e, _ in ev_full)),
                     ("hold-outs (s)", ", ".join(f"{t:.1f}" for t in common.HOLDOUT_S) or "none")],
         "figures": [],
-        "code": [block_src(US / "pick_events.py", r"for i, b in enumerate\(\[b for b in boxes", r"if len\(kept\) < 2"),
+        "code": [block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
                  block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]})
 
     # 2 fitting each fly-over
@@ -533,9 +539,14 @@ def main():
     luck = H.get("luck", {})
     q = luck.get("per_holdout", [])
     rows = [("verdict", H["verdict"])]
-    rows += [(f"H{j + 1} at {t:.1f} s",
-              f"luck rate {q[j]:.4f}, a confirmation is worth ln(1/q) = {np.log(1 / q[j]):.1f}")
-             for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
+    if luck.get("per_flyover"):                          # v3: every fly-over some search held out
+        tt = {f["name"]: f["t"] for f in H.get("flyovers", [])}
+        rows += [(f"{n} at {tt.get(n, 0):.1f} s", f"luck rate {qq:.4f} ({luck['tries_per_flyover'][n]} tries), a "
+                  f"confirmation is worth ln(1/q) = {np.log(1 / qq):.1f}") for n, qq in luck["per_flyover"].items()]
+    else:
+        rows += [(f"H{j + 1} at {t:.1f} s",
+                  f"luck rate {q[j]:.4f}, a confirmation is worth ln(1/q) = {np.log(1 / q[j]):.1f}")
+                 for j, t in enumerate(common.HOLDOUT_S) if j < len(q)]
     rows += [(f"#{i + 1} {r['flight1'].split('/')[2]} + {r['flight2'].split('/')[2]}",
               f"{r.get('holdout_confirmed', 0)} confirmed, evidence {r.get('holdout_evidence', 0):.1f}")
              for i, r in enumerate(finals)]
@@ -555,7 +566,7 @@ def main():
                       r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5"],
         "numbers": rows, "figures": figs,
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
-                 block_src(US / "step5_holdout.py", r"# luck per hold-out", r"if not hol:", 40)]})
+                 block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]})
 
     if key:
         g = lambda r: common.dist_m(key["lat"], key["lon"], r["lat"], r["lon"]) / 1000
