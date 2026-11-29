@@ -834,17 +834,15 @@ def main():
         found = [q for q in tb["passes"] if q["confirmed"]]
         eq1, eq2 = (q.split(r",\qquad ") for q in tr.TRAFFIC_EQS[:2])
         deck.append(S("13 · Step 6: are the other aircraft in the recording?", None, [
-            "A candidate is a spot and a clock, and that predicts much more than two fly-overs: the flight archive "
-            "says which other propeller planes and helicopters passed within 10 km during the recording, when, and "
-            "what curve each would draw there. Step 6 looks for every one of those curves in the spectrogram. It "
-            "does not use the picker's traces, so a pass the picker missed or mismeasured still counts.",
-            "For each predicted pass the engine pitch is unknown, so every pitch from 40 to 400 Hz is tried: S is the "
-            "best one's mean brightness along the curve and its second harmonic (H = 2; 1 where the harmonic is above "
-            "the spectrogram), capped at the recording's own 99th percentile so that a ridge has to run along the "
-            "curve rather than be loud on a piece of it.",
-            "The same curve laid at every other time of the recording, more than 60 s from the predicted one, shows "
-            "how bright it gets by luck: that turns S into a p-value. The two fly-overs that produced the candidate "
-            "are not new evidence: their ridges are blanked first, and "
+            "A candidate (spot and clock) predicts every other propeller plane and helicopter within 10 km during "
+            "the recording, and the curve each draws there. Step 6 looks for those curves in the spectrogram, "
+            "without the picker's traces.",
+            "The engine pitch is unknown, so every pitch from 40 to 400 Hz is tried: S is the best one's mean "
+            "brightness along the curve and its second harmonic (H = 2), capped at the recording's 99th percentile "
+            "so that a ridge must run along the curve.",
+            "The same curve laid at every other time, more than 60 s away, shows how bright it gets by luck: that "
+            "turns S into a p-value. The two fly-overs that produced the candidate are not new evidence: their "
+            "ridges are blanked, and "
             + tr.OWN_RULE[tr.overlap_rule(T)]
             + " A candidate's passes are combined into "
             "one number Z, the best within 4 s of its own clock"
@@ -855,9 +853,8 @@ def main():
             [("candidates checked (all searches)",
               f"{len(T['candidates'])}, forming {T['n_answers']} distinct answers"),
              (f"{ans_v_name}: predicted passes", f"{tb['n_tests']}, of which {len(found)} found"
-              + (f" ({tb['n_overlap']} of its nearest predicted passes overlap its own two fly-overs and are read "
-                 f"on their clear part; {tb.get('n_own_plane_skipped', 0)} passes of its own two planes not "
-                 "tested, usually those two fly-overs among them)" if "n_overlap" in tb else
+              + (f" ({tb['n_overlap']} read on their clear part; {tb.get('n_own_plane_skipped', 0)} of its own "
+                 "two planes not tested)" if "n_overlap" in tb else
                  f" ({tb['n_overlap_skipped']} more left out: they overlap its own two fly-overs, those two "
                  "usually among them)" if "n_overlap_skipped" in tb else "")),
              ("their combined evidence",
@@ -891,23 +888,18 @@ def main():
         tiles = tr.null_rule(T) == "tiles"
         fam_txt = " (" + html.escape(T["family_of_best"]) + ")" if T.get("family_of_best") else ""
         deck.append(S("13 · One test for the whole run", fn, [
-            "Many candidates were tried, so the best of them has to beat what the best of them would reach by luck. "
-            "Every candidate's whole set of predicted passes is moved together to every other time of the recording. "
-            "A wrong candidate's traffic has nothing to do with this recording, so for it the true clock is just one "
-            "more shift.",
-            ("The shifts go round the recording in tiles 8.8 s wide, laid edge to edge, and the candidates' own "
-             "clock window is one of them. A tile counts only if it is the highest within "
-             f"{nl.get('suppress_tiles', 7)} tiles (about 60 s) either side, by the same rule at every tile, so a "
-             "broad ridge counts once and, for a wrong candidate, the own tile is just one more tile. "
-             f"Grey: the best Z of any candidate of the same family{fam_txt} in each of the {nl['blocks']} other "
-             f"tiles that count ({nl.get('kept', '?')} of them; the rest count as 0). Orange: that family's best Z "
-             "in the candidates' own tile. "
+            "The best of many candidates must beat what the best of them reaches by luck: every candidate's passes "
+            "are moved together to every other time. For a wrong candidate the true clock is one more shift.",
+            ("The shifts form tiles of 8.8 s, the own clock window one of them; a tile counts only if it is the "
+             f"highest within {nl.get('suppress_tiles', 7)} tiles (about 60 s), the same rule at every tile. "
+             f"Grey: the family's best Z{fam_txt} in the {nl.get('kept', '?')} of {nl['blocks']} other tiles that "
+             "count. Orange: its best Z in the own tile. "
              + ("Its own tile is not the highest within about 60 s, so it counts as 0 and p = 1."
                 if (fam_b or {}).get("observed_suppressed") else f"{k_reach} tiles reach it.") if tiles else
              f"Grey: the best Z of any candidate of the same family{fam_txt} in "
              f"each of {nl['blocks']} other blocks of shifts. Orange: that family's best Z at the candidates' own "
              f"clocks. {k_reach} blocks reach it.")],
-            tr.FAMILY_EQ[tr.null_rule(T)].split(r",\qquad "),
+            tr.FAMILY_EQ[tr.null_rule(T)].split(r",\qquad ")[-2:],    # the tiles and the suppression are in the text
             [("observed best Z", f"{T['Z_best']:.1f} ({T.get('family_of_best', '')})"),
              (f"null: tiles that count, {100 - 1.0 / n_fam:g} %, max",
               f"{nl.get('kept', '?')} of {nl['blocks']}, {nl['q_alpha']:.1f}, {nl['max']:.1f}") if tiles else
