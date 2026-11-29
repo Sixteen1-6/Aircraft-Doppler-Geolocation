@@ -40,6 +40,9 @@ def load_cases(path=None):
             raise ValueError(f"cases file: {c['id']}: unknown source kind {c['source']['kind']!r}")
         if "truth" in c or "lat" in c or "lon" in c:
             raise ValueError(f"cases file: {c['id']}: the manifest must not carry the true place")
+        clip = c.get("clip_s")
+        if clip is not None and (isinstance(clip, bool) or not isinstance(clip, (int, float)) or clip <= 0):
+            raise ValueError(f"cases file: {c['id']}: clip_s must be a positive number of seconds")
         seen.add(c["id"])
     return cases
 
@@ -69,7 +72,9 @@ def _crc(value):
 def fetch_case(case):
     """Download (or reuse) one recording, check it, and make the 48 kHz mono WAV the locator reads.
 
-    The WAV is written with no metadata: source tags can carry the species and the locality.
+    The WAV is written with no metadata: source tags can carry the species and the locality. A case with
+    `clip_s` uses only that many seconds from the start of its source file (one case is the first ten minutes
+    of a one-hour file); the checksum is always that of the whole source file.
     """
     from birdloc import net
     src, dst = case["source"], source_file(case)
@@ -83,9 +88,10 @@ def fetch_case(case):
         if not shutil.which("ffmpeg"):
             raise net.NotObtained("ffmpeg not found on PATH")
         part = wav.with_name(wav.stem + ".part.wav")
+        clip = ["-t", str(case["clip_s"])] if case.get("clip_s") else []
         done = subprocess.run(
-            ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(dst), "-map_metadata", "-1",
-             "-bitexact", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(part)],
+            ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(dst), *clip,
+             "-map_metadata", "-1", "-bitexact", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(part)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         if done.returncode != 0 or not part.is_file():
             part.unlink(missing_ok=True)

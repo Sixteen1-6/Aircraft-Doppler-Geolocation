@@ -35,6 +35,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if not target.is_file():
             self.send_error(404)
             return
+        if self.path.startswith("/flaky/") and sum(s[0] == self.path for s in self.requests_seen) == 1:
+            self.send_error(500)                                          # the first request for it fails
+            return
         data = target.read_bytes()
         rng = self.headers.get("Range")
         if rng and not self.path.startswith("/norange/"):
@@ -99,6 +102,16 @@ def test_a_wrong_checksum_is_not_obtained_and_kept_as_rejected(server, tmp_path)
         net.download("file:///etc/hosts", tmp_path / "BL04.mp3", None, "0" * 64)
 
 
+def test_a_server_error_is_retried(server, tmp_path, monkeypatch):
+    base, seen = server
+    waits = []
+    monkeypatch.setattr(net.time, "sleep", waits.append)
+    data = OUTLINE.read_bytes()
+    how = net.download(f"{base}/flaky/outline.geojson", tmp_path / "BL09.geojson", len(data), _sha(data))
+    assert how == "downloaded"
+    assert [s[0] for s in seen] == ["/flaky/outline.geojson"] * 2 and waits == [2.0]
+
+
 def test_one_member_of_a_remote_zip_by_range_requests(server, tmp_path):
     base, seen = server
     data = OUTLINE.read_bytes()
@@ -146,7 +159,8 @@ def _manifest(tmp_path, **changes):
 def test_manifest_rules(tmp_path):
     assert cases.load_cases(_manifest(tmp_path))[0]["id"] == "BL01"
     for bad in ({"id": "osprey long island"}, {"id": "../BL01"}, {"ext": "mp3"}, {"ext": ".MP3"},
-                {"source": {"kind": "ftp", "url": "x"}}, {"truth": {"lat": 1.0, "lon": 2.0}}, {"lat": 40.0}):
+                {"source": {"kind": "ftp", "url": "x"}}, {"truth": {"lat": 1.0, "lon": 2.0}}, {"lat": 40.0},
+                {"clip_s": 0}, {"clip_s": "600"}, {"clip_s": True}):
         with pytest.raises(ValueError):
             cases.load_cases(_manifest(tmp_path, **bad))
     listed = cases.load_cases(_manifest(tmp_path))
@@ -203,6 +217,12 @@ def test_fetch_case_makes_a_wav_without_metadata(server, need_devdata, tmp_path,
         assert word not in raw, word
     assert sorted(f.name for f in wav.parent.iterdir()) == ["BL01.flac", "BL01_48k_mono.wav"]
     assert cases.fetch_case(case) == "reused"
+    # clip_s: only the first seconds of the source file are handed on; the checksum is still the whole file's
+    clipped = cases.load_cases(_manifest(tmp_path, source={"kind": "url", "url": f"{base}/tagged.flac"},
+                                         bytes=len(data), sha256=_sha(data), ext=".flac", clip_s=6))[0]
+    wav.unlink()
+    assert cases.fetch_case(clipped) == "reused"
+    assert soundfile.info(str(wav)).frames == pytest.approx(6 * 48000, abs=480)
 
 
 @pytest.mark.network

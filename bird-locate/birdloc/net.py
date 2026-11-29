@@ -1,4 +1,4 @@
-"""Polite HTTP for the test-case downloads: one request at a time, a pause per host, backoff on 429 / 503.
+"""Polite HTTP for the test-case downloads: one request at a time, a pause per host, backoff on 429 and 5xx.
 
 Standard library only. Every request carries a generic client name and nothing about the person running it.
 (The module is not called http.py: run from inside the package folder, that name would shadow the standard library.)
@@ -19,6 +19,7 @@ from pathlib import Path
 USER_AGENT = "birdloc/0.1 (audio research script)"
 MIN_GAP_S = 1.0          # between two requests to one host
 MAX_TRIES = 4
+RETRY_STATUS = (429, 500, 502, 503, 504)   # busy or briefly failing server: wait and ask again
 TIMEOUT_S = 60
 BLOCK = 256 * 1024       # range-request block for remote zip members
 
@@ -49,7 +50,7 @@ def open_url(url, headers=None, method="GET"):
             return urllib.request.urlopen(req, timeout=TIMEOUT_S)   # http(s) only: checked above
         except urllib.error.HTTPError as exc:
             last = f"HTTP {exc.code} {exc.reason}"
-            if exc.code not in (429, 503) or attempt == MAX_TRIES - 1:
+            if exc.code not in RETRY_STATUS or attempt == MAX_TRIES - 1:
                 raise NotObtained(f"{last} for {url}") from None
             retry = exc.headers.get("Retry-After", "")
             time.sleep(min(120.0, float(retry)) if retry.isdigit() else 2.0 * 2 ** attempt)
