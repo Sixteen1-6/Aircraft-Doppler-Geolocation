@@ -911,11 +911,10 @@ def main():
     for i, x in enumerate(res):
         if x["T"] is None:
             continue
-        for T_, n_, obs_, blk_ in ((x["T"], x["n_tests"], Zobs, Zblk), (x["T2"], x["n_tests"] - 1, Z1obs, Z1blk)):
-            Z = tpm_z(T_, n_)
+        for Z, obs_, blk_ in ((x.pop("Zs"), Zobs, Zblk), (x.pop("Z2s"), Z1obs, Z1blk)):     # per shift, each with
+            Z = Z.astype(float)                                                            # its own n (check())
             obs_[i] = Z[win].max()
             blk_[i] = Z[g: g + nb * (2 * w + 1)].reshape(nb, 2 * w + 1).max(axis=1)
-        x["T"], x["T2"] = float(x["T"][x["tau"]]), float(x["T2"][win].max())
         x["p_own_shifts"] = float((1 + (Zblk[i] >= Zobs[i] - 1e-9).sum()) / (nb + 1.0)) if Zobs[i] > 0 else 1.0
     # candidates that agree (within MERGE_KM and MERGE_S) are one answer: connected groups
     group = list(range(len(hyps)))
@@ -987,7 +986,8 @@ def main():
                  source=r.get("source", "fine"), fid1=r["fid1"], fid2=r["fid2"], t1_cpa=r["t1_cpa"],
                  t2_cpa=r["t2_cpa"], scales=r["scales"], events=r.get("events"),
                  audio_score=r["total"], Z=float(Zobs[i]), Z2=float(Z1obs[i]), T=x["T"] or 0.0, T2=x["T2"] or 0.0,
-                 n_overlap_skipped=int(n_skipped[i]))        # passes left out: they overlap an own search fly-over
+                 n_overlap=int(n_overlap[i]),                # passes whose stretch overlaps an own stretch: tested
+                 n_own_plane_skipped=int(n_own_plane[i]))    # on its clear part; passes of its own two planes
         if r.get("delta") is not None:
             x["delta"] = float(r["delta"])                   # step 4's clock shift for this candidate
         x.setdefault("p_own_shifts", 1.0)
@@ -1000,14 +1000,16 @@ def main():
         print(f"  {rank + 1:2d}. #{i + 1} [{'+'.join(r['search_events'])} #{r['audio_rank']}] "
               f"{r['flight1']} + {r['flight2']}: {len(conf)} of {x['n_tests']} predicted passes found, "
               f"Z {x['Z']:.1f} (Z2 {x['Z2']:.1f})" + (f" ({txt})" if txt else ""))
-    tested = sum(1 for q in groups if res[best_of[q]]["n_tests"] > 0)
+    tested = sum(1 for q in groups if res[best_of[q]]["n_clusters"] > 0)
     # the null checks itself: wrong answers' own-shift p must look uniform. One candidate is counted per answer, the
-    # first in the list: that choice does not look at the traffic (the best member is picked by its shift-0 value)
+    # first in the list: that choice does not look at the traffic (the best member is picked by its shift-0 value).
+    # It is counted if it has a predicted pass at all (n_clusters), not by how many are live at shift 0, which
+    # would look at shift 0 alone.
     first_of = {}
     for i in range(len(hyps)):
         first_of.setdefault(group[i], i)
     away = [first_of[q] for q in groups
-            if q != group[b] and not echo(first_of[q]) and res[first_of[q]]["n_tests"] > 0]
+            if q != group[b] and not echo(first_of[q]) and res[first_of[q]]["n_clusters"] > 0]
     lucky = sum(1 for i in away if res[i]["p_own_shifts"] <= 0.05)
     print(f"\n{len(hyps)} candidates form {len(groups)} distinct answers; {tested} have a predicted pass to test")
     for t in tiers:
@@ -1018,25 +1020,41 @@ def main():
     print(f"observed best Z {m_star:.1f} ({TIERS[t_best]}); family-wise p {p_fw:.4f} (over {len(tiers)} "
           f"families); rivals above their family's null: {len(rivals)}")
     print(f"without each candidate's best pass: best Z2 {m1_star:.1f}, family-wise p {p_fw1:.4f}")
-    # the exact chance of an own-shift p <= 0.05 for a wrong answer: p only takes the values (1 + k) / (nb + 1)
-    rate = int(0.05 * (nb + 1)) / (nb + 1.0)
+    # the exact chance of an own-shift p <= 0.05 for a wrong answer with B null blocks: p only takes the values
+    # (1 + k) / (B + 1), so it is floor(0.05 (B + 1)) / (B + 1). Every answer has B = nb blocks now; the expected
+    # count is the sum of each answer's own rate, and the binomial bound is taken at their mean (conservative: a
+    # sum of unequal chances spreads less than a binomial at the mean)
+    def rate_of(B):
+        return int(0.05 * (B + 1)) / (B + 1.0)
+
+    blocks = {i: nb for i in away}                           # each counted answer's number of null blocks
+    expected = float(sum(rate_of(blocks[i]) for i in away))
+    rate = expected / len(away) if away else rate_of(nb)
     lucky_max = int(binom.ppf(0.99, len(away), rate)) if away else 0
-    leak = lucky > lucky_max
-    # would the alarm catch twice that rate at least half the time? (binomial: answers taken as independent)
+    leak_pooled = lucky > lucky_max
+    # would the pooled alarm catch twice that rate at least half the time? (binomial: answers taken as independent)
     informative = bool(away) and bool(binom.sf(lucky_max, len(away), min(1.0, 2 * rate)) >= 0.5)
-    per_search = []                                          # the same count for each search, reported only
-    for si in sorted({hyps[i]["search"] for i in away}):
+    # the same count for each search, with its own alarm: a leak that hangs on one search's geometry can be
+    # cancelled in the pooled count by a deficit in another. S searches share the 1 % (Bonferroni)
+    by_search = sorted({hyps[i]["search"] for i in away})
+    level = 1.0 - 0.01 / max(len(by_search), 1)
+    per_search = []
+    for si in by_search:
         sub = [i for i in away if hyps[i]["search"] == si]
-        per_search.append({"search": "+".join(hyps[sub[0]]["search_events"]), "n": len(sub),
-                           "lucky": sum(1 for i in sub if res[i]["p_own_shifts"] <= 0.05),
-                           "allowed": int(binom.ppf(0.99, len(sub), rate))})
+        exp_s = float(sum(rate_of(blocks[i]) for i in sub))
+        lucky_s = sum(1 for i in sub if res[i]["p_own_shifts"] <= 0.05)
+        allowed_s = int(binom.ppf(level, len(sub), exp_s / len(sub)))
+        per_search.append({"search": "+".join(hyps[sub[0]]["search_events"]), "n": len(sub), "lucky": lucky_s,
+                           "expected": exp_s, "allowed": allowed_s, "leak": bool(lucky_s > allowed_s)})
+    leak = leak_pooled or any(s["leak"] for s in per_search)
     print(f"self-check: answers away from the best whose own-shift p is <= 0.05: {lucky} of {len(away)} "
-          f"(chance {100 * rate:.2f} % each: {rate * len(away):.1f} expected, {lucky_max} allowed)"
-          f"{' -> the null is leaking' if leak else ''}"
+          f"(chance {100 * rate:.2f} % each: {expected:.1f} expected, {lucky_max} allowed)"
+          f"{' -> the null is leaking' if leak_pooled else ''}"
           + ("" if informative else "; too few other answers for this check to catch a rate twice as high"))
     if per_search:
-        print("  by search (first candidate of each answer): "
-              + "; ".join(f"{s['search']} {s['lucky']} of {s['n']} ({s['allowed']} allowed)" for s in per_search))
+        print(f"  by search (first candidate of each answer; bound at {100 * level:.2f} % each): "
+              + "; ".join(f"{s['search']} {s['lucky']} of {s['n']} ({s['allowed']} allowed)"
+                          + (" -> leaking" if s["leak"] else "") for s in per_search))
     print("step 3's quiet check can favour shift 0, for each pass it tested, by at most: "
           + "; ".join(f"{s['search']} x {s['bound']:.2f} (quiet {100 * s['quiet_share']:.0f} % of the recording)"
                       for s in selection))
@@ -1085,8 +1103,9 @@ def main():
                 "families": [{k: v for k, v in stat[t].items() if k != "blk"} for t in tiers],
                 "family_of_best": TIERS[t_best],
                 "self_check": {"answers_away_from_best": len(away), "with_own_shift_p_le_0.05": lucky,
-                               "allowed": lucky_max, "leak": bool(leak), "rate": rate,
-                               "expected": rate * len(away), "informative": informative, "per_search": per_search},
+                               "allowed": lucky_max, "leak": bool(leak), "leak_pooled": bool(leak_pooled),
+                               "rate": rate, "expected": expected, "informative": informative,
+                               "per_search_level": level, "per_search": per_search},
                 "step3_selection": selection,
                 "settings": {"TR_R": TR_R, "HALF": HALF, "F0_BAND": F0_BAND, "LOG_STEP": LOG_STEP, "HOP": hop,
                              "GUARD_S": GUARD_S, "CLOCK_TOL": CLOCK_TOL, "SAME_DT": SAME_DT, "TRUNC": TRUNC,
