@@ -67,6 +67,23 @@ def logs(prefix):
     return out
 
 
+def no_holdout_page(out, L, kind):
+    """Step 5 returns before writing holdout.json when no candidate reproduces the traced curves. The verdict is
+    already printed, so instead of a report write a one-page note with it. Returns True if that was the case."""
+    if (WORK / "holdout.json").exists():
+        return False
+    verdict = next((ln for ln in L["holdout"].splitlines() if ln.startswith("VERDICT")), "")
+    if verdict != "VERDICT: not located: no candidate reproduces the traced curves":
+        raise SystemExit(f"no holdout.json in {WORK} and no early-exit verdict in the step 5 log: run step 5 first")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(
+        f"<!doctype html><meta charset=utf-8><title>{html.escape(CFG['name'])}: no {kind}</title>"
+        f"<p>{html.escape(verdict)}</p><p>Step 5 wrote no holdout.json (it stops before the hold-out check when no "
+        f"candidate reproduces the traced curves), so there is no {kind} for this run.</p>\n")
+    print(f"no holdout.json in {WORK}: wrote a one-page note instead of the {kind} ({verdict})")
+    return True
+
+
 def num(pattern, text, cast=float, default=None):
     m = re.search(pattern, text)
     return cast(m.group(1).replace(",", "")) if m else default
@@ -145,7 +162,7 @@ def fig_pairs_map(P, Q, finals, answer, key, out):
     ax.scatter(Q["lon"], Q["lat"], s=5, facecolors="none", edgecolors="#2a9d5c", lw=0.4,
                label=f"pass the quiet check ({len(Q['lat'])})")
     ax.scatter([r["lon"] for r in finals], [r["lat"] for r in finals], s=30, marker="s", facecolors="none",
-               edgecolors="#fb8761", label="the 15 checked by the hold-out")
+               edgecolors="#fb8761", label=f"the {len(finals)} checked by the hold-out")
     if answer:
         ax.scatter([answer["lon"]], [answer["lat"]], s=140, marker="*", c="#fb8761", label="pipeline's answer")
     if key:
@@ -172,7 +189,9 @@ def fig_geometry(R, r, out):
         if b - a < 5:
             continue
         en = ecef_to_enu(R.ecef[a:b], r["lat"], r["lon"], r["elev"])
-        k = int(np.argmin(np.linalg.norm(R.ecef[a:b] - obs, axis=1)))
+        rng = np.linalg.norm(R.ecef[a:b] - obs, axis=1)
+        mins = np.flatnonzero((rng[1:-1] <= rng[:-2]) & (rng[1:-1] < rng[2:])) + 1   # every local minimum
+        k = int(mins[np.argmin(np.abs(R.t[a:b][mins] - tc))]) if mins.size else int(np.argmin(rng))
         ax.plot(en[:, 0] / 1000, en[:, 1] / 1000, "-", color=col, lw=1.4, label=lab)
         ax.annotate("", xy=(en[min(k + 30, len(en) - 1), 0] / 1000, en[min(k + 30, len(en) - 1), 1] / 1000),
                     xytext=(en[k, 0] / 1000, en[k, 1] / 1000), arrowprops=dict(arrowstyle="->", color=col))
@@ -347,6 +366,8 @@ def main():
     out = Path(a.out)
     (out / "fig").mkdir(parents=True, exist_ok=True)
     L = logs(a.logs)
+    if no_holdout_page(out, L, "trace report"):
+        return
     key = common.read_json(a.key) if a.key else None
     spec = audio.load_spec(REPO / CFG["spec"])
     view = audio.steady_view(spec, 20.0)
@@ -398,10 +419,10 @@ def main():
     steps.append({"title": "Find the fly-overs",
         "plain": "The detector looks for falling tones in 60 s windows. The picker then traces and fits each of the "
                  "strongest falling detections and keeps it if the fit looks like a plane: a small miss (at most 1 % "
-                 "of the pitch), a plane-like speed (30–160 m/s) and distance (150 m–15 km). The strongest kept "
+                 "of the pitch), a plane-like speed (30–160 m/s) and distance (150 m–10 km). The strongest kept "
                  "fly-over and the strongest other one within 20 min become the search events; the rest are hold-outs.",
         "equations": [r"\text{keep if}\ \ \mathrm{rms}\le 0.01\,f_0,\quad 30\le v\le 160\ \mathrm{m/s},"
-                      r"\quad 150\le d\le 15\,000\ \mathrm m"],
+                      r"\quad 150\le d\le 10\,000\ \mathrm m"],
         "numbers": [("detections", len(boxes)), ("tried (strongest falling)", len(verdicts)), ("kept", len(kept)),
                     ("search fly-overs (s)", ", ".join(f"{e['fit']['t_cpa_rx']:.1f}" for e, _ in ev_full)),
                     ("hold-outs (s)", ", ".join(f"{t:.1f}" for t in common.HOLDOUT_S) or "none")],
@@ -584,8 +605,12 @@ def main():
                       r"\quad \mathrm{robust\ rms}\le\max(4r_\mathrm{fit},r_\mathrm{fit}+1)",
                       r"q_j=\frac{\text{confirmations at wrong times}+1}{\text{tries}+1},"
                       r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}",
-                      r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}"
-                      r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5"],
+                      (r"p_{\mathrm{luck},g}=\sum_{S\subseteq J_g:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E_g}"
+                       r"\ \prod_{j\in S}q_j\prod_{j\in J_g\setminus S}(1-q_j),\qquad"
+                       r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\ \lt\ 0.5"
+                       if "best_p_luck" in H else               # only v3.1 writes it; older records: the v2 rule
+                       r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}"
+                       r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5")],
         "numbers": rows, "figures": figs,
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
                  block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]})

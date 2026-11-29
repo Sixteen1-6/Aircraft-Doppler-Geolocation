@@ -43,7 +43,8 @@ MERGE_GAP = 5.0                  # s, v3: touching boxes are also tried as one
 SAME_DT, SAME_DV = 8.0, 0.25     # v3: same pass = heard closest within 8 s, speeds within 25 %
 D_MAX = 10000.0                  # m, v3: farthest usable fly-over (= step 5's match radius)
 MAX_SEARCHES = 6                 # v3: pairs of fly-overs searched
-MIN_FLY_MULTI = 5                # v3.1: extra searches only with this many kept fly-overs (= common.py)
+MIN_FLY_MULTI = 5                # v3.1: extra searches only with >= 5 kept fly-overs (each then keeps >= 3
+                                 # hold-outs); with fewer, one hold-out per search is too weak
 
 
 sys.path.insert(0, str(CLI.parent))
@@ -191,7 +192,8 @@ def main():
             if not why:
                 kept = [e if k is best else k for k in kept if k is best or k not in parts]
     if len(kept) < 2:
-        raise SystemExit(f"only {len(kept)} usable fly-over(s): two are needed to search without a known clock")
+        raise SystemExit(f"only {len(kept)} usable fly-over(s): the search needs two"
+                         + (" (v3.1 also with a given clock)" if a.start_utc else ""))
     # v2: the strongest fly-over and the strongest other one within PARTNER_GAP of it (the video's silence
     # rule only covers the time between the two, and a short gap leaves fewer passes to miss); if none is
     # that close, the second strongest

@@ -333,7 +333,9 @@ def write_result_layers(out, results, truth, show_truth, top_n):
             if b.get("verdict"):
                 props["verdict"] = str(b["verdict"])[:200]
             if truth:
-                props["error_m"] = round(dist_m(b["lat"], b["lon"], truth["lat"], truth["lon"]))
+                # the graded error is written (and labelled) only with --show-truth; null otherwise
+                props["error_m"] = (round(dist_m(b["lat"], b["lon"], truth["lat"], truth["lon"]))
+                                    if show_truth else None)
             best_feats.append(("POINT", [(b["lon"], b["lat"])], props))
     write_geojson(os.path.join(out, "candidates.geojson"), cand_feats)
     write_geojson(os.path.join(out, "best.geojson"), best_feats)

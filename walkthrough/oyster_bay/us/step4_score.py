@@ -11,7 +11,7 @@ by up to ~6 %) and the clock by afg's few seconds.
 2. The best TOP_PAIRS pairs go through afg's score_candidates: fine pass and hill-climb to 25 m.
 3. afg's trace_check: does the winner's model curve actually follow the traced ridge points?
 
-Output: $WALK_DATA/us/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
+Output: $WALK_DATA/us/<name>/ranked.json (fine hypotheses) and coarse.npz (every pair's best coarse score).
 """
 import os
 import time

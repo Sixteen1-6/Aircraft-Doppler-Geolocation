@@ -49,6 +49,9 @@ Settings tuned after seeing Oyster Bay results (so Oyster Bay is not a blind res
 - `pick_events.py` trying 25 detections;
 - the verdict rule in `step5_holdout.py`.
 
+(That list is the blind-1 state. Since v2, a hold-out with a fit is judged by its traced curve, not by timing
+alone; see `step5_holdout.py`.)
+
 ## v3 and v3.1 (after TS01; dev, not blind)
 
 TS01 (test suite) was run blind on v2 ("not located") and then graded, so v3 and v3.1 were written with its answer

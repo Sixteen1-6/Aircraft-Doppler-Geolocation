@@ -36,8 +36,8 @@ v3 (after TS01, so tuned on a recording whose answer is known):
 - Several searches (config "searches": pairs of fly-overs, each holding out the rest). Every search gives its
   top N_CHECK distinct pairs; each is checked on the fly-overs its own search did not use. A fly-over's luck
   rate is counted over every finalist that held it out. Finalists from different searches that agree (spots
-  within MERGE_KM, clocks within MERGE_S) are one answer, with the evidence of its best member (not summed).
-  E[others] sums, over every other answer, the chance that luck alone gives it the best evidence.
+  within MERGE_KM, clocks within MERGE_S) are one answer (v3.1 replaced v3's best-member evidence with the
+  union rule below).
 
 v3.1 (after reviewing v3 on TS01; still dev):
 - Evidence on one scale: each answer's p_luck = the chance that luck alone gives it at least its evidence over its

@@ -111,7 +111,7 @@ release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by o
 `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
 
 ```bash
-export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
+export WALK_DATA=/path/with/space SPEC=$PWD/work/oyster_bay.spec.npz
 cd walkthrough/oyster_bay/us
 python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
 ```

@@ -7,15 +7,15 @@ against public ADS-B flight tracks. Based on colsto's video
 `main` is the main line: every other branch is short-lived and merges into it by pull request. See
 [Where things are](#where-things-are).
 
-This repo holds two pipelines, an evaluation of them and eight outside projects on colsto's
-reference clip (Oyster Bay, NY), map tools to watch a search in QGIS and Google Earth Pro, and
-scripts that fetch everything else.
+This repo holds three pipelines (afg, flyover-locate and the US-wide walkthrough search), an evaluation of
+them and eight outside projects on colsto's reference clip (Oyster Bay, NY), map tools to watch a search in
+QGIS and Google Earth Pro, and scripts that fetch everything else.
 
 | Folder | What it is |
 | --- | --- |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) | Agent skill (English and Simplified Chinese) with a tested Python pipeline: detection, Doppler fitting, ADS-B search and scoring. MIT licensed; see its README. |
 | [`flyover-locate/`](flyover-locate/) | `flyloc`, a standalone command-line aircraft-Doppler geolocator (`python -m flyloc`). |
-| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v2) with its automatic fly-over picker and blind test 1 (its grading is kept out of the tree with the test-suite answers). |
+| [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | `afg` run step by step on the real Oyster Bay recording, checked against the true aircraft's ADS-B tracks (`truth_check.py`). [`us/`](walkthrough/oyster_bay/us/) is the US-wide search (pipeline v3.1) with its automatic fly-over picker and blind test 1 (its grading is kept out of the tree with the test-suite answers). |
 | [`evaluations/`](evaluations/) | Results on the Oyster Bay clip. Start with [SUMMARY.md](evaluations/SUMMARY.md) and [RESEARCH.md](evaluations/RESEARCH.md). |
 | [`viz/`](viz/) | Exports flight tracks and results as map layers for QGIS and Google Earth Pro, optionally live. |
 | [`scripts/`](scripts/) | Setup, data download, opening the maps, cloning the outside projects. |

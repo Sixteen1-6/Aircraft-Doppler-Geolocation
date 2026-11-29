@@ -4,7 +4,7 @@ that while it was quiet. Jets are not counted: an airliner on approach roars but
 propeller tone (Oyster Bay itself is under the LaGuardia approach, with 22 jets inside 3.5 km).
 
 Each pair fixes the recording clock (E1's plane is heard closest at E1's recording time), so
-"while it was quiet" is a fixed UTC window per pair. Output: $WALK_DATA/us/pairs_quiet.npz.
+"while it was quiet" is a fixed UTC window per pair. Output: $WALK_DATA/us/<name>/pairs_checked.npz and pairs_quiet.npz.
 """
 import time
 

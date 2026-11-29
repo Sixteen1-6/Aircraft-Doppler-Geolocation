@@ -335,6 +335,8 @@ def main():
     (out / "fig").mkdir(parents=True, exist_ok=True)
     F = lambda name: out / "fig" / name
     L = tr.logs(a.logs)
+    if tr.no_holdout_page(out, L, "slide deck"):
+        return
     key = common.read_json(a.key) if a.key else None
     show_truth = key is not None and not key.get("private")
     spec = audio.load_spec(REPO / CFG["spec"])
@@ -479,7 +481,7 @@ def main():
         "a straight, steady pass; a fit is kept if it looks like a plane.",
         f"Search pair: E1 at {evs[0]['t_rec']:.0f} s and E2 at {evs[1]['t_rec']:.0f} s. "
         f"Hold-outs, kept back to check the answer: {', '.join(f'{t:.0f}' for t in common.HOLDOUT_S)} s."],
-        [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le160\ \mathrm{m/s},\ \ 150\le d\le15000\ \mathrm m"],
+        [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le160\ \mathrm{m/s},\ \ 150\le d\le10000\ \mathrm m"],
         rows, reads=[Rp(REPO / CFG["spec"])], writes=[Rp(boxes_path)] + rec_files,
         code=[tr.block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
               tr.block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]))
@@ -681,7 +683,7 @@ def main():
         [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
          (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt 0.5"
-          if qf else r"\mathbb E[\text{other finalists reaching it by luck}]"
+          if "best_p_luck" in H else r"\mathbb E[\text{other finalists reaching it by luck}]"
           r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5")],
         ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
           for n, qq in qf.items()] if qf else
@@ -744,7 +746,7 @@ def main():
         f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
         ("Rule (v3.1): located only if one answer has the smallest p_luck (the chance of its hold-out evidence by "
          "luck), alone, and fewer than 0.5 other answers are expected to do as well by luck."
-         if H.get("luck", {}).get("per_flyover") else
+         if "best_p_luck" in H else
          "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "
          "another finalist less than half the time.")], reads=[D(WORK / "holdout.json")]))
 
