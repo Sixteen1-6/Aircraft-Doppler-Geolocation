@@ -1,6 +1,7 @@
-"""v3.2 PR-5a: run.sh with INPUTS runs mode A first (with no INPUTS in its environment), then each C run of the plan
-modes.py prints, in WORK/<tag>/ with its own logs, reusing A's picker output; mode K is skipped until PR-5b. Without
-INPUTS the calls are mode A's (tests/test_run_sh.py). A stand-in interpreter records every call."""
+"""v3.2 PR-5a: run.sh with INPUTS runs mode A first (with no INPUTS in its environment), then each K/C run of the plan
+modes.py prints, in WORK/<tag>/ with its own logs, reusing A's picker output. PR-5b: mode K runs kt_seed.py and
+kt_score.py, also when the picker stops short of two fly-overs (mode A ends there). Without INPUTS the calls are mode
+A's (tests/test_run_sh.py). A stand-in interpreter records every call."""
 import json
 import os
 import shutil
@@ -15,6 +16,8 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*" >> "$FAKE_LOG"
 [ "$1" = "-c" ] && echo "E1 + H1"
 [ "$2" = step5_holdout.py ] && [ -n "${INPUTS:-}" ] && echo "VERDICT: unchecked (stand-in)"
 [ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2; printf '%s\\n' "$FAKE_PLAN"; }
+[ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_FAIL:-}" ] && { echo "only 1 usable fly-over(s): the search needs two"
+                                                                exit 1; }
 exit 0
 """
 
@@ -58,15 +61,21 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     steps = [_step(c) for c in calls]
     a_steps = ["step1_extract.py", "step2_pairs.py", "step3_quiet.py", "step4_score.py", "-c", "step2_pairs.py",
                "step3_quiet.py", "step4_score.py", "step5_holdout.py", "trace_report.py", "slides.py"]
+    k_steps = ["kt_seed.py", "kt_score.py"]
     c_steps = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "step2_pairs.py", "step3_quiet.py",
                "step4_score.py", "step5_holdout.py"]
-    assert steps == ["modes.py"] + a_steps + c_steps               # the plan first, no pick (A's is reused)
+    assert steps == ["modes.py"] + a_steps + k_steps + c_steps     # the plan first, no pick (A's is reused)
     assert calls[0][3] == f"modes.py plan {inputs} --date 2024-01-01" and calls[0][1:3] == ["", ""]
     n = 1 + len(a_steps)
     assert all(c[1:3] == ["", ""] for c in calls[1:n])             # mode A never sees INPUTS (nor INPUTS_MODE=K)
+    assert all(c[1:3] == [str(inputs), "K"] for c in calls[n:n + 2])   # the K run: INPUTS and K, at the recording
+    assert [c[0] for c in calls[n:n + 2]] == [str(rec)] * 2
+    n += 2
     assert all(c[1:3] == [str(inputs), "C"] for c in calls[n:])    # the C run: INPUTS and its mode
     assert [c[0] for c in calls[n:]] == [str(rec)] * 3 + [str(rec / "S2")] * 3 + [str(rec)]
-    assert "mode K (K-abc): not built yet (PLAN_v3.2 PR-5b), skipped" in r.stdout
+    assert "===== mode K (K-abc, 1 clock window(s))" in r.stdout and "===== mode K done" in r.stdout
+    assert sorted(p.name for p in (tmp_path / "walk").glob("R.K-abc.*.log")) == ["R.K-abc.kscore.log",
+                                                                                 "R.K-abc.seed.log"]
     assert "===== mode C (C-abc, 2 clock window(s))" in r.stdout
     assert "[mode C, unchecked until PR-5c] VERDICT: unchecked (stand-in)" in r.stdout   # labelled, never bare
     logs = sorted(p.name for p in (tmp_path / "walk").glob("R.C-abc.*.log"))
@@ -116,3 +125,35 @@ def test_run_sh_mode_a_lines_are_unchanged():
     assert src.index("unset INPUTS INPUTS_MODE") < src.index('run pick pick_events.py')
     assert src.index('echo "trace:  $W/report/trace/index.html"') < src.index('[ -n "$KC" ] || exit 0') < \
         src.index("while read -r _ MODE TAG NWIN")
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_mode_k_runs_when_the_picker_stops(tmp_path, setup):
+    """PR-5b: with a K run planned, a picker that stops short of two fly-overs ends mode A there (no step runs), and
+    mode K writes its base config (modes.py kbase), runs step 1 and its own two steps; mode C, which needs the
+    picker's pairs, is skipped."""
+    py, rec, inputs = setup
+    (rec / "config.json").unlink()
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1",
+                                   "FAKE_PLAN": "RUN K K-abc 1\nRUN C C-abc 1"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "step1_extract.py", "kt_seed.py",
+                                         "kt_score.py"]
+    assert calls[1][1:3] == ["", ""]                               # the pick is mode A's: no INPUTS
+    kb = calls[2][3].split()
+    assert kb[:3] == ["modes.py", "kbase", str(inputs)] and kb[kb.index("--name") + 1] == "R"
+    assert kb[kb.index("--spec") + 1].endswith("/work/R.spec.npz") and calls[2][1:3] == [str(inputs), "K"]
+    assert all(c[1:3] == [str(inputs), "K"] for c in calls[3:])
+    assert "mode A stopped at the picker" in r.stdout and "===== mode C (C-abc): skipped" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_stopped_picker_still_stops_mode_a_without_k(tmp_path, setup):
+    """Without a K run (no INPUTS, or a C plan only) a stopped pick ends run.sh with exit 1, as in v3.1.1."""
+    py, rec, inputs = setup
+    (rec / "config.json").unlink()
+    for extra in ({}, {"INPUTS": str(inputs), "FAKE_PLAN": "RUN C C-abc 1"}):
+        r, calls = _run(tmp_path, py, {"FAKE_PICK_FAIL": "1", **extra})
+        assert r.returncode == 1 and _step(calls[-1]) == "pick_events.py", r.stdout
+        assert "the search needs two" in r.stdout
+        (tmp_path / "calls.log").unlink()

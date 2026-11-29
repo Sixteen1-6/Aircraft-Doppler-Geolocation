@@ -41,6 +41,8 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     D_MIN,
     DET_PAD,
     F_REL,
+    FIT_BOUND_REL,
+    FIT_D_BOUNDS,
     GAP_TOL,
     GEOID_N,
     GUARD,
@@ -48,7 +50,13 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     HOLD_R,
     HOLD_TOL,
     HOLD_V,
+    K_GROUP_GAP,
     K_MAX_TOL,
+    K_MIN_NEFF,
+    K_NSIG_T,
+    K_TOP_PLANES,
+    K_TRACK_PAD,
+    K_V_MAX_C,
     KC_VERSION,
     KEEP_REL_RMS,
     LEGACY_VERSION,
@@ -127,9 +135,12 @@ def _git_short(where=REPO):
 def _has_outputs(work):
     """True when the folder holds any file a step wrote: anything but VERSION files and terrain tiles, in the folder
     or its S<k>/ subfolders. dev/regress.py makes S<k>/terrain links before any step runs, so an empty S<k>/ (or one
-    that holds only tiles) is not an output. Symlinked folders are not followed (the terrain links)."""
+    that holds only tiles) is not an output. Symlinked folders are not followed (the terrain links). v3.2: a K/C run's
+    folder (<mode>-<hash>, modes.work_dir) has its own VERSION and is not mode A's output (mode K may make it before
+    mode A's folder has any file: the picker stopped)."""
+    import re
     for _root, dirs, files in os.walk(work):
-        dirs[:] = [d for d in dirs if d != "terrain"]
+        dirs[:] = [d for d in dirs if d != "terrain" and not re.fullmatch(r"[KC]-[0-9a-f]{12}", d)]
         if any(f != "VERSION" for f in files):
             return True
     return False
@@ -158,7 +169,13 @@ def check_version(work, version=PIPELINE_VERSION):
     return found
 
 
-CFG = read_json(REC / "config.json")
+# v3.2 mode K (PR-5b): when the picker stopped short of two fly-overs there is no config.json; with INPUTS, mode K's
+# base config (modes.py kbase) stands in. Mode A (no INPUTS) reads config.json as before.
+if os.environ.get("INPUTS", "").strip() and not (REC / "config.json").exists():
+    import modes
+    CFG = modes.k_base(REC, DATA)
+else:
+    CFG = read_json(REC / "config.json")
 NAME = CFG["name"]
 WORK = DATA / "us" / NAME
 WORK.mkdir(parents=True, exist_ok=True)
@@ -171,7 +188,8 @@ def kc_run(environ=None):
     when the inputs select both, and its work folder WALK_DATA/us/<recording>/<mode>-<hash>/[S<k>/]
     (modes.work_dir: beside mode A's files, never over them), stamped with
     KC_VERSION ("v3.2") and holding the normalised inputs. A config with a v3.1 clock (pick_events.py --start-utc)
-    is refused: that single-clock path and INPUTS would filter twice. Mode K is built in PR-5b. The run tag is
+    is refused: that single-clock path and INPUTS would filter twice. Mode K (PR-5b) runs kt_seed.py and kt_score.py
+    (steps 2-5 refuse it: modes.not_in_k), and needs no config.json (modes.k_base). The run tag is
     salted (modes.kc_salt, WALK_DATA/.kc_salt). Each window is checked against the ADS-B day (config "date",
     modes.day_check): a given start off the day is refused, an alternative off it is not searched (a note). Returns
     (run, work); SystemExit on bad inputs."""
@@ -188,8 +206,6 @@ def kc_run(environ=None):
     if CFG.get("clock"):
         raise SystemExit("INPUTS: this recording's config.json has a v3.1 clock (pick_events.py --start-utc); give "
                          "the start in inputs.json only (re-pick without --start-utc)")
-    if run["mode"] == "K":
-        raise SystemExit("INPUTS: mode K (tol_s <= 15 s) is not built yet (PLAN_v3.2 PR-5b)")
     work = modes.work_dir(DATA, NAME, run["tag"])
     work.mkdir(parents=True, exist_ok=True)
     check_version(work, run["version"])

@@ -40,6 +40,7 @@ from common import (
     QUIET_R,
     QUIET_WORKERS,
     REC_LEN,
+    RUN,
     SPEC,
     UNKNOWN_JET_GS,
     WORK,
@@ -56,6 +57,8 @@ from common import (
 from afg.audio import remove_steady
 from flyloc import adsb, geo
 
+from modes import not_in_k
+
 BALL_MARGIN = 100.0        # m beyond the radius in the sample search: a pass can dip inside between two 4 s samples
 G = {}                     # read-only state the worker processes inherit when they fork
 
@@ -66,6 +69,7 @@ def overrides_text():
 
 
 def main():
+    not_in_k(RUN, "step3_quiet.py")                  # v3.2: mode K has no step 3
     check_env()                                    # an unreadable override stops here, never silently defaulted
     over = overrides_text()
     if over:                                       # never printed on a default run: the v2 log stays as it was

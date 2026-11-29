@@ -15,7 +15,7 @@ taken as its start; hour_set() and stamp_minus_length() write them). Its own tol
 start may be off; without one it is tau.
 
 Mode selection (PLAN_v3.2 §1, "Mode boundaries"), by each start's own tolerance:
-    tau <= K_MAX_TOL (15 s, inclusive)       K   a known time (built in PR-5b)
+    tau <= K_MAX_TOL (15 s, inclusive)       K   a known time: kt_seed.py, kt_score.py (PR-5b), not steps 2-5
     K_MAX_TOL < tau <= C_MAX_TOL (3600 s)    C   v3.1's pair search over the union of the clock windows
     tau > C_MAX_TOL                          A   (and no window of its own: mode A covers it)
 Mode A always runs too (run.sh runs it first or reuses it): the K/C verdict (PR-5c) is read alongside A's. The given
@@ -431,6 +431,63 @@ def check_inputs_file(work, inp):
         p.write_text(json.dumps(inp, indent=1, sort_keys=True) + "\n")
 
 
+K_BASE = "k_base.json"                   # in the K folder: mode K's stand-in for a config.json the picker never wrote
+
+
+def k_base(rec, data, environ=None):
+    """v3.2 mode K (PR-5b), when the recording has no config.json (the picker stopped: fewer than two usable
+    fly-overs; PLAN_v3.2 §1.2: "the picker's 'needs two' stop doesn't apply in K"): the base config `modes.py kbase`
+    wrote into the K run's folder (name, date, rec_len, spec, detections; no events or hold-outs: kt_seed.py reads the
+    fits from the picker's candidates.json). Only mode K reaches it (common.py, with INPUTS set); mode C searches
+    pairs, which need the picker's config. SystemExit when there is none."""
+    env = os.environ if environ is None else environ
+    try:
+        run = select_run(load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or None, salt=kc_salt(data))
+    except (InputsError, OSError) as e:
+        raise SystemExit(f"INPUTS: {e}") from None
+    if run["mode"] != "K":
+        raise SystemExit(f"{Path(rec) / 'config.json'} is missing: mode {run['mode']} searches pairs of the picker's "
+                         f"fly-overs and needs it (only mode K runs without it)")
+    p = work_dir(data, Path(rec).name, run["tag"]) / K_BASE
+    if not p.exists():
+        raise SystemExit(f"{Path(rec) / 'config.json'} is missing and there is no mode K base {p}: run modes.py "
+                         f"kbase (run.sh does)")
+    return json.loads(p.read_text())
+
+
+def write_k_base(path, name, date, spec, boxes=None, repo=None):
+    """The mode K base (k_base's file): the recording's name and date, rec_len from the spectrogram's duration and the
+    detection boxes as the picker writes them into config.json (rounded to 0.1 s), spec relative to the repository
+    as the picker writes it. events and holdouts are empty: the picker kept fewer than two fly-overs."""
+    import numpy as np
+    spec = Path(spec)
+    with np.load(spec) as z:
+        dur = float(z["duration"])
+    dets = []
+    if boxes is not None and Path(boxes).exists():
+        dets = [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in json.loads(Path(boxes).read_text())]
+    try:
+        rel = os.path.relpath(spec, repo) if repo else str(spec)
+    except ValueError:                               # another drive (Windows)
+        rel = str(spec)
+    base = {"name": name, "date": date, "rec_len": round(dur, 1), "spec": rel, "events": [], "holdouts": [],
+            "holdout_s": [], "detections": dets,
+            "note": "mode K base (v3.2 PR-5b, modes.py kbase): the picker wrote no config.json (fewer than two usable "
+                    "fly-overs); kt_seed.py reads the fits from its candidates.json"}
+    folder = Path(path).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    if not (folder / "VERSION").exists():            # as common.check_version stamps a new folder: the K run's own
+        (folder / "VERSION").write_text(f"{KC_VERSION} (modes.py kbase)\n")   # version, before its first output
+    Path(path).write_text(json.dumps(base, indent=1) + "\n")
+    return base
+
+
+def not_in_k(run, step):
+    """Steps 2-5 are modes A and C: mode K runs kt_seed.py and kt_score.py instead (SystemExit)."""
+    if run is not None and run["mode"] == "K":
+        raise SystemExit(f"{step} is mode A/C's: mode K (tol_s <= {K_MAX_TOL:g} s) runs kt_seed.py and kt_score.py")
+
+
 def pr5c_hook(run, hyps):
     """TODO(PLAN_v3.2 PR-5c): K/C's step 5 additions belong here, after the finalists and before the verdict:
     the extra hold-outs (every traced, falling detection v3.1's keep rule drops, grouped by overlapping +-HOLD_TOL
@@ -472,7 +529,9 @@ def main(argv=None):
     """python modes.py plan INPUTS [--date YYYY-MM-DD]   prints 'RUN <mode> <tag> <n windows>' per K/C run, notes on
         stderr (exit 2: invalid; with --date, also a given start more than a day off that UTC date: common.kc_run
         checks each window against the day exactly). The tag's salt is WALK_DATA's (kc_salt)
-    python modes.py hours [--pst] [--no-dst] [--no-local] [--stamp-minus-length L]   prints the alternatives (JSON)"""
+    python modes.py hours [--pst] [--no-dst] [--no-local] [--stamp-minus-length L]   prints the alternatives (JSON)
+    python modes.py kbase INPUTS --name NAME --date DATE --spec SPEC [--boxes BOXES] [--repo REPO]   v3.2 mode K: writes
+        the K run's base config (k_base) into WALK_DATA/us/NAME/K-<hash>/ when the picker wrote no config.json"""
     import argparse
     import sys
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -485,7 +544,24 @@ def main(argv=None):
     p2.add_argument("--no-dst", action="store_true")
     p2.add_argument("--no-local", action="store_true")
     p2.add_argument("--stamp-minus-length", type=float)
+    p3 = sub.add_parser("kbase")
+    p3.add_argument("inputs")
+    p3.add_argument("--name", required=True)
+    p3.add_argument("--date", required=True)
+    p3.add_argument("--spec", required=True)
+    p3.add_argument("--boxes")
+    p3.add_argument("--repo")
     a = ap.parse_args(argv)
+    if a.cmd == "kbase":
+        try:
+            run = select_run(load(a.inputs), "K", salt=kc_salt(data_dir()))
+            path = work_dir(data_dir(), a.name, run["tag"]) / K_BASE
+            write_k_base(path, a.name, a.date, a.spec, a.boxes, a.repo)
+        except (InputsError, OSError, KeyError, ValueError) as e:
+            print(f"kbase: {e}", file=sys.stderr)
+            return 2
+        print(f"wrote {path}")
+        return 0
     if a.cmd == "hours":
         sets = [hour_set(dst=not a.no_dst, local_as_utc=not a.no_local, pst=a.pst)]
         if a.stamp_minus_length:

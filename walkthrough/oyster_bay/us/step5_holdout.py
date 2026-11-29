@@ -152,7 +152,7 @@ from afg.tracks import Flights, Resampled
 from flyloc import geo
 
 from diagnostics import clean, gate_label, gate_summary, guarded, minima_per_piece, range_minima
-from modes import describe, kc_verdict, pr5c_hook, window_of
+from modes import describe, kc_verdict, not_in_k, pr5c_hook, window_of
 
 CURVE_HALF = 60.0                       # s of trace either side of the hold-out compared with the model
 SHIFTS = np.random.default_rng(7).uniform(120, 900, 20) * np.random.default_rng(8).choice([-1, 1], 20)
@@ -471,6 +471,7 @@ def finalists():
 
 def main():
     global FLY
+    not_in_k(RUN, "step5_holdout.py")                # v3.2: mode K's step 5 comes in PR-5c
     FLY = flyovers()
     hyps = finalists()
     if RUN is not None:

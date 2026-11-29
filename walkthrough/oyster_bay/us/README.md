@@ -195,7 +195,7 @@ into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before
 `start_utc` (ISO UTC or epoch seconds) and `tol_s` are required; `alternatives` (other starts the true one may be:
 given + `offset_s`, with their own optional `tol_s`), `region` (`[lat_min, lon_min, lat_max, lon_max]`) and `source`
 are optional; any other key is refused. Each start's tolerance picks its mode: up to 15 s (inclusive) **K**, a known
-time (PR-5b); up to 3600 s **C**, v3.1's pair search with the clock filter over the union of the windows and the
+time (below); up to 3600 s **C**, v3.1's pair search with the clock filter over the union of the windows and the
 clock passed into step 4's scorer (tolerance + 4 s); beyond 3600 s only mode A, plus the alternatives that have their
 own smaller `tol_s`. `python modes.py hours [--stamp-minus-length 2400] [--pst]` writes the usual alternatives: ±1 h
 (DST), +4..+7 h (CONUS daylight time written as UTC), +8 h (PST), and the stamp minus the length.
@@ -213,7 +213,21 @@ past midnight) is not searched, with a note. In PR-5a mode C keeps v3.1.1's hold
 verdict is reported **unchecked**: a "located" reads `unchecked (...): v3.1.1's rule over the C finalists says
 located`, and `holdout.json` has `"verdict_checked": false`, until PR-5c adds the decoys, the offset scan and the
 comparison with mode A. Each C finalist line names the window it used. The extra hold-outs, the region and the K/C
-verdict come in PR-5c, and mode K in PR-5b. A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
+verdict come in PR-5c. A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
+
+**Mode K (PR-5b: seeds and scoring; its hold-out evidence, decoys and verdict come in PR-5c).** A known start removes
+the clock, so one fly-over is a search on its own and the picker's "needs two" stop does not apply: when the picker
+stops, mode A ends there and K runs anyway (`modes.py kbase` writes K's own base config; step 1 runs). Every usable
+fit seeds a search: the picker's kept fits, and every other traced, falling detection in `work/NAME.candidates.json`
+with n_eff >= 8 that is not a junk fit (v >= 0.5 c, d at afg's fit bound, < 25 points) or the same pass as one already
+taken, whatever its residual (`kt_fits.py`). `kt_seed.py` lays, beside every propeller/unknown plane airborne at the
+heard time with a speed and height the fit allows, two patches left and right of its track (across: the fit's slant
+window at the plane's own speed and height; along: +-v (tau + 3 sigma_t)), in step 2's style. `kt_score.py` scores
+each seed's patches with afg's scorer, one event and the given clock, coarse then fine (the best 100 planes per seed
+and window), then afg's trace check; every trace-consistent hypothesis inside the clock is a finalist, written to
+`$WALK_DATA/us/NAME/K-<hash>/ranked_k.json` (with `seeds_k.json`, `patches_k.npz`). Detections heard within 30 s of
+each other form one hold-out group (`kt_fits.group_holdouts`), for PR-5c. One curve is reproduced by many wrong
+planes, so K's finalists are proposals, not a location: there is no K verdict yet.
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run

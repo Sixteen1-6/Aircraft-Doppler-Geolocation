@@ -13,7 +13,10 @@
 #   output and write $WALK_DATA/us/NAME/<mode>-<hash>/ and $WALK_DATA/NAME.<mode>-<hash>.<step>.log, never A's
 #   files (<hash>: salted by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the
 #   caller's folder. Until PR-5c a K/C verdict is printed as unchecked (no decoys, offset scan or comparison with A).
-#   Without INPUTS this script runs mode A exactly as before. Mode K is built in PR-5b (skipped until then)
+#   Without INPUTS this script runs mode A exactly as before. Mode K (PR-5b) runs kt_seed.py and kt_score.py, and
+#   also when the picker stops short of two fly-overs (mode A then ends at the picker; K writes its own base config,
+#   modes.py kbase, and runs step 1). K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json; no K verdict
+#   until PR-5c
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -34,6 +37,7 @@ KC=${INPUTS:-}; unset INPUTS INPUTS_MODE    # v3.2: mode A never reads inputs.js
 WALK_DATA=${WALK_DATA:-${FLYOVER_DATA:-}}   # v3.2 PR-3: unset, $FLYOVER_DATA (as common.py)
 : "${WALK_DATA:?set WALK_DATA (or FLYOVER_DATA) to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
+REPO_DIR=$(cd "$U/../../.." && pwd)        # v3.2 mode K: the picker's work/ folder (spectrogram, boxes) is here
 # REC_ROOT (optional): the folder that holds recordings/NAME/, e.g. outside the tree for dev/regress.py's copies
 RECS=${REC_ROOT:-$U/recordings}
 case $RECS in /*) ;; *) RECS=$PWD/$RECS ;; esac
@@ -56,6 +60,14 @@ run() {
     "${PYTHON:-python3}" -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
+A_STOP=""                                   # v3.2 mode K (PR-5b): set when the picker stops short of two fly-overs:
+if [ ! -f "$RECORDING/config.json" ] && grep -q '^RUN K ' <<< "${KC_RUNS:-}"; then   # mode A ends there, K goes on
+    echo "===== pick $(date -u +%H:%M:%S)"
+    "${PYTHON:-python3}" -u pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
+        ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1 ||
+        { tail -3 "$L.pick.log"; A_STOP=1; echo "===== mode A stopped at the picker; mode K runs without it"; }
+fi
+if [ -z "$A_STOP" ]; then                   # v3.2: mode A's steps, exactly as before (not indented, so unchanged)
 [ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
     ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
@@ -86,12 +98,30 @@ run slides slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/re
 echo "===== done $(date -u +%H:%M:%S)"
 echo "slides: $W/report/slides/index.html"
 echo "trace:  $W/report/trace/index.html"
+fi                                          # v3.2: end of mode A's steps
 [ -n "$KC" ] || exit 0
 
 # ---- v3.2 (PLAN_v3.2 §1, PR-5a): the K/C runs inputs.json selects ("RUN <mode> <tag> <windows>" from modes.py)
 while read -r _ MODE TAG NWIN; do
     [ -n "${MODE:-}" ] || continue
-    if [ "$MODE" = K ]; then echo "===== mode K ($TAG): not built yet (PLAN_v3.2 PR-5b), skipped"; continue; fi
+    if [ "$MODE" = K ]; then                # v3.2 PR-5b: seeds and scoring (kt_seed.py, kt_score.py), no steps 2-5
+        echo "===== mode K ($TAG, $NWIN clock window(s)): $W/$TAG/"
+        export INPUTS=$KC INPUTS_MODE=K
+        if [ ! -f "$RECORDING/config.json" ]; then     # the picker stopped: K's base config, and step 1 (A never ran it)
+            [ -f "$W/$TAG/k_base.json" ] || "${PYTHON:-python3}" modes.py kbase "$KC" --name "$NAME" --date "$DATE" \
+                --spec "$REPO_DIR/work/$NAME.spec.npz" --boxes "$REPO_DIR/work/$NAME.boxes.json" --repo "$REPO_DIR" ||
+                exit 1
+            run "$TAG.extract" step1_extract.py
+        fi
+        [ -f "$W/$TAG/seeds_k.json" ] || run "$TAG.seed" kt_seed.py
+        grep -E "^mode K|^seed " "$L.$TAG.seed.log" | cut -c1-160
+        [ -f "$W/$TAG/ranked_k.json" ] || run "$TAG.kscore" kt_score.py
+        grep -E "^seed |finalists over" "$L.$TAG.kscore.log" | cut -c1-200
+        unset INPUTS INPUTS_MODE
+        echo "===== mode K done $(date -u +%H:%M:%S) (finalists in $W/$TAG/ranked_k.json; no verdict until PR-5c)"
+        continue
+    fi
+    if [ -n "$A_STOP" ]; then echo "===== mode $MODE ($TAG): skipped, it needs the picker's two fly-overs"; continue; fi
     echo "===== mode $MODE ($TAG, $NWIN clock window(s)): $W/$TAG/"
     export INPUTS=$KC INPUTS_MODE=$MODE
     [ -f "$W/$TAG/pairs.npz" ] || run "$TAG.pairs" step2_pairs.py

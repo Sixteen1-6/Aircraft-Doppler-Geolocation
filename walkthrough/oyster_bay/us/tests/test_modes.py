@@ -388,9 +388,14 @@ def test_kc_run_makes_its_own_versioned_folder(tmp_path, jan1):
     shutil.rmtree(work)
 
 
+def test_kc_run_makes_a_k_folder_since_pr5b(tmp_path, jan1):
+    run, work = common.kc_run({"INPUTS": _write(tmp_path, tol_s=15)})
+    assert run["mode"] == "K" and work.name == run["tag"] and run["tag"].startswith("K-")
+    assert (work / "VERSION").read_text().split()[0] == "v3.2"
+    shutil.rmtree(work)
+
+
 def test_kc_run_refusals(tmp_path, monkeypatch, jan1):
-    with pytest.raises(SystemExit, match="mode K"):
-        common.kc_run({"INPUTS": _write(tmp_path, tol_s=15)})
     with pytest.raises(SystemExit, match="unknown key"):
         common.kc_run({"INPUTS": _write(tmp_path, clock=1)})
     with pytest.raises(SystemExit, match="INPUTS"):

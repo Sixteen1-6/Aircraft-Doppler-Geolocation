@@ -59,7 +59,7 @@ from afg.scoring import (
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
-from modes import scorer_clocks, window_spans
+from modes import not_in_k, scorer_clocks, window_spans
 
 G = {}
 
@@ -94,6 +94,7 @@ def _fine_clock(item):
 
 
 def main():
+    not_in_k(RUN, "step4_score.py")                  # v3.2: mode K runs kt_score.py instead
     evs, traces, fits = events()
     P = dict(np.load(WORK / "pairs_quiet.npz"))
     n = len(P["lat"])

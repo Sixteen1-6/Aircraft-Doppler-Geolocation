@@ -107,3 +107,24 @@ CLOCK_SLACK = 4.0                        # s, ADS-B samples are 4 s apart (step 
 STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed at closest approach (power change)
 STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
                                          # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed
+
+# ---- v3.2 mode K: seeds, hold-outs and scoring (kt_fits.py, kt_seed.py, kt_score.py; PLAN_v3.2 §1.2, PR-5b) ----
+K_MIN_NEFF = 8.0                         # a K fit (seed or hold-out) needs afg's n_eff >= 8 (choice, PLAN_v3.2 PR-5:
+                                         # 4 fit parameters + 4 degrees of freedom; sigma is then good to about 35 %)
+K_V_MAX_C = 0.5                          # junk guard: a K fit's speed below 0.5 c (choice, PLAN_v3.2 PR-5b: a tracer
+                                         # in noise or across harmonics fits v near c; afg's own bound is 0.85 c)
+FIT_D_BOUNDS = (5.0, 60000.0)            # m, afg physics.fit_linear's bounds on d (inline there; a test reads them):
+                                         # a fit that ends on one has no curvature to measure, junk guard
+FIT_BOUND_REL = 1e-3                     # "at a bound" = within 0.1 % of it (choice: least_squares stops on or a hair
+                                         # inside an active bound)
+K_GROUP_GAP = 2 * HOLD_TOL               # s, hold-outs heard closer together than this form one group (their
+                                         # +-HOLD_TOL windows overlap): one test, scored as the best of the group, its
+                                         # null one shared shift (PLAN_v3.2 §1.2 step 2; PR-5's "grouping window
+                                         # 2 x HOLD_TOL = 30 s")
+K_TOP_PLANES = TOP_PAIRS                 # planes per seed (and window) given afg's fine pass: step 4's TOP_PAIRS cut,
+                                         # reused (the coarse pass already scored every spot of every patch). The
+                                         # finalists after the fine pass are not cut (no N_CHECK top-25)
+K_NSIG_T = 3.0                           # a patch spans +-v (tau + 3 sigma_t) along the track: 3 sigma is afg
+                                         # search_constraints' nsig default (PLAN_v3.2 §1: "3 sigma of the fit's
+                                         # closest-approach time")
+K_TRACK_PAD = 400.0                      # s, afg tracks are written +-400 s around each pass (step 4's inline window)

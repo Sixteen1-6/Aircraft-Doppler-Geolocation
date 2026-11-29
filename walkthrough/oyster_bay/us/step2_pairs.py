@@ -45,6 +45,7 @@ from common import (
     NODE_STEP,
     PAIR_CLASSES,
     R_MAX,
+    RUN,
     WINDOWS,
     WORK,
     C,
@@ -58,7 +59,7 @@ from common import (
 from flyloc import geo
 
 from diagnostics import CrossingCells, clean, far_crossings, guarded
-from modes import heard_in_windows, pair_window
+from modes import heard_in_windows, not_in_k, pair_window
 
 ANOTHER_S = 120.0                    # s, v3.2 PR-2 diagnostics only: far crossings this far apart in time are
                                      # another meeting of the two planes (see write_pairs_diag)
@@ -192,6 +193,7 @@ def abeam_spots(S, X, hagl, a, b, e1, e2, gap):
 
 
 def main():
+    not_in_k(RUN, "step2_pairs.py")                 # v3.2: mode K runs kt_seed.py instead
     (e1, e2), _, _ = events()
     gap = e2["t_rec"] - e1["t_rec"]
     for e in (e1, e2):
