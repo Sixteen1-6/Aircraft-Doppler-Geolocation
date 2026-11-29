@@ -97,6 +97,9 @@ v3.1.1 (PLAN_v3.2 4b: step 5's speed window; found by reading the code, the pick
   stays 15 m/s, for helicopters. The luck null and n_hour (and holdout_diag's minima) use the same window, so each
   hold-out's q counts the faster planes too.
 
+v3.2 PR-5c (K/C only): pass1 takes the luck null's shifts as an argument (kt_evidence.py's 52-shift grid); mode A passes
+none and uses SHIFTS as before. The K/C verdict is kt_evidence.py's and kt_verdict.py's, after this step.
+
 v3.2 mode C (PLAN_v3.2 §1.3, PR-5a; only with an inputs.json, common.RUN): the finalists are the consistent
 hypotheses whose start lies in one of the run's clock windows (tol + CLOCK_SLACK each, v3.1's given-clock rule per
 window); each records the window it used ("clock_window": "given" or the alternative's offset and why), and
@@ -350,7 +353,7 @@ def pass_samples(V, o, idx, rng, tree):
     return out, np.isin(out, near)
 
 
-def pass1(hyps, fly, oks, S, X, tree):
+def pass1(hyps, fly, oks, S, X, tree, shifts=None):
     """Pass 1: timing matches, and traffic near each spot around the recording (v3.2 PR-3: a function of its own,
     as it was in main()). For each finalist r of hyps, every ADS-B piece (S: common.resample's samples, X their
     ECEF positions, tree a cKDTree on X) with a sample within HOLD_R of the spot gives its passes (v3.1.1,
@@ -364,7 +367,10 @@ def pass1(hyps, fly, oks, S, X, tree):
     Returns (timing, null, minima):
       timing  (candidate i, fly-over j, cache row, utc of the sample, range m)
       null    (i, j, shift q, row, utc, range), at deliberately wrong times
-      minima  v3.2 PR-2 diagnostics: range minima per finalist and piece (holdout_diag.json)"""
+      minima  v3.2 PR-2 diagnostics: range minima per finalist and piece (holdout_diag.json)
+    shifts (v3.2 PR-5c, K/C only): the luck null's wrong times instead of SHIFTS (kt_evidence's 52-shift grid); q
+    indexes them. Mode A passes none."""
+    shifts = SHIFTS if shifts is None else shifts
     V = samples_view(S, X)
     timing, null, minima = [], [], []
     for i, r in enumerate(hyps):
@@ -392,7 +398,7 @@ def pass1(hyps, fly, oks, S, X, tree):
                         continue
                     if abs(heard - h["t"]) <= HOLD_TOL:
                         timing.append((i, j, row, float(S["t"][s_]), float(d_)))
-                    for q, sh in enumerate(SHIFTS):            # luck check: the same hold-out at wrong times
+                    for q, sh in enumerate(shifts):            # luck check: the same hold-out at wrong times
                         if q in oks[j] and abs(heard - h["t"] - sh) <= HOLD_TOL:
                             null.append((i, j, q, row, float(S["t"][s_]), float(d_)))
         r["holdout_chance_each"] = min(1.0, n_hour / (REC_LEN + 7200.0) * 2 * HOLD_TOL)
@@ -475,7 +481,7 @@ def main():
     FLY = flyovers()
     hyps = finalists()
     if RUN is not None:
-        hyps = pr5c_hook(RUN, hyps)                    # v3.2: TODO(PR-5c) K/C's hold-outs, decoys and verdict
+        hyps = pr5c_hook(RUN, hyps)                    # v3.2: K/C's evidence and verdict follow (kt_evidence.py)
     if not hyps:
         print("VERDICT: not located: no candidate reproduces the traced curves")
         guarded("holdout_diag", write_json, WORK / "holdout_diag.json",

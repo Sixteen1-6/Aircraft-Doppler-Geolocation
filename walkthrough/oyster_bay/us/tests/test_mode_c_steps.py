@@ -107,7 +107,7 @@ def test_pr5c_hook_is_a_marked_no_op(capsys):
     hyps = [{"x": 1}]
     assert modes.pr5c_hook(_run(), hyps) is hyps
     assert "PR-5c" in capsys.readouterr().out
-    assert "TODO(PLAN_v3.2 PR-5c)" in modes.pr5c_hook.__doc__
+    assert "kt_evidence.py" in modes.pr5c_hook.__doc__ and "kt_verdict.py" in modes.pr5c_hook.__doc__
 
 
 # ---- step 4's main(), the scorer stubbed (no spectrogram, no ADS-B day) ---------------------------------------------

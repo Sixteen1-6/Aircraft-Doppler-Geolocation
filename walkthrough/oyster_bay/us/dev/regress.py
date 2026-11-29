@@ -71,7 +71,8 @@ from settings import CONUS, HOLD_TOL
 WRONG_KM = 5.0                     # PLAN_v3.2.md: a "located" farther off than this is a confident wrong answer
 # Never passed to a dev run: the custody variables, and every override of what v3.1 reads by default
 STRIP_ENV = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "CLOCK_TOL", "SPEC", "RECORDING",
-             "SCORE_STEADY", "REC_ROOT", "EVENT_EXEMPT_S", "INPUTS", "INPUTS_MODE")   # v3.2: no K/C run here
+             "SCORE_STEADY", "REC_ROOT", "EVENT_EXEMPT_S", "INPUTS", "INPUTS_MODE",
+             "KC_DECOY")                 # v3.2: no K/C run (or decoy run) here
 STRIP_PREFIX = ("QUIET_", "HEARD_")    # with EVENT_EXEMPT_S, the names of common.frozen_overrides()
 
 

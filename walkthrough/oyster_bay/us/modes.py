@@ -48,7 +48,17 @@ import re
 import secrets
 from pathlib import Path
 
-from settings import C_MAX_TOL, CLOCK_SLACK, K_MAX_TOL, KC_VERSION, C
+from settings import (
+    C_MAX_TOL,
+    CLOCK_SLACK,
+    K_MAX_TOL,
+    KC_DECOY_GAP,
+    KC_DECOY_SEED,
+    KC_DECOY_SPAN,
+    KC_DECOYS,
+    KC_VERSION,
+    C,
+)
 
 TOP_KEYS = {"start_utc", "tol_s", "alternatives", "region", "source"}
 ALT_KEYS = {"offset_s", "why", "tol_s"}
@@ -312,6 +322,16 @@ def day_check(run, date, rec_len):
         raise InputsError(f"start_utc {inp['start_utc']:.0f} (+- {inp['tol_s']:g} s) is not on the recording's ADS-B "
                           f"day {date} (UTC): another date, or an epoch in ms? Give the start on that day, or "
                           f"extract the right day")
+    notes = mark_searched(run, date, rec_len)
+    if not any(w["searched"] for w in run["windows"]):
+        raise InputsError(f"no {run['mode']} window lies on the recording's ADS-B day {date}: nothing to search")
+    return notes
+
+
+def mark_searched(run, date, rec_len):
+    """day_check's per-window part: each window "searched" when [start - tol, start + rec_len + tol] overlaps the
+    ADS-B day; returns the notes (also used for a decoy run's shifted windows, decoy_run)."""
+    d0, d1 = day_span(date)
     notes = []
     for w in run["windows"]:
         lo, hi = w["start"] - w["tol"], w["start"] + rec_len + w["tol"]
@@ -320,8 +340,6 @@ def day_check(run, date, rec_len):
             notes.append(f"window {w['label']}: off the ADS-B day {date}, not searched (no traffic extracted)")
         elif lo < d0 or hi > d1:
             notes.append(f"window {w['label']}: partly off the ADS-B day {date}, searched on that day only")
-    if not any(w["searched"] for w in run["windows"]):
-        raise InputsError(f"no {run['mode']} window lies on the recording's ADS-B day {date}: nothing to search")
     return notes
 
 
@@ -412,11 +430,15 @@ def window_of(rec_start, run):
 
 # ---- the K/C work folder --------------------------------------------------------------------------------------------
 
-def work_dir(data, name, tag):
-    """WALK_DATA/us/<recording>/<tag>/<search>: a search's config name is "<recording>/S<k>", so its K/C folder sits
-    under the recording's tag folder, as mode A's S<k>/ sits under the recording's folder."""
+def work_dir(data, name, tag, decoy=None):
+    """WALK_DATA/us/<recording>/<tag>/[D<kk>/]<search>: a search's config name is "<recording>/S<k>", so its K/C folder
+    sits under the recording's tag folder, as mode A's S<k>/ sits under the recording's folder. decoy (PR-5c): a
+    decoy run's number k (decoys()), whose whole procedure runs in the tag folder's D<kk>/ (decoy_folder)."""
     top, *rest = Path(name).parts
-    return Path(data) / "us" / top / tag / Path(*rest) if rest else Path(data) / "us" / top / tag
+    base = Path(data) / "us" / top / tag
+    if decoy:
+        base = base / decoy_folder(decoy)
+    return base / Path(*rest) if rest else base
 
 
 def check_inputs_file(work, inp):
@@ -489,27 +511,29 @@ def not_in_k(run, step):
 
 
 def pr5c_hook(run, hyps):
-    """TODO(PLAN_v3.2 PR-5c): K/C's step 5 additions belong here, after the finalists and before the verdict:
-    the extra hold-outs (every traced, falling detection v3.1's keep rule drops, grouped by overlapping +-HOLD_TOL
-    windows, with the shared-shift null), the heard test at finalists (quiet_heard.py, PR-1b's role), per-finalist
-    q, decoy start times, the offset scan, the region filter and the K/C verdict read alongside mode A's (§1.4).
-    PR-5a: mode C keeps v3.1.1's kept set and v3.1.1's verdict rule over the C finalists; this hook only says so.
-    Returns the finalists unchanged. Until then kc_verdict marks the verdict unchecked."""
+    """PLAN_v3.2 PR-5c: K/C's step 5 additions run after step 5, in their own steps: kt_evidence.py (every traced,
+    falling detection as a hold-out, grouped by overlapping +-HOLD_TOL windows with one shared shift in the luck
+    null; per-finalist q from 52 shifts; the heard test at finalists; p_luck by a dynamic program; E[others] over every
+    answer that confirms anything; the offset scan) and kt_verdict.py (the decoys, the region, mode A alongside and
+    the K/C verdict, PLAN_v3.2 §1.4). Step 5 itself keeps v3.1.1's kept set and rule over the C finalists, reported
+    unchecked (kc_verdict). Returns the finalists unchanged."""
     print(f"mode {run['mode']} ({KC_VERSION}): the verdict below is v3.1.1's rule over the {run['mode']} finalists, "
-          f"UNCHECKED: extra hold-outs, decoys, the offset scan and the K/C verdict come in PR-5c")
+          f"UNCHECKED: the K/C verdict (PR-5c: extra hold-outs, heard test, decoys, offset scan, mode A alongside) is "
+          f"kt_evidence.py's and kt_verdict.py's (result_k.json)")
     return hyps
 
 
-UNCHECKED = "unchecked (PR-5a: no decoys, offset scan or mode A comparison until PR-5c)"
+UNCHECKED = ("unchecked (v3.1.1's rule only; the K/C verdict, with decoys, the offset scan and mode A alongside, is "
+             "kt_verdict.py's)")
 
 
 def kc_verdict(run, verdict):
-    """The K/C verdict step 5 reports until PR-5c. PLAN_v3.2 §1.4: a given time is a hypothesis, and K/C is never
-    "located" without the decoys, the offset scan and the comparison with mode A. Without them a wrong given time can
-    drop the true pair and still leave a confident v3.1.1 "located" (the clock filter shrinks the finalist pool, so
-    E[others] falls), or a "located (audio only)" on the audio margin, which §1.2 keeps out of the K/C verdict. So a
-    "located..." becomes "unchecked (...): v3.1.1's rule over the C finalists: located..."; "not located" and
-    "ambiguous" are kept (they never claim a site)."""
+    """The verdict step 5 reports in K/C. PLAN_v3.2 §1.4: a given time is a hypothesis, and K/C is never "located"
+    without the decoys, the offset scan and the comparison with mode A, which kt_verdict.py (PR-5c) applies. Without
+    them a wrong given time can drop the true pair and still leave a confident v3.1.1 "located" (the clock filter
+    shrinks the finalist pool, so E[others] falls), or a "located (audio only)" on the audio margin, which §1.2 keeps
+    out of the K/C verdict. So a "located..." becomes "unchecked (...): v3.1.1's rule over the C finalists says
+    located..."; "not located" and "ambiguous" are kept (they never claim a site)."""
     if verdict.startswith("located"):
         return f"{UNCHECKED}: v3.1.1's rule over the {run['mode']} finalists says {verdict}"
     return verdict
@@ -518,9 +542,80 @@ def kc_verdict(run, verdict):
 def describe(run):
     """What holdout.json records about a K/C run: mode, version and windows (labels, tolerances, whether searched:
     day_check). The run tag's hash is not recorded (it is salted, but holdout.json needs none of it)."""
-    return {"mode": run["mode"], "pipeline_version": KC_VERSION,
-            "windows": [{"label": w["label"], "offset_s": w["offset_s"], "tol_s": w["tol"],
-                         "searched": w.get("searched", True)} for w in run["windows"]]}
+    out = {"mode": run["mode"], "pipeline_version": KC_VERSION,
+           "windows": [{"label": w["label"], "offset_s": w["offset_s"], "tol_s": w["tol"],
+                        "searched": w.get("searched", True)} for w in run["windows"]]}
+    if run.get("decoy"):                             # PR-5c: a decoy run (its offset from the given start, its kind)
+        out["decoy"] = dict(run["decoy"])
+    return out
+
+
+# ---- v3.2 PR-5c: decoy start times (PLAN_v3.2 §1.2 step 5, §1.4 check 1) ------------------------------------------
+
+def decoy_folder(k):
+    """The folder (in the tag folder) where decoy k's whole run is written."""
+    return f"D{int(k):02d}"
+
+
+def _decoy_ok(run, delta, date, rec_len, gap):
+    """Can the run's windows, all moved by delta, be a decoy? Each moved searched window stays clear of every searched
+    window by both tolerances plus gap (so a decoy never re-tests a start the run searches: no decoy within
+    +-(2 tau + gap) of the given start), and lies wholly on the ADS-B day (a decoy with less traffic to search would
+    be beaten for free)."""
+    ws = [w for w in run["windows"] if w.get("searched", True)]
+    d0, d1 = day_span(date)
+    for w in ws:
+        s = w["start"] + delta
+        if not (d0 <= s - w["tol"] and s + rec_len + w["tol"] <= d1):
+            return False
+        if any(abs(s - v["start"]) <= w["tol"] + v["tol"] + gap for v in ws):
+            return False
+    return True
+
+
+def decoys(run, date, rec_len, n=KC_DECOYS, span=KC_DECOY_SPAN, gap=KC_DECOY_GAP, seed=KC_DECOY_SEED):
+    """The decoy starts of a K/C run (PLAN_v3.2 §1.2 step 5 and §1.4 check 1), as offsets to add to every window:
+    [{"k", "offset_s", "kind", "label"}], k = 1, 2, ... (a decoy run's folder D<kk>).
+      random  n offsets drawn uniformly (seeded: the same on every run) within +-span of the given start, to the
+              second; an offset is kept when the moved windows clear every searched window (no decoy within
+              +-(2 tau + gap) of the given start) and stay on the ADS-B day (_decoy_ok). When 2 (2 tau + gap) exceeds
+              span (mode C with tau near an hour), the range widens to +-2 (2 tau + gap), so half of it stays usable
+              (choice). Fewer than n when the day leaves too little room (10,000 draws).
+      hour    every whole-hour alternative of hour_set(dst, local_as_utc, pst) that _decoy_ok keeps and that is not
+              already a searched window: a whole-hour clock mistake must lose too.
+    The given start must beat every decoy (kt_verdict.py); p = (1 + random decoys at least as good) / (n + 1)."""
+    import numpy as np
+    taus = [w["tol"] for w in run["windows"] if w.get("searched", True)] or [run["inputs"]["tol_s"]]
+    excl = 2 * max(taus) + gap
+    outer = max(span, 2 * excl)
+    rng = np.random.default_rng(seed)
+    out = []
+    for _ in range(10000):
+        if len(out) >= n:
+            break
+        d = float(np.round(rng.uniform(-outer, outer)))
+        if any(x["offset_s"] == d for x in out) or not _decoy_ok(run, d, date, rec_len, gap):
+            continue
+        out.append({"offset_s": d, "kind": "random", "label": f"decoy {d:+.0f} s"})
+    for a in hour_set(dst=True, local_as_utc=True, pst=True):
+        d = a["offset_s"]
+        if _decoy_ok(run, d, date, rec_len, gap) and all(x["offset_s"] != d for x in out):
+            out.append({"offset_s": d, "kind": "hour", "label": f"{d:+.0f} s ({a['why']})"})
+    for k, x in enumerate(out, 1):
+        x["k"] = k
+    return out
+
+
+def decoy_run(run, decoy, date, rec_len):
+    """The run a decoy's steps serve: the same mode, tag and inputs, every window moved by the decoy's offset (and
+    marked searched as day_check would), and "decoy" set. The inputs stay the given ones (check_inputs_file)."""
+    import copy
+    out = copy.deepcopy(run)
+    for w in out["windows"]:
+        w["start"] = w["start"] + decoy["offset_s"]
+    mark_searched(out, date, rec_len)
+    out["decoy"] = dict(decoy)
+    return out
 
 
 # ---- command line: run.sh asks for the plan --------------------------------------------------------------------------

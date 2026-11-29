@@ -1,6 +1,7 @@
 """v3.2 PR-5a: run.sh with INPUTS runs mode A first (with no INPUTS in its environment), then each K/C run of the plan
 modes.py prints, in WORK/<tag>/ with its own logs, reusing A's picker output. PR-5b: mode K runs kt_seed.py and
-kt_score.py, also when the picker stops short of two fly-overs (mode A ends there). Without INPUTS the calls are mode
+kt_score.py, also when the picker stops short of two fly-overs (mode A ends there). PR-5c: each K/C run then runs
+kt_evidence.py, every decoy run (KC_DECOY=k: the same steps again) and kt_verdict.py. Without INPUTS the calls are mode
 A's (tests/test_run_sh.py). A stand-in interpreter records every call."""
 import json
 import os
@@ -12,9 +13,10 @@ from conftest import US, write_recording
 
 FAKE = """#!/bin/bash
 # stands in for python: records each call with the K/C variables; answers modes.py's plan and run.sh's '-c'
-echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*" >> "$FAKE_LOG"
+echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${KC_DECOY:-}" >> "$FAKE_LOG"
 [ "$1" = "-c" ] && echo "E1 + H1"
 [ "$2" = step5_holdout.py ] && [ -n "${INPUTS:-}" ] && echo "VERDICT: unchecked (stand-in)"
+[ "$1" = kt_verdict.py ] && [ "$2" = --decoys ] && echo "DECOYS ${FAKE_DECOYS:-0}"
 [ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2; printf '%s\\n' "$FAKE_PLAN"; }
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_FAIL:-}" ] && { echo "only 1 usable fly-over(s): the search needs two"
                                                                 exit 1; }
@@ -39,7 +41,7 @@ def setup(tmp_path):
 def _run(tmp_path, py, env_extra, cwd=None):
     log = tmp_path / "calls.log"
     env = {k: v for k, v in os.environ.items() if k not in ("ANSWER_KEY", "REC_ROOT", "RECORDING", "INPUTS",
-                                                            "INPUTS_MODE")}
+                                                            "INPUTS_MODE", "KC_DECOY")}
     env.update(WALK_DATA=str(tmp_path / "walk"), PYTHON=str(py), FAKE_LOG=str(log), REC_ROOT="recs", **env_extra)
     (tmp_path / "walk").mkdir(exist_ok=True)
     r = subprocess.run(["bash", str(US / "run.sh"), "R", "audio.flac", "2024-01-01"], env=env, cwd=cwd or tmp_path,
@@ -56,32 +58,40 @@ def _step(c):
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     py, rec, inputs = setup
-    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "INPUTS_MODE": "K",
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "INPUTS_MODE": "K", "KC_DECOY": "3", "FAKE_DECOYS": "1",
                                    "FAKE_PLAN": "RUN K K-abc 1\nRUN C C-abc 2"})
     assert r.returncode == 0, r.stdout + r.stderr
     steps = [_step(c) for c in calls]
     a_steps = ["step1_extract.py", "step2_pairs.py", "step3_quiet.py", "step4_score.py", "-c", "step2_pairs.py",
                "step3_quiet.py", "step4_score.py", "step5_holdout.py", "trace_report.py", "slides.py"]
-    k_steps = ["kt_seed.py", "kt_score.py"]
+    k_steps = ["kt_seed.py", "kt_score.py", "kt_evidence.py"]
     c_steps = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "step2_pairs.py", "step3_quiet.py",
                "step4_score.py", "step5_holdout.py"]
-    assert steps == ["modes.py"] + a_steps + k_steps + c_steps     # the plan first, no pick (A's is reused)
+    verdict = ["kt_verdict.py", "kt_seed.py", "kt_score.py", "kt_evidence.py", "kt_verdict.py"]   # --decoys, 1 decoy
+    c_verdict = ["kt_evidence.py", "kt_verdict.py", *c_steps, "kt_evidence.py", "kt_verdict.py"]
+    assert steps == ["modes.py"] + a_steps + k_steps + verdict + c_steps + c_verdict   # the plan first, no pick
+    assert all(c[4] == "" for c in calls[:1 + len(a_steps)])      # mode A never sees KC_DECOY either
     assert calls[0][3] == f"modes.py plan {inputs} --date 2024-01-01" and calls[0][1:3] == ["", ""]
     n = 1 + len(a_steps)
     assert all(c[1:3] == ["", ""] for c in calls[1:n])             # mode A never sees INPUTS (nor INPUTS_MODE=K)
-    assert all(c[1:3] == [str(inputs), "K"] for c in calls[n:n + 2])   # the K run: INPUTS and K, at the recording
-    assert [c[0] for c in calls[n:n + 2]] == [str(rec)] * 2
-    n += 2
+    assert all(c[1:3] == [str(inputs), "K"] for c in calls[n:n + 8])   # the K run: INPUTS and K, at the recording
+    assert [c[0] for c in calls[n:n + 8]] == [str(rec)] * 8
+    assert [c[4] for c in calls[n:n + 8]] == [""] * 4 + ["1"] * 3 + [""]   # its decoy run: KC_DECOY=1
+    assert calls[n + 3][3] == "kt_verdict.py --decoys"
+    n += 8
     assert all(c[1:3] == [str(inputs), "C"] for c in calls[n:])    # the C run: INPUTS and its mode
-    assert [c[0] for c in calls[n:]] == [str(rec)] * 3 + [str(rec / "S2")] * 3 + [str(rec)]
+    one = [str(rec)] * 3 + [str(rec / "S2")] * 3 + [str(rec)] * 2              # steps 2-4, S2's, step 5, evidence
+    assert [c[0] for c in calls[n:]] == one + [str(rec)] + one + [str(rec)]   # ... --decoys, decoy 1, the verdict
+    assert [c[4] for c in calls[n:]] == [""] * 9 + ["1"] * 8 + [""]
     assert "===== mode K (K-abc, 1 clock window(s))" in r.stdout and "===== mode K done" in r.stdout
-    assert sorted(p.name for p in (tmp_path / "walk").glob("R.K-abc.*.log")) == ["R.K-abc.kscore.log",
-                                                                                 "R.K-abc.seed.log"]
+    assert sorted(p.name for p in (tmp_path / "walk").glob("R.K-abc.*.log")) == [
+        "R.K-abc.D01.evidence.log", "R.K-abc.D01.kscore.log", "R.K-abc.D01.seed.log", "R.K-abc.evidence.log",
+        "R.K-abc.kscore.log", "R.K-abc.seed.log", "R.K-abc.verdict.log"]
     assert "===== mode C (C-abc, 2 clock window(s))" in r.stdout
-    assert "[mode C, unchecked until PR-5c] VERDICT: unchecked (stand-in)" in r.stdout   # labelled, never bare
+    assert "[mode C, v3.1.1's rule, unchecked] VERDICT: unchecked (stand-in)" in r.stdout   # labelled, never bare
     logs = sorted(p.name for p in (tmp_path / "walk").glob("R.C-abc.*.log"))
-    assert logs == ["R.C-abc.S2.pairs.log", "R.C-abc.S2.quiet.log", "R.C-abc.S2.score.log", "R.C-abc.holdout.log",
-                    "R.C-abc.pairs.log", "R.C-abc.quiet.log", "R.C-abc.score.log"]
+    one = ["S2.pairs", "S2.quiet", "S2.score", "evidence", "holdout", "pairs", "quiet", "score"]
+    assert logs == sorted([f"R.C-abc.D01.{x}.log" for x in one] + [f"R.C-abc.{x}.log" for x in one + ["verdict"]])
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
@@ -90,7 +100,7 @@ def test_finished_c_steps_are_skipped(tmp_path, setup):
     c = tmp_path / "walk" / "us" / "R" / "C-abc"
     (c / "S2").mkdir(parents=True)
     for f in ("pairs.npz", "pairs_quiet.npz", "ranked.json", "holdout.json", "S2/pairs.npz", "S2/pairs_quiet.npz",
-              "S2/ranked.json"):
+              "S2/ranked.json", "evidence_k.json", "result_k.json"):
         (c / f).write_text("x")
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PLAN": "RUN C C-abc 1"})
     assert r.returncode == 0, r.stdout + r.stderr
@@ -123,7 +133,7 @@ def test_a_relative_inputs_path_is_the_callers(tmp_path, setup):
 def test_run_sh_mode_a_lines_are_unchanged():
     """Every line of v3.1.1's run.sh body is still there, in order; the K/C part comes after A has finished."""
     src = (US / "run.sh").read_text()
-    assert src.index("unset INPUTS INPUTS_MODE") < src.index('run pick pick_events.py')
+    assert src.index("unset INPUTS INPUTS_MODE KC_DECOY") < src.index('run pick pick_events.py')
     assert src.index('echo "trace:  $W/report/trace/index.html"') < src.index('[ -n "$KC" ] || exit 0') < \
         src.index("while read -r _ MODE TAG NWIN")
 
@@ -139,7 +149,7 @@ def test_mode_k_runs_when_the_picker_stops(tmp_path, setup):
                                    "FAKE_PLAN": "RUN K K-abc 1\nRUN C C-abc 1"})
     assert r.returncode == 0, r.stdout + r.stderr
     assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "step1_extract.py", "kt_seed.py",
-                                         "kt_score.py"]
+                                         "kt_score.py", "kt_evidence.py", "kt_verdict.py", "kt_verdict.py"]
     assert calls[1][1:3] == ["", ""]                               # the pick is mode A's: no INPUTS
     kb = calls[2][3].split()
     assert kb[:3] == ["modes.py", "kbase", str(inputs)] and kb[kb.index("--name") + 1] == "R"

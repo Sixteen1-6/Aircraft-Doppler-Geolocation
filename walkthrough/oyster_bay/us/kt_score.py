@@ -17,7 +17,7 @@ every other shift. Each finalist records its plane's coarse rank and batch, its 
 seed's whole group is not evidence for it, and two seeds of one group are not independent searches) and in_region
 (inputs.json's region is applied at the verdict, PR-5c). The hold-out evidence, the decoys and the verdict are
 PR-5c's; one curve alone is reproduced by many wrong planes (afg's trace_check docstring), so a K finalist is a
-proposal, not a location.
+proposal, not a location (PR-5c: kt_evidence.py rates it on the rest of the recording, kt_verdict.py decides).
 
 Output: WORK (the K folder)/ranked_k.json: the run, per seed and window the counts and seconds, and every finalist
 with its seed, group, window, plane, site, score, start, coarse rank and trace check. Mode K only.
@@ -267,8 +267,8 @@ def main():
                       f"coarse rank {r['coarse_rank']}" + ("" if r["in_region"] else "  (outside the region)"))
     out["finalists"].sort(key=lambda r: (r["seed_index"], -r["total"]))
     write_json(WORK / "ranked_k.json", out, indent=1, default=float)
-    print(f"{len(out['finalists'])} finalists over {len(fits)} seed(s): hold-out evidence, decoys and the verdict come "
-          f"in PR-5c (no verdict yet); wrote {WORK / 'ranked_k.json'}")
+    print(f"{len(out['finalists'])} finalists over {len(fits)} seed(s) (their evidence: kt_evidence.py, the verdict: "
+          f"kt_verdict.py); wrote {WORK / 'ranked_k.json'}")
 
 
 if __name__ == "__main__":

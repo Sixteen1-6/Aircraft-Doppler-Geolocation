@@ -209,13 +209,11 @@ write `$WALK_DATA/us/NAME/<mode>-<hash>/` (with their own `VERSION`, v3.2, and t
 `$WALK_DATA/NAME.<mode>-<hash>.<step>.log`, never mode A's files. The hash names the inputs, salted by
 `$WALK_DATA/.kc_salt` (128 random bits, made on first use; never share or commit it). A start off the recording's
 UTC date (another day, an epoch in ms) is refused; an alternative whose window falls off that day (e.g. +4..+8 h
-past midnight) is not searched, with a note. In PR-5a mode C keeps v3.1.1's hold-out set and verdict rule, and its
-verdict is reported **unchecked**: a "located" reads `unchecked (...): v3.1.1's rule over the C finalists says
-located`, and `holdout.json` has `"verdict_checked": false`, until PR-5c adds the decoys, the offset scan and the
-comparison with mode A. Each C finalist line names the window it used. The extra hold-outs, the region and the K/C
-verdict come in PR-5c. A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
+past midnight) is not searched, with a note. Mode C's step 5 keeps v3.1.1's hold-out set and verdict rule, reported
+**unchecked** (`holdout.json`: `"verdict_checked": false`); each C finalist line names the window it used. The K/C
+verdict is `kt_verdict.py`'s (below). A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
 
-**Mode K (PR-5b: seeds and scoring; its hold-out evidence, decoys and verdict come in PR-5c).** A known start removes
+**Mode K (PR-5b: seeds and scoring).** A known start removes
 the clock, so one fly-over is a search on its own and the picker's "needs two" stop does not apply: when the picker
 stops ("the search needs two"; any other picker failure still ends `run.sh`), mode A ends there and K runs anyway
 (`modes.py kbase` writes K's own base config; step 1 runs). Every usable fit seeds a search: the picker's kept fits,
@@ -230,8 +228,31 @@ max(3 sigma_t, 4 s)), in step 2's style; inputs.json's region only flags spots a
 of 100 planes by coarse rank, per seed and window, until a batch gives no finalist), then afg's trace check; every
 trace-consistent hypothesis is a finalist, written to `$WALK_DATA/us/NAME/K-<hash>/ranked_k.json` (with
 `seeds_k.json`, `patches_k.npz`). Detections heard within 30 s of each other form one hold-out group
-(`kt_fits.group_holdouts`; each finalist names its seed's group), for PR-5c. One curve is reproduced by many wrong
-planes, so K's finalists are proposals, not a location: there is no K verdict yet.
+(`kt_fits.group_holdouts`; each finalist names its seed's group). One curve is reproduced by many wrong planes, so
+K's finalists are proposals, not a location, until the rest of the recording confirms one.
+
+**Evidence, decoys and the K/C verdict (PR-5c, PLAN_v3.2 §1.2 steps 4-6, §1.4).** `kt_evidence.py` (K and C) tests
+each finalist on every hold-out group but its own search's: step 5's matcher and curve check, and a luck null that
+moves the whole group to 52 wrong times (a 30 s grid over 120-900 s either way); q per group is the larger of the
+pooled and the finalist's own rate. Mode C's hold-outs are every fit K would admit (the extra detections enter here
+only). The heard test (`quiet_heard.py`) runs at every finalist with the finalist's clock (K: the given start, slip
++-tau): a pass it can judge is one more hold-out, priced by its rank among its own wrong-time blocks, and grouped with
+a detection at the same time; an unheard plane only turns "located" into "ambiguous". Finalists within 2 km and
+10 s are one answer; p_luck is an exact dynamic program; E[others] sums over every other answer that confirms
+anything. At the best answer an offset scan scores everything again with the start moved by +-(tau + 60 s). Then the
+whole K or C procedure is run again at 19 seeded decoy starts within +-2 h (none within +-(2 tau + 60 s) of a searched
+window) and at every whole-hour alternative (`KC_DECOY=k`, in `<mode>-<hash>/D<kk>/`), and `kt_verdict.py` decides
+(written to `<mode>-<hash>/result_k.json`, printed as `VERDICT (K): ...` or `VERDICT (C): ...`):
+
+| K/C result | Mode A | Reported |
+| --- | --- | --- |
+| a decoy does as well (ties count), or the offset scan peaks outside +-tau | anything | A's verdict, "the given time is not supported; best offset X" |
+| located | located elsewhere (> 5 km, or starts > tau + 4 s apart) | "conflict: given time suspect", nothing located |
+| located | not located, ambiguous, or the same answer | "located (given time)", A noted |
+| not located or ambiguous | anything | A's verdict, K/C's noted |
+
+X is the decoy (often a whole hour) or the scan offset that did better. A region (inputs.json) picks the best answer
+inside it; the best one outside is reported. Delete `result_k.json` to decide again (e.g. after mode A ran again).
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run

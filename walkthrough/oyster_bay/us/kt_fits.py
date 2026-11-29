@@ -21,7 +21,7 @@ earlier one behind); otherwise K refuses (read_candidates).
 Every admitted fit is both a seed (kt_seed.py: a search of its own) and a hold-out of the others. Hold-outs whose
 +-HOLD_TOL windows overlap (heard closer than K_GROUP_GAP = 2 HOLD_TOL) form one group (group_holdouts): one test,
 scored as the best of the group, whose luck null shifts the whole group by one shared shift (shift_group). The
-evidence itself is PR-5c's.
+evidence itself is PR-5c's (kt_evidence.py).
 
 No I/O at import (like settings.py and modes.py); load_fits reads the fit files it is given.
 """

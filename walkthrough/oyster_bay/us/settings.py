@@ -128,3 +128,30 @@ K_TOP_PLANES = TOP_PAIRS                 # planes per fine-pass batch, per seed 
                                          # +-v (tau + t_tol) along the track: afg search_constraints' t_tol =
                                          # max(3 sigma_t, 4 s), its own window floor, no K setting
 K_TRACK_PAD = 400.0                      # s, afg tracks are written +-400 s around each pass (step 4's inline window)
+
+# ---- v3.2 modes K and C: evidence, decoys, wrong-input checks, verdict (kt_evidence.py, kt_verdict.py; PLAN_v3.2
+# §1.2 steps 4-6, §1.3, §1.4, PR-5c) --------------------------------------------------------------------------
+K_SHIFT_RANGE = (120.0, 900.0)           # s, the luck null's wrong times: step 5's existing shift range
+                                         # (step5_holdout.SHIFTS, uniform 120-900 s either way)
+K_SHIFT_STEP = 2 * HOLD_TOL              # s, 30 s grid: shifted +-HOLD_TOL windows never overlap (PLAN_v3.2 PR-5:
+                                         # "52 shifts = 2 x (900 - 120) / 30"); the centres 135, 165, .., 885 s either
+                                         # way tile 120..900 s exactly (kt_evidence.K_SHIFTS, shift_grid)
+KC_E_OTHERS_MAX = 0.5                    # "located" needs fewer than this many other answers expected to reach the
+                                         # best one's p_luck by luck: v3.1's bar (step5_holdout's 0.5), reused
+KC_DECOYS = 19                           # decoy start times (PLAN_v3.2 PR-5 and §5.4: p <= 1/20 = 0.05)
+KC_DECOY_SPAN = 7200.0                   # s, decoys are drawn within +-2 h of the given start (choice, PLAN_v3.2
+                                         # §1.2 step 5: so the traffic is comparable)
+KC_DECOY_GAP = 60.0                      # s, a decoy's windows stay this far clear of every searched window: no decoy
+                                         # within +-(2 tau + 60 s) of the given start (choice: the offset scan's pad)
+KC_DECOY_SEED = 20261129                 # seed of the decoy draw (choice: any fixed number; the draw is the same on
+                                         # every run, so a decoy run can be resumed and checked)
+KC_SCAN_PAD = 60.0                       # s, the offset scan covers +-(tau + 60 s) (choice, PLAN_v3.2 §1.4: a
+                                         # minute-level typo)
+KC_SCAN_STEP = 1.0                       # s, the offset scan's step (task: 1 s steps)
+KC_CONFLICT_KM = 5.0                     # km, a K/C answer and mode A's conflict when farther apart than this
+                                         # (PLAN_v3.2 §1.4), or when their starts differ by more than tau + CLOCK_SLACK
+KC_DP_RES = 1e-12                        # nats: p_luck's dynamic program merges evidence sums this close (exact up to
+                                         # float rounding; the enumeration compares sums to 1e-9) ...
+KC_DP_MAX_STATES = 2 ** 16               # ... and, past this many distinct sums, snaps them to a coarser grid (x10 at a
+                                         # time) so a run with many hold-outs stays fast (choice: 2^16 keeps every
+                                         # n <= 16 exact; the grid is then at most sum(w) / 2^16 nats)

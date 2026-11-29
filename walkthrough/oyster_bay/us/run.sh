@@ -12,12 +12,14 @@
 #   selects, after mode A (run or reused first: the K/C verdict is read alongside A's). They reuse mode A's picker
 #   output and write $WALK_DATA/us/NAME/<mode>-<hash>/ and $WALK_DATA/NAME.<mode>-<hash>.<step>.log, never A's
 #   files (<hash>: salted by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the
-#   caller's folder. Until PR-5c a K/C verdict is printed as unchecked (no decoys, offset scan or comparison with A).
+#   caller's folder. Each K/C run then rates its finalists (kt_evidence.py), reruns its whole procedure at every decoy
+#   start (KC_DECOY=k: $WALK_DATA/us/NAME/<mode>-<hash>/D<kk>/) and gives its verdict with mode A alongside
+#   (kt_verdict.py: "VERDICT (K|C): ...", <mode>-<hash>/result_k.json; v3.2 PR-5c).
 #   Without INPUTS this script runs mode A exactly as before. Mode K (PR-5b) runs kt_seed.py and kt_score.py, and
 #   also when the picker stops short of two fly-overs ("the search needs two" in its log; any other picker failure
 #   ends run.sh, exit 1): mode A then ends at the picker, K writes its own base config (modes.py kbase) and runs step 1.
 #   A K folder made from a stopped pick is refused once config.json exists, and the other way round (delete it).
-#   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json; no K verdict until PR-5c
+#   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -34,7 +36,7 @@ if [ "${FROZEN:-}" = 1 ]; then              # the same names as common.frozen_ov
     [ -z "$OVR" ] || { echo "run.sh: FROZEN=1, but the environment overrides frozen settings: ${OVR}unset them" >&2
                        exit 2; }
 fi
-KC=${INPUTS:-}; unset INPUTS INPUTS_MODE    # v3.2: mode A never reads inputs.json, only the K/C runs below do
+KC=${INPUTS:-}; unset INPUTS INPUTS_MODE KC_DECOY   # v3.2: mode A never reads inputs.json, only the K/C runs do
 WALK_DATA=${WALK_DATA:-${FLYOVER_DATA:-}}   # v3.2 PR-3: unset, $FLYOVER_DATA (as common.py)
 : "${WALK_DATA:?set WALK_DATA (or FLYOVER_DATA) to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
@@ -103,6 +105,37 @@ echo "trace:  $W/report/trace/index.html"
 fi                                          # v3.2: end of mode A's steps
 [ -n "$KC" ] || exit 0
 
+# ---- v3.2 PR-5c: every decoy run of one K/C run (INPUTS and INPUTS_MODE exported): the same steps, KC_DECOY=k, in
+# $W/$TAG/D<kk>/ (modes.decoys: random starts within +-2 h and the whole-hour alternatives); finished steps are skipped.
+# Delete result_k.json to give the verdict again (e.g. after mode A was run again)
+kc_decoys() {
+    local mode=$1 tag=$2 n k D
+    n=$("${PYTHON:-python3}" kt_verdict.py --decoys | sed -n 's/^DECOYS //p') || exit 1
+    echo "----- $tag: ${n:-0} decoy run(s)"
+    for k in $(seq 1 "${n:-0}"); do
+        D=$(printf "D%02d" "$k"); export KC_DECOY=$k
+        if [ "$mode" = K ]; then
+            [ -f "$W/$tag/$D/seeds_k.json" ] || run "$tag.$D.seed" kt_seed.py
+            [ -f "$W/$tag/$D/ranked_k.json" ] || run "$tag.$D.kscore" kt_score.py
+        else
+            [ -f "$W/$tag/$D/pairs.npz" ] || run "$tag.$D.pairs" step2_pairs.py
+            [ -f "$W/$tag/$D/pairs_quiet.npz" ] || run "$tag.$D.quiet" step3_quiet.py
+            [ -f "$W/$tag/$D/ranked.json" ] || run "$tag.$D.score" step4_score.py
+            for SUB in "$RECORDING"/S*/; do
+                [ -f "$SUB/config.json" ] || continue
+                local s; s=$(basename "$SUB"); MAIN_REC=$RECORDING; export RECORDING=${SUB%/}
+                [ -f "$W/$tag/$D/$s/pairs.npz" ] || run "$tag.$D.$s.pairs" step2_pairs.py
+                [ -f "$W/$tag/$D/$s/pairs_quiet.npz" ] || run "$tag.$D.$s.quiet" step3_quiet.py
+                [ -f "$W/$tag/$D/$s/ranked.json" ] || run "$tag.$D.$s.score" step4_score.py
+                export RECORDING=$MAIN_REC
+            done
+            [ -f "$W/$tag/$D/holdout.json" ] || run "$tag.$D.holdout" step5_holdout.py
+        fi
+        [ -f "$W/$tag/$D/evidence_k.json" ] || run "$tag.$D.evidence" kt_evidence.py
+    done
+    unset KC_DECOY
+}
+
 # ---- v3.2 (PLAN_v3.2 §1, PR-5a): the K/C runs inputs.json selects ("RUN <mode> <tag> <windows>" from modes.py)
 while read -r _ MODE TAG NWIN; do
     [ -n "${MODE:-}" ] || continue
@@ -126,8 +159,15 @@ while read -r _ MODE TAG NWIN; do
         grep -E "^mode K|^seed " "$L.$TAG.seed.log" | cut -c1-160
         [ -f "$W/$TAG/ranked_k.json" ] || run "$TAG.kscore" kt_score.py
         grep -E "^seed |finalists over" "$L.$TAG.kscore.log" | cut -c1-200
+        [ -f "$W/$TAG/evidence_k.json" ] || run "$TAG.evidence" kt_evidence.py
+        grep -E "^best p_luck|^offset scan" "$L.$TAG.evidence.log" | cut -c1-200
+        if [ ! -f "$W/$TAG/result_k.json" ]; then   # v3.2 PR-5c: the whole K procedure at every decoy start, then
+            kc_decoys K "$TAG"                  # the verdict with mode A alongside
+            run "$TAG.verdict" kt_verdict.py
+        fi
+        grep -E "^VERDICT|^  " "$L.$TAG.verdict.log" | cut -c1-240
         unset INPUTS INPUTS_MODE
-        echo "===== mode K done $(date -u +%H:%M:%S) (finalists in $W/$TAG/ranked_k.json; no verdict until PR-5c)"
+        echo "===== mode K done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json)"
         continue
     fi
     if [ -n "$A_STOP" ]; then echo "===== mode $MODE ($TAG): skipped, it needs the picker's two fly-overs"; continue; fi
@@ -149,7 +189,14 @@ while read -r _ MODE TAG NWIN; do
         export RECORDING=$MAIN_REC
     done
     [ -f "$W/$TAG/holdout.json" ] || run "$TAG.holdout" step5_holdout.py
-    grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log" | sed "s/^/[mode $MODE, unchecked until PR-5c] /"
+    grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log" | sed "s/^/[mode $MODE, v3.1.1's rule, unchecked] /"
+    [ -f "$W/$TAG/evidence_k.json" ] || run "$TAG.evidence" kt_evidence.py
+    grep -E "^best p_luck|^offset scan" "$L.$TAG.evidence.log" | cut -c1-200
+    if [ ! -f "$W/$TAG/result_k.json" ]; then   # v3.2 PR-5c: the whole C procedure at every decoy start, then the
+        kc_decoys "$MODE" "$TAG"                # verdict with mode A alongside
+        run "$TAG.verdict" kt_verdict.py
+    fi
+    grep -E "^VERDICT|^  " "$L.$TAG.verdict.log" | cut -c1-240
     unset INPUTS INPUTS_MODE
-    echo "===== mode $MODE done $(date -u +%H:%M:%S) (reports: mode A's above; K/C reports come with PR-5c)"
+    echo "===== mode $MODE done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json; reports: mode A's above)"
 done <<< "$KC_RUNS"
