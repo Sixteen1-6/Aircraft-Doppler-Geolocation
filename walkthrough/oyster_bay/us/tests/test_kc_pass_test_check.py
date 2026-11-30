@@ -91,8 +91,14 @@ def test_result_k_alone_disagreeing_is_refused(tmp_path):
     msg = _refusal(w, "pass")
     assert "made with 'heard' in result_k.json (" in msg
     assert [ln.strip() for ln in msg.splitlines()[1:-1]] == [f"{w}/result_k.json", f"{w}/report/"]
-    w = _folder(tmp_path / "K2", given="pass", decoys=["pass"], result="")          # a verdict from before the key
-    assert [ln.strip() for ln in _refusal(w, "pass").splitlines()[1:-1]] == [f"{w}/result_k.json"]
+    # a verdict without the key takes the given evidence's mode (kt_verdict wrote it only when the two matched): a
+    # pass folder finished before result_k.json recorded the key passes under pass, and is refused under heard
+    w = _folder(tmp_path / "K2", given="pass", decoys=["pass"], result="")
+    assert modes.recorded_pass_tests(w)[w / "result_k.json"] == "pass"
+    assert modes.check_pass_test(w, "pass") is None
+    assert "made with 'pass' in evidence_k.json, D01/evidence_k.json, result_k.json" in _refusal(w, "heard")
+    w = _folder(tmp_path / "K3", result="")                                          # no evidence left: heard
+    assert modes.recorded_pass_tests(w) == {w / "result_k.json": "heard"}
 
 
 def test_search_folders_hold_no_evidence_and_are_not_read(tmp_path):

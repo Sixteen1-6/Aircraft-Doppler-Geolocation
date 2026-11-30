@@ -972,3 +972,21 @@ def test_measured_fit_dicts_read_ks_usable_rows(tmp_path):
     (tmp_path / "measure" / "measure_k.json").write_text(json.dumps({"rows": rows}))
     assert [t for t, _ in regress.measured_fit_dicts(tmp_path)] == ["c1", "c2+c3"]
     assert regress.measured_fit_dicts(tmp_path / "none") == []
+
+
+def test_grading_refuses_a_kc_result_made_under_another_pass_test(tmp_path):
+    """v3.2 PR-5f: regress does not repeat a finished run, so a DEV_OUT reused under another KC_PASS_TEST is refused
+    at grading; a result_k.json without the key takes its evidence's mode (heard when that has none either)."""
+    w = tmp_path / "K-abc"
+    w.mkdir()
+    res = w / "result_k.json"
+    res.write_text(json.dumps({"verdict": "located", "pass_test": "pass"}))
+    regress.kc_pass_test_of(res, {"verdict": "located"}, {"KC_PASS_TEST": "pass"})
+    with pytest.raises(SystemExit, match="made with KC_PASS_TEST='pass', this run's is 'heard'"):
+        regress.kc_pass_test_of(res, {"verdict": "located"}, {})
+    res.write_text(json.dumps({"verdict": "located"}))
+    regress.kc_pass_test_of(res, {"verdict": "located"}, {})
+    (w / "evidence_k.json").write_text(json.dumps({"pass_test": "off"}))
+    with pytest.raises(SystemExit, match="KC_PASS_TEST='off'"):
+        regress.kc_pass_test_of(res, {"verdict": "located"}, {"KC_PASS_TEST": "heard"})
+    regress.kc_pass_test_of(tmp_path / "none" / "result_k.json", {}, {"KC_PASS_TEST": "pass"})   # no result: no check

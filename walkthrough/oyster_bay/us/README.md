@@ -340,8 +340,8 @@ RECORDING=recordings/NAME WALK_DATA=/path/with/space python dev/selftest_pass.py
 
 Switching `KC_PASS_TEST` on a finished (or partly finished) K/C folder is refused. `run.sh` skips a finished step,
 so the folder would keep its old evidence, verdict and reports; before each K/C run's first step it reads the
-folder's `evidence_k.json`, `D*/evidence_k.json` and `result_k.json` (each records `"pass_test"`; a file without it was
-made with `heard`) and, when any was made with another mode than this run's, stops with exit 1 (`modes.py passtest`).
+folder's `evidence_k.json`, `D*/evidence_k.json` and `result_k.json` (each records `"pass_test"`; an evidence file without it
+was made with `heard`, a `result_k.json` without it with the given evidence's mode) and, when any was made with another mode than this run's, stops with exit 1 (`modes.py passtest`).
 The message names the current mode, the recorded one(s) and the files to delete: the evidence files that differ,
 `result_k.json` and `report/`. A C folder's `S<k>/` hold no evidence and are not read. `kt_verdict.py` also refuses
 a given run and decoy runs made with different modes.

@@ -651,8 +651,10 @@ def kc_pass_test(environ=None):
 def recorded_pass_tests(work):
     """{path: mode} for every file of the K/C folder work that records its heard/pass evidence: the given run's
     evidence_k.json, every decoy run's D<kk>/evidence_k.json (kt_evidence.main's "pass_test") and result_k.json
-    (kt_verdict.main's), in that order. A file without the key is from before PR-5f (result_k.json: before the
-    refusal) and was made by the heard test. A C folder's S<k>/ and D<kk>/S<k>/ hold steps 2-4's files only: run.sh
+    (kt_verdict.main's), in that order. An evidence file without the key is from before PR-5f and was made by the heard
+    test. A result_k.json without the key takes the given run's evidence's mode: from e8d0130 on, kt_verdict only
+    wrote one when that evidence matched KC_PASS_TEST (same_pass_test), and before PR-5f both were the heard test's
+    (no evidence file left: "heard"). A C folder's S<k>/ and D<kk>/S<k>/ hold steps 2-4's files only: run.sh
     runs kt_evidence.py and kt_verdict.py at the tag folder and its decoy folders, never at a search, and steps 2-5 do
     not read KC_PASS_TEST, so they are not read. SystemExit naming a file that cannot be read."""
     work = Path(work)
@@ -667,7 +669,10 @@ def recorded_pass_tests(work):
             d = json.loads(p.read_text())
         except (OSError, ValueError) as e:
             raise SystemExit(f"run.sh: {p} cannot be read ({e}): delete it, then run again") from None
-        out[p] = d.get("pass_test", "heard") if isinstance(d, dict) else "heard"
+        rec = d.get("pass_test") if isinstance(d, dict) else None
+        if rec is None:
+            rec = out.get(work / "evidence_k.json", "heard") if p.name == "result_k.json" else "heard"
+        out[p] = rec
     return out
 
 

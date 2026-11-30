@@ -165,7 +165,7 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
   - `tests/test_kc_pass_test_check.py` (15, the finished-folder refusal): a heard folder (with and without the key)
     passes under heard, also by settings.py's default and an empty variable; under pass or off it is refused naming
     every file and `report/`; a partly finished folder (the given evidence only), a mixed folder (only the files that
-    differ are named) and `result_k.json` alone disagreeing (also one without the key) are refused; `S<k>/`,
+    differ are named) and `result_k.json` alone disagreeing are refused (one without the key takes the given evidence's mode); `S<k>/`,
     `D<kk>/S<k>/` and non-decoy folders are not read; an unreadable file and a bad mode are refused; the mode is
     common.py's and the validation kt_evidence's; `modes.py passtest` is silent (exit 0) or refuses (stderr, exit 1);
     `kt_verdict.main` writes `"pass_test"` into `result_k.json` (heard, pass, no key) and nothing else changes.
