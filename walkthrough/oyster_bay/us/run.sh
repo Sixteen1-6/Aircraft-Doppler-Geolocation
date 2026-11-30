@@ -50,7 +50,8 @@ case $RECS in /*|[A-Za-z]:[/\\]*) ;; *) RECS=$PWD/$RECS ;; esac   # absolute, or
 export WALK_DATA RECORDING=$RECS/$NAME
 [ -n "$KEY" ] && export ANSWER_KEY=$(realpath "$KEY")
 if [ -n "$KC" ]; then                       # v3.2: a relative INPUTS is the caller's, resolved before the cd below
-    KC=$(cd "$(dirname "$KC")" && pwd)/$(basename "$KC") || exit 2   # no realpath: macOS before 13 has none
+    KC_DIR=$(cd "$(dirname "$KC")" && pwd) || exit 2   # no realpath (macOS before 13 has none); a missing
+    KC=$KC_DIR/$(basename "$KC")                       # folder stops here, exit 2
 fi
 W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
