@@ -626,6 +626,77 @@ def decoy_run(run, decoy, date, rec_len):
     return out
 
 
+# ---- v3.2 PR-5f: the heard/pass evidence a K/C folder was made with (run.sh's refusal) ------------------------------
+
+PASS_TEST_MODES = ("heard", "pass", "off")       # KC_PASS_TEST's values (kt_evidence.pass_test_mode)
+
+
+def pass_test_mode(mode):
+    """KC_PASS_TEST's validation (kt_evidence.pass_test_mode's, which calls it): mode, or SystemExit for any other
+    value than "heard", "pass", "off"."""
+    if mode not in PASS_TEST_MODES:
+        raise SystemExit(f"KC_PASS_TEST={mode!r}: use one of {', '.join(PASS_TEST_MODES)}")
+    return mode
+
+
+def kc_pass_test(environ=None):
+    """The KC_PASS_TEST the K/C steps will use, by common.py's rule (the environment variable unless empty, else
+    settings.KC_PASS_TEST), without importing common.py: that builds the run's folder and needs its config, and run.sh
+    asks before any step of a K/C run, also when the picker stopped and K's base config is not written yet."""
+    from settings import KC_PASS_TEST
+    env = os.environ if environ is None else environ
+    return env.get("KC_PASS_TEST", "").strip() or KC_PASS_TEST
+
+
+def recorded_pass_tests(work):
+    """{path: mode} for every file of the K/C folder work that records its heard/pass evidence: the given run's
+    evidence_k.json, every decoy run's D<kk>/evidence_k.json (kt_evidence.main's "pass_test") and result_k.json
+    (kt_verdict.main's), in that order. A file without the key is from before PR-5f (result_k.json: before the
+    refusal) and was made by the heard test. A C folder's S<k>/ and D<kk>/S<k>/ hold steps 2-4's files only: run.sh
+    runs kt_evidence.py and kt_verdict.py at the tag folder and its decoy folders, never at a search, and steps 2-5 do
+    not read KC_PASS_TEST, so they are not read. SystemExit naming a file that cannot be read."""
+    work = Path(work)
+    paths = [work / "evidence_k.json"]
+    paths += sorted(p for p in work.glob("D*/evidence_k.json") if re.fullmatch(r"D\d{2,}", p.parent.name))
+    paths += [work / "result_k.json"]
+    out = {}
+    for p in paths:
+        if not p.is_file():
+            continue
+        try:
+            d = json.loads(p.read_text())
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"run.sh: {p} cannot be read ({e}): delete it, then run again") from None
+        out[p] = d.get("pass_test", "heard") if isinstance(d, dict) else "heard"
+    return out
+
+
+def check_pass_test(work, mode=None, environ=None):
+    """v3.2 PR-5f: run.sh skips kt_evidence.py where evidence_k.json exists, and the decoys and the verdict where
+    result_k.json exists, so a folder made under another KC_PASS_TEST would silently keep its old evidence, verdict and
+    reports. Refuses (SystemExit) when any file recorded_pass_tests reads was made with another mode than mode
+    (default KC_PASS_TEST, kc_pass_test; validated by pass_test_mode), naming the current mode, the recorded one(s) and
+    the exact files to delete: the evidence files that differ, result_k.json and report/ (both show the old verdict).
+    A folder with none of these files, or whose files all match, passes silently. kt_verdict.same_pass_test refuses
+    the same mix at the verdict (its wording)."""
+    mode = pass_test_mode(kc_pass_test(environ) if mode is None else mode)
+    work = Path(work)
+    bad = {p: m for p, m in recorded_pass_tests(work).items() if m != mode}
+    if not bad:
+        return
+    by_mode = {}
+    for p, m in bad.items():
+        by_mode.setdefault(m, []).append(p.relative_to(work).as_posix())
+    made = " and ".join(f"{m!r} in {', '.join(ps)}" for m, ps in by_mode.items())
+    drop = [str(p) for p in bad if p.name == "evidence_k.json"]
+    drop += [str(work / "result_k.json")] if (work / "result_k.json").exists() else []
+    drop += [f"{work / 'report'}/"] if (work / "report").exists() else []
+    raise SystemExit(f"run.sh: KC_PASS_TEST is {mode!r} but {work} holds heard/pass evidence made with {made} (a "
+                     f"file without \"pass_test\" was made with 'heard'); run.sh skips finished steps, so it would "
+                     f"keep that evidence and any verdict and reports made from it. Delete\n"
+                     + "\n".join(f"  {p}" for p in drop) + "\nthen run again")
+
+
 # ---- command line: run.sh asks for the plan --------------------------------------------------------------------------
 
 def main(argv=None):
@@ -634,7 +705,10 @@ def main(argv=None):
         checks each window against the day exactly). The tag's salt is WALK_DATA's (kc_salt)
     python modes.py hours [--pst] [--no-dst] [--no-local] [--stamp-minus-length L]   prints the alternatives (JSON)
     python modes.py kbase INPUTS --name NAME --date DATE --spec SPEC [--boxes BOXES] [--repo REPO]   v3.2 mode K: writes
-        the K run's base config (k_base) into WALK_DATA/us/NAME/K-<hash>/ when the picker wrote no config.json"""
+        the K run's base config (k_base) into WALK_DATA/us/NAME/K-<hash>/ when the picker wrote no config.json
+    python modes.py passtest FOLDER   v3.2 PR-5f: run.sh's check before each K/C run (check_pass_test): silent
+        (exit 0) when FOLDER's heard/pass evidence was made with KC_PASS_TEST or it has none, else the refusal (stderr,
+        exit 1)"""
     import argparse
     import sys
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -654,7 +728,12 @@ def main(argv=None):
     p3.add_argument("--spec", required=True)
     p3.add_argument("--boxes")
     p3.add_argument("--repo")
+    p4 = sub.add_parser("passtest")
+    p4.add_argument("folder")
     a = ap.parse_args(argv)
+    if a.cmd == "passtest":
+        check_pass_test(a.folder)                    # SystemExit (stderr, exit 1) on a refusal
+        return 0
     if a.cmd == "kbase":
         try:
             run = select_run(load(a.inputs), "K", salt=kc_salt(data_dir()))

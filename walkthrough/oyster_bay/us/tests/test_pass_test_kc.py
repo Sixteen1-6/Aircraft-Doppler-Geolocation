@@ -167,12 +167,19 @@ def test_mode_a_never_imports_the_pass_test():
                    if "import pass_test" in p.read_text() and p.name != "pass_test.py")
     assert users == ["dev/selftest_pass.py", "kt_evidence.py"]
     readers = sorted(p.name for p in US.glob("*.py") if "KC_PASS_TEST" in p.read_text())
-    assert readers == ["common.py", "kt_evidence.py", "kt_verdict.py", "pass_test.py", "settings.py"]
+    assert readers == ["common.py", "kt_evidence.py", "kt_verdict.py", "modes.py", "pass_test.py", "settings.py"]
+    # modes.py (imported by steps 2-5) reads it only in kc_pass_test, run.sh's K/C check's
+    import modes
+    src = (US / "modes.py").read_text()
+    assert "from settings import KC_PASS_TEST" in src.split("def kc_pass_test(")[1].split("\ndef ")[0]
+    assert "KC_PASS_TEST" not in src.split("from settings import (")[1].split(")")[0] and modes.kc_pass_test
     code = "import sys, kt_evidence; print('pass_test' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], cwd=US, capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
     text = (US / "run.sh").read_text()
-    assert "pass_test" not in text and text.count("KC_PASS_TEST") == 2
+    code = "\n".join(ln.split(" # ")[0] for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    assert "pass_test" not in text and code.count("KC_PASS_TEST") == 1        # the frozen override's regex
+    assert code.count('modes.py passtest "$W/$TAG" || exit 1') == 2         # PR-5f: the K/C check (no mode A line)
 
 
 def test_the_scan_reads_each_pass_at_its_own_specs_clock(flat, monkeypatch):

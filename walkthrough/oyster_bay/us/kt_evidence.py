@@ -126,6 +126,7 @@ from flyloc import geo
 
 from kt_fits import group_holdouts, in_region, load_fits
 from modes import describe
+from modes import pass_test_mode as modes_pass_test_mode
 
 PICK_WORK = REPO / "work"                        # the picker's folder (kt_seed.PICK_WORK)
 BALL_MARGIN = 100.0                              # m, step3_quiet.BALL_MARGIN: a pass can dip inside between samples
@@ -321,16 +322,11 @@ def heard_tests(specs, heard=None, workers=None):
 
 # ---- the pass test at finalists (v3.2 PR-5f) ----------------------------------------------------------------------
 
-PASS_TEST_MODES = ("heard", "pass", "off")
-
-
 def pass_test_mode(mode=None):
     """The run's heard/pass evidence: common.KC_PASS_TEST (settings.py's "heard" unless the environment sets
-    KC_PASS_TEST), or mode. SystemExit for any other value than "heard", "pass", "off"."""
-    mode = KC_PASS_TEST if mode is None else mode
-    if mode not in PASS_TEST_MODES:
-        raise SystemExit(f"KC_PASS_TEST={mode!r}: use one of {', '.join(PASS_TEST_MODES)}")
-    return mode
+    KC_PASS_TEST), or mode. SystemExit for any other value than "heard", "pass", "off" (modes.pass_test_mode, which
+    run.sh's check before a K/C run uses too: modes.check_pass_test)."""
+    return modes_pass_test_mode(KC_PASS_TEST if mode is None else mode)
 
 
 def kept_traces(fits):

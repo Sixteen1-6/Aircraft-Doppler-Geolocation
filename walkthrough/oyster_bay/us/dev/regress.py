@@ -126,7 +126,8 @@ STRIP_ENV = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "CLOCK_T
              "KC_DECOY",                 # v3.2: no K/C run (or decoy run) here
              "STEP4_PRUNE")              # PR #16: changes the fine pass's pairs (STEP4_MODE / _WORKERS pass through)
 # KC_PASS_TEST (v3.2 PR-5f) passes through, as STEP4_MODE does: mode A never reads it, and a K/C run records it in
-# evidence_k.json. Use a DEV_OUT of its own per value (kt_verdict refuses a folder whose runs mix two values)
+# evidence_k.json and result_k.json. Use a DEV_OUT of its own per value (run.sh refuses a K/C folder made under another
+# value before its first step, and kt_verdict a folder whose runs mix two values)
 STRIP_PREFIX = ("QUIET_", "HEARD_")    # with EVENT_EXEMPT_S, the names of common.frozen_overrides()
 
 

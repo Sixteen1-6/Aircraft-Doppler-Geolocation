@@ -338,8 +338,13 @@ KC_PASS_TEST=pass INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh N
 RECORDING=recordings/NAME WALK_DATA=/path/with/space python dev/selftest_pass.py [--n 50] [--near LAT,LON]
 ```
 
-Switching `KC_PASS_TEST` on a finished K/C folder: delete its `evidence_k.json`, `D*/evidence_k.json` and
-`result_k.json` first (`kt_verdict.py` refuses a mix).
+Switching `KC_PASS_TEST` on a finished (or partly finished) K/C folder is refused. `run.sh` skips a finished step,
+so the folder would keep its old evidence, verdict and reports; before each K/C run's first step it reads the
+folder's `evidence_k.json`, `D*/evidence_k.json` and `result_k.json` (each records `"pass_test"`; a file without it was
+made with `heard`) and, when any was made with another mode than this run's, stops with exit 1 (`modes.py passtest`).
+The message names the current mode, the recorded one(s) and the files to delete: the evidence files that differ,
+`result_k.json` and `report/`. A C folder's `S<k>/` hold no evidence and are not read. `kt_verdict.py` also refuses
+a given run and decoy runs made with different modes.
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run

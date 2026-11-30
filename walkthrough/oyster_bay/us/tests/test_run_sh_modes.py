@@ -3,12 +3,14 @@ modes.py prints, in WORK/<tag>/ with its own logs, reusing A's picker output. PR
 kt_score.py, also when the picker stops short of two fly-overs (mode A ends there). PR-5c: each K/C run then runs
 kt_evidence.py, every decoy run (KC_DECOY=k: the same steps again) and kt_verdict.py. PR-5e: then its own reports
 (trace_report.py and slides.py --kc <its folder>, without INPUTS: they read mode A's files), after mode A's unchanged
-report call. Without INPUTS the calls are mode A's (tests/test_run_sh.py). A stand-in interpreter records every
-call."""
+report call. PR-5f: before each K/C run's first step, `modes.py passtest <its folder>` (run for real) refuses a folder
+made under another KC_PASS_TEST. Without INPUTS the calls are mode A's (tests/test_run_sh.py). A stand-in interpreter
+records every call."""
 import json
 import os
 import shutil
 import subprocess
+import sys
 
 import pytest
 from conftest import US, write_recording
@@ -19,6 +21,7 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${KC_DECOY:-}" >> "$FAKE_LOG"
 [ "$1" = "-c" ] && echo "E1 + H1"
 [ "$2" = step5_holdout.py ] && [ -n "${INPUTS:-}" ] && echo "VERDICT: unchecked (stand-in)"
 [ "$1" = kt_verdict.py ] && [ "$2" = --decoys ] && echo "DECOYS ${FAKE_DECOYS:-0}"
+[ "$1" = modes.py ] && [ "$2" = passtest ] && exec "$REAL_PY" "$@"   # PR-5f: the real check (no common.py import)
 [ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2; printf '%s\\n' "$FAKE_PLAN"; }
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_FAIL:-}" ] && { echo "only 1 usable fly-over(s): the search needs two"
                                                                 exit 1; }
@@ -45,7 +48,9 @@ def _run(tmp_path, py, env_extra, cwd=None):
     log = tmp_path / "calls.log"
     env = {k: v for k, v in os.environ.items() if k not in ("ANSWER_KEY", "REC_ROOT", "RECORDING", "INPUTS",
                                                             "INPUTS_MODE", "KC_DECOY")}
-    env.update(WALK_DATA=str(tmp_path / "walk"), PYTHON=str(py), FAKE_LOG=str(log), REC_ROOT="recs", **env_extra)
+    env.pop("KC_PASS_TEST", None)
+    env.update(WALK_DATA=str(tmp_path / "walk"), PYTHON=str(py), FAKE_LOG=str(log), REC_ROOT="recs",
+               REAL_PY=sys.executable, **env_extra)
     (tmp_path / "walk").mkdir(exist_ok=True)
     r = subprocess.run(["bash", str(US / "run.sh"), "R", "audio.flac", "2024-01-01"], env=env, cwd=cwd or tmp_path,
                        capture_output=True, text=True)
@@ -73,8 +78,14 @@ def test_inputs_run_mode_a_first_then_c(tmp_path, setup):
     verdict = ["kt_verdict.py", "kt_seed.py", "kt_score.py", "kt_evidence.py", "kt_verdict.py"]   # --decoys, 1 decoy
     c_verdict = ["kt_evidence.py", "kt_verdict.py", *c_steps, "kt_evidence.py", "kt_verdict.py"]
     reports = ["trace_report.py", "slides.py"]                     # PR-5e: each K/C run's own, after its verdict
-    assert steps == ["modes.py"] + a_steps + k_steps + verdict + reports + c_steps + c_verdict + reports
+    check = ["modes.py"]                                           # PR-5f: modes.py passtest, before each K/C run
+    assert steps == ["modes.py"] + a_steps + check + k_steps + verdict + reports + check + c_steps + c_verdict + \
+        reports
     w = tmp_path / "walk" / "us" / "R"
+    checks = [c for c in calls if " passtest " in f" {c[3]} "]
+    assert [c[3] for c in checks] == [f"modes.py passtest {w}/K-abc", f"modes.py passtest {w}/C-abc"]
+    assert [c[1:3] for c in checks] == [[str(inputs), "K"], [str(inputs), "C"]] and {c[4] for c in checks} == {""}
+    calls = [c for c in calls if c not in checks]
     a_rep = [c[3] for c in calls[1:1 + len(a_steps)] if _step(c) in reports]
     assert a_rep == [f"-u trace_report.py --logs {tmp_path / 'walk' / 'R'} --out {w}/report/trace",   # A's: as before
                      f"-u slides.py --logs {tmp_path / 'walk' / 'R'} --out {w}/report/slides"]
@@ -116,10 +127,10 @@ def test_finished_c_steps_are_skipped(tmp_path, setup):
     (c / "S2").mkdir(parents=True)
     for f in ("pairs.npz", "pairs_quiet.npz", "ranked.json", "holdout.json", "S2/pairs.npz", "S2/pairs_quiet.npz",
               "S2/ranked.json", "evidence_k.json", "result_k.json"):
-        (c / f).write_text("x")
+        (c / f).write_text("{}" if f.endswith("_k.json") else "x")   # PR-5f: read by the check (no key: heard)
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PLAN": "RUN C C-abc 1"})
     assert r.returncode == 0, r.stdout + r.stderr
-    assert [x for x in calls if x[1]] == []                       # every C step's output exists: none runs
+    assert [x[3] for x in calls if x[1]] == [f"modes.py passtest {c}"]   # every C step's output exists: none runs
     assert "step5_holdout.py" in [_step(x) for x in calls]       # (mode A's steps still run: their outputs are absent)
     assert "===== mode C done" in r.stdout
 
@@ -159,6 +170,7 @@ def test_run_sh_mode_a_lines_are_unchanged():
     assert src.index("unset INPUTS INPUTS_MODE KC_DECOY") < src.index('run pick pick_events.py')
     assert src.index('echo "trace:  $W/report/trace/index.html"') < src.index('[ -n "$KC" ] || exit 0') < \
         src.index("while read -r _ MODE TAG NWIN")
+    assert src.index("while read -r _ MODE TAG NWIN") < src.index('modes.py passtest "$W/$TAG"')   # PR-5f: K/C only
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
@@ -171,16 +183,17 @@ def test_mode_k_runs_when_the_picker_stops(tmp_path, setup):
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1",
                                    "FAKE_PLAN": "RUN K K-abc 1\nRUN C C-abc 1"})
     assert r.returncode == 0, r.stdout + r.stderr
-    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "step1_extract.py",
+    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "modes.py", "step1_extract.py",
                                          "kt_measure.py", "kt_seed.py", "kt_score.py", "kt_evidence.py",
                                          "kt_verdict.py", "kt_verdict.py", "trace_report.py", "slides.py"]
     w = tmp_path / "walk" / "us" / "R"                               # PR-5e: the K report, with INPUTS (no config.json:
     assert all(f"--kc {w}/K-abc --out {w}/K-abc/report/" in c[3] for c in calls[-2:])   # K's base config), A has none
     assert calls[1][1:3] == ["", ""]                               # the pick is mode A's: no INPUTS
-    kb = calls[2][3].split()
+    assert calls[2][3] == f"modes.py passtest {w}/K-abc"           # PR-5f: before K's base config (no common.py)
+    kb = calls[3][3].split()
     assert kb[:3] == ["modes.py", "kbase", str(inputs)] and kb[kb.index("--name") + 1] == "R"
-    assert kb[kb.index("--spec") + 1].endswith("/work/R.spec.npz") and calls[2][1:3] == [str(inputs), "K"]
-    assert all(c[1:3] == [str(inputs), "K"] for c in calls[3:])
+    assert kb[kb.index("--spec") + 1].endswith("/work/R.spec.npz") and calls[3][1:3] == [str(inputs), "K"]
+    assert all(c[1:3] == [str(inputs), "K"] for c in calls[2:])
     assert "mode A stopped at the picker" in r.stdout and "===== mode C (C-abc): skipped" in r.stdout
 
 
@@ -238,3 +251,50 @@ def test_a_failed_kc_report_does_not_skip_the_next_run(tmp_path, setup):
     assert "the K-abc reports failed" in r.stderr and "===== mode C done" in r.stdout
     c_rep = [c for c in calls if "--kc" in c[3] and "C-abc" in c[3]]
     assert [_step(c) for c in c_rep] == ["trace_report.py", "slides.py"]
+
+
+def _finished(tmp_path, mode):
+    """A finished K or C folder (every step's output, the decoy's evidence, the verdict and the reports), made with
+    the heard test: evidence_k.json "pass_test": "heard", the decoy's from before PR-5f (no key)."""
+    w = tmp_path / "walk" / "us" / "R" / f"{mode}-abc"
+    files = (["measure/measure_k.json", "seeds_k.json", "ranked_k.json", "D01/seeds_k.json", "D01/ranked_k.json"]
+             if mode == "K" else ["pairs.npz", "pairs_quiet.npz", "ranked.json", "holdout.json", "S2/pairs.npz",
+                                  "S2/pairs_quiet.npz", "S2/ranked.json", "D01/pairs.npz", "D01/holdout.json"])
+    for f in files:
+        (w / f).parent.mkdir(parents=True, exist_ok=True)
+        (w / f).write_text("x")
+    (w / "evidence_k.json").write_text(json.dumps({"pass_test": "heard"}))
+    (w / "D01" / "evidence_k.json").write_text("{}")
+    (w / "result_k.json").write_text(json.dumps({"pass_test": "heard"}))
+    (w / "report" / "slides").mkdir(parents=True)
+    return w
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize("mode,new", [("K", "pass"), ("C", "off")])
+def test_a_finished_kc_folder_is_refused_after_kc_pass_test_changed(tmp_path, setup, mode, new):
+    """PR-5f: a finished folder made with the heard test, run again with another KC_PASS_TEST: run.sh refuses it
+    (exit 1) before any of its steps, naming the files to delete; mode A's steps ran first, as before. With
+    KC_PASS_TEST unchanged it is skipped as before (only the check and the reports run)."""
+    py, _rec, inputs = setup
+    w = _finished(tmp_path, mode)
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_DECOYS": "1", "FAKE_PLAN": f"RUN {mode} {mode}-abc 1",
+                                   "KC_PASS_TEST": new})
+    assert r.returncode == 1, r.stdout + r.stderr
+    err = r.stderr[r.stderr.index("run.sh: KC_PASS_TEST"):]          # (after the stand-in's missing logs' grep notes)
+    assert err.startswith(f"run.sh: KC_PASS_TEST is {new!r} but {w} holds heard/pass evidence made with 'heard' in "
+                          "evidence_k.json, D01/evidence_k.json, result_k.json (")
+    assert [ln.strip() for ln in err.splitlines()[1:-1]] == [
+        f"{w}/evidence_k.json", f"{w}/D01/evidence_k.json", f"{w}/result_k.json", f"{w}/report/"]
+    kc = [c[3] for c in calls if c[1]]
+    assert kc == [f"modes.py passtest {w}"]                          # no K/C step, no verdict, no report
+    assert "slides.py" in [_step(c) for c in calls] and f"===== mode {mode} done" not in r.stdout   # A ran
+    (tmp_path / "calls.log").unlink()
+    for v in ({}, {"KC_PASS_TEST": "heard"}):                          # unchanged: skipped as before
+        r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_DECOYS": "1",
+                                       "FAKE_PLAN": f"RUN {mode} {mode}-abc 1", **v})
+        assert r.returncode == 0 and "KC_PASS_TEST" not in r.stderr, r.stdout + r.stderr
+        assert [c[3] for c in calls if c[1]] == [f"modes.py passtest {w}"]
+        kc_rep = [_step(c) for c in calls if "--kc" in c[3]]
+        assert kc_rep == ["trace_report.py", "slides.py"] and f"===== mode {mode} done" in r.stdout
+        (tmp_path / "calls.log").unlink()

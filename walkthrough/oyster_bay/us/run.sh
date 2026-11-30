@@ -22,6 +22,9 @@
 #   A K folder made from a stopped pick is refused once config.json exists, and the other way round (delete it).
 #   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json. PR-5e: after each K/C run's verdict, its reports
 #   (mode A's, then the K/C section: trace_report.py and slides.py --kc) in $WALK_DATA/us/NAME/<mode>-<hash>/report/
+#   PR-5f: before each K/C run's first step, `modes.py passtest` refuses (exit 1) a folder whose evidence_k.json,
+#   D<kk>/evidence_k.json or result_k.json was made under another KC_PASS_TEST than this run's (finished steps are
+#   skipped, so it would keep the old evidence, verdict and reports); the message names the files to delete.
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -109,7 +112,9 @@ fi                                          # v3.2: end of mode A's steps
 
 # ---- v3.2 PR-5c: every decoy run of one K/C run (INPUTS and INPUTS_MODE exported): the same steps, KC_DECOY=k, in
 # $W/$TAG/D<kk>/ (modes.decoys: random starts within +-2 h and the whole-hour alternatives); finished steps are skipped.
-# Delete result_k.json to give the verdict again (e.g. after mode A was run again)
+# Delete result_k.json to give the verdict again (e.g. after mode A was run again). After a KC_PASS_TEST change the
+# folder is refused before its first step (PR-5f, modes.py passtest): delete the evidence files it names, result_k.json
+# and report/
 kc_decoys() {
     local mode=$1 tag=$2 n k D
     n=$("${PYTHON:-python3}" kt_verdict.py --decoys | sed -n 's/^DECOYS //p') || exit 1
@@ -168,6 +173,7 @@ while read -r _ MODE TAG NWIN; do
                  "again" >&2
             exit 1
         fi
+        "${PYTHON:-python3}" modes.py passtest "$W/$TAG" || exit 1   # v3.2 PR-5f: evidence of another KC_PASS_TEST
         if [ ! -f "$RECORDING/config.json" ]; then     # the picker stopped: K's base config, and step 1 (A never ran it)
             [ -f "$W/$TAG/k_base.json" ] || "${PYTHON:-python3}" modes.py kbase "$KC" --name "$NAME" --date "$DATE" \
                 --spec "$REPO_DIR/work/$NAME.spec.npz" --boxes "$REPO_DIR/work/$NAME.boxes.json" --repo "$REPO_DIR" ||
@@ -196,6 +202,7 @@ while read -r _ MODE TAG NWIN; do
     if [ -n "$A_STOP" ]; then echo "===== mode $MODE ($TAG): skipped, it needs the picker's two fly-overs"; continue; fi
     echo "===== mode $MODE ($TAG, $NWIN clock window(s)): $W/$TAG/"
     export INPUTS=$KC INPUTS_MODE=$MODE
+    "${PYTHON:-python3}" modes.py passtest "$W/$TAG" || exit 1       # v3.2 PR-5f: as in K
     [ -f "$W/$TAG/pairs.npz" ] || run "$TAG.pairs" step2_pairs.py
     grep -E "survive|strips" "$L.$TAG.pairs.log"
     [ -f "$W/$TAG/pairs_quiet.npz" ] || run "$TAG.quiet" step3_quiet.py
