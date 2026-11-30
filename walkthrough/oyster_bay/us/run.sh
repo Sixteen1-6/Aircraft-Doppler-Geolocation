@@ -25,6 +25,12 @@
 #   PR-5f: before each K/C run's first step, `modes.py passtest` refuses (exit 1) a folder whose evidence_k.json,
 #   D<kk>/evidence_k.json or result_k.json was made under another KC_PASS_TEST than this run's (finished steps are
 #   skipped, so it would keep the old evidence, verdict and reports); the message names the files to delete.
+#   KC_DECOY_JOBS=J (v3.2 dev/v32-g; default 1, choice: one decoy run after another, as before): mode K runs up to J
+#   decoy runs at once, each its own background job (seed -> kscore -> evidence in order, the same calls, logs and
+#   skip rules); a failed step starts no further decoy, the running ones finish, the failed decoys' log ends are
+#   printed, exit 1, no verdict. Mode C's decoys stay one at a time. Speed only: the same files (not a frozen
+#   setting). Each job is a whole kt_score / kt_evidence process: size J so that J x (peak memory of one decoy step)
+#   fits in RAM and STEP4_WORKERS = max(1, cores / (clips run at once x J)) (V3.2.md section 1.7)
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
 # (YYYY-MM-DD). The answer key is for grading only: leave it out for a blind run, and run again with it
@@ -60,6 +66,11 @@ W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
 cd "$U" || exit 9
 if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mode A spends its time
+    KC_DECOY_JOBS=${KC_DECOY_JOBS:-1}       # v3.2 dev/v32-g: mode K's decoy runs at once (empty: 1; mode A ignores it)
+    [[ $KC_DECOY_JOBS =~ ^[0-9]{1,4}$ ]] && [ "$KC_DECOY_JOBS" -ge 1 ] || {
+        echo "run.sh: KC_DECOY_JOBS=$KC_DECOY_JOBS: give a whole number of decoy runs at once, 1 or more (1: one" \
+             "after another)" >&2; exit 2; }
+    KC_DECOY_JOBS=$((10#$KC_DECOY_JOBS))    # 04 is 4, not octal
     KC_RUNS=$("${PYTHON:-python3}" modes.py plan "$KC" --date "$DATE") || exit 2
 fi
 
@@ -120,6 +131,10 @@ kc_decoys() {
     local mode=$1 tag=$2 n k D
     n=$("${PYTHON:-python3}" kt_verdict.py --decoys | sed -n 's/^DECOYS //p') || exit 1
     echo "----- $tag: ${n:-0} decoy run(s)"
+    if [ "$KC_DECOY_JOBS" -gt 1 ]; then     # dev/v32-g: K's decoy runs J at a time; C's one at a time (each reruns
+        if [ "$mode" = K ]; then kc_decoys_jobs "$tag" "${n:-0}"; return; fi   # step 3, 6-10 GB and 8 workers)
+        echo "----- $tag: mode $mode's decoy runs one at a time (KC_DECOY_JOBS is mode K's)"
+    fi
     for k in $(seq 1 "${n:-0}"); do
         D=$(printf "D%02d" "$k"); export KC_DECOY=$k
         if [ "$mode" = K ]; then
@@ -142,6 +157,77 @@ kc_decoys() {
         [ -f "$W/$tag/$D/evidence_k.json" ] || run "$tag.$D.evidence" kt_evidence.py
     done
     unset KC_DECOY
+}
+
+# ---- v3.2 dev/v32-g: mode K's decoy runs, KC_DECOY_JOBS at a time. Each decoy is one background job that runs the
+# loop body above (kc_decoy_k: the same calls, logs and skip rules, KC_DECOY=k in the job alone); a decoy whose three
+# outputs exist is not started. The steps write only into their own D<kk>/ and $L.<tag>.D<kk>.<step>.log (read-only:
+# the K folder's seeds and measurement, mode A's and the picker's files, the ADS-B cache, the spectrogram; the shared
+# terrain tiles and numba's cache are written whole under a temporary name, then renamed). Finished jobs are found
+# with `jobs -pr` once a second (bash 3.2 has no `wait -n`). After a failure no decoy is started, the running ones
+# finish, then each failed decoy's step and log end are printed and run.sh exits 1, as run() does. Stopped (INT,
+# TERM, HUP), run.sh stops its running decoy jobs and their steps first (kc_stop_jobs).
+kc_step() {                                 # run()'s call and clock line, without its exit (the job reports)
+    local step=$1; shift
+    echo "===== $step $(date -u +%H:%M:%S)"
+    "${PYTHON:-python3}" -u "$@" > "$L.$step.log" 2>&1
+}
+kc_decoy_k() {                              # one K decoy run, in its job: exit 0, or 1/2/3 = the step that failed
+    local tag=$1 D=$2
+    [ -f "$W/$tag/$D/seeds_k.json" ] || kc_step "$tag.$D.seed" kt_seed.py || exit 1
+    [ -f "$W/$tag/$D/ranked_k.json" ] || kc_step "$tag.$D.kscore" kt_score.py || exit 2
+    [ -f "$W/$tag/$D/evidence_k.json" ] || kc_step "$tag.$D.evidence" kt_evidence.py || exit 3
+    exit 0
+}
+kc_stop_jobs() {                            # run.sh stopped (INT, TERM, HUP) while decoy jobs run: stop each job
+    local p c                               # first (it starts no next step), then its running step (pgrep, where
+    for p in ${pids[@]+"${pids[@]}"}; do    # there is one: without it a step already running is left to finish)
+        c=$(pgrep -P "$p" 2>/dev/null) || c=""
+        kill -TERM "$p" 2>/dev/null
+        [ -z "$c" ] || kill -TERM $c 2>/dev/null
+    done
+    echo "run.sh: stopped; the decoy runs that were running are stopped too (a step stopped while writing can leave" \
+         "a partial file: see V3.2.md section 1.7)" >&2
+}
+kc_decoys_jobs() {
+    local tag=$1 n=$2 k=1 D i rc live step failed="" pids=() names=() keep_p keep_n
+    echo "----- $tag: up to $KC_DECOY_JOBS decoy runs at once (KC_DECOY_JOBS)"
+    trap 'kc_stop_jobs; exit 130' INT; trap 'kc_stop_jobs; exit 143' TERM; trap 'kc_stop_jobs; exit 129' HUP
+    while :; do
+        while [ -z "$failed" ] && [ "$k" -le "$n" ] && [ "${#pids[@]}" -lt "$KC_DECOY_JOBS" ]; do
+            D=$(printf "D%02d" "$k")
+            if [ ! -f "$W/$tag/$D/seeds_k.json" ] || [ ! -f "$W/$tag/$D/ranked_k.json" ] ||
+               [ ! -f "$W/$tag/$D/evidence_k.json" ]; then
+                ( export KC_DECOY=$k; kc_decoy_k "$tag" "$D" ) < /dev/null &
+                pids+=("$!"); names+=("$D")
+            fi
+            k=$((k + 1))
+        done
+        [ "${#pids[@]}" -gt 0 ] || break
+        sleep 1
+        live=" $(jobs -pr | tr '\n' ' ') "
+        keep_p=(); keep_n=()
+        for i in "${!pids[@]}"; do
+            case $live in *" ${pids[$i]} "*) keep_p+=("${pids[$i]}"); keep_n+=("${names[$i]}"); continue ;; esac
+            wait "${pids[$i]}"; rc=$?
+            [ "$rc" -eq 0 ] && continue
+            failed="$failed ${names[$i]}:$rc"
+            echo "----- $tag: decoy run ${names[$i]} failed; no further decoy run is started"
+        done
+        pids=(${keep_p[@]+"${keep_p[@]}"}); names=(${keep_n[@]+"${keep_n[@]}"})
+    done
+    trap - INT TERM HUP
+    [ -n "$failed" ] || return 0
+    for i in $failed; do
+        case ${i#*:} in 1) step=seed ;; 2) step=kscore ;; 3) step=evidence ;; *) step="" ;; esac
+        if [ -n "$step" ]; then
+            echo "run.sh: decoy run ${i%%:*} failed at $tag.${i%%:*}.$step ($L.$tag.${i%%:*}.$step.log):"
+            tail -8 "$L.$tag.${i%%:*}.$step.log"
+        else
+            echo "run.sh: decoy run ${i%%:*} ended with exit ${i#*:} (killed?); its logs: $L.$tag.${i%%:*}.*.log"
+        fi
+    done
+    exit 1
 }
 
 # ---- v3.2 PR-5e: one K/C run's reports, after its verdict: mode A's report as above, followed by the K/C section

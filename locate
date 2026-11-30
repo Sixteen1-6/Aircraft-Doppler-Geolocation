@@ -33,6 +33,10 @@ to the data folder (--data, else $WALK_DATA, else $FLYOVER_DATA, else ~/flyover-
 configs included (<data>/recordings/NAME/). Only the picker's spectrograms go into the checkout's work/ folder,
 which git ignores. The run's name is the audio file's name, its date and a short hash of the audio, so a run is
 reused (finished steps skipped) only for the same audio and date.
+
+Settings that change no result pass through to run.sh from the environment: KC_DECOY_JOBS (mode K's decoy runs at
+once, default 1) and STEP4_WORKERS (scoring threads per step, default 4); size them as V3.2.md section 1.5 says.
+Settings that would change a result (UNSET below: inputs, clock, answer key, quiet-check overrides) are dropped.
 """
 import argparse
 import datetime as dt
