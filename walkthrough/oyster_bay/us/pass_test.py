@@ -64,11 +64,13 @@ during the recording, when each was heard closest and what Doppler curve each dr
      removal (quiet_heard.tone_survives: the map has had steady tones removed, and a real tone that flat would be
      erased too). S is computed again at every placement on the copy (cheap, and then no argument about which
      placements the tone reaches is needed), and the same rank rule decides. Unheard when the tone is found for a
-     majority of the f0s tried, else masked. The tone's level is L_tone, the brightness on the same map of the faintest
-     fly-over the picker kept in this recording (tone_level: the mean map value along its traced points, fundamental
-     and 2nd harmonic, each read as the best of +-PT_TONE_SLACK_ROWS rows): "a pass as loud as the faintest one this
-     pipeline itself detected here", in place of the heard test's dev-tuned 8 dB. Without a kept trace there is no
-     level: masked. "unheard" only downgrades located (kt_evidence's rule, PLAN_v3.2 PR-1b).
+     majority of the f0s tried, else masked (quiet_heard's rule: an f0 whose curve leaves the map's rows is not tried,
+     one that survives on no usable column is tried and not found). The tone's level is L_tone, the brightness on
+     the same map of the faintest fly-over the picker kept in this recording (tone_level: the mean map value along
+     its traced points, fundamental and 2nd harmonic, each read as the best of +-PT_TONE_SLACK_ROWS rows): "a pass as
+     loud as the faintest one this pipeline itself detected here", in place of the heard test's dev-tuned 8 dB.
+     Without a kept trace there is no level: masked. "unheard" only downgrades located (kt_evidence's rule,
+     PLAN_v3.2 PR-1b).
   8. test_spot: every pass (quiet_heard.range_minima: every local range minimum, track ends included) of every
      non-jet airframe in the heard mode's tracks within PT_REACH whose closest approach is heard inside the recording,
      with the verdicts found | not found | unheard | masked | skipped, in kt_evidence.heard_holdouts' schema, and each
@@ -467,16 +469,19 @@ def draw_tone(pm, fm, curve, f0, level):
 
 def silence_test(pm, fm, curve, w, level, st):
     """The header's step 7: unheard when a tone at `level` drawn along the curve is found (the same rank rule, S
-    computed again at every placement of the copy) for a majority of st.inject_f0, else masked. Returns (verdict,
-    found, tried)."""
+    computed again at every placement of the copy) for a majority of st.inject_f0, else masked. As in quiet_heard's
+    test tone, an f0 whose curve leaves the map's rows is not tried, and an f0 tried but drawable nowhere (no usable
+    column where it would survive steady-tone removal) counts as not found. Returns (verdict, found, tried)."""
     if level is None:
         return MASKED, 0, 0
     found = tried = 0
     for f0 in st.inject_f0:
         WL2, n = draw_tone(pm, fm, curve, f0, level)
-        if WL2 is None or n == 0:
+        if WL2 is None:                                  # off the map's rows: not tried (quiet_heard's rule)
             continue
         tried += 1
+        if n == 0:                                       # nowhere it would survive: tried, not found (quiet_heard)
+            continue
         S_t, _ = profile(pm, fm, curve, st, WL2=WL2)
         sp = smear(S_t, w)
         valid = fm.cand & np.isfinite(sp)

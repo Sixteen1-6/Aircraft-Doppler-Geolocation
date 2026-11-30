@@ -173,3 +173,21 @@ def test_mode_a_never_imports_the_pass_test():
     assert out.stdout.strip() == "False"
     text = (US / "run.sh").read_text()
     assert "pass_test" not in text and text.count("KC_PASS_TEST") == 2
+
+
+def test_the_scan_reads_each_pass_at_its_own_specs_clock(flat, monkeypatch):
+    """C's specs carry the pair's clock (rec0), not the window's start, and the scan's offsets are from the window's
+    start: a pass found at the spec's clock is read at offset rec0 - start, as heard_scan re-bases its heard time
+    (h["t"] + (spec["rec0"] - start)). The finalist's clock is the true one; a window starting 40 s early puts the
+    found pass at +40 s, outside +-(tau + CLOCK_SLACK): flagged. A window starting at the true clock: not flagged."""
+    monkeypatch.setattr(ke, "REC_LEN", REC_LEN)
+    res = pt.test_spot(flat["pm"], flat["tr"], flat["tree"], _spec(), flat["kept"], rec_len=REC_LEN)
+    ans = _evaluate([(res["holdouts"], [])])["answers"][0]
+    ans["_heard_rep"] = []
+    early = ke.offset_scan(ans, [_hyp()], [], [], [[]], _spec(), (REC0 - 40.0, 3.0), pass_scans=res["scans"])
+    assert early["flagged"] and abs(early["best_offset"] - 40.0) <= 15.0
+    on_time = ke.offset_scan(ans, [_hyp()], [], [], [[]], _spec(), (REC0, 3.0), pass_scans=res["scans"])
+    assert not on_time["flagged"] and on_time["best_in"] > 0
+    rel = np.asarray(early["offsets"]) - 40.0                        # what found_at must be given
+    want = pt.found_at(res["scans"][0], rel)
+    assert (np.asarray(early["score"]) > 0)[want].all() and want.any()

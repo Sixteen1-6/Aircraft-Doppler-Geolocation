@@ -3,7 +3,7 @@
 #   1. one kt_world (three planes, one fixed salt), the given K run's evidence_k.json at BASE and at this checkout:
 #      identical apart from the added "pass_test" key;
 #   2. run.sh without INPUTS at BASE and here with a stand-in interpreter, plain and FROZEN=1: identical calls and
-#      stdout.
+#      stdout (its "===== step hh:mm:ss" clock lines read with the time blanked: two runs a second apart differ there).
 #   SCRATCH=/scratch REPO=/path/to/checkout BASE=c09722f dev_v32-f_same_path.sh
 set -eu
 S=${SCRATCH:?set SCRATCH to a scratch folder outside the repo}/5f_same
@@ -44,6 +44,7 @@ for side in head base; do
     env -u INPUTS -u KC_PASS_TEST -u ANSWER_KEY -u REC_ROOT -u RECORDING WALK_DATA="$S/walk_$side" PYTHON="$S/fakepy" \
         FAKE_LOG="$S/$side$fz.log" FROZEN=$fz bash "$US/run.sh" R audio.flac 2024-04-06 > "$S/$side$fz.out" 2>&1 || true
     sed -i "s#$US#US#g; s#walk_$side#walk#g" "$S/$side$fz.log" "$S/$side$fz.out"
+    sed -i -E 's/[0-9]{2}:[0-9]{2}:[0-9]{2}/hh:mm:ss/g' "$S/$side$fz.out"   # run.sh's step clock lines
   done
 done
 cmp head.log base.log && cmp head.out base.out && cmp head1.log base1.log && cmp head1.out base1.out &&

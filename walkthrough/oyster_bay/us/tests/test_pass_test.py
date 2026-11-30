@@ -276,3 +276,22 @@ def test_the_found_rule_at_shifted_clocks_finds_the_clock_error(world):
     on = pt.found_at(res["scans"][0], np.arange(-60.0, 61.0, 1.0))
     offs = np.arange(-60.0, 61.0, 1.0)
     assert on[offs == 40.0][0] and not on[offs == 0.0][0] and on[np.abs(offs - 40.0) > 15.0].sum() == 0
+
+
+def test_a_test_tone_that_can_be_drawn_nowhere_counts_as_tried_and_not_found(world, monkeypatch):
+    """quiet_heard's rule: an f0 whose tone would survive steady-tone removal on no usable column is tried and not
+    found (it is not left out of the majority). With 3 of the 5 f0s drawable nowhere, a pass that would be unheard on
+    the clean map (every drawn f0 found) is masked: 2 found of 5 tried."""
+    pm, kept, _ = world
+    tr, axes = flat_tracks([(4, B, 3000.0)])
+    V = qh.velocity(tr.t, tr.gs, tr.trk, tr.h, axes)
+    st = pt.PassSettings()
+    cv = pt.pass_curve(tr.t, tr.X, V, MIC, np.array([0, 0, 1.0]), REC0, REC0 + 800.0, pm, st)
+    fm = pt.finalist_map(pm, [], REC_LEN)
+    level = pt.tone_level(pm, kept)
+    w = pt.slack_cols(pm, _spec(), st)
+    assert pt.silence_test(pm, fm, cv, w, level, st) == (pt.UNHEARD, 5, 5)
+    real = pt.draw_tone
+    monkeypatch.setattr(pt, "draw_tone", lambda pm_, fm_, cv_, f0, lv: (fm_.WL2.copy(), 0) if f0 < 150.0
+                        else real(pm_, fm_, cv_, f0, lv))
+    assert pt.silence_test(pm, fm, cv, w, level, st) == (pt.MASKED, 2, 5)

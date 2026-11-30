@@ -838,11 +838,14 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
                 hit[id(item)] |= on
     if pass_scans:                                   # v3.2 PR-5f: the pass test's found rule at each offset
         import pass_test as pt
+        # a scan's placements are at the spec's clock (spec["rec0"]: K's window start, C's pair clock), the offsets
+        # are from the window's start: the same re-basing heard_scan gets (h["t"] + (spec["rec0"] - start))
+        rel = deltas - (float(spec["rec0"]) - start)
         for sc in pass_scans:
             item = next((x for x in ans["items"] if any(r == sc["row"] and abs(t - sc["t"]) <= HOLD_TOL + 1e-6
                                                          for r, t in x["passes"])), None)
             if item is not None:
-                hit[id(item)] |= pt.found_at(sc, deltas)
+                hit[id(item)] |= pt.found_at(sc, rel)
     for x in ans["items"]:
         score += w[id(x)] * hit[id(x)]
     inside = np.abs(deltas) <= tau + CLOCK_SLACK + 1e-9      # the search's own window: tau + CLOCK_SLACK (kt_score)

@@ -35,8 +35,9 @@ the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evi
   - **Silence** (`silence_test`, `draw_tone`, `tone_level`): within the class's `QUIET_R` and not found, a test tone is
     drawn into a copy of the map along the curve at the predicted placement (each of the heard test's `inject_f0`,
     fundamental and 2nd harmonic, power-summed in dB, usable columns only, where it survives steady-tone removal), S
-    recomputed at every placement, the same rank rule: **unheard** when found for a majority of the f0s tried, else
-    **masked**. The level is the faintest kept fly-over's mean map value along its trace (fundamental and 2nd
+    recomputed at every placement, the same rank rule: **unheard** when found for a majority of the f0s tried (an f0
+    whose curve leaves the map's rows is not tried; one drawable nowhere is tried and not found: quiet_heard's rule),
+    else **masked**. The level is the faintest kept fly-over's mean map value along its trace (fundamental and 2nd
     harmonic, best of ±1 row); without a kept trace, masked.
   - **Output**: hold-outs and unheard airframes in `heard_holdouts`' schema ({row, piece, t, q, conf, verdict, p_rank,
     r, f0, n, split}; {row, t, r}), every pass with its verdict and reason, and per hold-out its S' and valid
@@ -44,7 +45,8 @@ the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evi
 - **`kt_evidence.py`**: `pass_test_mode` (refuses anything but heard/pass/off), `kc_tests` (the dispatch),
   `pass_tests` (one `PassMap` and one track set per run, one masked map per own-stretch set, a plain loop),
   `kept_traces`; `evaluate(heard_items=...)` takes per-finalist (hold-outs, unheard) in place of the heard test's;
-  `offset_scan(pass_scans=...)` reads `found_at` at each offset; `main` records `"pass_test"` (and `"pass_summary"`).
+  `offset_scan(pass_scans=...)` reads `found_at` at each offset (offsets are from the window's start, so each is
+  re-based to the spec's clock, C's pair clock, as `heard_scan` re-bases its heard time); `main` records `"pass_test"` (and `"pass_summary"`).
   The heard path (`load_heard`, `heard_tests`, `evaluate(heard_lists=...)`, `offset_scan` without `pass_scans`) is
   unchanged. Decoy runs are the same `main`, so they use the same mode.
 - **`kt_verdict.py`**: `same_pass_test` refuses a given run and decoy runs rated with different modes, or with another
@@ -149,6 +151,15 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
     26 decoy runs and the verdict. True start: every evidence file made by the pass test, the true planes found (q ≤
     1/53), decoys beaten (p = 0.05), scan not flagged; K's own verdict "ambiguous" (call 4), so row 3. Start +1 h:
     row 4, "the given time is not supported", the −1 h decoy the best.
+- **Checker's review (fixes on this branch).** (a) In C the offset scan read the pass test's found rule at
+  `delta` from the window's start as if it were from the spec's clock (the pair's `rec_start_utc`, which differs from
+  the window's start); K was unaffected (its spec clock is the window's start). The scan now re-bases each offset by
+  `spec["rec0"] - start`, as `heard_scan` does; a test plants a pass found at the spec's clock and a window starting
+  40 s early (flagged, best offset +40 s; it fails without the fix). (b) `silence_test` left an f0 the tone could be
+  drawn for nowhere out of the majority (so 2 found of 2 drawable gave "unheard" where the heard test's rule, 2 of 5
+  tried, gives "masked"); it now counts it as tried and not found, as `quiet_heard`'s test tone does (a test). (c) The
+  same-path harness compared run.sh's stdout including its `===== step hh:mm:ss` clock lines, so two runs a second
+  apart "differed"; it now blanks the clock.
 - **Heard path identical to `dev/v32-e`.** One kt_world (three planes) with one fixed salt, the given K run's evidence
   at `c09722f` and at this branch: `evidence_k.json` identical apart from the added `"pass_test": "heard"` (verdict
   "located", best p_luck 0.00125, as before).
