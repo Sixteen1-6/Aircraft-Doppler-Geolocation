@@ -155,8 +155,8 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
 
 ## How it was verified (no ADS-B data, no real spectrograms)
 
-- **pytest**: full suite **NNN passed** (12 min on 4 shared cores; 51 new tests: 26 for the pass test, then 2 added in the
-  first review, 7 in the second and 1 in its review; 17 for the finished-folder refusal); `ruff check .` clean.
+- **pytest**: full suite **630 passed** (12 min on 4 shared cores; 52 new tests: 24 for the pass test, then 2 added in the
+  first review, 7 in the second and 1 in its review; 18 for the finished-folder refusal); `ruff check .` clean.
   - `tests/test_pass_test.py` (14): settings equal their sources; the map's rows, columns, clipping, padding and gated
     columns; a planted plane found at 110 Hz with rank 2w + 1 and q equal to a brute-force share; a silent plane
     "unheard" within 3 km and "not found" beyond, "masked" without a kept trace; the test tone gives "unheard" on a
@@ -259,7 +259,7 @@ row 3) and the per-file test counts here (nits).
 Tests added (7, then 1 in its review): `test_pass_test.py` (the own search plane's every pass skipped; the silent follower chained),
 `test_pass_test_kc.py` (unheard at the representative in pass mode, any member in heard mode; `own_search_rows`;
 step 3 never names `KC_PASS_TEST` but `FROZEN=1` still refuses it; `golden.py` records it only when set),
-`test_reports_kc.py` (the evidence step names the run's evidence). Full suite 611 passed; `ruff check .` clean;
+`test_reports_kc.py` (the evidence step names the run's evidence). Full suite 611 passed at that point (630 with the refusal and the chaining fix); `ruff check .` clean;
 `handoff/harness/dev_v32-f_same_path.sh` against `c09722f`: heard `evidence_k.json` identical but the `"pass_test"`
 key, run.sh's mode A calls and stdout identical.
 
