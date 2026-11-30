@@ -306,15 +306,16 @@ def check_env():
 
 
 OVERRIDE_PREFIXES = ("QUIET_", "HEARD_")         # every quiet-check setting _env reads, and any misspelt one
-OVERRIDE_NAMES = ("EVENT_EXEMPT_S", "STEP4_PRUNE")  # STEP4_PRUNE (PR #16): which pairs reach the fine pass
+OVERRIDE_NAMES = ("EVENT_EXEMPT_S", "STEP4_PRUNE",    # STEP4_PRUNE (PR #16): which pairs reach the fine pass
+                  "KC_PASS_TEST")                    # v3.2 PR-5f: which heard/pass evidence K and C use
 
 
 def frozen_overrides(environ=None):
     """Names of the environment variables that override a quiet-check setting (QUIET_*, HEARD_*, EVENT_EXEMPT_S),
     or step 4's STEP4_PRUNE (PR #16: it changes which pairs reach the fine pass; STEP4_MODE and STEP4_WORKERS do not
-    change the ranking and are not listed), sorted. Any name with those prefixes counts, read by _env or not: a
-    misspelt override is also not a frozen run. A blind run (FROZEN=1) refuses to start while any is set (run.sh
-    matches the same names)."""
+    change the ranking and are not listed), or K's and C's KC_PASS_TEST (v3.2 PR-5f: which heard/pass evidence they
+    use), sorted. Any name with those prefixes counts, read by _env or not: a misspelt override is also not a frozen
+    run. A blind run (FROZEN=1) refuses to start while any is set (run.sh matches the same names)."""
     env = os.environ if environ is None else environ
     return sorted(k for k in env if k.startswith(OVERRIDE_PREFIXES) or k in OVERRIDE_NAMES)
 
@@ -336,6 +337,10 @@ QUIET_KEEP_V2 = _env("QUIET_KEEP_V2", _Q["QUIET_KEEP_V2"])
 QUIET_MIN_UNHEARD = _env("QUIET_MIN_UNHEARD", _Q["QUIET_MIN_UNHEARD"])
 QUIET_MIN_ELEV_DEG = _env("QUIET_MIN_ELEV_DEG", _Q["QUIET_MIN_ELEV_DEG"])
 QUIET_WORKERS = _env("QUIET_WORKERS", min(8, os.cpu_count() or 1))   # processes; they share one small heard map
+# v3.2 PR-5f: the heard/pass evidence of modes K and C, settings.KC_PASS_TEST ("heard") unless the environment variable
+# KC_PASS_TEST is set (an empty value is unset). kt_evidence.pass_test_mode refuses a value other than "heard", "pass"
+# and "off"; a frozen run refuses the variable itself (OVERRIDE_NAMES). Mode A never reads it
+KC_PASS_TEST = os.environ.get("KC_PASS_TEST", "").strip() or KC_PASS_TEST
 HOLDOUTS = CFG.get("holdouts") or [{"t": float(x)} for x in CFG.get("holdout_s", [])]   # kept out of the search
 HOLDOUT_S = [float(h["t"]) for h in HOLDOUTS]
 DETECTIONS = [tuple(map(float, d)) for d in CFG.get("detections", [])]   # every detection box (core span, s)

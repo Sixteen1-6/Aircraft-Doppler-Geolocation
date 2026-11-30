@@ -43,6 +43,7 @@ from common import (
     CLOCK_SLACK,
     KC_CONFLICT_KM,
     KC_DECOYS,
+    KC_PASS_TEST,
     KC_VERSION,
     RUN,
     WORK,
@@ -185,6 +186,21 @@ def same_measurement(work, decoy_dirs):
                          "run mode K again")
 
 
+def same_pass_test(work, ev, decoy_evs, mode=None):
+    """v3.2 PR-5f: the given run and every decoy run were rated with the same heard/pass evidence (evidence_k.json
+    "pass_test"; a file from before PR-5f has none and was made by the heard test), and it is the one this run asks for
+    (KC_PASS_TEST). A folder resumed after KC_PASS_TEST changed would otherwise compare the given time and its decoys
+    under different procedures (run.sh skips an existing evidence_k.json). Refuses (SystemExit) naming the files to
+    delete. decoy_evs: {folder: evidence dict}."""
+    mode = KC_PASS_TEST if mode is None else mode
+    want = ev.get("pass_test", "heard")
+    bad = [str(d) for d, e in decoy_evs.items() if e.get("pass_test", "heard") != want]
+    if want != mode or bad:
+        raise SystemExit(f"kt_verdict.py: KC_PASS_TEST is {mode!r} but the given run's evidence was made with "
+                         f"{want!r}" + (f" and decoy run(s) {', '.join(bad)} differ" if bad else "")
+                         + f": delete {work}'s evidence_k.json, D*/evidence_k.json and result_k.json, then run again")
+
+
 def given_tau(run):
     """The given start's tolerance (the run's first searched window's, when the given start is another mode's)."""
     ws = [w for w in run["windows"] if w.get("searched", True)]
@@ -203,17 +219,19 @@ def main(argv=None):
     ev = read_json(WORK / "evidence_k.json")
     if RUN["mode"] == "K":
         same_measurement(WORK, [WORK / decoy_folder(d["k"]) for d in RUN["decoys"]])
-    decoys, missing = [], []
+    decoys, missing, decoy_evs = [], [], {}
     for d in RUN["decoys"]:
         p = WORK / decoy_folder(d["k"]) / "evidence_k.json"
         if not p.exists():
             missing.append(d["k"])
             continue
         e = read_json(p)
+        decoy_evs[p.parent] = e
         decoys.append(dict(d, p_luck=float(e["best_p_luck"]), verdict=e["verdict"],
                            margin=(e.get("audio_margin") or {}).get("top")))
     if missing:
         raise SystemExit(f"kt_verdict.py: decoy run(s) {missing} have no evidence_k.json (run.sh runs them first)")
+    same_pass_test(WORK, ev, decoy_evs)
     hold_a = read_json(WORK_A / "holdout.json") if (WORK_A / "holdout.json").exists() else None
     tau = given_tau(RUN)
     res = decide(RUN["mode"], ev, decoys, hold_a, tau)

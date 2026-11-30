@@ -29,6 +29,18 @@ from a detection may be that detection's own ridge); the group's q is then the u
 joined passes' q). Other heard passes chain by K_GROUP_GAP into groups of their own. An "unheard" airframe is never
 evidence against a site: it only turns "located" into "ambiguous" (PLAN_v3.2 §1.2 step 6, PR-1b).
 
+The pass test instead (v3.2 PR-5f, KC_PASS_TEST=pass; pass_test.py). One measurement per predicted pass: every pass
+of every non-jet airframe within HOLD_R heard inside the recording, its Doppler curve's best-pitch brightness laid at
+every placement of the recording, the finalist's own search fly-overs' stretches masked identically at every placement,
+and an exchangeable rank: found when it ranks among the best PT_ALPHA = 1/53 of the valid placements, q its exact luck
+rate (the share of placements that would pass). A found pass is a hold-out exactly where a heard pass is (combine():
+joined to a detection group within K_GROUP_GAP, one airframe once), in the given run and in every decoy run, and an
+"unheard" airframe (within QUIET_R, not found, a test tone at the faintest kept fly-over's level would have been) only
+downgrades located, as before. The offset scan reads the same statistic at each offset (pass_test.found_at).
+KC_PASS_TEST=heard (the default, settings.py) is the heard test above, its code path unchanged; KC_PASS_TEST=off uses
+neither (no heard/pass evidence, no unheard downgrade). The mode is recorded in evidence_k.json ("pass_test"), and
+kt_verdict refuses a given run and decoy runs made with different modes.
+
 Answers. Finalists within MERGE_KM and MERGE_S of each other (step 5's numbers, any seed or search, chained; the
 answer's diameter is reported) are one answer, scored by sub-answer (answer_subs):
   - in K, one sub-answer per seed group: a member found through seed group s holds out every group but s, and two
@@ -88,6 +100,7 @@ from common import (
     KC_DP_MAX_STATES,
     KC_DP_RES,
     KC_E_OTHERS_MAX,
+    KC_PASS_TEST,
     KC_SCAN_PAD,
     KC_SCAN_STEP,
     KC_VERSION,
@@ -98,6 +111,7 @@ from common import (
     REC_LEN,
     REPO,
     RUN,
+    SPEC,
     WORK,
     afg_tracks,
     load_cache,
@@ -305,6 +319,69 @@ def heard_tests(specs, heard=None, workers=None):
     return [res[i] for i in range(len(specs))]
 
 
+# ---- the pass test at finalists (v3.2 PR-5f) ----------------------------------------------------------------------
+
+PASS_TEST_MODES = ("heard", "pass", "off")
+
+
+def pass_test_mode(mode=None):
+    """The run's heard/pass evidence: common.KC_PASS_TEST (settings.py's "heard" unless the environment sets
+    KC_PASS_TEST), or mode. SystemExit for any other value than "heard", "pass", "off"."""
+    mode = KC_PASS_TEST if mode is None else mode
+    if mode not in PASS_TEST_MODES:
+        raise SystemExit(f"KC_PASS_TEST={mode!r}: use one of {', '.join(PASS_TEST_MODES)}")
+    return mode
+
+
+def kept_traces(fits):
+    """The picker's kept fly-overs' traced points [(t recording s, f Hz)]: the fits kt_fits.load_fits took as kept
+    (source "kept"), whose faintest sets pass_test's test-tone level."""
+    out = []
+    for f in fits:
+        if f.get("source") == "kept":
+            tf = read_trace(f["trace_csv"])
+            out.append((tf[:, 0], tf[:, 1]))
+    return out
+
+
+def pass_tests(specs, fits, tracks=None, pmap=None):
+    """pass_test.test_spot at each finalist: specs as heard_tests', fits the run's admitted fits (kept_traces). tracks:
+    (quiet_heard.Tracks, KD-tree) of step 3's heard mode, loaded once when None; pmap: the recording's PassMap, built
+    once from SPEC when None. Finalists with the same own stretches share one masked map. A plain loop (no fork-only
+    pool: Windows has none). Returns per finalist test_spot's dict."""
+    if not specs:
+        return []
+    import pass_test as pt
+    if tracks is None:
+        import step3_quiet as s3
+        tr, tree, _label = s3.load_tracks()
+    else:
+        tr, tree = tracks
+    pm = pt.build_map(SPEC) if pmap is None else pmap
+    st = pt.PassSettings()
+    level = pt.tone_level(pm, kept_traces(fits), st.tone_slack_rows)
+    fms, out = {}, []
+    for sp in specs:
+        key = tuple((float(e["t_rec"]), float(e.get("half_span_s", 60.0))) for e in sp["evs"])
+        if key not in fms:
+            fms[key] = pt.finalist_map(pm, sp["evs"], REC_LEN)
+        out.append(pt.test_spot(pm, tr, tree, sp, [], st, REC_LEN, fm=fms[key], level=level))
+    return out
+
+
+def kc_tests(mode, specs, fits):
+    """The heard or pass tests of a run's finalists, by mode: (heard, heard_lists, heard_items, pass results).
+    "heard": load_heard() and heard_tests() exactly as before (heard_items None: evaluate takes heard_holdouts of the
+    lists); "pass": pass_tests' hold-outs and unheard as heard_items; "off": no test (empty heard_items)."""
+    if mode == "heard":
+        heard = load_heard() if specs else None
+        return heard, heard_tests(specs, heard) if specs else [], None, None
+    if mode == "pass":
+        res = pass_tests(specs, fits)
+        return None, None, [(r["holdouts"], r["unheard"]) for r in res], res
+    return None, None, [([], []) for _ in specs], None
+
+
 def heard_holdouts(lst):
     """check_spot's list at one finalist -> (hold-outs, unheard airframes). A pass whose test statistic ran (finite z,
     wrong-time blocks) is a hold-out {row, piece, t (recording s heard), q = 1 / (blocks + 1), conf (verdict heard),
@@ -483,12 +560,14 @@ def audio_margin(hyps, lab, best_members=None):
 
 
 def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None, path=None, shifts=K_SHIFTS,
-             heard_lists=None, keys=None):
+             heard_lists=None, keys=None, heard_items=None):
     """The evidence of a K/C run's finalists (the docstring): hyps (finalists: lat, lon, elev, rec_start_utc),
     fly (fly_entry per hold-out fit), groups (lists of fly indices), held[i] (groups finalist i holds out), specs[i]
     (heard_tests' spec of finalist i), keys[i] (the sub-answer key: K its seed group, C None for all; answer_subs).
     heard/cache: load_heard()'s and load_cache()'s, loaded when None; heard_lists: check_spot lists per finalist
-    (heard_tests run when None). Returns the evidence dict (evidence_k.json)."""
+    (heard_tests run when None). heard_items (v3.2 PR-5f): per finalist (hold-outs, unheard) in heard_holdouts'
+    schema (pass_test's, or empty with KC_PASS_TEST=off), used instead of the heard test when given. Returns the
+    evidence dict (evidence_k.json)."""
     import step5_holdout as s5
     t0 = time.time()
     nf, ng = len(hyps), len(groups)
@@ -525,9 +604,12 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
             oks_ = [x for j in groups[g] for x in conf.get((i, j), []) if x[4]]
             if oks_ and all(x[5] for x in oks_):
                 step_only.add((i, g))
-    if heard_lists is None:
-        heard_lists = heard_tests(specs, heard) if nf else []
-    heard_h, unheard = zip(*[heard_holdouts(lst) for lst in heard_lists]) if heard_lists else ((), ())
+    if heard_items is not None:                # v3.2 PR-5f: the pass test's (or no) hold-outs and unheard airframes
+        heard_h, unheard = tuple(h for h, _ in heard_items), tuple(u for _, u in heard_items)
+    else:
+        if heard_lists is None:
+            heard_lists = heard_tests(specs, heard) if nf else []
+        heard_h, unheard = zip(*[heard_holdouts(lst) for lst in heard_lists]) if heard_lists else ((), ())
     times = {g: [fly[j]["t"] for j in groups[g]] for g in range(ng)}
 
     fins = []
@@ -703,13 +785,15 @@ def heard_scan(hm, t, X, V, mics, rec0, heard_c, quiet, null_ok, st, offsets):
 
 
 def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=None, path=None,
-                pad=KC_SCAN_PAD, step=KC_SCAN_STEP):
+                pad=KC_SCAN_PAD, step=KC_SCAN_STEP, pass_scans=None):
     """PLAN_v3.2 §1.4 check 2 at answer ans (an evidence answer dict): its groups and heard passes scored with the
     representative's start moved to window start + delta, delta in -(tau + pad) .. tau + pad (window: (start, tau)),
     no time gate. "Inside" is |delta| <= tau + CLOCK_SLACK, the window K's and C's scorer searches (cfg["clock"] =
-    (start, tau + CLOCK_SLACK)), so a finalist the search may return never flags itself. Returns {"offsets",
-    "score", "best_offset", "best_in", "best_out", "out_minus_in" (logged: the scan's margin), "flagged", "tau",
-    "inside"}."""
+    (start, tau + CLOCK_SLACK)), so a finalist the search may return never flags itself. pass_scans (v3.2 PR-5f,
+    KC_PASS_TEST=pass): the representative's pass_test scans, each pass's found rule read at every offset
+    (pass_test.found_at: its statistic is the same curve moved in recording time, so it is read, not recomputed).
+    Returns {"offsets", "score", "best_offset", "best_in", "best_out", "out_minus_in" (logged: the scan's margin),
+    "flagged", "tau", "inside"} (and "pass_passes" with pass_scans)."""
     import step5_holdout as s5
     start, tau = window
     rep = hyps[ans["rep"]]
@@ -752,6 +836,13 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
                                                          for r, t in x["passes"])), None)
             if item is not None:
                 hit[id(item)] |= on
+    if pass_scans:                                   # v3.2 PR-5f: the pass test's found rule at each offset
+        import pass_test as pt
+        for sc in pass_scans:
+            item = next((x for x in ans["items"] if any(r == sc["row"] and abs(t - sc["t"]) <= HOLD_TOL + 1e-6
+                                                         for r, t in x["passes"])), None)
+            if item is not None:
+                hit[id(item)] |= pt.found_at(sc, deltas)
     for x in ans["items"]:
         score += w[id(x)] * hit[id(x)]
     inside = np.abs(deltas) <= tau + CLOCK_SLACK + 1e-9      # the search's own window: tau + CLOCK_SLACK (kt_score)
@@ -762,10 +853,13 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
     if best_out <= best_in:                          # ties go to the given time
         top_in = np.flatnonzero(inside & (score >= best_in - 1e-12))
         best = float(deltas[top_in[np.argmin(np.abs(deltas[top_in]))]]) if best_in > 0 else 0.0
-    return {"offsets": [float(d) for d in deltas], "score": [float(s) for s in score], "best_offset": best,
-            "best_in": best_in, "best_out": best_out, "out_minus_in": best_out - best_in,
-            "flagged": bool(best_out > best_in), "tau": float(tau), "inside": float(tau + CLOCK_SLACK),
-            "pad": float(pad), "groups": gs, "heard_passes": len(passes)}
+    out = {"offsets": [float(d) for d in deltas], "score": [float(s) for s in score], "best_offset": best,
+           "best_in": best_in, "best_out": best_out, "out_minus_in": best_out - best_in,
+           "flagged": bool(best_out > best_in), "tau": float(tau), "inside": float(tau + CLOCK_SLACK),
+           "pad": float(pad), "groups": gs, "heard_passes": len(passes)}
+    if pass_scans is not None:
+        out["pass_passes"] = len(pass_scans)
+    return out
 
 
 # ---- the run's inputs --------------------------------------------------------------------------------------------
@@ -829,20 +923,44 @@ def c_inputs(run):
     return hyps, fly, groups, held, specs, fits
 
 
+def pass_counts(pres):
+    """The pass test's verdict counts over every finalist's passes, and the test-tone level (evidence_k.json)."""
+    out = {}
+    for r in pres or ():
+        for p in r["passes"]:
+            out[p["verdict"]] = out.get(p["verdict"], 0) + 1
+    level = next((r["level"] for r in pres or () if r["level"] is not None), None)
+    return {"verdicts": out, "tone_level": level, "finalists": len(pres or ())}
+
+
+def pass_summary(pres):
+    """One log line of pass_counts."""
+    c = pass_counts(pres)
+    lv = "none (no kept fly-over: not found is masked)" if c["tone_level"] is None else f"{c['tone_level']:.2f}"
+    counts = ", ".join(f"{k} {v}" for k, v in sorted(c["verdicts"].items()))
+    return f"pass test at {c['finalists']} finalist(s): {counts or 'no pass'}; test tone level {lv}"
+
+
 def main():
     if RUN is None:
         raise SystemExit("kt_evidence.py is mode K's and C's: set INPUTS to an inputs.json")
     t0 = time.time()
     region = RUN["inputs"].get("region")
-    hyps, fly, groups, held, specs, _fits = (k_inputs if RUN["mode"] == "K" else c_inputs)(RUN)
+    mode = pass_test_mode()                          # v3.2 PR-5f: "heard" (default), "pass" or "off"
+    hyps, fly, groups, held, specs, fits = (k_inputs if RUN["mode"] == "K" else c_inputs)(RUN)
     keys = [r["group"] for r in hyps] if RUN["mode"] == "K" else None   # K: one sub-answer per seed group
     print(f"mode {RUN['mode']}{' decoy ' + RUN['decoy']['label'] if RUN.get('decoy') else ''}: {len(hyps)} finalists, "
           f"{len(fly)} hold-out fit(s) in {len(groups)} group(s): "
           + "; ".join("+".join(fly[j]["name"] for j in g) for g in groups))
     cache = load_cache() if hyps else None
-    heard = load_heard() if hyps else None
-    heard_lists = heard_tests(specs, heard) if hyps else []
-    ev = evaluate(hyps, fly, groups, held, specs, region, heard, cache, heard_lists=heard_lists, keys=keys)
+    heard, heard_lists, heard_items, pres = kc_tests(mode, specs if hyps else [], fits)
+    ev = evaluate(hyps, fly, groups, held, specs, region, heard, cache, heard_lists=heard_lists, keys=keys,
+                  heard_items=heard_items)
+    ev["pass_test"] = mode
+    if mode != "heard":
+        print(f"KC_PASS_TEST={mode}: " + ("no heard or pass evidence" if mode == "off" else pass_summary(pres)))
+        if mode == "pass":
+            ev["pass_summary"] = pass_counts(pres)
     for a in sorted(ev["answers"], key=lambda a: a["p_luck"])[:10]:
         if a["evidence"] <= 0:
             break
@@ -860,10 +978,14 @@ def main():
     if not RUN.get("decoy") and ev["best"] is not None:          # the offset scan: the given run only
         ans = ev["answers"][ev["best"]]
         rep = ans["rep"]
-        ans["_heard_rep"] = ev["finalists"][rep]["heard"]
+        ans["_heard_rep"] = ev["finalists"][rep]["heard"] if mode == "heard" else []
         wins = windows_by_label(RUN)
         win = wins.get(ev["finalists"][rep]["window"]) or next(iter(wins.values()))
-        ev["scan"] = offset_scan(ans, hyps, fly, groups, held, specs[rep], win, heard, cache)
+        if mode == "pass":
+            ev["scan"] = offset_scan(ans, hyps, fly, groups, held, specs[rep], win, heard, cache,
+                                     pass_scans=pres[rep]["scans"])
+        else:
+            ev["scan"] = offset_scan(ans, hyps, fly, groups, held, specs[rep], win, heard, cache)
         ans.pop("_heard_rep")
         sc = ev["scan"]
         print(f"offset scan at the best answer over +-{sc['tau'] + sc['pad']:g} s: best {sc['best_offset']:+.0f} s "

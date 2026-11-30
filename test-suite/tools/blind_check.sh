@@ -10,9 +10,8 @@
 #      under test-suite/, an answer archive (*.tar under test-suite/), the grader's site cache
 #      (~/.cache/flyover-test-suite/), and the ANSWER_KEY_FILE and DEV_TRUTH variables (DEV_TRUTH: the dev
 #      harness's truth file, walkthrough/oyster_bay/us/dev/regress.py), and any quiet-check override (QUIET_*,
-#      HEARD_*, EVENT_EXEMPT_S, STEP4_PRUNE: the names walkthrough/oyster_bay/us/common.py frozen_overrides()
-#      returns), which a
-#      blind run never takes from the environment;
+#      HEARD_*, EVENT_EXEMPT_S, STEP4_PRUNE, KC_PASS_TEST: the names walkthrough/oyster_bay/us/common.py
+#      frozen_overrides() returns), which a blind run never takes from the environment;
 #   2. contents: every file in the working tree is hashed and compared with the answer blobs listed in
 #      test-suite/sealed/MANIFEST.tsv, so a copy under another name is caught too;
 #   3. history: any object reachable from any ref (branches, tags, remote-tracking refs, fetched PR refs) that is a
@@ -55,7 +54,7 @@ while IFS= read -r -d '' f; do fail "answer archive in the working tree: ${f#./}
 [ -e "$HOME/.cache/flyover-test-suite" ] && fail "grader's cache of true sites exists: ~/.cache/flyover-test-suite"
 [ -n "${ANSWER_KEY_FILE:-}" ] && fail "ANSWER_KEY_FILE is set in this environment"
 [ -n "${DEV_TRUTH:-}" ] && fail "DEV_TRUTH is set in this environment"
-ovr=$(compgen -e | grep -E '^(QUIET_|HEARD_)|^EVENT_EXEMPT_S$|^STEP4_PRUNE$' | sort | tr '\n' ' ')
+ovr=$(compgen -e | grep -E '^(QUIET_|HEARD_)|^EVENT_EXEMPT_S$|^STEP4_PRUNE$|^KC_PASS_TEST$' | sort | tr '\n' ' ')
 [ -n "$ovr" ] && fail "quiet-check settings are overridden from the environment (a blind run is frozen): ${ovr}"
 
 # 2. contents -------------------------------------------------------------------------------------------------
