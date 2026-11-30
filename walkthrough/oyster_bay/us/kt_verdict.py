@@ -32,7 +32,9 @@ Logged only (PLAN_v3.2 §1.2 step 6): the audio margin at the best answer, calib
 (best outside - best inside).
 
 Writes WORK/result_k.json and prints one "VERDICT (K): ..." (or "(C)") line, then the answers. Modes K and C only, never
-in a decoy run. `kt_verdict.py --decoys` prints "DECOYS <n>" (run.sh runs that many decoy runs first).
+in a decoy run. `kt_verdict.py --decoys` prints "DECOYS <n>" (run.sh runs that many decoy runs first). v3.2 PR-5f:
+result_k.json records "pass_test", the heard/pass evidence it was decided on (KC_PASS_TEST, as every evidence_k.json it
+read), so run.sh's check before a K/C run (modes.check_pass_test) refuses a finished folder when KC_PASS_TEST changed.
 """
 import sys
 from pathlib import Path
@@ -190,8 +192,9 @@ def same_pass_test(work, ev, decoy_evs, mode=None):
     """v3.2 PR-5f: the given run and every decoy run were rated with the same heard/pass evidence (evidence_k.json
     "pass_test"; a file from before PR-5f has none and was made by the heard test), and it is the one this run asks for
     (KC_PASS_TEST). A folder resumed after KC_PASS_TEST changed would otherwise compare the given time and its decoys
-    under different procedures (run.sh skips an existing evidence_k.json). Refuses (SystemExit) naming the files to
-    delete. decoy_evs: {folder: evidence dict}."""
+    under different procedures (run.sh skips an existing evidence_k.json; its check before a K/C run,
+    modes.check_pass_test, refuses such a folder first). Refuses (SystemExit) naming the files to delete. decoy_evs:
+    {folder: evidence dict}."""
     mode = KC_PASS_TEST if mode is None else mode
     want = ev.get("pass_test", "heard")
     bad = [str(d) for d, e in decoy_evs.items() if e.get("pass_test", "heard") != want]
@@ -236,6 +239,7 @@ def main(argv=None):
     tau = given_tau(RUN)
     res = decide(RUN["mode"], ev, decoys, hold_a, tau)
     res["run"] = describe(RUN)
+    res["pass_test"] = ev.get("pass_test", "heard")   # v3.2 PR-5f: the evidence's mode (same_pass_test: KC_PASS_TEST)
     write_json(WORK / "result_k.json", res, indent=1, default=float)
     print(f"VERDICT ({RUN['mode']}): {res['verdict']}")
     a = res["kc_answer"]

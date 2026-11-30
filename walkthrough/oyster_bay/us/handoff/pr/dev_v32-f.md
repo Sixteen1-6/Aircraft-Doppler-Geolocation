@@ -4,8 +4,9 @@ PR-1b's heard test (`quiet_heard.py`) and v4's traffic check (step 6 on `origin/
 `step6_traffic.py`: its map, profile, power-change gate and own-stretch mask) combined into one measurement,
 `pass_test.py`, used as evidence in modes K and C only, behind `KC_PASS_TEST`. **Mode A (no inputs.json) is unchanged:
 v3.1.1; no mode A code path changed, and run.sh's mode A calls and output are byte-identical to `dev/v32-e`'s.** With
-the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evidence_k.json` records
-`"pass_test": "heard"`. Commits: `f0701ca` (pass_test.py, settings, tests), `e8d0130` (the wiring), `00f9a11`
+the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evidence_k.json` and `result_k.json`
+record `"pass_test": "heard"`. run.sh refuses a finished (or partly finished) K/C folder made under another
+`KC_PASS_TEST`, before its first step. Commits: `f0701ca` (pass_test.py, settings, tests), `e8d0130` (the wiring), `00f9a11`
 (selftest_pass), then the end-to-end test and the docs (see the branch log).
 
 ## What
@@ -52,18 +53,29 @@ the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evi
   The heard path (`load_heard`, `heard_tests`, `evaluate(heard_lists=...)`, `offset_scan` without `pass_scans`) is
   unchanged. Decoy runs are the same `main`, so they use the same mode.
 - **`kt_verdict.py`**: `same_pass_test` refuses a given run and decoy runs rated with different modes, or with another
-  mode than `KC_PASS_TEST` (run.sh skips an existing `evidence_k.json`).
+  mode than `KC_PASS_TEST` (run.sh skips an existing `evidence_k.json`); `main` records the evidence's mode in
+  `result_k.json` (`"pass_test"`, the only key added).
+- **The finished-folder refusal** (`modes.py`: `check_pass_test`, `recorded_pass_tests`, `kc_pass_test`,
+  `pass_test_mode`; the `passtest` command). run.sh skips `kt_evidence.py` where `evidence_k.json` exists and the
+  decoys and the verdict where `result_k.json` exists, so switching `KC_PASS_TEST` on a finished folder kept its old
+  verdict and reports. Now run.sh runs `modes.py passtest "$W/$TAG"` at the start of every K and C run (after INPUTS
+  is exported and the folder checks, before any step) and exits 1 when any `evidence_k.json`, `D<kk>/evidence_k.json`
+  or `result_k.json` there was made with another mode (no key: `heard`). The message names the current mode, the
+  recorded one(s) and the files to delete (the evidence files that differ, `result_k.json`, `report/`). It imports
+  `settings.py` only (common.py builds the folder and needs the run's config); `kt_evidence.pass_test_mode`'s
+  validation is now `modes.pass_test_mode` (same message). A C folder's `S<k>/` hold no evidence and are not read.
 - **`settings.py`**: `KC_PASS_TEST` = "heard" and the `PT_` block. **`common.py`**: re-exports them, reads
   `KC_PASS_TEST` from the environment, lists it in `OVERRIDE_NAMES`. **`run.sh`, `test-suite/tools/blind_check.sh`**:
-  the override regex matches `^KC_PASS_TEST$` (only that line and run.sh's header comment changed).
+  the override regex matches `^KC_PASS_TEST$`; run.sh also gains the two `modes.py passtest` lines in the K/C loop
+  and comments (no mode A line changed).
   **`dev/regress.py`**: passes `KC_PASS_TEST` through (a comment; as `STEP4_MODE`). **`ruff.toml`**: `pass_test` in
   the walkthrough-setup import section. **`tests/conftest.py`** clears `KC_PASS_TEST`.
 - **`dev/selftest_pass.py`** (new): `test_spot` at N random wrong hypotheses on the pipeline's recording (spots on a
   50-200 km ring round `--near`, never printed, or uniform in the CONUS box; starts uniform over the ADS-B day; the
   config's search fly-overs as own stretches); per x in 0.01, 0.02, 0.05, 0.1 the share of tested passes with
   q_rank ≤ x against x + 3σ, and the found rate against 1/53 and the mean exact q. Report-only; no site, no time.
-- Docs: README (the pass test, under K/C), V3.2.md (§1.6, the 5f settings table, judgement calls f1-f8 (f8 from
-  the second review), the 5f checks and commands), HANDOFF.md.
+- Docs: README (the pass test, under K/C), V3.2.md (§1.6, the 5f settings table, judgement calls f1-f9 (f8 from
+  the second review, f9 the finished-folder refusal), the 5f checks and commands), HANDOFF.md.
 
 ## Settings and their sources
 
@@ -125,7 +137,7 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
 6. **The `.local.spec.npz` is found beside `SPEC`** (so a `SPEC=` override points it), not at `REPO/CFG["spec"]` as
    step 6 does; the kt_world tests have none.
 7. **The mode is recorded in every `evidence_k.json`**, so a heard run's file gains one key (its values are identical
-   to `dev/v32-e`'s, checked); `result_k.json` is unchanged. `dev/regress.py` passes `KC_PASS_TEST` through (mode A
+   to `dev/v32-e`'s, checked); `result_k.json` gains the same key, nothing else (call 11). `dev/regress.py` passes `KC_PASS_TEST` through (mode A
    ignores it), so the pass test is run on dev clips with its own `DEV_OUT`.
 8. The map's columns are the spectrogram's frames times round(0.8 s / hop): 0.8 s on afg's 0.2 s frames, 1 s on
    kt_world's 0.5 s ones.
@@ -135,10 +147,16 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
     L_tone is laid flat along any pass within `QUIET_R`; a plane at 3 km is about 15-20 dB below one at a few hundred
     metres, so a far pass's "unheard" comes easier (only ever a downgrade). Option: scale by 20·log10(R_pass/R_kept).
 
+11. **The finished-folder refusal names only what must go**: the evidence files whose mode differs (a decoy run made
+    with the current mode is kept, as run.sh would rerun only the missing ones and `same_pass_test` checks the mix at
+    the verdict), `result_k.json` and `report/` whenever they exist. It lives in `modes.py`, not `kt_verdict.py`
+    (that imports `common.py`, which could not run before K's first step when the picker stopped: no config yet). A
+    file that cannot be read is refused too; an invalid `KC_PASS_TEST` is refused there with `pass_test_mode`'s message.
+
 ## How it was verified (no ADS-B data, no real spectrograms)
 
-- **pytest**: full suite **611 passed** (12 min on 4 shared cores; 33 new tests: 2 added in the first review, 7 in
-  the second); `ruff check .` clean.
+- **pytest**: full suite **NNN passed** (12 min on 4 shared cores; 51 new tests: 26 for the pass test, then 2 added in the
+  first review, 7 in the second and 1 in its review; 17 for the finished-folder refusal); `ruff check .` clean.
   - `tests/test_pass_test.py` (14): settings equal their sources; the map's rows, columns, clipping, padding and gated
     columns; a planted plane found at 110 Hz with rank 2w + 1 and q equal to a brute-force share; a silent plane
     "unheard" within 3 km and "not found" beyond, "masked" without a kept trace; the test tone gives "unheard" on a
@@ -156,6 +174,16 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
     `own_search_rows`; step 3 never names `KC_PASS_TEST`; `golden.py` records it only when set; `pass_tests` shares masked maps and the tone level, the scan is not flagged at the
     true clock and flagged 40 s early; the verdict refuses a mix; `pass_test` is imported only by kt_evidence (lazily)
     and selftest_pass, and no mode A script reads `KC_PASS_TEST`.
+  - `tests/test_kc_pass_test_check.py` (15, the finished-folder refusal): a heard folder (with and without the key)
+    passes under heard, also by settings.py's default and an empty variable; under pass or off it is refused naming
+    every file and `report/`; a partly finished folder (the given evidence only), a mixed folder (only the files that
+    differ are named) and `result_k.json` alone disagreeing are refused (one without the key takes the given evidence's mode); `S<k>/`,
+    `D<kk>/S<k>/` and non-decoy folders are not read; an unreadable file and a bad mode are refused; the mode is
+    common.py's and the validation kt_evidence's; `modes.py passtest` is silent (exit 0) or refuses (stderr, exit 1);
+    `kt_verdict.main` writes `"pass_test"` into `result_k.json` (heard, pass, no key) and nothing else changes.
+    `tests/test_run_sh_modes.py` (+2): a finished K and a finished C folder run with another `KC_PASS_TEST`: exit 1,
+    the files named, no K/C step, verdict or report rerun (mode A's ran first); unchanged (unset or `heard`): skipped
+    as before; the existing run.sh tests see the check once before each K/C run (also before K's base config).
   - `tests/test_selftest_pass.py` (3): the draws (ring, CONUS box, the day, seeded); luck within its bounds on the
     synthetic world with random wrong clocks and spots, the report holding no site or time; `main` with the loaders
     stood in.
@@ -178,7 +206,9 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
   "located", best p_luck 0.00125, as before).
 - **Mode A's run.sh calls identical.** run.sh at `c09722f` and at this branch with a stand-in interpreter, without
   INPUTS, plain and with `FROZEN=1`: the calls and the stdout are byte-identical. `KC_PASS_TEST=pass FROZEN=1` is
-  refused (exit 2).
+  refused (exit 2). After the finished-folder refusal, `handoff/harness/dev_v32-f_same_path.sh` again, against
+  `c09722f` and against `fee6016` (this branch before the refusal): evidence identical (with and without the added
+  key respectively), run.sh's mode A calls and stdout identical.
 
 ## Second review
 

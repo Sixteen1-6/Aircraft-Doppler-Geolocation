@@ -333,15 +333,20 @@ joins a detection that near. Within 3 km and not found, it is **unheard** when a
 faintest fly-over the picker kept would have been found, else **masked**; unheard only turns "located" into
 "ambiguous", checked at the answer's representative (the heard test checks any member). The offset scan reads the same rule at every offset, and every decoy run uses it too. Its luck can be
 checked on a real recording without the key: `dev/selftest_pass.py` (random wrong spots and clocks, the share of
-q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f8).
+q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f9).
 
 ```bash
 KC_PASS_TEST=pass INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
 RECORDING=recordings/NAME WALK_DATA=/path/with/space python dev/selftest_pass.py [--n 50] [--near LAT,LON]
 ```
 
-Switching `KC_PASS_TEST` on a finished K/C folder: delete its `evidence_k.json`, `D*/evidence_k.json` and
-`result_k.json` first (`kt_verdict.py` refuses a mix).
+Switching `KC_PASS_TEST` on a finished (or partly finished) K/C folder is refused. `run.sh` skips a finished step,
+so the folder would keep its old evidence, verdict and reports; before each K/C run's first step it reads the
+folder's `evidence_k.json`, `D*/evidence_k.json` and `result_k.json` (each records `"pass_test"`; an evidence file without it
+was made with `heard`, a `result_k.json` without it with the given evidence's mode) and, when any was made with another mode than this run's, stops with exit 1 (`modes.py passtest`).
+The message names the current mode, the recorded one(s) and the files to delete: the evidence files that differ,
+`result_k.json` and `report/`. A C folder's `S<k>/` hold no evidence and are not read. `kt_verdict.py` also refuses
+a given run and decoy runs made with different modes.
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run

@@ -126,7 +126,9 @@ STRIP_ENV = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "CLOCK_T
              "KC_DECOY",                 # v3.2: no K/C run (or decoy run) here
              "STEP4_PRUNE")              # PR #16: changes the fine pass's pairs (STEP4_MODE / _WORKERS pass through)
 # KC_PASS_TEST (v3.2 PR-5f) passes through, as STEP4_MODE does: mode A never reads it, and a K/C run records it in
-# evidence_k.json. Use a DEV_OUT of its own per value (kt_verdict refuses a folder whose runs mix two values)
+# evidence_k.json and result_k.json. Use a DEV_OUT of its own per value: regress does not repeat a finished run and
+# wipes any other run's folder before run.sh, so run.sh's refusal of a folder made under another value never fires
+# here; grade_kc refuses a K/C result made under another value (kc_pass_test_of)
 STRIP_PREFIX = ("QUIET_", "HEARD_")    # common.OVERRIDE_PREFIXES; with STRIP_ENV's EVENT_EXEMPT_S and STEP4_PRUNE,
                                        # every name of common.frozen_overrides() but KC_PASS_TEST (passed through)
 
@@ -450,6 +452,20 @@ def kc_primary(man):
 FLAG_ROWS = (2, 4)     # PLAN_v3.2 §1.4's table: "conflict: given time suspect" and "the given time is not supported"
 
 
+def kc_pass_test_of(result_path, R, environ=None):
+    """v3.2 PR-5f: refuse (SystemExit) to grade a K/C result made under another KC_PASS_TEST than this run's. regress
+    does not repeat a finished run, so a DEV_OUT reused with another value would grade the old verdict as new.
+    R: the result_k.json dict ({} for none, not checked); a file without the key takes its evidence_k.json's mode
+    (modes.recorded_pass_tests)."""
+    if not R:
+        return
+    want = modes.pass_test_mode(modes.kc_pass_test(os.environ if environ is None else environ))
+    got = modes.recorded_pass_tests(Path(result_path).parent).get(Path(result_path), "heard")
+    if got != want:
+        raise SystemExit(f"regress.py: {result_path} was made with KC_PASS_TEST={got!r}, this run's is {want!r}: use a "
+                         "DEV_OUT of its own per value (or --force)")
+
+
 def grade_kc(man, truth, icao):
     """metrics.json entry of a K/C run (clips.json "inputs": true). Per K/C folder: its outcome (kc_outcome, from
     run.json) and, with DEV_TRUTH, the error (km) of the located answer (result_k.json "located") and of the best
@@ -476,6 +492,7 @@ def grade_kc(man, truth, icao):
         g["verdict"] = untag(k.get("verdict"))
         g["given_flagged"] = k.get("row") in FLAG_ROWS if k.get("row") is not None else None
         R = _read(work / k["folder"] / "result_k.json") or {}
+        kc_pass_test_of(work / k["folder"] / "result_k.json", R)
         if truth is not None:
             for key, ans in (("located", R.get("located")), ("answer", R.get("kc_answer"))):
                 if ans:

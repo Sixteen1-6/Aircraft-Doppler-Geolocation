@@ -46,7 +46,9 @@ Done since this hand-off was first written (2026-11-29, later):
   every K/C output as before but the recorded mode); `dev/selftest_pass.py`, its luck check without the key.
   Reviewed, with fixes (pass mode only; the heard path and mode A unchanged): an answer's "unheard" is its
   representative's; passes chain by their curves' reach; every pass of the own search planes is skipped; step 3 never
-  names `KC_PASS_TEST`; `golden.py` records it; the K/C reports name the evidence used. Open calls f1-f3, f5-f8 in
+  names `KC_PASS_TEST`; `golden.py` records it; the K/C reports name the evidence used; a chain of passes reaching
+  two detection groups is one item; run.sh refuses a K/C folder made under another `KC_PASS_TEST`. Open calls f1-f3,
+  f5-f9 in
   V3.2.md (f1: a found pass needs 53 (2w + 1) placements, an open limit).
 - **PR-6 (the blind protocol) is dropped**, at the user's request. See V3.2.md.
 - **The real-data checks below are the user's own.** The user runs them, with PR #16's faster step 4. This session
