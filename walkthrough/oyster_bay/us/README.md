@@ -318,6 +318,19 @@ X is the decoy (often a whole hour, or the recording's length) or the scan offse
 audio margin, ranked among the decoys', the scan's margin, graded hold-out p-values and a pitch-step ordering. A region (inputs.json) picks the best answer
 inside it; the best one outside is reported. Delete `result_k.json` to decide again (e.g. after mode A ran again).
 
+**Decoy runs in parallel (dev/v32-g).** `KC_DECOY_JOBS=J` (default 1: one after another, as before) runs up to J of
+mode K's decoy runs at once, each its own job (seed, kscore, evidence in order; the same calls, logs and skip rules),
+so the K folder is the same file for file whatever J, and a folder made with one J (or by the code before this
+change) is finished by another. A failed step starts no further decoy, lets the running ones finish, prints the
+failed decoy's log end and exits 1 without a verdict. Mode C's decoys stay one at a time. Each job holds its own copy
+of the day's cache, so size J by memory: J x (one decoy step's peak) must fit, with `STEP4_WORKERS` about
+cores / (clips at once x J) (V3.2.md section 1.7 has the rule, the collision audit and what a stopped step leaves):
+
+```bash
+KC_DECOY_JOBS=4 STEP4_WORKERS=4 INPUTS=/path/inputs.json WALK_DATA=... ./run.sh NAME audio DATE   # 16 cores
+KC_DECOY_JOBS=4 STEP4_WORKERS=4 ./locate audio.flac 2024-01-01 --start 2024-01-01T12:00:00       # the same
+```
+
 **The pass test (stage 5f, `KC_PASS_TEST=pass`, `pass_test.py`; K and C only).** The heard test and v4's traffic
 check (step 6 on `origin/timestampaudioclipeval`) combined into one measurement, behind a switch: `KC_PASS_TEST=heard`
 (the default) is the heard test above, unchanged; `pass` replaces it with the pass test; `off` uses neither (and no

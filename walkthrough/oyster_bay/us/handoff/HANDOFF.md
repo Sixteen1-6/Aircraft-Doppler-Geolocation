@@ -24,7 +24,7 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-fast` | PR #16 (compiled step 4 scorer) merged in, extended to modes C and K | reviewed |
 | `dev/v32-e` | 5e: regress K/C and wrong-input runs, selftest_shift, K/C reports, V3.2.md, pulls | reviewed |
 | `dev/v32-f` | 5f: the pass test (heard test + v4's traffic check as one measurement) in K/C, `KC_PASS_TEST` (default `heard`), `selftest_pass.py` | reviewed |
-| `dev/v32-g` | PR #32 (`./locate AUDIO DATE`, every download through aria2, dependencies by uv) merged onto 5f; no conflicts, no code change of its own | tested (suite), not reviewed |
+| `dev/v32-g` | PR #32 (`./locate AUDIO DATE`, every download through aria2, dependencies by uv) merged onto 5f; then mode K's decoy runs in parallel (`KC_DECOY_JOBS`, default 1: unchanged; `pr/dev_v32-g.md`, "Parallel decoys") | tested (suite, kt_world identity), not reviewed |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
 `harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
@@ -51,6 +51,11 @@ Done since this hand-off was first written (2026-11-29, later):
   two detection groups is one item; run.sh refuses a K/C folder made under another `KC_PASS_TEST`. Open calls f1-f3,
   f5-f9 in
   V3.2.md (f1: a found pass needs 53 (2w + 1) placements, an open limit).
+- **Mode K's decoy runs in parallel** (`dev/v32-g`; `pr/dev_v32-g.md`, "Parallel decoys"): `KC_DECOY_JOBS=J`
+  (default 1: the old loop, call for call) runs J decoy runs at once in run.sh, each its own job with the same calls,
+  logs and skip rules, so K folders are identical whatever J (kt_world: file by file) and a folder made by ada57a2
+  is finished by this code and the other way round. Mode C stays one at a time. Sizing, the collision audit and a
+  stopped step's partial file: V3.2.md §1.7; open calls g1-g3.
 - **PR-6 (the blind protocol) is dropped**, at the user's request. See V3.2.md.
 - **The real-data checks below are the user's own.** The user runs them, with PR #16's faster step 4. This session
   ran none.
