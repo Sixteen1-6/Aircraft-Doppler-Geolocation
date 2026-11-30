@@ -51,4 +51,4 @@ known-local-folder = ["diagnostics", "kt_fits", "modes", "settings"]
 section-order = ["future", "standard-library", "third-party", "walkthrough-setup", "first-party", "local-folder"]
 
 [lint.isort.sections]
-walkthrough-setup = ["by_hand", "common", "quiet_heard", "scorer", "trace_report"]
+walkthrough-setup = ["by_hand", "common", "pass_test", "quiet_heard", "scorer", "trace_report"]

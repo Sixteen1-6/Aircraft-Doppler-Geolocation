@@ -180,3 +180,47 @@ K_MERGE_JUMP_HZ = 2.0                    # ... + 2 Hz (choice, PLAN_v3.2 PR-5d: 
 K_MERGE_SMOOTH_S = 5.0                   # s, a chain's total fall is read from the median pitch of its first and last
                                          # 5 s: afg detect_events' 5 s ridge smoothing (its support and _ridge_trend
                                          # median filters), so one end point's noise cannot refuse a join
+
+# ---- v3.2 PR-5f: the pass test in modes K and C (pass_test.py, kt_evidence.py; KC_PASS_TEST) ------------------------
+# One measurement for every predicted pass at a finalist: the heard test (PR-1b, quiet_heard.py) and v4's traffic check
+# (step 6 on origin/timestampaudioclipeval, step6_traffic.py) combined. Used in K and C only, behind KC_PASS_TEST.
+# Several values are step 6's: v4 wrote them while developing step 6 on its development clips (TS01-TS06), so each says
+# whether v4 chose it between variants on those clips (dev-informed, flagged) or set it from geometry or as a round
+# number without a sweep (choice). None was set here from any clip's outcome.
+KC_PASS_TEST = "heard"                   # the heard/pass evidence in K and C: "heard" (PR-5c's heard test, unchanged),
+                                         # "pass" (pass_test.py) or "off" (neither, and no unheard downgrade). common.py
+                                         # reads the environment variable KC_PASS_TEST when it is set (a frozen run
+                                         # refuses it: common.OVERRIDE_NAMES); the default keeps every output as it was
+PT_STEADY_S = 20.0                       # s, steady tones removed first: the picker's detection view (afg steady_view,
+                                         # HEARD_STEADY_S's default, step 6's STEADY_S)
+PT_LOG_STEP = 0.004                      # pitch grid of the map, 0.4 % per row (step 6's LOG_STEP: finer than the 1 s
+                                         # analysis window resolves; choice, not swept)
+PT_HOP = 0.8                             # s, time grid of the map: four 0.2 s frames (step 6's HOP; choice, not swept)
+PT_SAT_Q = 0.99                          # brightness saturates at this quantile of the recording's own map, so a
+                                         # curve's brightness says how much of it carries a ridge, not how loud a piece
+                                         # of it is (step 6's SAT_Q). v4 chose the saturation between variants on its
+                                         # development clips: a dev-informed choice, flagged
+PT_SAT_EVERY = 7                         # the quantile is taken over every 7th frame (step 6's, for speed; choice)
+PT_F0_BAND = (40.0, 400.0)               # Hz, engine/propeller rest pitch tried: afg detect's band (the picker's;
+                                         # quiet_heard.Settings.f0_band, step 6's F0_BAND)
+PT_V = HOLD_V                            # m/s, the slowest and fastest Doppler ratio the map is built for:
+                                         # step 5's hold-out speed window (15 .. V_MAX x V_WINDOW m/s). It sets the
+                                         # map's rows only; no pass is left out by speed
+PT_HALF = (30.0, 120.0)                  # s, limits of a curve's half-length sqrt(3) d / v (step 6's HALF: within
+                                         # twice the closest distance, 6 dB down by spherical spreading; the limits are
+                                         # step 6's choice, not swept)
+PT_N_SAMPLE = 41                         # points read along a curve (step 6's N_SAMPLE; choice, not swept)
+PT_COVER = 0.6                           # share of a curve's points that must fall on usable frames (step 6's COVER;
+                                         # choice, not swept)
+PT_GATE_S = 60.0                         # s of ADS-B either side of closest approach for the power-change gate:
+                                         # step 5's GATE_S (step5_holdout.py; a test holds them equal); its threshold is
+                                         # STEP_GATE_VZ, applied to the energy rate as step 6 does, the step STEP_MAX
+PT_GATE_MIN = 5                          # ADS-B samples each side the gate needs (step 6's power_change; choice)
+PT_REACH = HOLD_R                        # m, slant: the farthest predicted pass that is tested (step 5's hold-out
+                                         # reach, step 6's TR_R)
+PT_ALPHA = 1.0 / (2 * ((K_SHIFT_RANGE[1] - K_SHIFT_RANGE[0]) // K_SHIFT_STEP) + 1)   # = 1 / (len(K_SHIFTS) + 1) =
+                                         # 1/53: a found pass must be as unlikely by luck as the best a detection
+                                         # hold-out can be (its q floor). Written out because settings.py may not call
+                                         # anything; a test holds it equal to kt_evidence.K_SHIFTS'
+PT_TONE_SLACK_ROWS = 1                   # rows either side read when the faintest kept fly-over's level is measured
+                                         # along its trace (the heard map's frequency slack, slack_rows 1; choice)
