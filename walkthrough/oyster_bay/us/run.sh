@@ -179,13 +179,17 @@ kc_decoy_k() {                              # one K decoy run, in its job: exit 
     [ -f "$W/$tag/$D/evidence_k.json" ] || kc_step "$tag.$D.evidence" kt_evidence.py || exit 3
     exit 0
 }
-kc_stop_jobs() {                            # run.sh stopped (INT, TERM, HUP) while decoy jobs run: stop each job
-    local p c                               # first (it starts no next step), then its running step (pgrep, where
-    for p in ${pids[@]+"${pids[@]}"}; do    # there is one: without it a step already running is left to finish)
-        c=$(pgrep -P "$p" 2>/dev/null) || c=""
-        kill -TERM "$p" 2>/dev/null
-        [ -z "$c" ] || kill -TERM $c 2>/dev/null
-    done
+kc_tree() {                                 # a process and all its descendants (pgrep -P), parents first
+    local c
+    echo "$1"
+    for c in $(pgrep -P "$1" 2>/dev/null); do kc_tree "$c"; done
+}
+kc_stop_jobs() {                            # run.sh stopped (INT, TERM, HUP) while decoy jobs run: stop each job's
+    local p t all=""                        # whole tree, collected before any kill (the job first, so it starts no
+    for p in ${pids[@]+"${pids[@]}"}; do    # next step; then its step and that step's workers, e.g. kt_evidence's
+        all="$all $(kc_tree "$p")"          # heard-test pool). Without pgrep only the jobs are signalled and a step
+    done                                    # already running is left to finish
+    for t in $all; do kill -TERM "$t" 2>/dev/null; done
     echo "run.sh: stopped; the decoy runs that were running are stopped too (a step stopped while writing can leave" \
          "a partial file: see V3.2.md section 1.7)" >&2
 }

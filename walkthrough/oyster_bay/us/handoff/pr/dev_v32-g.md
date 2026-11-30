@@ -47,7 +47,8 @@ audit). Suite: 656 passed (630 before).
 
 A K verdict reruns the whole K procedure at every decoy start (about 26: 19 random starts within ±2 h, the
 whole-hour alternatives, ±the recording's length), `kt_seed.py` → `kt_score.py` → `kt_evidence.py` in each
-`D<kk>/`, one after another: 1-2 hours of a 40 min clip's K run on a large machine. `KC_DECOY_JOBS=J` runs up to J
+`D<kk>/`, one after another: each decoy costs as much as the given start's own K run, so the decoys are most of a
+K verdict's time. `KC_DECOY_JOBS=J` runs up to J
 of them at once.
 
 **What changes.** `run.sh` only (plus `./locate`'s docstring, the docs and tests); no step changes.
@@ -59,7 +60,8 @@ of them at once.
   rules; a decoy whose three outputs exist is not started. At most J at once (`jobs -pr` once a second: bash 3.2 has
   no `wait -n`). A failed step starts no further decoy; the running ones finish; each failed decoy's step and log
   end are printed; exit 1, no verdict. `kt_verdict.py` runs only after every job ended well. Stopped (INT, TERM,
-  HUP), run.sh stops the running jobs and their steps (`kc_stop_jobs`, with `pgrep`).
+  HUP), run.sh stops each running job's whole process tree: the job, its step and the step's workers, such as
+  kt_evidence's heard-test pool (`kc_stop_jobs`, the tree found with `pgrep -P` before any kill).
 - Mode C: one at a time whatever J (each decoy reruns step 3, 6-10 GB and 8 workers), with a log line saying so.
 - Validation before any call: a whole number ≥ 1 (`04` is 4), else exit 2. Mode A never reads it. Not a frozen
   setting (it changes no file): `FROZEN=1`, `blind_check.sh` and `common.frozen_overrides` leave it alone, and

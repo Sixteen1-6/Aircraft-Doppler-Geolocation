@@ -31,7 +31,11 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${KC_DECOY:-}" >> "$FAKE_LOG"
 [ "$1" = modes.py ] && [ "$2" = plan ] && printf '%s\\n' "$FAKE_PLAN"
 if [ -n "${KC_DECOY:-}" ]; then
     echo "S $KC_DECOY $2" >> "$FAKE_EVENTS"
-    sleep "${FAKE_SLEEP:-0.2}"
+    if [ -n "${FAKE_CHILD:-}" ]; then                    # a child that is not this script, as a step's pool workers
+        "$REAL_PY" -c 'import sys, time; time.sleep(float(sys.argv[1]))' "${FAKE_SLEEP:-0.2}" "$FAKE_CHILD"
+    else
+        sleep "${FAKE_SLEEP:-0.2}"
+    fi
     if [ "$KC_DECOY" = "${FAKE_FAIL_DECOY:-}" ] && [ "$2" = "${FAKE_FAIL_STEP:-}" ]; then
         echo "Traceback: boom in decoy $KC_DECOY"; echo "E $KC_DECOY $2 fail" >> "$FAKE_EVENTS"; exit 1
     fi
@@ -238,8 +242,9 @@ def test_frozen_and_locate_pass_it_through(tmp_path, setup):
 
 @pytest.mark.skipif(shutil.which("pgrep") is None, reason="needs pgrep")
 def test_stopping_run_sh_stops_its_decoy_jobs_and_their_steps(tmp_path, setup):
-    """SIGTERM to run.sh while four decoy runs are in their first step: the jobs and their running steps stop too
-    (no step is left running, none starts afterwards), run.sh exits 143 and says so."""
+    """SIGTERM to run.sh while four decoy runs are in their first step: the jobs, their running steps and the steps'
+    own children (as kt_evidence's heard-test pool workers) stop too (none is left running, no step starts
+    afterwards), run.sh exits 143 and says so."""
     import signal
     import time
     py, _rec, _inputs = setup
@@ -248,6 +253,7 @@ def test_stopping_run_sh_stops_its_decoy_jobs_and_their_steps(tmp_path, setup):
     ev = tmp_path / "events.log"
     env.update(WALK_DATA=str(tmp_path / "walk"), PYTHON=str(py), FAKE_LOG=str(tmp_path / "calls.log"),
                FAKE_EVENTS=str(ev), REC_ROOT="recs", REAL_PY=sys.executable, FAKE_SLEEP="30", KC_DECOY_JOBS="4",
+               FAKE_CHILD=f"fakechild-{tmp_path.name}",
                **_k(8))
     (tmp_path / "walk").mkdir(exist_ok=True)
     p = subprocess.Popen(["bash", str(US / "run.sh"), "R", "audio.flac", "2024-01-01"], env=env, cwd=tmp_path,
@@ -259,6 +265,7 @@ def test_stopping_run_sh_stops_its_decoy_jobs_and_their_steps(tmp_path, setup):
     _out, err = p.communicate(timeout=60)
     time.sleep(1.5)
     left = subprocess.run(["pgrep", "-f", str(py)], capture_output=True, text=True).stdout.split()
+    left += subprocess.run(["pgrep", "-f", env["FAKE_CHILD"]], capture_output=True, text=True).stdout.split()
     assert p.returncode == 143 and "run.sh: stopped; the decoy runs that were running are stopped too" in err
     assert left == []
     assert [e[0] for e in (ln.split() for ln in ev.read_text().splitlines())] == ["S"] * 4
