@@ -284,7 +284,7 @@ Not changed, with reasons:
    against the kept fly-overs', and `--wrong-time`.
 4. **Call 1 on real clips**: with `DEV_TRUTH`, how many true passes cannot be found because 2w + 1 > ⌊n/53⌋ (k15 on
    short clips) or because another bright plane outranks them; decide on the sub-lattice.
-5. **Call 4**: how often a true answer is downgraded by a member's "unheard".
+5. **Call 4**: how often a true answer is downgraded by its representative's "unheard" (pass mode; any member's with `heard`).
 6. **Runtime** of the pass test per K run and per decoy run (one profile is n0 × columns × 41 slice-adds, about 0.1 s
    on a 30 min map; a silence test adds about five).
 7. **Decoys as the given time** with `pass`: `selftest_shift.py --dev-out` on the `pass` folders.
