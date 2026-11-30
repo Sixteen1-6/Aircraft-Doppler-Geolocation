@@ -1,8 +1,8 @@
-# v3.2: PR #32's one command and aria2 downloads on top of 5f (`dev/v32-g`, on `dev/v32-f`)
+# v3.2: PR #32's one command and aria2 downloads on top of 5f, and parallel decoys (`dev/v32-g`, on `dev/v32-f`)
 
 PR #32 (`dev/one-command-aria2`) was built on `dev/v32-e`. Its four commits on top of 5e (`55fdb68`, `1d14482`,
 `c6c64f7`, `d6c4a4c`) are merged here onto `dev/v32-f` (5f) unchanged, so the faster downloads and `./locate` run
-the newest v3.2 code. The merge had no conflicts, and this branch adds no code of its own.
+the newest v3.2 code. The merge had no conflicts. The only code this branch adds is run.sh's parallel decoys (`KC_DECOY_JOBS`, below).
 
 ## What it brings (PR #32's own description has the details)
 
