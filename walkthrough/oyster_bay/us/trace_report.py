@@ -24,6 +24,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
+import by_hand
 import common
 from common import CFG, REC, REPO, WORK, C
 
@@ -722,6 +723,15 @@ def kc_n_shifts(ev):
     return 2 * int(round((hi - lo) / common.K_SHIFT_STEP))
 
 
+def kc_heard_sentence(ev):
+    """The evidence step's sentence on the heard/pass evidence, by evidence_k.json's "pass_test" (by_hand's
+    kc_evidence_label): the heard test's sentence as before, the pass test's, or none used."""
+    label = by_hand.kc_evidence_label(ev)
+    if label == "no heard or pass evidence":
+        return "This run used no heard or pass evidence."
+    return f"Planes the {label} finds in the recording count as tests too."
+
+
 def kc_text(s):
     """Free text from inputs.json (its "source", an alternative's "why") with every digit shown as #: the person who
     wrote it may have put the start time in it, and a report never shows the given start (choice: masking digits is
@@ -984,19 +994,23 @@ def kc_steps(kc, out, key=None):
         rows += [(f"group {g}: {'+'.join(m)}", f"{nsh[g] if g < len(nsh) else '-'} wrong times, pooled q "
                   + (f"{qp[g]:.4f}" if g in qp else "-")) for g, m in enumerate(gs)]
         a = ev["answers"][ev["best"]] if ev.get("best") is not None else None
+        label = by_hand.kc_evidence_label(ev)          # v3.2 PR-5f: heard test, pass test or neither
         if a is not None:
             sub = (a.get("subs") or [a])[int(a.get("best_sub", 0))]
             rows.append(("best answer", f"{a['lat']:.5f}, {a['lon']:.5f}; {len(a['members'])} finalist(s), window "
                          f"{kc_label(a.get('window'))}, start {kc_offset(kc, a.get('rec_start_utc'))}"))
             name = lambda x: ("+".join(gs[int(x["group"])]) if x.get("group") is not None and int(x["group"]) < len(gs)
-                              else "heard, airframe row " + ", ".join(str(r) for r in x.get("rows", [])))
+                              else ("heard" if label == "heard test" else "pass test") + ", airframe row "
+                              + ", ".join(str(r) for r in x.get("rows", [])))
             rows += [(f"  item {j + 1}: {name(x)}", f"q {x['q']:.4f}, worth {np.log(1 / max(x['q'], 1e-9)):.2f}, "
                       + ("confirmed" if x["conf"] else "not confirmed")) for j, x in enumerate(sub["items"])]
             rows += [("evidence / p_luck", f"{a['evidence']:.2f} / {a['p_luck']:.4g}"
                       + (f" ({len(a['subs'])} seed groups; best one {a['p_luck_best_sub']:.4g})"
                          if len(a.get("subs") or []) > 1 else "")),
-                     ("heard passes confirmed / unheard aircraft", f"{a.get('heard_confirmed', 0)} / "
-                                                                   f"{len(a.get('unheard', []))}")]
+                     ({"heard test": "heard passes confirmed / unheard aircraft",
+                       "pass test": "found passes confirmed / unheard aircraft (pass test)"}.get(
+                          label, "heard or pass evidence: none / unheard aircraft"),
+                      f"{a.get('heard_confirmed', 0)} / {len(a.get('unheard', []))}")]
         rows += [("answers", f"{len(ev.get('answers', []))} ({sum(x['evidence'] > 0 for x in ev.get('answers', []))} "
                              "confirm something)"),
                  ("best p_luck", f"{ev['best_p_luck']:.4g}"),
@@ -1013,7 +1027,7 @@ def kc_steps(kc, out, key=None):
                  f"together to {kc_n_shifts(ev)} wrong times to price luck (fewer when a moved group would land on "
                  "another group's fly-over). A "
                  "finalist's luck rate is the larger of the pooled rate and its own, so a busy spot cannot borrow a "
-                 "quiet spot's. Planes the heard test finds in the recording count as tests too. p_luck, the chance "
+                 "quiet spot's. " + kc_heard_sentence(ev) + " p_luck, the chance "
                  "that luck alone gives an answer at least its evidence, is exact (a dynamic program over the "
                  "evidence sums).",
         "equations": [r"q_\mathrm{own}=\frac{\text{lucky shifts}+1}{\text{shifts}+1},\quad q_\mathrm{pool}="

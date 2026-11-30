@@ -33,10 +33,17 @@ The pass test instead (v3.2 PR-5f, KC_PASS_TEST=pass; pass_test.py). One measure
 of every non-jet airframe within HOLD_R heard inside the recording, its Doppler curve's best-pitch brightness laid at
 every placement of the recording, the finalist's own search fly-overs' stretches masked identically at every placement,
 and an exchangeable rank: found when it ranks among the best PT_ALPHA = 1/53 of the valid placements, q its exact luck
-rate (the share of placements that would pass). A found pass is a hold-out exactly where a heard pass is (combine():
-joined to a detection group within K_GROUP_GAP, one airframe once), in the given run and in every decoy run, and an
-"unheard" airframe (within QUIET_R, not found, a test tone at the faintest kept fly-over's level would have been) only
-downgrades located, as before. The offset scan reads the same statistic at each offset (pass_test.found_at).
+rate (the share of placements that would pass). A found pass is a hold-out where a heard pass is (combine(), one
+airframe once), in the given run and in every decoy run, but chained by its curve's reach (combine_pass, the PR-5f
+review): two passes are one test when |t_i - t_j| <= min(half_i, half_j) + w x hop, and a pass joins a detection
+group within min(half, CURVE_HALF) + w x hop of a member (never less than K_GROUP_GAP), since one tone can make passes
+up to a curve's length apart "found". Every pass of a finalist's own search airframes is skipped (own_search_rows,
+step 6's rule). An "unheard" airframe (within QUIET_R, not found, a test tone at the faintest kept fly-over's level
+would have been) only downgrades located, as before, but at the answer's representative only (the best sub-answer's,
+whose evidence the answer scores), not at any member: the any-member rule (V3.2.md c9) was set for the heard test,
+whose 16-spot ring up to 1 km absorbs a member's spot error; the pass test has no ring, so each extra member up to
+MERGE_KM away would be one more chance to lose "located". The offset scan reads the same statistic at each offset
+(pass_test.found_at).
 KC_PASS_TEST=heard (the default, settings.py) is the heard test above, its code path unchanged; KC_PASS_TEST=off uses
 neither (no heard/pass evidence, no unheard downgrade). The mode is recorded in evidence_k.json ("pass_test"), and
 kt_verdict refuses a given run and decoy runs made with different modes.
@@ -61,7 +68,8 @@ patch group that confirms anything": that sum conditions on the competitors' out
 "located" most of the time), so it is only reported, as e_others_confirming. With a region (inputs.json), the best
 answer is taken among the answers inside it, and the best one outside is reported (PLAN_v3.2 §1).
   located      one best answer (in the region), E[others] < KC_E_OTHERS_MAX (0.5, v3.1's bar), no unheard airframe
-  ambiguous    best answers tied on p_luck, E[others] >= 0.5, or an unheard airframe at the best answer
+  ambiguous    best answers tied on p_luck, E[others] >= 0.5, or an unheard airframe at the best answer (at any
+               member with the heard test, at its representative with the pass test)
   not located  no answer confirms anything
 Logged only, never in the verdict (PLAN_v3.2 PR-5, §1.2 step 6): the audio margin (audio_margin: v3.1's (#1 - #2) /
 #1 per search and at the best answer; kt_verdict.py ranks it among the decoys'), graded hold-out p-values (per
@@ -333,6 +341,18 @@ def pass_test_mode(mode=None):
     return mode
 
 
+def own_search_rows(r, icao):
+    """The cache rows of a finalist's own search airframes, whose every pass the pass test skips (pass_test's header,
+    5a; step 6's rule, by airframe): in K the finalist's matched plane (kt_score's "row" and "hex"), in C its pair's
+    two planes (step 4's "hex1", "hex2"); every cache row with one of those ICAO addresses (one airframe can have
+    several rows). icao: the day's cache z["icao"]."""
+    hexes = [str(r[k]) for k in ("hex", "hex1", "hex2") if r.get(k)]
+    rows = set(np.flatnonzero(np.isin(np.asarray(icao).astype(str), hexes)).tolist()) if hexes else set()
+    if r.get("row") is not None:
+        rows.add(int(r["row"]))
+    return sorted(int(x) for x in rows)
+
+
 def kept_traces(fits):
     """The picker's kept fly-overs' traced points [(t recording s, f Hz)]: the fits kt_fits.load_fits took as kept
     (source "kept"), whose faintest sets pass_test's test-tone level."""
@@ -406,7 +426,11 @@ def combine(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL):
     (K_GROUP_GAP, the grouping's own chaining rule) of a member of a group in det joins it (q: the union bound, min(1,
     sum); confirmed if any): a pass 15-30 s from a detection may be that detection's own ridge, so it never counts
     apart; the other heard passes chain by gap into heard-only items. Returns [{"kind": "detection" | "heard",
-    "group", "rows", "passes" ((row, t) of each heard pass it holds), "t", "q", "conf"}]."""
+    "group", "rows", "passes" ((row, t) of each heard pass it holds), "t", "q", "conf"}].
+    The pass test's hold-outs (each with its curve's "half" and "w_s", pass_test.test_spot) chain by their curves'
+    reach instead (combine_pass); the heard test's have neither key and take the rule above, unchanged."""
+    if heard and all("half" in h and "w_s" in h for h in heard):
+        return combine_pass(det, heard, times, gap, tol)
     hs = sorted(heard, key=lambda h: (h["row"], h["t"]))
     one = []                                     # one airframe at one time
     for h in hs:
@@ -445,6 +469,59 @@ def combine(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL):
     for c in chain:
         c.pop("t1")
     return out + chain
+
+
+def combine_pass(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL, det_half=None):
+    """combine() for the pass test's hold-outs (v3.2 PR-5f review). A pass's curve spans +-half round its closest
+    approach (half = clip(sqrt(3) d / v, PT_HALF): 30-120 s) and is read through the +-w clock filter, so one tone can
+    make two passes up to K_GROUP_GAP apart "found": a silent plane 35 s behind a heard one on the same path reads
+    the heard one's ridge. Two passes are therefore one test when their curves can share a ridge: |t_i - t_j| <=
+    min(half_i, half_j) + w_s (the curves' own reach, the shorter one, plus the clock filter's w x hop; never less
+    than gap); a pass joins a detection group when it is within min(half, CURVE_HALF) + w_s of a member (step 5's
+    +-CURVE_HALF is the reach of the detection's checked ridge; never less than gap). Passes of one airframe within
+    tol are first one (largest q, largest half, confirmed if any), as in combine(). Linked passes (chained: connected
+    components) are one item, joining the detection group nearest to any of them when one is in reach, and its q is
+    combine()'s union bound, min(1, sum). Returns combine()'s items."""
+    import step5_holdout as s5
+    det_half = s5.CURVE_HALF if det_half is None else det_half
+    hs = sorted(heard, key=lambda h: (h["row"], h["t"]))
+    one = []                                     # one airframe at one time
+    for h in hs:
+        if one and one[-1]["row"] == h["row"] and h["t"] - one[-1]["t1"] <= tol:
+            x = one[-1]
+            x.update(q=max(x["q"], h["q"]), conf=x["conf"] or h["conf"], t1=h["t"], t=0.5 * (x["t0"] + h["t"]),
+                     half=max(x["half"], float(h["half"])), w_s=max(x["w_s"], float(h["w_s"])))
+            x["passes"].append((h["row"], h["t"]))
+        else:
+            one.append({"row": h["row"], "t": h["t"], "t0": h["t"], "t1": h["t"], "q": h["q"], "conf": h["conf"],
+                        "passes": [(h["row"], h["t"])], "half": float(h["half"]), "w_s": float(h["w_s"])})
+    one.sort(key=lambda x: x["t"])
+    items = {g: {"kind": "detection", "group": int(g), "rows": [], "passes": [], "t": float(np.mean(times[g])),
+                 "q": float(q), "conf": bool(c)} for g, (q, c) in det.items()}
+    t = np.array([x["t"] for x in one], float)
+    half = np.array([x["half"] for x in one], float)
+    ws = np.array([x["w_s"] for x in one], float)
+    reach = np.maximum(gap, np.minimum(half[:, None], half[None, :]) + np.maximum(ws[:, None], ws[None, :]))
+    adj = np.abs(t[:, None] - t[None, :]) <= reach
+    lab = connected_components(adj, directed=False)[1] if len(one) else np.zeros(0, int)
+    chain = []
+    for c in sorted(set(lab.tolist()), key=lambda c: int(np.flatnonzero(lab == c)[0])):
+        mem = [one[k] for k in np.flatnonzero(lab == c)]     # in time order
+        near = [(abs(x["t"] - tg), g) for x in mem for g in det for tg in times[g]
+                if abs(x["t"] - tg) <= max(gap, min(x["half"], det_half) + x["w_s"])]
+        q = sum(x["q"] for x in mem)
+        conf = any(x["conf"] for x in mem)
+        rows = [x["row"] for x in mem]
+        passes = [p for x in mem for p in x["passes"]]
+        if near:
+            it = items[min(near)[1]]
+            it.update(q=min(1.0, it["q"] + q), conf=it["conf"] or conf)
+            it["rows"] += rows
+            it["passes"] += passes
+        else:
+            chain.append({"kind": "heard", "group": None, "rows": rows, "passes": passes, "t": mem[0]["t"],
+                          "q": min(1.0, q), "conf": conf})
+    return [items[g] for g in sorted(items)] + chain
 
 
 def score_items(items):
@@ -560,18 +637,21 @@ def audio_margin(hyps, lab, best_members=None):
 
 
 def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None, path=None, shifts=K_SHIFTS,
-             heard_lists=None, keys=None, heard_items=None):
+             heard_lists=None, keys=None, heard_items=None, unheard_rep=None):
     """The evidence of a K/C run's finalists (the docstring): hyps (finalists: lat, lon, elev, rec_start_utc),
     fly (fly_entry per hold-out fit), groups (lists of fly indices), held[i] (groups finalist i holds out), specs[i]
     (heard_tests' spec of finalist i), keys[i] (the sub-answer key: K its seed group, C None for all; answer_subs).
     heard/cache: load_heard()'s and load_cache()'s, loaded when None; heard_lists: check_spot lists per finalist
     (heard_tests run when None). heard_items (v3.2 PR-5f): per finalist (hold-outs, unheard) in heard_holdouts'
-    schema (pass_test's, or empty with KC_PASS_TEST=off), used instead of the heard test when given. Returns the
-    evidence dict (evidence_k.json)."""
+    schema (pass_test's, or empty with KC_PASS_TEST=off), used instead of the heard test when given. unheard_rep
+    (default: True with heard_items, False without): an answer's "unheard" is its best sub-answer's representative's
+    (the pass test, the PR-5f review), else any member's (the heard test, V3.2.md c9). Returns the evidence dict
+    (evidence_k.json)."""
     import step5_holdout as s5
     t0 = time.time()
     nf, ng = len(hyps), len(groups)
     keys = [None] * nf if keys is None else list(keys)
+    unheard_rep = heard_items is not None if unheard_rep is None else bool(unheard_rep)
     member = {j: g for g, mem in enumerate(groups) for j in mem}
     oks_g = group_shifts(fly, groups, shifts)
     oks = [oks_g[member[j]] for j in range(len(fly))]
@@ -651,7 +731,7 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
                                      for g in sorted({g for i in sb["members"] for g in held[i]})},
                         "pitch_step_only": [g for g in conf_g if all((i, g) in step_only for i in sb["members"]
                                                                      if (i, g) in det_conf)],
-                        "unheard": [u for i in mem for u in unheard[i]]})
+                        "unheard": list(unheard[rep]) if unheard_rep else [u for i in mem for u in unheard[i]]})
 
     out = {"run": describe(RUN) if RUN is not None else None, "pipeline_version": KC_VERSION,
            "shifts": [float(x) for x in shifts], "groups": [[fly[j]["name"] for j in g] for g in groups],
@@ -956,6 +1036,9 @@ def main():
           f"{len(fly)} hold-out fit(s) in {len(groups)} group(s): "
           + "; ".join("+".join(fly[j]["name"] for j in g) for g in groups))
     cache = load_cache() if hyps else None
+    if mode == "pass":                               # the PR-5f review: every pass of the own search planes is left out
+        for sp, r in zip(specs, hyps):
+            sp["own_rows"] = own_search_rows(r, cache[0]["icao"])
     heard, heard_lists, heard_items, pres = kc_tests(mode, specs if hyps else [], fits)
     ev = evaluate(hyps, fly, groups, held, specs, region, heard, cache, heard_lists=heard_lists, keys=keys,
                   heard_items=heard_items)

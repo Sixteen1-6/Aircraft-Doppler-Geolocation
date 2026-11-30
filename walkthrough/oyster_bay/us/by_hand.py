@@ -360,12 +360,20 @@ def tex_g(x, digits=6):
     return rf"{m}\times10^{{{int(ex)}}}"
 
 
-def _item_name(x, groups):
-    """An evidence item's name: its detection group's fits (E1+H2), or the heard airframe rows it holds."""
+def kc_evidence_label(ev):
+    """v3.2 PR-5f: which heard/pass evidence a K/C run used, from evidence_k.json's "pass_test": "heard test" (also
+    for a file from before 5f, which has no such key), "pass test", or "no heard or pass evidence"."""
+    m = (ev or {}).get("pass_test") or "heard"
+    return {"heard": "heard test", "pass": "pass test"}.get(m, "no heard or pass evidence")
+
+
+def _item_name(x, groups, label="heard test"):
+    """An evidence item's name: its detection group's fits (E1+H2), or the heard airframe rows it holds (with the
+    pass test: "pass test row ...")."""
     if x.get("kind") == "detection" and x.get("group") is not None:
         g = int(x["group"])
         return "+".join(groups[g]) if 0 <= g < len(groups) else f"group {g}"
-    return "heard " + ",".join(f"row {r}" for r in x.get("rows", []))
+    return ("heard " if label == "heard test" else "pass test ") + ",".join(f"row {r}" for r in x.get("rows", []))
 
 
 def kc_luck(ev):
@@ -381,6 +389,7 @@ def kc_luck(ev):
     if not ev or ev.get("best") is None or not ev.get("answers"):
         return None
     a = ev["answers"][ev["best"]]
+    label = kc_evidence_label(ev)
     subs = a.get("subs") or [a]
     b = int(a.get("best_sub", 0))
     sub = subs[b]
@@ -396,7 +405,7 @@ def kc_luck(ev):
     n_sh = ev.get("group_shifts", [])
     q_pool = {int(k): float(v) for k, v in (ev.get("q_pool") or {}).items()}
     for j, (x, qq, wj, c) in enumerate(zip(items, q, w, conf), 1):
-        name = f"#{j} {_item_name(x, groups)}"
+        name = f"#{j} {_item_name(x, groups, label)}"
         how = ""
         g = x.get("group")
         if x.get("kind") == "detection" and g is not None and rep is not None and len(sub.get("members", [])) == 1:
@@ -406,6 +415,9 @@ def kc_luck(ev):
                 lucky = round(own * (n + 1) - 1)
                 how = (f"q_own = ({lucky}+1)/({n}+1) = {own:.4f}, q_pool = {q_pool.get(int(g), float('nan')):.4f}: "
                        f"q = max = ")
+        elif x.get("kind") == "heard" and label == "pass test":
+            how = ("q = the share of placements that would pass (the pass test's rank rule; several passes: their "
+                   "sum, at most 1) = ")
         elif x.get("kind") == "heard":
             how = "q = 1/(blocks+1) (heard test's own null; several passes: their sum, at most 1) = "
         rows.append((name, f"{how}{qq:.4f}, worth ln(1/q) = {wj:.2f}, " + ("confirmed" if c else "not confirmed")))
@@ -450,7 +462,10 @@ def kc_luck(ev):
     n_shifts = len(ev.get("shifts") or []) or 2 * int(round((hi - lo) / common.K_SHIFT_STEP))
     text = [f"The best answer ({len(a.get('members', []))} finalist(s)) is scored on its best sub-answer's "
             f"{len(items)} independent test(s): hold-out groups (fits heard within {common.K_GROUP_GAP:g} s of each "
-            f"other test once) and heard passes. Luck is the same test at up to {n_shifts} wrong times.",
+            f"other test once) and "
+            + {"heard test": "heard passes", "pass test": "passes the pass test found"}.get(label, "no heard or pass "
+                                                                                           "evidence")
+            + f". Luck is the same test at up to {n_shifts} wrong times.",
             "" if p_sub is not None else f"{len(items)} items: 2^{len(items)} subsets is not hand work; the dynamic "
             "program's value is the saved one."]
     return {"text": text, "eqs": eqs, "rows": rows, "p_sub": p_sub, "p_answer": p_answer, "evidence": e, "q": q}

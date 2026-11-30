@@ -40,13 +40,20 @@ during the recording, when each was heard closest and what Doppler curve each dr
      lowering it. No guard, no tail fit and no z bar is needed. The plane's own tone at other times, other planes'
      tones and the recording's clutter can only raise the other placements, so they make q_rank larger (conservative
      for a found pass). It is not a p-value for a wrong spot whose traffic is tied to the true one (an echo: the same
-     plane seen from a spot near the true one); that is evidence for something near the truth, not luck.
-  5. The own stretches. The finalist's own search fly-overs chose it, so their audio is not new evidence: each own
-     event's stretch (t_rec +- its half_span_s, the spec's evs as kt_evidence gives them) is unusable for this
-     finalist, identically at every placement (step 6's lesson: a mask that applies at the predicted placement only
-     made the predicted placement special). A pass laid over a stretch is read on its clear part at every placement.
-     A placement whose closest approach falls inside an own stretch is not valid, at every placement alike, so a pass
-     heard closest inside one is not tested: the finalist's own search planes, and anything heard along with them.
+     plane seen from a spot near the true one); that is evidence for something near the truth, not luck. Nor is it
+     one for a pass of the finalist's own search airframes: those are left out, every pass of them (5a).
+  5. The own search planes and stretches. The finalist's own search fly-overs chose it, so their audio is not new
+     evidence. (a) Every pass of an own search airframe (spec "own_rows": in K the finalist's matched plane, in C its
+     pair's two planes; kt_evidence.own_search_rows) is skipped before testing, "own search plane", wherever its
+     closest approach lies. Step 6's rule and reason (step6_traffic.py): their tracks and the clock were fitted
+     together to the traced fly-overs, so any other pass of those aircraft (another lap of a circling plane) sits
+     where that same fit put it, tied to the predicted placement; under a wrong finalist it is not placed uniformly
+     against the audio, so the rank argument of 4 does not cover it. (b) Each own event's stretch (t_rec +- its
+     half_span_s, the spec's evs as kt_evidence gives them) is unusable for this finalist, identically at every
+     placement (step 6's lesson: a mask that applies at the predicted placement only made the predicted placement
+     special). A pass laid over a stretch is read on its clear part at every placement. A placement whose closest
+     approach falls inside an own stretch is not valid, at every placement alike, so a pass heard closest inside one
+     is not tested: anything heard along with the own fly-overs.
   6. Found: q_rank <= PT_ALPHA = 1 / (len(K_SHIFTS) + 1) (a found pass must be as unlikely by luck as the best a
      detection hold-out can be), i.e. its rank is at most m = floor(PT_ALPHA n) among the n valid placements. Its luck
      rate is exact: q = the share of the n valid placements that would pass the same rule (each ranked among the same
@@ -57,6 +64,9 @@ during the recording, when each was heard closest and what Doppler curve each dr
      The clock filter makes a found pass's rank at least 2w + 1: the placements within +-w of its brightest one all
      read that brightness. A tone can be found only while 2w + 1 <= m, i.e. with at least 53 (2w + 1) valid
      placements: 9 columns (w = 4, tau 3 s) need 6.4 min of valid placements at 0.8 s, 39 (tau 15 s) 27.6 min.
+     An open limit (V3.2.md f1): a +-w clock makes 2w + 1 placements equally right, so a recording holds only about
+     n / (2w + 1) distinguishable placements and 1/53 needs 53 of them. Testing only a residue class (j = j0 mod
+     2w + 1) removes the ties but divides n by 2w + 1 as well: the same 53 (2w + 1) is needed.
   7. Silence (silence_test). A pass within its class's QUIET_R (step 3's hearing radius) that is not found is "unheard"
      only if a tone could have been found there. A test tone is drawn into a COPY of the finalist's map along the
      pass's curve at the predicted placement, for each f0 of the heard test's inject_f0 list (existing, a choice),
@@ -73,15 +83,19 @@ during the recording, when each was heard closest and what Doppler curve each dr
      PLAN_v3.2 PR-1b).
   8. test_spot: every pass (quiet_heard.range_minima: every local range minimum, track ends included) of every
      non-jet airframe in the heard mode's tracks within PT_REACH whose closest approach is heard inside the recording,
-     with the verdicts found | not found | unheard | masked | skipped, in kt_evidence.heard_holdouts' schema, and each
+     with the verdicts found | not found | unheard | masked | skipped (the own search planes among them), in
+     kt_evidence.heard_holdouts' schema (with each curve's half and w_s, for combine's chaining), and each
      tested pass's S' with its valid placements, so the offset scan can read the statistic at shifted clocks
      (found_at).
 
 What it does not do (known limits): no ring of site offsets (the heard test tries 16 spots up to 1 km around a C
 pair's point and takes the best; here a spot error moves and bends the curve: a cost in power for "found", and a
-true plane heard from a finalist a few hundred metres off the true spot can read "unheard", which downgrades its whole
-answer under kt_evidence's any-member rule; a ring only for the silence decision was tried and dropped: at 1/53 per
-offset, 16 offsets excused about a quarter of the silent planes by luck, 8 of 32 on the synthetic noise world); the
+true plane heard from a finalist a few hundred metres off the true spot can read "unheard", so in pass mode an
+answer's "unheard" is its representative's only, not any member's (kt_evidence.evaluate); a ring only for the
+silence decision was tried and dropped: at 1/53 per offset, 16 offsets excused about a quarter of the silent planes
+by luck, 8 of 32 on the synthetic noise world); the test tone's level ignores the pass's distance (L_tone is laid flat
+along any pass within QUIET_R: generous for a far pass, only ever a downgrade; V3.2.md call f8); the clock filter's
+plateau (6: a found pass needs 53 (2w + 1) valid placements; V3.2.md call f1, an open limit); the
 map's columns are 0.8 s, so the predicted placement is rounded by up to 0.4 s; the saturation quantile was chosen by
 v4 on its development clips (PT_SAT_Q, flagged); duplicate tracks of one airframe are each tested and merged by
 kt_evidence's combine (one airframe within HOLD_TOL counts once).
@@ -527,14 +541,17 @@ def spot_mic(spec, st):
 def test_spot(pm, tr, tree, spec, kept_traces, st=None, rec_len=None, fm=None, level=None):
     """The pass test at one finalist. pm: build_map's map; tr, tree: the heard mode's tracks (step3_quiet.load_tracks:
     quiet_heard.Tracks, a KD-tree over tr.X); spec: kt_evidence's heard spec {lat, lon, elev, rec0, slack_s (None:
-    st.slack_s), evs (own fly-overs: t_rec, half_span_s)}; kept_traces: the picker's kept fly-overs' traced points
-    [(t recording s, f Hz)] (L_tone, tone_level); rec_len: the recording's length (default the map's). fm, level: a
-    finalist_map and L_tone already made (finalists sharing own stretches share them).
-    Returns {"holdouts": [{row, piece, t, q, conf, verdict, p_rank, r, f0, n, split}], "unheard": [{row, t, r}],
-    "passes": every pass with its verdict and why, "scans": per hold-out {row, piece, t, sp, valid, j0, m, hop},
+    st.slack_s), evs (own fly-overs: t_rec, half_span_s), own_rows (the cache rows of the finalist's own search
+    airframes, kt_evidence.own_search_rows: every pass of theirs is skipped, "own search plane")}; kept_traces: the
+    picker's kept fly-overs' traced points [(t recording s, f Hz)] (L_tone, tone_level); rec_len: the recording's
+    length (default the map's). fm, level: a finalist_map and L_tone already made (finalists sharing own stretches
+    share them).
+    Returns {"holdouts": [{row, piece, t, q, conf, verdict, p_rank, r, f0, n, split, half, w_s}], "unheard": [{row, t,
+    r}], "passes": every pass with its verdict and why, "scans": per hold-out {row, piece, t, sp, valid, j0, m, hop},
     "level": L_tone, "w"}: hold-outs and unheard in kt_evidence.heard_holdouts' schema (a pass whose test ran, q its
     exact luck rate (rank_test), confirmed when found; an airframe is unheard when any of its passes is, reported at
-    its closest unheard pass)."""
+    its closest unheard pass), each hold-out with its curve's half (s) and the clock filter's w_s = w x hop (s), from
+    which kt_evidence.combine chains passes whose curves can share a ridge."""
     st = st or PassSettings()
     rec_len = pm.t0 + pm.hop * pm.nr if rec_len is None else float(rec_len)
     fm = finalist_map(pm, spec.get("evs"), rec_len) if fm is None else fm
@@ -544,10 +561,14 @@ def test_spot(pm, tr, tree, spec, kept_traces, st=None, rec_len=None, fm=None, l
     w = slack_cols(pm, spec, st)
     holdouts, scans, rows = [], [], []
     unheard = {}
+    own_rows = {int(r) for r in spec.get("own_rows") or ()}
     for p, a, b, tc, d, h in spot_passes(tr, tree, mic, rec0, rec_len, st):
         row = int(tr.src[p])
         rec = {"row": row, "piece": p, "t": h, "r": d, "verdict": SKIPPED, "why": "", "p_rank": None}
         rows.append(rec)
+        if row in own_rows:                          # the header's step 5: every pass of an own search plane
+            rec["why"] = "own search plane"
+            continue
         V = qh.velocity(tr.t[a:b], tr.gs[a:b], tr.trk[a:b], tr.h[a:b], axes)
         cv = pass_curve(tr.t[a:b], tr.X[a:b], V, mic, axes[2], rec0, tc, pm, st)
         if cv is None:
@@ -576,7 +597,8 @@ def test_spot(pm, tr, tree, spec, kept_traces, st=None, rec_len=None, fm=None, l
             why = f"test tone found {nf}/{nt_}" if level is not None else "no kept fly-over to set the test tone"
         rec.update(verdict=verdict, why=why, p_rank=q_rank, q=q, n=n, m=m, f0=f0, split=cv.split, half_s=cv.half)
         holdouts.append({"row": row, "piece": p, "t": h, "q": q, "conf": found, "verdict": verdict,
-                         "p_rank": q_rank, "r": d, "f0": f0, "n": n, "split": bool(cv.split)})
+                         "p_rank": q_rank, "r": d, "f0": f0, "n": n, "split": bool(cv.split), "half": cv.half,
+                         "w_s": w * pm.hop})
         scans.append({"row": row, "piece": p, "t": h, "sp": sp.astype(np.float32), "valid": valid, "j0": cv.j0, "m": m,
                       "hop": pm.hop})
         if verdict == UNHEARD and (row not in unheard or d < unheard[row]["r"]):

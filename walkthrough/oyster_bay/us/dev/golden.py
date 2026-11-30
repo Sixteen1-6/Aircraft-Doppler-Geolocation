@@ -17,9 +17,11 @@ record made before they existed still compares equal. (The picker's work/NAME.ca
 work folder and is not hashed.)
 
 'record' also writes the environment a run depends on: interpreter, numpy/scipy/matplotlib/pillow versions, the
-BLAS build and thread variables, PYTHONHASHSEED, the git commit, and SHA-256 of the aircraft type table, of the
-day's region npz (the ADS-B input) and of each audio file and spectrogram. Two records whose environments differ
-can differ for that reason alone; 'compare' prints both.
+BLAS build and thread variables, PYTHONHASHSEED, the scorer (STEP4_MODE, STEP4_WORKERS), KC_PASS_TEST when it is set
+(v3.2 PR-5f: K's and C's heard/pass evidence; left out when unset, so a record made without it is the same as
+before), the git commit, and SHA-256 of the aircraft type table, of the day's region npz (the ADS-B input) and of
+each audio file and spectrogram. Two records whose environments differ can differ for that reason alone; 'compare'
+prints both (two DEV_OUTs made with different KC_PASS_TEST values show an environment difference).
 
     python dev/golden.py record DEV_OUT [--out FILE]          every run dev/regress.py made under DEV_OUT/runs/
     python dev/golden.py record --name NAME --walk WALK_DATA --rec RECORDINGS/NAME --out FILE   one run.sh run
@@ -71,6 +73,8 @@ SKIP_DIRS = {"terrain", "report", "tiles", "__pycache__"}
 KC_DIR = re.compile(r"^[KC]-[0-9a-f]{12}$")   # v3.2: a K/C run's folder in WORK (modes.work_dir, modes.HASH_LEN)
 SCORER_ENV = ("STEP4_MODE", "STEP4_WORKERS")   # PR #16: which step 4 / kt_score scorer ran (with numba's version:
                                                # without numba "fast" falls back to "reference")
+KC_ENV = ("KC_PASS_TEST",)               # v3.2 PR-5f: K's and C's heard/pass evidence; recorded only when set, so a
+                                         # record made without it is the same as before 5f
 KC_SKIP = ("inputs.json",)               # v3.2 5e: not hashed in a K/C folder (the docstring: low-entropy input)
 DIAG_FILES = ("*_diag.json",)            # v3.2 PR-2 diagnostics sidecars: hashed under "diag", never compared
 BLAS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS",
@@ -294,7 +298,8 @@ def environment(data=None, dates=(), audio=(), specs=(), terrain=None, git_at=RE
     env = {"python": sys.version, "executable": sys.executable, "platform": platform.platform(),
            "machine": platform.machine(), "cpus": os.cpu_count(),
            "versions": {m: _version(m) for m in ("numpy", "scipy", "matplotlib", "PIL", "numba")},
-           "blas": _blas(), "env": {k: os.environ.get(k) for k in (*BLAS_ENV, "PYTHONHASHSEED", *SCORER_ENV)},
+           "blas": _blas(), "env": {**{k: os.environ.get(k) for k in (*BLAS_ENV, "PYTHONHASHSEED", *SCORER_ENV)},
+                                    **{k: os.environ[k] for k in KC_ENV if k in os.environ}},
            "git": _git(git_at),
            "inputs": data_files(data, dates)}
     for p in sorted(set(map(str, audio))):

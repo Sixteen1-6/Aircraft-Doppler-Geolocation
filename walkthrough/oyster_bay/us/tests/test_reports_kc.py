@@ -574,3 +574,42 @@ def test_free_text_from_the_inputs_never_shows_a_digit(tmp_path):
     (tmp_path / "fig").mkdir()
     text = json.dumps([s["numbers"] for s in tr.kc_steps(tr.kc_read(k), tmp_path)])
     assert "12:00" not in text and "file stamp ##:##:##" in text and "+3600 s (UTC-# at ##:##)" in text
+
+
+def test_the_evidence_step_names_the_runs_heard_or_pass_evidence(tmp_path):
+    """v3.2 PR-5f review: the K/C evidence step (trace report and deck) and the by-hand luck slide say which evidence
+    the run used, from evidence_k.json's "pass_test": the heard test's words exactly as before (also for a file with
+    no such key), the pass test's, or neither."""
+    items = [{"kind": "detection", "group": 0, "rows": [], "passes": [], "t": 600.0, "q": 3 / 53, "conf": True},
+             {"kind": "heard", "group": None, "rows": [7], "passes": [[7, 900.0]], "t": 900.0, "q": 0.0189,
+              "conf": True}]
+    e, p, _, _ = ke.score_items(items)
+    ans = {"answer": 0, "members": [0], "rep": 0, "lat": 40.0, "lon": -100.0, "rec_start_utc": None, "window": None,
+           "items": items, "subs": [{"members": [0], "rep": 0, "items": items, "p_luck": p, "evidence": e}],
+           "best_sub": 0, "p_luck": p, "evidence": e, "heard_confirmed": 1, "unheard": []}
+    base = {"best": 0, "groups": [["E1"]], "group_shifts": [52], "q_pool": {"0": 3 / 53},
+            "finalists": [{"q_own": {"0": 3 / 53}}], "answers": [ans], "best_p_luck": p, "e_others": 0.0,
+            "verdict": "located"}
+    (tmp_path / "fig").mkdir()
+    got = {}
+    for mode in (None, "heard", "pass", "off"):
+        k = tmp_path / f"K-{'0' * 11}{len(got)}"
+        k.mkdir()
+        (k / "evidence_k.json").write_text(json.dumps(base if mode is None else dict(base, pass_test=mode)))
+        st = next(s for s in tr.kc_steps(tr.kc_read(k), tmp_path) if s["kc"] == "evidence")
+        hand = by_hand.kc_luck(tr.kc_read(k)["evidence"])
+        got[mode] = (st["plain"], st["numbers"], hand["rows"], hand["text"])
+    assert got[None] == got["heard"]                                 # a file from before 5f reads as the heard test
+    plain, rows, hrows, htext = got["heard"]
+    assert "Planes the heard test finds in the recording count as tests too." in plain
+    assert ("  item 2: heard, airframe row 7" in [r for r, _ in rows]
+            and ("heard passes confirmed / unheard aircraft", "1 / 0") in rows)
+    assert any(r.startswith("#2 heard row 7") and "1/(blocks+1)" in v for r, v in hrows) and "heard passes" in htext[0]
+    plain, rows, hrows, htext = got["pass"]
+    assert "Planes the pass test finds in the recording count as tests too." in plain and "heard test" not in plain
+    assert ("  item 2: pass test, airframe row 7" in [r for r, _ in rows]
+            and ("found passes confirmed / unheard aircraft (pass test)", "1 / 0") in rows)
+    assert any(r.startswith("#2 pass test row 7") and "share of placements" in v for r, v in hrows)
+    assert "passes the pass test found" in htext[0] and "heard test" not in " ".join(v for _, v in hrows)
+    plain = got["off"][0]
+    assert "This run used no heard or pass evidence." in plain and "heard test" not in plain

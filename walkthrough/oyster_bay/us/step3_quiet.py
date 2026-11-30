@@ -33,6 +33,7 @@ from common import (
     HEARD_STEADY_S,
     HEARD_TONE,
     HEARD_Z,
+    KC_ONLY_OVERRIDES,
     QUIET_KEEP_V2,
     QUIET_MIN_ELEV_DEG,
     QUIET_MIN_UNHEARD,
@@ -64,8 +65,10 @@ G = {}                     # read-only state the worker processes inherit when t
 
 
 def overrides_text():
-    """The quiet-check settings overridden from the environment, as NAME=value text ("" when none)."""
-    return ", ".join(f"{k}={os.environ[k]}" for k in frozen_overrides())
+    """The quiet-check settings overridden from the environment, as NAME=value text ("" when none). The K/C-only
+    names (common.KC_ONLY_OVERRIDES) are left out: mode A never reads them, so its log and quiet.npz never name
+    them (v3.2 PR-5f review)."""
+    return ", ".join(f"{k}={os.environ[k]}" for k in frozen_overrides() if k not in KC_ONLY_OVERRIDES)
 
 
 def main():
@@ -74,9 +77,9 @@ def main():
     over = overrides_text()
     if over:                                       # never printed on a default run: the v2 log stays as it was
         print(f"settings overridden from the environment: {over}")
-        if os.environ.get("FROZEN") == "1":
-            raise SystemExit("FROZEN=1: a frozen run takes no quiet-check setting from the environment; "
-                             f"unset {' '.join(frozen_overrides())}")
+    if frozen_overrides() and os.environ.get("FROZEN") == "1":   # every override, the K/C-only ones too
+        raise SystemExit("FROZEN=1: a frozen run takes no quiet-check setting from the environment; "
+                         f"unset {' '.join(frozen_overrides())}")
     if QUIET_MODE == "heard":
         main_heard()
     elif QUIET_MODE == "v2":

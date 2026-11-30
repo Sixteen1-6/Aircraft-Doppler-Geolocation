@@ -127,7 +127,8 @@ STRIP_ENV = ("DEV_TRUTH", "ANSWER_KEY_FILE", "ANSWER_KEY", "START_UTC", "CLOCK_T
              "STEP4_PRUNE")              # PR #16: changes the fine pass's pairs (STEP4_MODE / _WORKERS pass through)
 # KC_PASS_TEST (v3.2 PR-5f) passes through, as STEP4_MODE does: mode A never reads it, and a K/C run records it in
 # evidence_k.json. Use a DEV_OUT of its own per value (kt_verdict refuses a folder whose runs mix two values)
-STRIP_PREFIX = ("QUIET_", "HEARD_")    # with EVENT_EXEMPT_S, the names of common.frozen_overrides()
+STRIP_PREFIX = ("QUIET_", "HEARD_")    # common.OVERRIDE_PREFIXES; with STRIP_ENV's EVENT_EXEMPT_S and STEP4_PRUNE,
+                                       # every name of common.frozen_overrides() but KC_PASS_TEST (passed through)
 
 
 def load_clips(path=HERE / "clips.json"):

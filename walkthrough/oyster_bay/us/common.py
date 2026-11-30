@@ -308,6 +308,9 @@ def check_env():
 OVERRIDE_PREFIXES = ("QUIET_", "HEARD_")         # every quiet-check setting _env reads, and any misspelt one
 OVERRIDE_NAMES = ("EVENT_EXEMPT_S", "STEP4_PRUNE",    # STEP4_PRUNE (PR #16): which pairs reach the fine pass
                   "KC_PASS_TEST")                    # v3.2 PR-5f: which heard/pass evidence K and C use
+KC_ONLY_OVERRIDES = ("KC_PASS_TEST",)            # v3.2 PR-5f review: read by K and C only, so steps 1-5 (mode A) never
+                                                 # print or record them (step3_quiet.overrides_text); a frozen run
+                                                 # still refuses them (frozen_overrides, run.sh, blind_check.sh)
 
 
 def frozen_overrides(environ=None):

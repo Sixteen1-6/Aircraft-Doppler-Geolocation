@@ -110,8 +110,15 @@ def test_a_found_pass_joins_a_detection_group_within_30_s_and_counts_once(flat):
     items = ke.combine(det, [h, dict(h, t=h["t"] + 8.0, q=h["q"] / 2)], {0: [h["t"] + 25.0]})
     assert len(items) == 1 and items[0]["kind"] == "detection" and items[0]["conf"]
     assert items[0]["q"] == pytest.approx(0.02 + h["q"])             # one airframe once (largest q), union bound
-    apart = ke.combine(det, [h], {0: [h["t"] + 45.0]})
+    # the PR-5f review: a pass joins a detection group within its curve's reach, min(half, CURVE_HALF) + w x hop
+    # (here about 47 + 6.4 s), not only within K_GROUP_GAP; beyond it, apart
+    reach = min(h["half"], 60.0) + h["w_s"]
+    assert 40.0 < reach < 60.0
+    assert [x["kind"] for x in ke.combine(det, [h], {0: [h["t"] + 45.0]})] == ["detection"]
+    apart = ke.combine(det, [h], {0: [h["t"] + reach + 1.0]})
     assert [x["kind"] for x in apart] == ["detection", "heard"]
+    heard_schema = {k: v for k, v in h.items() if k not in ("half", "w_s")}   # the heard test's: 30 s, unchanged
+    assert [x["kind"] for x in ke.combine(det, [heard_schema], {0: [h["t"] + 45.0]})] == ["detection", "heard"]
 
 
 def test_pass_tests_load_once_share_masks_and_the_scan_reads_the_found_rule(flat, monkeypatch, tmp_path):
@@ -191,3 +198,73 @@ def test_the_scan_reads_each_pass_at_its_own_specs_clock(flat, monkeypatch):
     rel = np.asarray(early["offsets"]) - 40.0                        # what found_at must be given
     want = pt.found_at(res["scans"][0], rel)
     assert (np.asarray(early["score"]) > 0)[want].all() and want.any()
+
+
+# ---- the PR-5f review ------------------------------------------------------------------------------------------------
+
+def test_pass_mode_reads_unheard_at_the_representative_heard_mode_at_any_member(flat):
+    """Review F3: an answer's items, evidence and p_luck come from its representative only, so in pass mode its
+    "unheard" is the representative's too: a second member (the same answer) whose test reads the true plane B
+    "unheard" leaves the answer "located". The heard test keeps the any-member rule (V3.2.md c9; its ring of 16 spots
+    absorbs a member's spot error): the same structure there is "ambiguous", as before."""
+    res = pt.test_spot(flat["pm"], flat["tr"], flat["tree"], _spec(), flat["kept"], rec_len=REC_LEN)
+    assert res["unheard"] and any(h["conf"] for h in res["holdouts"])
+    items = [(res["holdouts"], []), (res["holdouts"], res["unheard"])]           # finalist 0 is the representative
+    ev = _evaluate(items, nf=2)
+    a = ev["answers"][0]
+    assert a["members"] == [0, 1] and a["rep"] == 0 and a["unheard"] == [] and ev["verdict"] == "located"
+    assert ev["finalists"][1]["unheard"] == res["unheard"]                       # still reported per finalist
+    flip = _evaluate(items[::-1], nf=2)                                          # the representative's own: downgrades
+    assert flip["answers"][0]["unheard"] == res["unheard"] and flip["verdict"].startswith("ambiguous")
+    anym = ke.evaluate([_hyp()] * 2, [], [], [[], []], [_spec()] * 2, heard_items=items, unheard_rep=False)
+    assert anym["verdict"].startswith("ambiguous: 1 aircraft")                   # the any-member rule, asked for
+    # the heard test, the same structure: the representative hears everything, the other member has B unheard
+    null_ok = np.ones(len(flat["hm"].ok), bool)
+    lst = qh.check_spot(flat["tr"], np.arange(len(flat["tr"].t)), MIC, flat["axes"], REC0, REC_LEN, flat["hm"], QUIET,
+                        null_ok, ST, None, None)
+    rep = [x for x in lst if x.get("verdict") != qh.UNHEARD]
+    assert len(rep) < len(lst)
+    heard = ke.evaluate([_hyp()] * 2, [], [], [[], []], [_spec()] * 2, heard_lists=[rep, lst])
+    assert heard["answers"][0]["rep"] == 0 and heard["answers"][0]["unheard"]
+    assert heard["verdict"].startswith("ambiguous: 1 aircraft")
+
+
+def test_own_search_rows_are_every_cache_row_of_the_finalists_own_planes():
+    """Review F1: K's own plane is the finalist's matched row (kt_score's "row", "hex"), C's the pair's two planes
+    (step 4's "hex1", "hex2"); every cache row with one of those addresses (an airframe can have several rows). The
+    addresses here are made up."""
+    icao = np.array(["syn001", "syn002", "syn003", "syn002", "syn004"])
+    assert ke.own_search_rows({"row": 1, "hex": "syn002"}, icao) == [1, 3]
+    assert ke.own_search_rows({"row": 4, "hex": "syn999"}, icao) == [4]
+    assert ke.own_search_rows({"hex1": "syn001", "hex2": "syn004", "fid1": 7}, icao) == [0, 4]
+    assert ke.own_search_rows({}, icao) == []
+
+
+def test_mode_a_never_prints_or_records_kc_pass_test_but_a_frozen_step3_still_refuses_it(monkeypatch, capsys):
+    """modeA review F1: KC_PASS_TEST stays a frozen override (common.OVERRIDE_NAMES: run.sh, blind_check.sh and the
+    frozen refusal see it), but step 3 (mode A) never names it in its log line or quiet.npz's quiet_overrides."""
+    import step3_quiet
+    monkeypatch.setenv("KC_PASS_TEST", "pass")
+    assert "KC_PASS_TEST" in common.frozen_overrides() and common.KC_ONLY_OVERRIDES == ("KC_PASS_TEST",)
+    assert step3_quiet.overrides_text() == ""
+    monkeypatch.setenv("HEARD_Z", "4")
+    assert step3_quiet.overrides_text() == "HEARD_Z=4"
+    monkeypatch.delenv("HEARD_Z")
+    monkeypatch.setenv("FROZEN", "1")
+    with pytest.raises(SystemExit, match=r"FROZEN=1: .*unset KC_PASS_TEST"):
+        step3_quiet.main()                                 # refused before it reads anything, and nothing printed
+    assert "settings overridden" not in capsys.readouterr().out
+
+
+def test_golden_records_kc_pass_test_only_when_it_is_set(monkeypatch):
+    """modeA review F2: dev/golden.py's environment holds KC_PASS_TEST when it is set, so two DEV_OUTs made with
+    different values show an environment difference; unset, the environment is exactly as before 5f (no key)."""
+    import golden
+    monkeypatch.delenv("KC_PASS_TEST", raising=False)
+    plain = golden.environment(None, [], [], [], None)
+    assert "KC_PASS_TEST" not in plain["env"]
+    assert set(plain["env"]) == {*golden.BLAS_ENV, "PYTHONHASHSEED", *golden.SCORER_ENV}
+    monkeypatch.setenv("KC_PASS_TEST", "pass")
+    made = golden.environment(None, [], [], [], None)
+    assert made["env"]["KC_PASS_TEST"] == "pass"
+    assert golden.env_diff({"env": plain}, {"env": made}) == ["env.KC_PASS_TEST: None -> 'pass'"]

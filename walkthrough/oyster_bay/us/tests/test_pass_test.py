@@ -295,3 +295,57 @@ def test_a_test_tone_that_can_be_drawn_nowhere_counts_as_tried_and_not_found(wor
     monkeypatch.setattr(pt, "draw_tone", lambda pm_, fm_, cv_, f0, lv: (fm_.WL2.copy(), 0) if f0 < 150.0
                         else real(pm_, fm_, cv_, f0, lv))
     assert pt.silence_test(pm, fm, cv, w, level, st) == (pt.MASKED, 2, 5)
+
+
+# ---- the PR-5f review ------------------------------------------------------------------------------------------------
+
+def test_every_pass_of_an_own_search_plane_is_skipped(world):
+    """Step 6's rule (its own planes are not tested): a circling own search plane (row 3, two laps) whose first lap is
+    the own fly-over (heard inside its stretch) and whose second lap carries a tone (C's, at 1350 s) would be found on
+    that lap without the rule; with spec["own_rows"] every pass of it is skipped, "own search plane", and another
+    airframe (row 8, A's pass) is still tested and found."""
+    pm, kept, _ = world
+    lap1 = track(t_cpa=400.0, d=1200.0, v=60.0, heading_y=True)
+    evs = [{"t_rec": heard_time(lap1[0], lap1[1]), "half_span_s": 30.0}]
+    passes = [(3, lap1, 3000.0), (3, C, 3000.0), (8, A, 3000.0)]
+    free = _run(pm, passes, spec=_spec(evs=evs), kept=kept)
+    laps = [p for p in free["passes"] if p["row"] == 3]
+    assert sorted(p["verdict"] for p in laps) == [pt.FOUND, pt.SKIPPED]          # lap 2 found, lap 1 inside its stretch
+    own = _run(pm, passes, spec=dict(_spec(evs=evs), own_rows=[3]), kept=kept)
+    laps = [p for p in own["passes"] if p["row"] == 3]
+    assert len(laps) == 2 and all(p["verdict"] == pt.SKIPPED and p["why"] == "own search plane" for p in laps)
+    assert [h["row"] for h in own["holdouts"]] == [8] and own["holdouts"][0]["conf"]
+    assert all(s["row"] == 8 for s in own["scans"]) and own["unheard"] == []
+
+
+def test_a_silent_follower_on_the_same_path_chains_with_the_heard_plane(tmp_path):
+    """The review's repro (F5): a silent plane 35 s behind a heard one on the same path reads the heard one's ridge
+    through its long curve (30 m/s at 1.5 km: half = sqrt(3) d / v, 87 s) and the clock filter, and is "found" too
+    (a 2 h recording: m = n/53 placements reach that far). combine()'s K_GROUP_GAP of 30 s kept them apart, so one tone
+    gave two confirmed items; combine_pass chains passes whose curves can share a ridge (|dt| <= min(half) + w x hop),
+    so they are one item, its q the union bound. The heard test's items (no curve reach) keep the 30 s rule.
+    Steady-tone removal off, as in the luck test (a slow plane's ends are steady tones)."""
+    import kt_evidence as ke
+    st = pt.PassSettings(steady_s=0.0)
+    length = 7200.0
+    rng = np.random.default_rng(3)
+    f = 18.0 + 0.244140625 * np.arange(1155)
+    t = 0.5 + 0.4 * np.arange(int(length / 0.4) - 4)
+    W = (10 * np.log10(rng.standard_exponential((len(f), len(t)), dtype=np.float32) / np.log(2.0) + 1e-9)
+         ).astype(np.float32)
+    lead, follower = track(t_cpa=3000.0, v=30.0, half=600.0), track(t_cpa=3035.0, v=30.0, half=600.0)
+    draw(W, f, t, lead, MIC, 110.0, level_db=10.0)
+    pm = pt.map_from_spec({"f": f, "t": t, "W": W}, st)
+    tr, _ = flat_tracks([(3, lead, 0.0), (5, follower, 0.0)])
+    res = pt.test_spot(pm, tr, cKDTree(tr.X), _spec(), [], st, rec_len=length)
+    hs = res["holdouts"]
+    assert [(h["row"], h["conf"]) for h in hs] == [(3, True), (5, True)]          # both "found": one tone
+    gap = hs[1]["t"] - hs[0]["t"]
+    assert ke.K_GROUP_GAP < gap < min(h["half"] for h in hs) + hs[0]["w_s"]
+    heard_schema = [{k: v for k, v in h.items() if k not in ("half", "w_s")} for h in hs]
+    before = ke.combine({}, heard_schema, {})                                       # the 30 s rule: two items
+    assert [x["rows"] for x in before] == [[3], [5]] and all(x["conf"] for x in before)
+    items = ke.combine({}, hs, {})
+    assert len(items) == 1 and items[0]["rows"] == [3, 5] and items[0]["conf"] and items[0]["kind"] == "heard"
+    assert items[0]["q"] == pytest.approx(hs[0]["q"] + hs[1]["q"])
+    assert ke.score_items(items)[0] == pytest.approx(np.log(1.0 / items[0]["q"]))  # one tone, counted once
