@@ -139,7 +139,7 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
 
 - **pytest**: full suite **611 passed** (12 min on 4 shared cores; 33 new tests: 2 added in the first review, 7 in
   the second); `ruff check .` clean.
-  - `tests/test_pass_test.py` (11): settings equal their sources; the map's rows, columns, clipping, padding and gated
+  - `tests/test_pass_test.py` (14): settings equal their sources; the map's rows, columns, clipping, padding and gated
     columns; a planted plane found at 110 Hz with rank 2w + 1 and q equal to a brute-force share; a silent plane
     "unheard" within 3 km and "not found" beyond, "masked" without a kept trace; the test tone gives "unheard" on a
     clean map and "masked" where the steep middle is gated; the tone level is the faintest kept fly-over's; **luck**:
@@ -148,10 +148,12 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
     elsewhere does not credit a silent twin; the own-stretch mask: usable counts at every column equal the brute
     force, the pass still found on its clear part, a pass heard inside the stretch untested; the pitch step only when
     the energy-rate gate opens (level vs climbing vs decelerating); `found_at` finds a 40 s clock error.
-  - `tests/test_pass_test_kc.py` (8): the mode and its refusal; the frozen override in common, run.sh and
+  - `tests/test_pass_test_kc.py` (15): the mode and its refusal; the frozen override in common, run.sh and
     blind_check.sh; "heard" is load_heard + heard_tests and the same evidence through `heard_items` (JSON-identical),
     "off" has none; a found pass is a hold-out with its exact q, "unheard" only downgrades; joining a detection group
-    within 30 s, one airframe once; `pass_tests` shares masked maps and the tone level, the scan is not flagged at the
+    within the curve's reach (45 s joins, reach + 1 s stays apart, a heard-schema item at 45 s stays apart), one
+    airframe once, a chain reaching two groups merges them; unheard at the representative in pass mode;
+    `own_search_rows`; step 3 never names `KC_PASS_TEST`; `golden.py` records it only when set; `pass_tests` shares masked maps and the tone level, the scan is not flagged at the
     true clock and flagged 40 s early; the verdict refuses a mix; `pass_test` is imported only by kt_evidence (lazily)
     and selftest_pass, and no mode A script reads `KC_PASS_TEST`.
   - `tests/test_selftest_pass.py` (3): the draws (ring, CONUS box, the day, seeded); luck within its bounds on the
@@ -159,7 +161,8 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
     stood in.
   - `tests/test_pass_test_e2e.py` (2, about 1 min each): mode K on kt_world with `KC_PASS_TEST=pass`, the given run,
     26 decoy runs and the verdict. True start: every evidence file made by the pass test, the true planes found (q ≤
-    1/53), decoys beaten (p = 0.05), scan not flagged; K's own verdict "ambiguous" (call 4), so row 3. Start +1 h:
+    1/53), decoys beaten (p = 0.05), scan not flagged; K's own verdict "located" (since the second review:
+    unheard at the representative, call 4), row 1. Start +1 h:
     row 4, "the given time is not supported", the −1 h decoy the best.
 - **Checker's review (fixes on this branch).** (a) In C the offset scan read the pass test's found rule at
   `delta` from the window's start as if it were from the spec's clock (the pair's `rec_start_utc`, which differs from
@@ -216,7 +219,14 @@ unchanged, checked above). Fixed:
    no heard or pass evidence; a file without the key reads as the heard test). Without `--kc`, and with `heard`, the
    HTML is byte-identical (test_reports_kc's identity tests pass). Test: the evidence step's words in each mode.
 
-Tests added (7): `test_pass_test.py` (the own search plane's every pass skipped; the silent follower chained),
+Its own review (two reviewers, two skeptics each) upheld three findings, all fixed: **a chain of passes reaching
+two detection groups was credited to the nearest one** (major: the pass beside the other group confirmed both, one
+tone counted twice, p_luck about 60× too small in the repro). Groups and passes are now one graph, and a component
+holding several groups is one item (`"groups"`; the offset scan and the confirmed groups read every group of it);
+test: a three-pass chain between two groups is one item, without its middle pass two. The stale e2e line (row 1, not
+row 3) and the per-file test counts here (nits).
+
+Tests added (7, then 1 in its review): `test_pass_test.py` (the own search plane's every pass skipped; the silent follower chained),
 `test_pass_test_kc.py` (unheard at the representative in pass mode, any member in heard mode; `own_search_rows`;
 step 3 never names `KC_PASS_TEST` but `FROZEN=1` still refuses it; `golden.py` records it only when set),
 `test_reports_kc.py` (the evidence step names the run's evidence). Full suite 611 passed; `ruff check .` clean;

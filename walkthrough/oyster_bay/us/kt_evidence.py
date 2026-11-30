@@ -479,9 +479,12 @@ def combine_pass(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL, det_half=None
     min(half_i, half_j) + w_s (the curves' own reach, the shorter one, plus the clock filter's w x hop; never less
     than gap); a pass joins a detection group when it is within min(half, CURVE_HALF) + w_s of a member (step 5's
     +-CURVE_HALF is the reach of the detection's checked ridge; never less than gap). Passes of one airframe within
-    tol are first one (largest q, largest half, confirmed if any), as in combine(). Linked passes (chained: connected
-    components) are one item, joining the detection group nearest to any of them when one is in reach, and its q is
-    combine()'s union bound, min(1, sum). Returns combine()'s items."""
+    tol are first one (largest q, largest half, confirmed if any), as in combine(). Detection groups and passes are
+    the nodes of one graph (pass-pass and pass-group links as above; groups are never linked directly), and each
+    connected component is one item, q combine()'s union bound min(1, sum), confirmed if any node is: a component
+    with no group is a "heard" item; one with groups a "detection" item ("group" its first, "groups" all of them
+    when it holds more than one). So a chain of passes that reaches two groups merges them rather than crediting one
+    tone to two items (second review). Returns combine()'s items."""
     import step5_holdout as s5
     det_half = s5.CURVE_HALF if det_half is None else det_half
     hs = sorted(heard, key=lambda h: (h["row"], h["t"]))
@@ -496,32 +499,41 @@ def combine_pass(det, heard, times, gap=K_GROUP_GAP, tol=HOLD_TOL, det_half=None
             one.append({"row": h["row"], "t": h["t"], "t0": h["t"], "t1": h["t"], "q": h["q"], "conf": h["conf"],
                         "passes": [(h["row"], h["t"])], "half": float(h["half"]), "w_s": float(h["w_s"])})
     one.sort(key=lambda x: x["t"])
-    items = {g: {"kind": "detection", "group": int(g), "rows": [], "passes": [], "t": float(np.mean(times[g])),
-                 "q": float(q), "conf": bool(c)} for g, (q, c) in det.items()}
+    gs = sorted(det)
+    ng, n = len(gs), len(one)
     t = np.array([x["t"] for x in one], float)
     half = np.array([x["half"] for x in one], float)
     ws = np.array([x["w_s"] for x in one], float)
-    reach = np.maximum(gap, np.minimum(half[:, None], half[None, :]) + np.maximum(ws[:, None], ws[None, :]))
-    adj = np.abs(t[:, None] - t[None, :]) <= reach
-    lab = connected_components(adj, directed=False)[1] if len(one) else np.zeros(0, int)
-    chain = []
+    adj = np.zeros((ng + n, ng + n), bool)
+    if n:
+        reach = np.maximum(gap, np.minimum(half[:, None], half[None, :]) + np.maximum(ws[:, None], ws[None, :]))
+        adj[ng:, ng:] = np.abs(t[:, None] - t[None, :]) <= reach
+    for a_, g in enumerate(gs):
+        tg = np.asarray(times[g], float)
+        for k, x in enumerate(one):
+            if tg.size and np.abs(x["t"] - tg).min() <= max(gap, min(x["half"], det_half) + x["w_s"]):
+                adj[a_, ng + k] = adj[ng + k, a_] = True
+    lab = connected_components(adj, directed=False)[1] if ng + n else np.zeros(0, int)
+    out, chain = [], []
     for c in sorted(set(lab.tolist()), key=lambda c: int(np.flatnonzero(lab == c)[0])):
-        mem = [one[k] for k in np.flatnonzero(lab == c)]     # in time order
-        near = [(abs(x["t"] - tg), g) for x in mem for g in det for tg in times[g]
-                if abs(x["t"] - tg) <= max(gap, min(x["half"], det_half) + x["w_s"])]
-        q = sum(x["q"] for x in mem)
-        conf = any(x["conf"] for x in mem)
+        nodes = np.flatnonzero(lab == c)
+        cg = [gs[i] for i in nodes if i < ng]
+        mem = [one[i - ng] for i in nodes if i >= ng]          # in time order
+        q = sum(float(det[g][0]) for g in cg) + sum(x["q"] for x in mem)
+        conf = any(bool(det[g][1]) for g in cg) or any(x["conf"] for x in mem)
         rows = [x["row"] for x in mem]
         passes = [p for x in mem for p in x["passes"]]
-        if near:
-            it = items[min(near)[1]]
-            it.update(q=min(1.0, it["q"] + q), conf=it["conf"] or conf)
-            it["rows"] += rows
-            it["passes"] += passes
+        if cg:
+            it = {"kind": "detection", "group": int(cg[0]), "rows": rows, "passes": passes,
+                  "t": float(np.mean([v for g in cg for v in times[g]])), "q": min(1.0, q) if mem or len(cg) > 1
+                  else float(det[cg[0]][0]), "conf": conf}
+            if len(cg) > 1:
+                it["groups"] = [int(g) for g in cg]
+            out.append(it)
         else:
             chain.append({"kind": "heard", "group": None, "rows": rows, "passes": passes, "t": mem[0]["t"],
                           "q": min(1.0, q), "conf": conf})
-    return [items[g] for g in sorted(items)] + chain
+    return sorted(out, key=lambda x: x["group"]) + chain
 
 
 def score_items(items):
@@ -717,7 +729,7 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
         b, p = answer_p(subs)
         sb = subs[b]
         rep, items = sb["rep"], sb["items"]
-        conf_g = sorted(x["group"] for x in items if x["conf"] and x["group"] is not None)
+        conf_g = sorted(g for x in items if x["conf"] and x["group"] is not None for g in x.get("groups", [x["group"]]))
         la = np.array([hyps[i]["lat"] for i in mem])
         lo = np.array([hyps[i]["lon"] for i in mem])
         diam = float(geo.dist_m(la[:, None], lo[:, None], la[None, :], lo[None, :]).max()) if len(mem) > 1 else 0.0
@@ -882,7 +894,7 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
     w = {id(x): float(_w(x["q"])) for x in ans["items"]}
     score = np.zeros(deltas.size)
     hit = {id(x): np.zeros(deltas.size, bool) for x in ans["items"]}
-    gs = sorted(x["group"] for x in det)
+    gs = sorted(g for x in det for g in x.get("groups", [x["group"]]))   # "groups": combine_pass merged them
     if gs:
         ids = sorted(j for g in gs for j in groups[g])
         pseudo = [dict(lat=rep["lat"], lon=rep["lon"], elev=rep["elev"], rec_start_utc=start + d, holdout_ids=ids)
@@ -894,7 +906,7 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
         conf = curve_pass(z, cls, timing, [], pseudo, fly, (), path or WORK / "tracks_scan.npz")[0] if timing \
             else {}
         member = {j: g for g, mem in enumerate(groups) for j in mem}
-        by_group = {x["group"]: x for x in det}
+        by_group = {g: x for x in det for g in x.get("groups", [x["group"]])}
         for (k, j), c in conf.items():
             if any(x[4] for x in c) and member[j] in by_group:
                 hit[id(by_group[member[j]])][k] = True

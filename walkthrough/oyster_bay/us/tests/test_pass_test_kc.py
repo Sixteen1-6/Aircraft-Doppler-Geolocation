@@ -268,3 +268,24 @@ def test_golden_records_kc_pass_test_only_when_it_is_set(monkeypatch):
     made = golden.environment(None, [], [], [], None)
     assert made["env"]["KC_PASS_TEST"] == "pass"
     assert golden.env_diff({"env": plain}, {"env": made}) == ["env.KC_PASS_TEST: None -> 'pass'"]
+
+
+def test_a_chain_of_passes_reaching_two_detection_groups_merges_them_and_counts_each_tone_once():
+    """Second review of the chaining: groups and passes are one graph. A chain that links G0 (t 100) and G1 (t 300)
+    through passes at 140, 200 and 260 s (each within min(half) + w_s = 64 s of the next) is one item holding both
+    groups; the old rule credited the pass beside G1 to G0 while G1 stood alone (one tone, two items). Without the
+    middle pass the chain splits and each group keeps its own neighbour."""
+    def h(row, t, q, conf):
+        return {"row": row, "t": t, "q": q, "conf": conf, "half": 60.0, "w_s": 4.0}
+    det = {0: (0.1, True), 1: (0.1, True)}
+    times = {0: [100.0], 1: [300.0]}
+    hs = [h(1, 140.0, 0.02, True), h(2, 200.0, 0.02, False), h(3, 260.0, 0.02, True)]
+    items = ke.combine(det, hs, times)
+    assert len(items) == 1
+    x = items[0]
+    assert (x["kind"], x["group"], x["groups"], x["rows"], x["conf"]) == ("detection", 0, [0, 1], [1, 2, 3], True)
+    assert x["q"] == pytest.approx(0.26)
+    items = ke.combine(det, [hs[0], hs[2]], times)
+    assert [(x["group"], x["rows"], "groups" in x) for x in items] == [(0, [1], False), (1, [3], False)]
+    assert [x["q"] for x in items] == pytest.approx([0.12, 0.12])
+    assert ke.combine(det, [], times) == ke.combine(det, [], times) and len(ke.combine(det, [], times)) == 2
