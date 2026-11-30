@@ -1,0 +1,174 @@
+# v3.2 PR-5f: the pass test in modes K and C (`dev/v32-f`, on `dev/v32-e`)
+
+PR-1b's heard test (`quiet_heard.py`) and v4's traffic check (step 6 on `origin/timestampaudioclipeval`,
+`step6_traffic.py`: its map, profile, power-change gate and own-stretch mask) combined into one measurement,
+`pass_test.py`, used as evidence in modes K and C only, behind `KC_PASS_TEST`. **Mode A (no inputs.json) is unchanged:
+v3.1.1; no mode A code path changed, and run.sh's mode A calls and output are byte-identical to `dev/v32-e`'s.** With
+the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evidence_k.json` records
+`"pass_test": "heard"`. Commits: `f0701ca` (pass_test.py, settings, tests), `e8d0130` (the wiring), `00f9a11`
+(selftest_pass), then the end-to-end test and the docs (see the branch log).
+
+## What
+
+- **`pass_test.py`** (new; no I/O at import; numpy, afg and quiet_heard; dataclasses and functions, no module state).
+  For one finalist (`test_spot`):
+  - **Map** (`build_map`, `map_from_spec`): afg's spectrogram in the picker's steady view (20 s), the
+    `.local.spec.npz` beside `SPEC` when it exists (as step 6), on 0.4 % log rows from 40 Hz × the slowest Doppler
+    ratio to 2 × 400 Hz × the fastest (rows above the spectrogram's top are zero), 0.8 s columns (frame means), clipped
+    to 0 .. the recording's own 99th percentile, gated columns unusable, padded after the end by the longest curve.
+  - **Passes** (`spot_passes`): every local range minimum (`quiet_heard.range_minima`, afg's `cpa_events`) of every
+    stretch of every non-jet airframe in step 3's heard-mode tracks within `PT_REACH` = 10 km, heard inside the
+    recording.
+  - **Curve** (`pass_curve`): the track densified to 1 s, `quiet_heard.velocity` and `doppler_factor` (afg's
+    emission-time model), the pitch ratio over ±half, half = clip(√3·d/v, 30, 120 s), at 41 points; the power-change
+    gate (`power_change`, step 6's energy rate, step 5's `STEP_GATE_VZ` over `GATE_S` = 60 s).
+  - **Statistic** (`profile`): step 6's vectorised best-pitch mean brightness (fundamental + 2nd harmonic inside the
+    spectrogram) with the closest approach at every column, NaN under 60 % usable points; the after-half may move up to
+    `STEP_MAX` when the gate opens.
+  - **Masks** (`finalist_map`): the finalist's own search fly-overs' stretches (`t_rec` ± `half_span_s`, the spec's
+    `evs`) are unusable at every placement; a placement whose closest approach lies in one, or outside [0, rec_len),
+    is never valid.
+  - **Rank** (`smear`, `rank_test`): S' = max of S within ±w columns (w = the finalist's slack as kt_evidence gives it
+    to the heard test: K τ, C 6 s; at least one column), the same filter at every placement; q_rank = #{valid j:
+    S'_j ≥ S'_pred} / #valid. **Found** when the rank is ≤ m = ⌊n/53⌋ (q_rank ≤ `PT_ALPHA` = 1/53). The hold-out's q is
+    the exact share of the valid placements that would pass the same rule (= m/n without ties, less with them).
+  - **Silence** (`silence_test`, `draw_tone`, `tone_level`): within the class's `QUIET_R` and not found, a test tone is
+    drawn into a copy of the map along the curve at the predicted placement (each of the heard test's `inject_f0`,
+    fundamental and 2nd harmonic, power-summed in dB, usable columns only, where it survives steady-tone removal), S
+    recomputed at every placement, the same rank rule: **unheard** when found for a majority of the f0s tried, else
+    **masked**. The level is the faintest kept fly-over's mean map value along its trace (fundamental and 2nd
+    harmonic, best of ±1 row); without a kept trace, masked.
+  - **Output**: hold-outs and unheard airframes in `heard_holdouts`' schema ({row, piece, t, q, conf, verdict, p_rank,
+    r, f0, n, split}; {row, t, r}), every pass with its verdict and reason, and per hold-out its S' and valid
+    placements for the offset scan (`found_at`).
+- **`kt_evidence.py`**: `pass_test_mode` (refuses anything but heard/pass/off), `kc_tests` (the dispatch),
+  `pass_tests` (one `PassMap` and one track set per run, one masked map per own-stretch set, a plain loop),
+  `kept_traces`; `evaluate(heard_items=...)` takes per-finalist (hold-outs, unheard) in place of the heard test's;
+  `offset_scan(pass_scans=...)` reads `found_at` at each offset; `main` records `"pass_test"` (and `"pass_summary"`).
+  The heard path (`load_heard`, `heard_tests`, `evaluate(heard_lists=...)`, `offset_scan` without `pass_scans`) is
+  unchanged. Decoy runs are the same `main`, so they use the same mode.
+- **`kt_verdict.py`**: `same_pass_test` refuses a given run and decoy runs rated with different modes, or with another
+  mode than `KC_PASS_TEST` (run.sh skips an existing `evidence_k.json`).
+- **`settings.py`**: `KC_PASS_TEST` = "heard" and the `PT_` block. **`common.py`**: re-exports them, reads
+  `KC_PASS_TEST` from the environment, lists it in `OVERRIDE_NAMES`. **`run.sh`, `test-suite/tools/blind_check.sh`**:
+  the override regex matches `^KC_PASS_TEST$` (only that line and run.sh's header comment changed).
+  **`dev/regress.py`**: passes `KC_PASS_TEST` through (a comment; as `STEP4_MODE`). **`ruff.toml`**: `pass_test` in
+  the walkthrough-setup import section. **`tests/conftest.py`** clears `KC_PASS_TEST`.
+- **`dev/selftest_pass.py`** (new): `test_spot` at N random wrong hypotheses on the pipeline's recording (spots on a
+  50-200 km ring round `--near`, never printed, or uniform in the CONUS box; starts uniform over the ADS-B day; the
+  config's search fly-overs as own stretches); per x in 0.01, 0.02, 0.05, 0.1 the share of tested passes with
+  q_rank ≤ x against x + 3σ, and the found rate against 1/53 and the mean exact q. Report-only; no site, no time.
+- Docs: README (the pass test, under K/C), V3.2.md (§1.6, the 5f settings table, judgement calls f1-f7, the 5f
+  checks and commands), HANDOFF.md.
+
+## Settings and their sources
+
+| Setting | Value | Source |
+| --- | --- | --- |
+| `KC_PASS_TEST` | "heard" | choice: the default keeps every K/C output; frozen override |
+| `PT_STEADY_S` | 20 s | the picker's detection view (`HEARD_STEADY_S`' default, step 6's `STEADY_S`) |
+| `PT_LOG_STEP` | 0.4 % | step 6's `LOG_STEP` (choice, not swept) |
+| `PT_HOP` | 0.8 s | step 6's `HOP` (choice, not swept) |
+| `PT_SAT_Q` | 0.99 | step 6's `SAT_Q`: **v4 chose the saturation between variants on its development clips; dev-informed, flagged** |
+| `PT_SAT_EVERY` | 7 | step 6's (speed; choice) |
+| `PT_F0_BAND` | 40-400 Hz | afg detect's band (`quiet_heard.Settings.f0_band`) |
+| `PT_V` | `HOLD_V` | step 5's hold-out speed window (the map's rows only) |
+| `PT_HALF` | 30-120 s | step 6's `HALF`; √3·d/v = within 2 d, 6 dB by spreading (physics); limits step 6's choice |
+| `PT_N_SAMPLE` | 41 | step 6's (choice, not swept) |
+| `PT_COVER` | 0.6 | step 6's (choice, not swept) |
+| `PT_GATE_S` / `PT_GATE_MIN` | 60 s / 5 samples | step 5's `GATE_S` (test: equal) / step 6's `power_change` (choice) |
+| `PT_REACH` | `HOLD_R` 10 km | step 5's hold-out reach |
+| `PT_ALPHA` | 1/53 | 1/(len(`K_SHIFTS`) + 1): as unlikely by luck as the best detection hold-out (test: equal) |
+| `PT_TONE_SLACK_ROWS` | 1 | the heard map's `slack_rows` (choice) |
+| clock slack w | K τ, C 6 s, ≥ 1 column | as kt_evidence gives the heard test (C: `quiet_heard.Settings.slack_s`) |
+| test-tone pitches | 60-300 Hz (5) | the heard test's `inject_f0` (existing, choice) |
+| test-tone level | faintest kept fly-over's map level | task (replaces the heard test's dev-tuned 8 dB) |
+| curve window / minimum search | ±180 s around closest approach, ±30 s | step 6's (`HALF[1]` + 60, ±30 s; choice) |
+| `NEAR_KM`, `N_DRAWS`, `SEED` | 50-200 km, 50, 1 | choice (selftest_pass) |
+| `X_LEVELS`, `SIGMAS` | 0.01-0.1, 3 | task; as selftest_shift |
+
+No number was set from a dev clip's outcome. The one value inherited from a v4 dev-clip choice is `PT_SAT_Q`, flagged.
+
+## Judgement calls (please confirm)
+
+1. **A found pass's rank is at least 2w + 1 (the clock filter's plateau).** S' = max over ±w makes every placement
+   within ±w of the brightest one read the same value, so a real tone ranks 2w + 1 at best (measured: exactly 3, 9, 17
+   and 39 for w = 1, 4, 8, 19 on the synthetic world) and can be found only while 2w + 1 ≤ ⌊n/53⌋: at 0.8 s columns
+   τ = 3 s needs 6.4 min of valid placements, C's 6 s 12 min, τ = 15 s 27.6 min. Another bright plane at another time
+   also occupies about 2w + 1 placements above the null. The task's full rank is built as written. A sub-lattice of
+   placements (only j ≡ j0 mod (2w + 1), as step 6's tiles) would keep the test exact and remove the plateau.
+2. **q is the share of placements that would pass**, not ⌊n/53⌋/n: equal without ties, smaller with them (the plateau
+   makes ties common: 33/2079 against 39/2079 at w = 8). It is still the exact chance of "found" for a uniformly
+   placed wrong hypothesis. A pass where no placement could pass (q = 0) is skipped, which is the same as a hold-out
+   with q = 0.
+3. **A placement whose closest approach lies in an own stretch is never valid**, at every placement, so every pass
+   heard closest inside one is untested: the finalist's own planes there and any other plane heard along with them
+   (the task names only the own planes; step 6's lesson: nothing heard along with the own fly-overs is new evidence).
+4. **No ring of site offsets.** On kt_world (three planes) the true answer holds a member 500 m off; its two true
+   planes read "unheard" there, and under the any-member rule (V3.2.md c9) K's own verdict is "ambiguous: 2 aircraft
+   ... not heard" with the pass test, where the heard test (which tries 16 spots up to 1 km) gives "located". The
+   decoys are still beaten and the scan is not flagged (row 3, not row 4). A ring for the silence decision only was
+   tried and dropped: at 1/53 per offset, the 16 offsets excused 8 of 32 silent planes by luck on the noise world.
+   Options: keep (power cost), check "unheard" at the representative only in pass mode, or a stricter ring.
+5. **The test tone is power-summed** (task) with each cell at the faintest kept fly-over's level, whose measurement
+   holds its noise: slightly generous, so a little more "unheard" (only ever a downgrade). It is drawn only on usable
+   columns and where it survives steady-tone removal (`quiet_heard.tone_survives`; the map is the steady view), and S
+   is recomputed at every placement of the copy.
+6. **The `.local.spec.npz` is found beside `SPEC`** (so a `SPEC=` override points it), not at `REPO/CFG["spec"]` as
+   step 6 does; the kt_world tests have none.
+7. **The mode is recorded in every `evidence_k.json`**, so a heard run's file gains one key (its values are identical
+   to `dev/v32-e`'s, checked); `result_k.json` is unchanged. `dev/regress.py` passes `KC_PASS_TEST` through (mode A
+   ignores it), so the pass test is run on dev clips with its own `DEV_OUT`.
+8. The map's columns are the spectrogram's frames times round(0.8 s / hop): 0.8 s on afg's 0.2 s frames, 1 s on
+   kt_world's 0.5 s ones.
+9. A pass's reported f0 can be its 2nd harmonic (f0 rows whose harmonic leaves the spectrogram read the fundamental
+   alone): a label in the log, not used by any rule.
+
+## How it was verified (no ADS-B data, no real spectrograms)
+
+- **pytest**: full suite **602 passed** (11 min on 4 shared cores; 24 new tests); `ruff check .` clean.
+  - `tests/test_pass_test.py` (11): settings equal their sources; the map's rows, columns, clipping, padding and gated
+    columns; a planted plane found at 110 Hz with rank 2w + 1 and q equal to a brute-force share; a silent plane
+    "unheard" within 3 km and "not found" beyond, "masked" without a kept trace; the test tone gives "unheard" on a
+    clean map and "masked" where the steep middle is gated; the tone level is the faintest kept fly-over's; **luck**:
+    95 passes of random silent planes on three noise maps with other planes' tones, shares of q_rank ≤ 0.02, 0.05,
+    0.1, 0.2, 0.5 within x + 3σ (measured 1.1 %, 1.1 %, 6.3 %, 15.8 %, 42.1 %), found 1/95; another plane's tone
+    elsewhere does not credit a silent twin; the own-stretch mask: usable counts at every column equal the brute
+    force, the pass still found on its clear part, a pass heard inside the stretch untested; the pitch step only when
+    the energy-rate gate opens (level vs climbing vs decelerating); `found_at` finds a 40 s clock error.
+  - `tests/test_pass_test_kc.py` (8): the mode and its refusal; the frozen override in common, run.sh and
+    blind_check.sh; "heard" is load_heard + heard_tests and the same evidence through `heard_items` (JSON-identical),
+    "off" has none; a found pass is a hold-out with its exact q, "unheard" only downgrades; joining a detection group
+    within 30 s, one airframe once; `pass_tests` shares masked maps and the tone level, the scan is not flagged at the
+    true clock and flagged 40 s early; the verdict refuses a mix; `pass_test` is imported only by kt_evidence (lazily)
+    and selftest_pass, and no mode A script reads `KC_PASS_TEST`.
+  - `tests/test_selftest_pass.py` (3): the draws (ring, CONUS box, the day, seeded); luck within its bounds on the
+    synthetic world with random wrong clocks and spots, the report holding no site or time; `main` with the loaders
+    stood in.
+  - `tests/test_pass_test_e2e.py` (2, about 1 min each): mode K on kt_world with `KC_PASS_TEST=pass`, the given run,
+    26 decoy runs and the verdict. True start: every evidence file made by the pass test, the true planes found (q ≤
+    1/53), decoys beaten (p = 0.05), scan not flagged; K's own verdict "ambiguous" (call 4), so row 3. Start +1 h:
+    row 4, "the given time is not supported", the −1 h decoy the best.
+- **Heard path identical to `dev/v32-e`.** One kt_world (three planes) with one fixed salt, the given K run's evidence
+  at `c09722f` and at this branch: `evidence_k.json` identical apart from the added `"pass_test": "heard"` (verdict
+  "located", best p_luck 0.00125, as before).
+- **Mode A's run.sh calls identical.** run.sh at `c09722f` and at this branch with a stand-in interpreter, without
+  INPUTS, plain and with `FROZEN=1`: the calls and the stdout are byte-identical. `KC_PASS_TEST=pass FROZEN=1` is
+  refused (exit 2).
+
+## Must be checked on real data
+
+1. **Mode A hash gate** against 5e (`regress.py --modes none,tau3`, `golden.py compare`): expect 0 differences.
+2. **The luck check without the key** on Oyster Bay and every dev clip: `dev/selftest_pass.py` (and with `--near`
+   round a busy spot, and `--slack 3`/`15` for K's τ). Every share within x + 3σ and the found rate within 1/53 + 3σ;
+   an excess means the predicted placement of a wrong hypothesis is not exchangeable there (e.g. a clock-locked tone),
+   and the pass test must not be used before it is understood.
+3. **K and C with `KC_PASS_TEST=pass`** on every dev clip, in a `DEV_OUT` of their own, against `heard`'s: verdicts,
+   decoy p, scan flags, error km, `pass_summary` (found / not found / unheard / masked / skipped), the test-tone level
+   against the kept fly-overs', and `--wrong-time`.
+4. **Call 1 on real clips**: with `DEV_TRUTH`, how many true passes cannot be found because 2w + 1 > ⌊n/53⌋ (k15 on
+   short clips) or because another bright plane outranks them; decide on the sub-lattice.
+5. **Call 4**: how often a true answer is downgraded by a member's "unheard".
+6. **Runtime** of the pass test per K run and per decoy run (one profile is n0 × columns × 41 slice-adds, about 0.1 s
+   on a 30 min map; a silence test adds about five).
+7. **Decoys as the given time** with `pass`: `selftest_shift.py --dev-out` on the `pass` folders.

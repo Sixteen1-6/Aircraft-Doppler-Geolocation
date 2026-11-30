@@ -23,6 +23,7 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-d` | 5d: K-only picker (plain re-trace (afg edit), physical merge, seed guard on afg's windows) | reviewed |
 | `dev/v32-fast` | PR #16 (compiled step 4 scorer) merged in, extended to modes C and K | reviewed |
 | `dev/v32-e` | 5e: regress K/C and wrong-input runs, selftest_shift, K/C reports, V3.2.md, pulls | reviewed |
+| `dev/v32-f` | 5f: the pass test (heard test + v4's traffic check as one measurement) in K/C, `KC_PASS_TEST` (default `heard`), `selftest_pass.py` | built, not reviewed |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
 `harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
@@ -40,6 +41,10 @@ Done since this hand-off was first written (2026-11-29, later):
   - `dev/selftest_shift.py`;
   - the K/C report sections;
   - `us/V3.2.md`.
+- **5f built** (`dev/v32-f`; `pr/dev_v32-f.md`): `pass_test.py`, PR-1b's heard test and v4's step 6 traffic check
+  combined into one exchangeable-rank measurement, used in K and C only behind `KC_PASS_TEST=pass` (default `heard`:
+  every K/C output as before but the recorded mode); `dev/selftest_pass.py`, its luck check without the key. Not yet
+  reviewed; open calls f1-f7 in V3.2.md (f1: a found pass needs 2w + 1 <= n/53 placements).
 - **PR-6 (the blind protocol) is dropped**, at the user's request. See V3.2.md.
 - **The real-data checks below are the user's own.** The user runs them, with PR #16's faster step 4. This session
   ran none.
