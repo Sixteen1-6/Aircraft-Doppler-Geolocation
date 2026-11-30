@@ -25,7 +25,7 @@ the newest v3.2 code. The merge had no conflicts, and this branch adds no code o
 
 ## How it was verified (no real data here)
 
-- The walkthrough suite (), `ruff check .`, afg's 54 unit tests, afg's editions in sync, and the
+- The walkthrough suite (630 passed), `ruff check .`, afg's 54 unit tests, afg's editions in sync, and the
   flyloc CLI parsing all pass on the merge.
 - `./locate` and the aria2 downloads were checked on real data in PR #32 itself, on `dev/v32-e`. They are not re-run
   here.
