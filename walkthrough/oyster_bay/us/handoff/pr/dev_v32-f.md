@@ -60,7 +60,8 @@ record `"pass_test": "heard"`. run.sh refuses a finished (or partly finished) K/
   decoys and the verdict where `result_k.json` exists, so switching `KC_PASS_TEST` on a finished folder kept its old
   verdict and reports. Now run.sh runs `modes.py passtest "$W/$TAG"` at the start of every K and C run (after INPUTS
   is exported and the folder checks, before any step) and exits 1 when any `evidence_k.json`, `D<kk>/evidence_k.json`
-  or `result_k.json` there was made with another mode (no key: `heard`). The message names the current mode, the
+  or `result_k.json` there was made with another mode (an evidence file without the key: `heard`; a `result_k.json`
+  without it: its evidence's mode). The message names the current mode, the
   recorded one(s) and the files to delete (the evidence files that differ, `result_k.json`, `report/`). It imports
   `settings.py` only (common.py builds the folder and needs the run's config); `kt_evidence.pass_test_mode`'s
   validation is now `modes.pass_test_mode` (same message). A C folder's `S<k>/` hold no evidence and are not read.
@@ -283,7 +284,7 @@ Not changed, with reasons:
    decoy p, scan flags, error km, `pass_summary` (found / not found / unheard / masked / skipped), the test-tone level
    against the kept fly-overs', and `--wrong-time`.
 4. **Call 1 on real clips**: with `DEV_TRUTH`, how many true passes cannot be found because 2w + 1 > ⌊n/53⌋ (k15 on
-   short clips) or because another bright plane outranks them; decide on the sub-lattice.
+   short clips) or because another bright plane outranks them (the open limit f1).
 5. **Call 4**: how often a true answer is downgraded by its representative's "unheard" (pass mode; any member's with `heard`).
 6. **Runtime** of the pass test per K run and per decoy run (one profile is n0 × columns × 41 slice-adds, about 0.1 s
    on a 30 min map; a silence test adds about five).
