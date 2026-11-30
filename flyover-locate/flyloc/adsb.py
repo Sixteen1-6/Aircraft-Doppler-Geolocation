@@ -15,15 +15,13 @@ import os
 import re
 import tarfile
 import time
-import urllib.error
-import urllib.request
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from flyloc import data_root, geo
+from flyloc import data_root, geo, net
 from flyloc.doppler import Track
 
 TYPES_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/icao_aircraft_types2.js"
@@ -43,41 +41,29 @@ def day_dir(date, variant="prod"):
 
 def _direct_assets(repo, tag):
     """The day's archive parts without the GitHub API (blocked on some networks): <tag>.tar.aa, .ab, ... (or a
-    single <tag>.tar) at the release's plain download URL, probed with HEAD until one is missing."""
+    single <tag>.tar) at the release's plain download URL, probed with aria2c until one is missing."""
     base = f"https://github.com/adsblol/{repo}/releases/download/{tag}/"
-
-    def size(name):
-        try:
-            req = urllib.request.Request(base + name, headers=UA, method="HEAD")
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return int(r.headers["Content-Length"])
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return None
-            raise
-
     out = []
     for a, b in itertools.product("abcdefghij", "abcdefghijklmnopqrstuvwxyz"):     # .aa, .ab, ...
         name = f"{tag}.tar.{a}{b}"
-        n = size(name)
-        if n is None:
+        if not net.exists(base + name):
             break
-        out.append({"name": name, "size": n, "browser_download_url": base + name})
-    if not out and (n := size(f"{tag}.tar")) is not None:
-        out.append({"name": f"{tag}.tar", "size": n, "browser_download_url": base + f"{tag}.tar"})
+        out.append({"name": name, "browser_download_url": base + name})
+    if not out and net.exists(base + f"{tag}.tar"):
+        out.append({"name": f"{tag}.tar", "browser_download_url": base + f"{tag}.tar"})
     return out
 
 
 def fetch(date, variant="prod"):
-    """Download (or resume) the day's archive parts into day_dir; parts already complete are skipped."""
+    """Download (or resume) the day's archive parts into day_dir with aria2c (several connections per part); parts
+    already complete are skipped. A part appears under its own name only when it is complete."""
     repo, tag = tag_for(date, variant)
     try:
         api = f"https://api.github.com/repos/adsblol/{repo}/releases/tags/{tag}"
-        req = urllib.request.Request(api, headers={**UA, "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            assets = sorted(json.load(r)["assets"], key=lambda a: a["name"])
-    except OSError as e:                                  # urllib's errors are OSErrors: blocked, offline, rate limit
-        print(f"  GitHub API unavailable ({e}); using the release's download URLs")
+        raw = net.read(api, headers=("Accept: application/vnd.github+json",))
+        assets = sorted(json.loads(raw)["assets"], key=lambda a: a["name"])
+    except (OSError, ValueError, KeyError) as e:          # blocked, offline, rate limit, or not a release listing
+        print(f"  GitHub API unavailable ({str(e)[:120]}); using the release's download URLs")
         assets = _direct_assets(repo, tag)
     if not assets:
         raise FileNotFoundError(f"no ADS-B archive for {date}: adsblol/{repo} has no release {tag}")
@@ -85,22 +71,14 @@ def fetch(date, variant="prod"):
     out.mkdir(parents=True, exist_ok=True)
     for a in assets:
         dst = out / a["name"]
-        have = dst.stat().st_size if dst.exists() else 0
-        if have == a["size"]:
+        if dst.exists() and ("size" not in a or dst.stat().st_size == a["size"]):
             print(f"  {a['name']}: already complete")
             continue
-        print(f"  {a['name']}: {a['size'] / 1e9:.2f} GB (resuming at {have / 1e9:.2f})")
-        rq = urllib.request.Request(a["browser_download_url"], headers={**UA, "Range": f"bytes={have}-"})
-        with urllib.request.urlopen(rq, timeout=120) as r, open(dst, "ab") as f:
-            t0, done = time.time(), have
-            while chunk := r.read(1 << 22):
-                f.write(chunk)
-                done += len(chunk)
-                if time.time() - t0 > 30:
-                    print(f"    {done / a['size']:.0%}", flush=True)
-                    t0 = time.time()
-        if dst.stat().st_size != a["size"]:
-            raise OSError(f"{dst} incomplete; rerun fetch to resume")
+        size = f"{a['size'] / 1e9:.2f} GB" if "size" in a else "size unknown"
+        print(f"  {a['name']}: {size}, downloading with aria2c (resumes where it stopped)", flush=True)
+        net.download(a["browser_download_url"], dst, connections=8, progress=True, resume=True)
+        if "size" in a and dst.stat().st_size != a["size"]:
+            raise OSError(f"{dst} has {dst.stat().st_size} bytes, the release says {a['size']}")
     return out
 
 
@@ -233,7 +211,7 @@ def extract(date, box, variant="prod", workers=None):
 def type_table():
     p = data_root() / "icao_aircraft_types2.json"
     if not p.exists():
-        raw = urllib.request.urlopen(urllib.request.Request(TYPES_URL, headers=UA), timeout=60).read()
+        raw = net.read(TYPES_URL)
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         p.write_bytes(raw)

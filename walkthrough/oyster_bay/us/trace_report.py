@@ -18,7 +18,6 @@ import ast
 import html
 import os
 import re
-import urllib.request
 from pathlib import Path
 
 import matplotlib
@@ -320,9 +319,8 @@ def local_mathjax(out):
     cache = common.DATA / "vendor" / "mathjax-3.2.2-tex-svg.js"
     try:
         if not cache.exists():
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            req = urllib.request.Request(MATHJAX, headers={"User-Agent": "aircraft-doppler-geolocation reports"})
-            cache.write_bytes(urllib.request.urlopen(req, timeout=60).read())
+            from flyloc import net
+            net.download(MATHJAX, cache, connections=1)
         (Path(out) / "mathjax.js").write_bytes(cache.read_bytes())
         return "mathjax.js"
     except OSError:
