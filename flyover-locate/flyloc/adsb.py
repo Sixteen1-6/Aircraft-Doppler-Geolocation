@@ -71,10 +71,12 @@ def fetch(date, variant="prod"):
     out.mkdir(parents=True, exist_ok=True)
     for a in assets:
         dst = out / a["name"]
-        if dst.exists() and ("size" not in a or dst.stat().st_size == a["size"]):
+        if dst.exists() and "size" in a and dst.stat().st_size == a["size"]:
             print(f"  {a['name']}: already complete")
             continue
-        size = f"{a['size'] / 1e9:.2f} GB" if "size" in a else "size unknown"
+        if dst.exists():                         # size unknown (no API) or wrong: aria2c checks it against the
+            os.replace(dst, dst.with_name(dst.name + ".part"))    # server, and continues it or finds it complete
+        size = f"{a['size'] / 1e9:.2f} GB" if "size" in a else "size from the server"
         print(f"  {a['name']}: {size}, downloading with aria2c (resumes where it stopped)", flush=True)
         net.download(a["browser_download_url"], dst, connections=8, progress=True, resume=True)
         if "size" in a and dst.stat().st_size != a["size"]:
@@ -84,7 +86,7 @@ def fetch(date, variant="prod"):
 
 def parts(date, variant="prod"):
     d = day_dir(date, variant)
-    ps = sorted(p for p in d.glob("*.tar*") if not p.name.endswith(".part"))
+    ps = sorted(p for p in d.glob("*.tar*") if ".part" not in p.name and not p.name.endswith(".aria2"))
     if not ps:
         raise FileNotFoundError(f"no ADS-B archive in {d}; run: flyloc fetch {date}")
     return ps

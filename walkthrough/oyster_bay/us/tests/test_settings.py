@@ -4,6 +4,7 @@ import ast
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pick_events
@@ -216,12 +217,14 @@ def test_terrain_downloads_a_missing_tile_into_the_shared_cache(tmp_path, monkey
     k = _key(38.0, -97.0)
     _tile(tmp_path / "src.png", 77.0)
     got = []
+    from flyloc import net
 
-    class Resp:
-        def read(self):
-            return (tmp_path / "src.png").read_bytes()
+    def fake_download(url, dst, **kw):                # what aria2c would write: the whole file at dst
+        got.append(url)
+        Path(dst).write_bytes((tmp_path / "src.png").read_bytes())
+        return Path(dst)
 
-    monkeypatch.setattr(common.urllib.request, "urlopen", lambda url, timeout: got.append(url) or Resp())
+    monkeypatch.setattr(net, "download", fake_download)
     t = common.Terrain(shared=tmp_path / "data" / "terrain", local=tmp_path / "work" / "terrain")
     assert t.sample(np.array([38.0]), np.array([-97.0])).tolist() == [77.0]
     assert got == [common.Terrain.URL.format(z=9, x=k[0], y=k[1])]

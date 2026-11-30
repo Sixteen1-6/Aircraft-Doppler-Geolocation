@@ -17,8 +17,10 @@ def main():
         try:
             print(f"archive for {DATE}: {adsb.fetch(DATE)}")
         except OSError as e:
-            if not list(adsb.day_dir(DATE).glob("*.tar*")):
-                raise
+            try:
+                adsb.parts(DATE)                 # complete parts only (an aria2c .part is not one)
+            except FileNotFoundError:
+                raise e from None
             print(f"could not check the archive online ({e}); using the parts on disk")
     print(f"cached US positions in {adsb.extract(DATE, CONUS)} ({time.time() - t0:.0f} s)")
 

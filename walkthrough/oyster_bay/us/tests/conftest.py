@@ -81,5 +81,6 @@ urllib.request.urlopen = _no_network
 sys.path.insert(0, str(REPO / "flyover-locate"))
 from flyloc import net as _net
 
-for _f in ("download", "download_many", "read", "exists"):
+REAL_NET = {_f: getattr(_net, _f) for _f in ("download", "download_many", "read", "exists")}   # for tests of net
+for _f in REAL_NET:
     setattr(_net, _f, _no_network)

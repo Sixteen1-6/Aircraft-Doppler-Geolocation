@@ -49,6 +49,10 @@ def _offline(*a, **k):
     raise OSError("offline test")
 urllib.request.urlopen = _offline
 import common  # noqa: F401
+from flyloc import net
+for _f in ("download", "download_many", "read"):
+    setattr(net, _f, _offline)                    # every download goes through aria2c (flyloc.net): offline too
+net.exists = lambda *a, **k: False
 if old:
     for name in ("by_hand", "trace_report", "slides"):
         if name == "slides" and which != "slides":
@@ -63,6 +67,7 @@ else:
     m = importlib.import_module(which)
 if which == "slides":
     m.tile = lambda style, z, x, y: np.full((256, 256, 3), 0.9)
+    m.prefetch_tiles = lambda *a, **k: None
 sys.argv = [m.__file__] + sys.argv[4:]
 m.main()
 '''

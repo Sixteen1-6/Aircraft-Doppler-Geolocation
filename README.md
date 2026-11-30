@@ -31,7 +31,7 @@ or put it all in one file and run `./locate run.json`:
 ```
 
 `audio` and `date` are required; `start_utc`, `tol_s`, `alternatives`, `region`, `source` and `name` are optional
-(see [`modes.py`](walkthrough/oyster_bay/us/modes.py)). On Windows run `uv run locate ...` from Git Bash.
+(see [`modes.py`](walkthrough/oyster_bay/us/modes.py)). On Windows run `uv run --script locate ...` from Git Bash.
 `./locate` runs [`walkthrough/oyster_bay/us/run.sh`](walkthrough/oyster_bay/us/run.sh): mode A always, plus mode
 K (start within 15 s) or C (within an hour) when a start is given.
 
@@ -77,8 +77,10 @@ Blind runs start with `test-suite/tools/blind_check.sh` ([protocol](walkthrough/
 | Need | Version | Why | Install |
 | --- | --- | --- | --- |
 | Python | 3.11+ (tested 3.13) | everything | [python.org](https://www.python.org/downloads/) |
-| Python packages | see [requirements.txt](requirements.txt) | numpy, scipy, matplotlib, yt-dlp | `python scripts/bootstrap.py` |
-| ffmpeg | any recent | decode video / compressed audio | Windows `winget install Gyan.FFmpeg`, macOS `brew install ffmpeg`, Linux `apt install ffmpeg` |
+| uv | any recent | runs `./locate`: installs its Python packages and ffmpeg by itself, no virtual environment | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/) |
+| aria2 | 1.35+ | every download (ADS-B days, terrain and map tiles, clips, type tables) goes through `aria2c` | Linux `apt install aria2`, macOS `brew install aria2`, Windows `winget install aria2.aria2` |
+| Python packages | see [requirements.txt](requirements.txt) | numpy, scipy, matplotlib, numba, yt-dlp (the tools other than `./locate`) | `python scripts/bootstrap.py` |
+| ffmpeg | any recent | decode video / compressed audio (`./locate` brings its own through uv) | Windows `winget install Gyan.FFmpeg`, macOS `brew install ffmpeg`, Linux `apt install ffmpeg` |
 | Git | any | clone this repo and the outside projects | |
 | Git LFS | 3.x | audio and binary data in this repo (`*.webm *.wav *.npz *.gpkg ...`, see `.gitattributes`) | `git lfs install` once; Git for Windows includes it, macOS `brew install git-lfs` |
 | Disk | ~15 GB free | one ADS-B day is ~4 GB, plus extracts | |
@@ -90,8 +92,9 @@ Blind runs start with `test-suite/tools/blind_check.sh` ([protocol](walkthrough/
 | Rust (cargo), Node 22+ | optional | only for some outside projects (dopplerprint, echolocate) | [rustup.rs](https://rustup.rs) |
 | NVIDIA GPU / CUDA | optional | only dopplerprint's fast path | |
 
+For `./locate`, uv and aria2 are all you need (see the top of this page). For the other tools,
 `python scripts/bootstrap.py` creates `.venv`, installs the Python packages and lists which apps are
-missing; add `--install-apps` to install them (winget on Windows, Homebrew on macOS).
+missing, aria2 included; add `--install-apps` to install them (winget on Windows, Homebrew on macOS).
 
 ## Quick start
 
@@ -101,7 +104,7 @@ All commands run from the repo root. Data goes to `FLYOVER_DATA` (default `~/fly
 git lfs install                             # once per machine, so audio/data files download
 git clone https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation
 cd Aircraft-Doppler-Geolocation
-python scripts/bootstrap.py                 # add --install-apps to install QGIS, Google Earth Pro, Audacity, ffmpeg
+python scripts/bootstrap.py                 # add --install-apps to install aria2, ffmpeg, QGIS, Google Earth Pro, Audacity
 ```
 Activate the environment: Windows `.venv\Scripts\Activate.ps1`, macOS/Linux `source .venv/bin/activate`.
 ```bash

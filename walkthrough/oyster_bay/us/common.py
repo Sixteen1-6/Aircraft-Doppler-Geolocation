@@ -568,7 +568,8 @@ class Terrain:
         keys = sorted({(int(a), int(b)) for a, b in zip(np.floor(np.ravel(x)), np.floor(np.ravel(y)))})
         missing = [(self.URL.format(z=self.ZOOM, x=k[0], y=k[1]), self.path(k)) for k in keys
                    if not self.path(k).exists()]
-        net.download_many(missing, connections=16)            # one aria2c run for all of them
+        if missing:
+            net.download_many(missing, connections=16)        # one aria2c run for all of them
         if keep:
             for k in keys:
                 self._tile(k)

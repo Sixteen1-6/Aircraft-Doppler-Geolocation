@@ -91,8 +91,8 @@ numbers above are from v2 and have not been re-run for this page.
   and datum as step 3: ground at elevation - 30 m ellipsoidal). Over sea-level ground the numbers are v3.1's
   exactly, but the search covers the whole country, so pairs over high ground anywhere change, and with them
   `pairs.npz` and every later step. The terrain is looked up only for samples that could be a fly-over (speed,
-  slant and clock tests, and high enough to clear the 30 m floor); the tiles go into the shared terrain folder, and a
-  failed download is tried twice more. A first run downloads up to about 4,000 zoom-9 tiles (estimate: the CONUS
+  slant and clock tests, and high enough to clear the 30 m floor); the tiles go into the shared terrain folder, downloaded with
+  aria2c (missing tiles in one batch; aria2c retries, and a failed tile is tried twice more). A first run downloads up to about 4,000 zoom-9 tiles (estimate: the CONUS
   box holds 4,080, a day's traffic touches fewer) at about 68 kB each (measured on 63 tiles), so up to about
   280 MB, once for every recording.
 - **4 and 5, one height rule (4d).** Steps 2, 3 and 5's timing test give a sample with only a barometric altitude
@@ -178,10 +178,12 @@ The real test is a new recording run with these settings frozen.
 
 ## Run it
 
-Needs ~10 GB free in `WALK_DATA` and network access to github.com (the day's flight archive), the AWS terrain
-tiles and the tar1090-db type table. Step 1 downloads the day's adsb.lol archive (`adsblol/globe_history_YYYY`,
-release `vYYYY.MM.DD-planes-readsb-prod-0`, about 4 GB) into `$WALK_DATA/adsb/` if it is not there yet, resuming
-a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
+Needs ~10 GB free in `WALK_DATA`, aria2 (`aria2c`: every download goes through it) and network access to github.com
+(the day's flight archive), the AWS terrain tiles and the tar1090-db type table. The simplest way to run it is
+`./locate AUDIO DATE` from the repository root (README); `run.sh` below is what it runs. Step 1 downloads the day's
+adsb.lol archive (`adsblol/globe_history_YYYY`,
+release `vYYYY.MM.DD-planes-readsb-prod-0`, about 2-4 GB) into `$WALK_DATA/adsb/` if it is not there yet, with
+aria2c on 8 connections, resuming a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
 release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by one, the spectrogram comes from
 `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
 With `WALK_DATA` unset, the steps and `run.sh` use `$FLYOVER_DATA` (the project's data folder, outside the repo,
