@@ -1,0 +1,156 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "numpy>=1.26",
+#     "scipy>=1.11",
+#     "matplotlib>=3.8",
+#     "pillow>=10",
+#     "numba>=0.59",
+#     "imageio-ffmpeg>=0.5",
+# ]
+# ///
+"""Locate a recording from the aircraft heard in it: one command, the audio file and its UTC date.
+
+    ./locate AUDIO DATE                                  audio and its UTC date (YYYY-MM-DD), nothing else
+    ./locate AUDIO DATE --start 2024-04-06T15:42:50 [--tol 15]     the start time too, when it is known
+    ./locate INPUT.json                                  the same as a file (below)
+
+INPUT.json holds "audio" and "date" (required) and, optionally, what is known about the start ("start_utc",
+"tol_s", "alternatives", "region", "source": the keys of walkthrough/oyster_bay/us/modes.py) and "name":
+
+    {"audio": "clips/park.flac", "date": "2024-04-06"}
+    {"audio": "clips/park.flac", "date": "2024-04-06", "start_utc": "2024-04-06T15:42:50Z", "tol_s": 15}
+
+Needs only uv (https://docs.astral.sh/uv/) and aria2 (`apt install aria2`, `brew install aria2` or
+`winget install aria2.aria2`): uv installs every Python package and ffmpeg itself on the first run, and every
+download (the day's ADS-B archive, terrain and map tiles) goes through aria2c. On Windows run it as
+`uv run locate ...` from a shell that has bash (Git Bash).
+
+It runs walkthrough/oyster_bay/us/run.sh: mode A always (the audio and the date); with a start time also mode K
+(a tolerance of 15 s or less) or mode C (up to an hour), as modes.py chooses. Results, logs and the downloads go
+to the data folder (--data, else $WALK_DATA, else $FLYOVER_DATA, else ~/flyover-data).
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent
+US = REPO / "walkthrough" / "oyster_bay" / "us"
+START_KEYS = ("start_utc", "tol_s", "alternatives", "region", "source")       # modes.py's input file
+FILE_KEYS = ("audio", "date", "name") + START_KEYS
+DEFAULT_TOL_S = 15.0           # a start given without a tolerance: mode K's largest (modes.K_MAX_TOL)
+
+
+def fail(msg):
+    sys.exit(f"locate: {msg}")
+
+
+def read_input(a):
+    """{audio, date, name, start...} from the command line or from INPUT.json."""
+    if a.date is None:
+        if not a.audio.lower().endswith(".json"):
+            fail("give AUDIO DATE, or one INPUT.json (see ./locate --help)")
+        p = Path(a.audio).resolve()
+        try:
+            spec = json.loads(p.read_text())
+        except (OSError, ValueError) as e:
+            fail(f"cannot read {p}: {e}")
+        extra = sorted(set(spec) - set(FILE_KEYS))
+        if extra:
+            fail(f"{p.name}: unknown key(s) {', '.join(extra)}; allowed: {', '.join(FILE_KEYS)}")
+        for k in ("audio", "date"):
+            if not spec.get(k):
+                fail(f"{p.name} needs \"{k}\"")
+        audio = Path(spec["audio"])
+        spec["audio"] = str(audio if audio.is_absolute() else (p.parent / audio).resolve())
+        return spec
+    spec = {"audio": str(Path(a.audio).resolve()), "date": a.date, "name": a.name}
+    if a.start:
+        spec["start_utc"], spec["tol_s"] = a.start, a.tol if a.tol is not None else DEFAULT_TOL_S
+    elif a.tol is not None:
+        fail("--tol needs --start")
+    return spec
+
+
+def check(spec):
+    if not Path(spec["audio"]).is_file():
+        fail(f"no audio file {spec['audio']}")
+    try:
+        dt.date.fromisoformat(spec["date"])
+    except ValueError:
+        fail(f"the date must be YYYY-MM-DD (the recording's UTC date), not {spec['date']!r}")
+    if "start_utc" in spec and "tol_s" not in spec:
+        spec["tol_s"] = DEFAULT_TOL_S
+
+
+def tools(data):
+    """aria2c (required: every download), ffmpeg (from PATH, else the one uv installed), bash (run.sh)."""
+    sys.path.insert(0, str(REPO / "flyover-locate"))
+    from flyloc import net
+    try:
+        net.require()
+    except net.Aria2Missing as e:
+        fail(str(e))
+    if shutil.which("bash") is None:
+        fail("bash is needed to run the pipeline (on Windows: Git Bash)")
+    if shutil.which("ffmpeg") is None:                 # the ffmpeg build that imageio-ffmpeg ships, as "ffmpeg"
+        import imageio_ffmpeg
+        exe = Path(imageio_ffmpeg.get_ffmpeg_exe())
+        bin_dir = data / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        link = bin_dir / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+        if not link.exists():
+            try:
+                link.symlink_to(exe)
+            except OSError:
+                shutil.copy2(exe, link)
+        os.environ["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("audio", help="the audio file, or INPUT.json")
+    ap.add_argument("date", nargs="?", help="the recording's UTC date, YYYY-MM-DD")
+    ap.add_argument("--start", help="the recording's start, UTC (ISO, e.g. 2024-04-06T15:42:50), if known")
+    ap.add_argument("--tol", type=float, help=f"how far --start may be off, s (default {DEFAULT_TOL_S:g})")
+    ap.add_argument("--name", help="the run's name (default: from the audio file's name)")
+    ap.add_argument("--data", help="the data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)")
+    a = ap.parse_args()
+    spec = read_input(a)
+    check(spec)
+    data = Path(a.data or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
+                or Path.home() / "flyover-data").expanduser().resolve()
+    data.mkdir(parents=True, exist_ok=True)
+    tools(data)
+    name = spec.get("name") or re.sub(r"[^A-Za-z0-9_-]+", "_", Path(spec["audio"]).stem).strip("_") or "recording"
+    env = dict(os.environ, WALK_DATA=str(data), PYTHON=sys.executable, PYTHONUNBUFFERED="1")
+    for k in ("INPUTS", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "ANSWER_KEY_FILE"):
+        env.pop(k, None)                               # only what this command was given
+    known = {k: spec[k] for k in START_KEYS if spec.get(k) is not None}
+    if known:                                          # what is known about the start: modes.py's input file,
+        d = data / "inputs"                            # kept in the data folder (it holds the start time)
+        d.mkdir(exist_ok=True)
+        inp = d / f"{name}.inputs.json"
+        inp.write_text(json.dumps(known, indent=1))
+        env["INPUTS"] = str(inp)
+    print(f"locate: {name}: {Path(spec['audio']).name}, {spec['date']}"
+          + (f", start given (tolerance {known['tol_s']:g} s)" if known else ", audio and date only")
+          + f"; data in {data}", flush=True)
+    r = subprocess.run(["bash", str(US / "run.sh"), name, spec["audio"], spec["date"]], env=env, cwd=US)
+    w = data / "us" / name
+    print(f"\nlocate: finished with exit {r.returncode}. Logs: {data}/{name}.*.log")
+    for p in (w / "report" / "slides" / "index.html", w / "report" / "trace" / "index.html"):
+        if p.exists():
+            print(f"  {p}")
+    sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()

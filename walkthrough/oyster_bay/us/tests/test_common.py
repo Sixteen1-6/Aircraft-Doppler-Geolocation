@@ -17,8 +17,13 @@ def test_fixture_config_is_loaded():
 
 
 def test_network_is_blocked():
+    from flyloc import net
     with pytest.raises(RuntimeError, match="network"):
         urllib.request.urlopen("https://example.invalid")
+    with pytest.raises(RuntimeError, match="network"):
+        net.download("https://example.invalid", "/nonexistent/file")
+    with pytest.raises(RuntimeError, match="network"):
+        net.download_many([("https://example.invalid", "/nonexistent/file")])
 
 
 # ---- quiet_intervals ----------------------------------------------------------------------------------------

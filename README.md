@@ -4,6 +4,37 @@ Work out where a recording was made from the Doppler shift of aircraft flying ov
 against public ADS-B flight tracks. Based on colsto's video
 [*I discovered a sound that leaks your exact location*](https://www.youtube.com/watch?v=UytYrhYLOKI) (no code released).
 
+## Locate a recording: one command
+
+You need two things installed: [uv](https://docs.astral.sh/uv/getting-started/installation/) and aria2
+(`sudo apt install aria2`, `brew install aria2` or `winget install aria2.aria2`). Then:
+
+```bash
+./locate recording.flac 2024-04-06
+```
+
+That is the whole input: the audio file and its UTC date. uv installs every Python package and ffmpeg itself on
+the first run (no virtual environment to make), and every download goes through aria2: the day's ADS-B archive
+(about 2 GB, several connections, resumed if it stops), terrain and map tiles. Results, logs and downloads go to
+`~/flyover-data` (or `--data DIR`, `$WALK_DATA`, `$FLYOVER_DATA`).
+
+When the start time is known, add it (`--tol` is how far it may be off, default 15 s):
+
+```bash
+./locate recording.flac 2024-04-06 --start 2024-04-06T15:42:50 --tol 15
+```
+
+or put it all in one file and run `./locate run.json`:
+
+```json
+{"audio": "recording.flac", "date": "2024-04-06", "start_utc": "2024-04-06T15:42:50Z", "tol_s": 15}
+```
+
+`audio` and `date` are required; `start_utc`, `tol_s`, `alternatives`, `region`, `source` and `name` are optional
+(see [`modes.py`](walkthrough/oyster_bay/us/modes.py)). On Windows run `uv run locate ...` from Git Bash.
+`./locate` runs [`walkthrough/oyster_bay/us/run.sh`](walkthrough/oyster_bay/us/run.sh): mode A always, plus mode
+K (start within 15 s) or C (within an hour) when a start is given.
+
 `main` is the main line: every other branch is short-lived and merges into it by pull request. See
 [Where things are](#where-things-are).
 

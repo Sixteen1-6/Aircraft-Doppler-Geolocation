@@ -5,7 +5,7 @@ retries, and many small files in one batch. aria2c is a required dependency; the
     download_many([(url, dst), ...]) many small files at once (terrain and map tiles)
     read(url)                        a small file's bytes (a release listing, a JSON record)
     exists(url)                      whether url can be downloaded (aria2c --dry-run)
-    require()                        the aria2c path, or stop with how to install it
+    require()                        the aria2c path, or Aria2Missing (an OSError) with how to install it
 
 Install aria2: Debian/Ubuntu `sudo apt-get install aria2`, macOS `brew install aria2`, Windows
 `winget install aria2.aria2`.
@@ -25,11 +25,16 @@ INSTALL = ("aria2c (aria2) is required for every download and was not found on P
            "aria2.aria2`.")
 
 
+class Aria2Missing(OSError):
+    """aria2c is not installed. An OSError, so a download that has a fallback (afg's built-in type table, the web
+    copy of MathJax) still falls back; everything else stops with the install hint."""
+
+
 def require():
-    """The aria2c executable, or SystemExit with how to install it."""
+    """The aria2c executable, or Aria2Missing with how to install it."""
     exe = shutil.which("aria2c")
     if exe is None:
-        raise SystemExit(INSTALL)
+        raise Aria2Missing(INSTALL)
     return exe
 
 
