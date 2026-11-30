@@ -4,6 +4,9 @@ bit for bit, the terrain is sampled only where pick()'s other tests pass, and co
 per tile) gives the very heights its v3.1 per-point loop gave.
 
 The tiles, sites, heights and speeds here are synthetic (choice); the seeds are arbitrary (choice)."""
+import os
+from pathlib import Path
+
 import numpy as np
 import pytest
 import step2_pairs as s2
@@ -268,17 +271,17 @@ def test_keep_false_downloads_into_the_shared_cache(tiles, monkeypatch):
     for p in shared.glob("*.png"):
         p.rename(src / p.name)
     got = []
+    from flyloc import net
 
-    class Reply:
-        def __init__(self, url):
+    def fake_many(items, **kw):                       # what one aria2c batch would write: each whole file
+        for url, dst in items:
             got.append(url)
             z, x, y = url.rsplit("/", 3)[1:]
-            self.data = (src / f"{z}_{x}_{y.removesuffix('.png')}.png").read_bytes()
+            Path(dst).write_bytes((src / f"{z}_{x}_{y.removesuffix('.png')}.png").read_bytes())
+        return [Path(d) for _u, d in items]
 
-        def read(self):
-            return self.data
-
-    monkeypatch.setattr(common.urllib.request, "urlopen", lambda url, timeout: Reply(url))
+    monkeypatch.setattr(net, "download_many", fake_many)
+    monkeypatch.setattr(net, "download", lambda url, dst, **kw: fake_many([(url, dst)])[0])
     ter = common.Terrain(shared=shared, local=root / "work")
     lat, lon = np.array([0.5 * (s + nth)]), np.array([0.5 * (w + e)])
     assert ter.prefetch(lat, lon, keep=False) == 1 and len(got) == 1 and ter.cache == {}
@@ -287,33 +290,32 @@ def test_keep_false_downloads_into_the_shared_cache(tiles, monkeypatch):
     assert len(got) == 1                                          # read from the shared cache, not downloaded again
 
 
-def test_a_failed_download_is_tried_again(tiles, monkeypatch):
-    # step 2 fetches thousands of tiles: one dropped connection is retried (Terrain.TRIES in all), not fatal
+FAILING_ARIA2C = """#!/bin/sh
+# stands in for aria2c: writes a partial file and aria2's control file for every download, then fails
+for a in "$@"; do case "$a" in --input-file=*) f="${a#--input-file=}";; esac; done
+dir=""; while read -r line; do case "$line" in dir=*) dir="${line#dir=}";; out=*) o="${line#out=}"
+  printf 'part' > "$dir/$o"; printf 'ctl' > "$dir/$o.aria2";; esac; done < "$f"
+echo "errorCode=1 dropped" >&2; exit 1
+"""
+
+
+def test_a_failed_download_is_retried_by_aria2_then_stops_the_step(tiles, monkeypatch):
+    # step 2 fetches thousands of tiles: aria2c retries a dropped connection itself (--max-tries); a tile that
+    # still fails stops the step with an OSError and leaves no partial file in the shared cache
+    import conftest
+
+    from flyloc import net
     shared, root, (s, nth, w, e) = tiles
-    data = {p.name: p.read_bytes() for p in shared.glob("*.png")}
     for p in shared.glob("*.png"):
         p.unlink()
-    fails, waits = [2], []
-
-    class Reply:
-        def __init__(self, url):
-            if fails[0]:
-                fails[0] -= 1
-                raise common.urllib.error.URLError("dropped")
-            z, x, y = url.rsplit("/", 3)[1:]
-            self.data = data[f"{z}_{x}_{y}"]
-
-        def read(self):
-            return self.data
-
-    monkeypatch.setattr(common.urllib.request, "urlopen", lambda url, timeout: Reply(url))
-    monkeypatch.setattr(common.time, "sleep", waits.append)
-    ter = common.Terrain(shared=shared, local=root / "work")
+    bin_dir = root / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "aria2c").write_text(FAILING_ARIA2C)
+    (bin_dir / "aria2c").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    monkeypatch.setattr(net, "download_many", conftest.REAL_NET["download_many"])
+    assert "--max-tries=8" in net._common(1)
     lat, lon = np.array([0.5 * (s + nth)]), np.array([0.5 * (w + e)])
-    assert ter.prefetch(lat, lon, keep=False) == 1 and waits == [1.0, 2.0] and len(list(shared.glob("*.png"))) == 1
-    for p in shared.glob("*.png"):
-        p.unlink()
-    fails[0] = common.Terrain.TRIES                               # down for good: the error stops the step
-    with pytest.raises(common.urllib.error.URLError):
+    with pytest.raises(OSError, match="could not download 1 of 1"):
         common.Terrain(shared=shared, local=root / "work").prefetch(lat, lon, keep=False)
-    assert not list(shared.glob("*.part"))
+    assert not list(shared.iterdir())                             # no tile, no .part, no .aria2 left behind

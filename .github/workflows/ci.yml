@@ -41,6 +41,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: aria2 (every download goes through aria2c)
+        run: sudo apt-get install -y aria2
       - run: pip install -r requirements.txt pytest
       - name: afg, both editions valid and in sync
         working-directory: audio-flyover-geolocation

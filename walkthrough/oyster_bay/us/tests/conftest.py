@@ -2,8 +2,9 @@
 
 common.py reads its recording's config.json and makes WALK_DATA/us/<name>/ when it is imported, so a small fixture
 recording (two search fly-overs and one hold-out, with traces) and a temporary WALK_DATA are set here, before any
-test module imports it. urllib.request.urlopen is blocked: a test that reaches for terrain tiles, the type table or
-the ADS-B archive fails instead of downloading.
+test module imports it. Downloads are blocked (flyloc.net, which runs aria2c for every download, and
+urllib.request.urlopen): a test that reaches for terrain tiles, the type table or the ADS-B archive fails instead of
+downloading.
 """
 import atexit
 import json
@@ -77,3 +78,9 @@ def _no_network(*args, **kwargs):
 
 
 urllib.request.urlopen = _no_network
+sys.path.insert(0, str(REPO / "flyover-locate"))
+from flyloc import net as _net
+
+REAL_NET = {_f: getattr(_net, _f) for _f in ("download", "download_many", "read", "exists")}   # for tests of net
+for _f in REAL_NET:
+    setattr(_net, _f, _no_network)

@@ -39,11 +39,11 @@ import math
 import os
 import sys
 import time
-import urllib.request
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "flyover-locate"))
 from geo_writers import GeoPackageLayer, Kml, write_geojson, write_network_link
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,8 +64,8 @@ def type_table():
     path = os.path.join(data_root(), "icao_aircraft_types2.json")
     if not os.path.exists(path):
         os.makedirs(data_root(), exist_ok=True)
-        raw = urllib.request.urlopen(urllib.request.Request(TYPES_URL, headers={"User-Agent": "flyover-viz"}),
-                                     timeout=60).read()
+        from flyloc import net  # every download goes through aria2c
+        raw = net.read(TYPES_URL)
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         with open(path, "wb") as f:

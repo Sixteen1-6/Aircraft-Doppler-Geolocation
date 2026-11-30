@@ -25,10 +25,10 @@ import glob
 import gzip
 import json
 import os
-import urllib.request
 
 import numpy as np
 
+from . import net
 from .common import FPM, FT, HPA_TO_M, KT, log
 
 TYPES_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/icao_aircraft_types.js"
@@ -80,7 +80,7 @@ def load_type_table(path=None, cache_dir=None, allow_download=True):
         try:
             os.makedirs(cache_dir, exist_ok=True)
             log("downloading ICAO type table", TYPES_URL)
-            urllib.request.urlretrieve(TYPES_URL, cache)
+            net.download(TYPES_URL, cache, connections=1)
             return _parse_types(json.loads(_read_maybe_gz(cache)))
         except Exception as e:
             log("type table download failed, using built-in fallback:", e)

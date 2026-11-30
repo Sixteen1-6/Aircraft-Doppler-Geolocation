@@ -86,7 +86,7 @@ Convention: `AFG="python <skill dir>/scripts/afg_cli.py"`, working directory `wo
 than relying on the numbers alone.
 
 Check the environment first: `pip install numpy scipy matplotlib` (the DEM needs `rasterio`; non-WAV input needs
-`ffmpeg`). On first use, run `$AFG selftest --seed 7` (about 40–60 s; exit 0 means the pipeline works).
+`ffmpeg`; every download, the DEM tiles and the type table, needs `aria2c`). On first use, run `$AFG selftest --seed 7` (about 40–60 s; exit 0 means the pipeline works).
 
 ### 3.1 Get the audio and metadata
 - `ffprobe -v quiet -show_entries format_tags=creation_time:stream_tags=creation_time -of json input.mp4`

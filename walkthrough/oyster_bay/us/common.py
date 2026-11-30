@@ -18,10 +18,6 @@ import math
 import os
 import subprocess
 import sys
-import threading
-import time
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 
@@ -548,8 +544,7 @@ class Terrain:
     tile, uses it and drops it instead of holding every tile of the country in memory."""
     ZOOM = 9
     URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
-    TRIES = 3                        # choice (v3.1.1, 4c): downloads per tile before giving up, 1 s then 2 s apart;
-                                     # step 2 now fetches thousands of tiles, v3.1 tens. Changes no height.
+    # downloads go through aria2c (flyloc.net), which retries a dropped connection itself; changes no height
 
     def __init__(self, shared=None, local=None):
         self.cache = {}
@@ -571,23 +566,12 @@ class Terrain:
         return x, (1.0 - np.log(np.tan(lr) + 1 / np.cos(lr)) / math.pi) / 2.0 * n
 
     def _fetch(self, key):
-        """The tile's file, downloaded first when it is in neither folder (a failed download is tried again, up to
-        TRIES times in all, so one dropped connection does not stop a step)."""
+        """The tile's file, downloaded first (aria2c, which retries a dropped connection) when it is in neither
+        folder. Tiles are written whole, so runs and the fine pass's threads (scorer.py) can share the cache."""
         p = self.path(key)
         if not p.exists():
-            url = self.URL.format(z=self.ZOOM, x=key[0], y=key[1])
-            for n in range(self.TRIES):
-                try:
-                    data = urllib.request.urlopen(url, timeout=60).read()
-                    break
-                except OSError:                      # URLError, HTTPError and timeouts are all OSErrors
-                    if n == self.TRIES - 1:
-                        raise
-                    time.sleep(2.0 ** n)
-            tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.part")   # whole tiles only: runs (and
-                                                                  # the fine pass's threads, scorer.py) share the cache
-            tmp.write_bytes(data)
-            os.replace(tmp, p)
+            from flyloc import net
+            net.download(self.URL.format(z=self.ZOOM, x=key[0], y=key[1]), p, connections=1)
         return p
 
     def _tile(self, key, keep=True):
@@ -603,10 +587,16 @@ class Terrain:
     def prefetch(self, lat, lon, keep=True):
         """Download the missing tiles in parallel; keep=True also reads them into memory (keep=False: on disk only).
         Returns the number of tiles under the points."""
+        from flyloc import net
         x, y = self._xy(lat, lon)
         keys = sorted({(int(a), int(b)) for a, b in zip(np.floor(np.ravel(x)), np.floor(np.ravel(y)))})
-        with ThreadPoolExecutor(16) as ex:
-            list(ex.map(self._tile if keep else self._fetch, keys))
+        missing = [(self.URL.format(z=self.ZOOM, x=k[0], y=k[1]), self.path(k)) for k in keys
+                   if not self.path(k).exists()]
+        if missing:
+            net.download_many(missing, connections=16)        # one aria2c run for all of them
+        if keep:
+            for k in keys:
+                self._tile(k)
         return len(keys)
 
     def sample(self, lat, lon, keep=True):

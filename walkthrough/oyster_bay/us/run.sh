@@ -48,12 +48,13 @@ U=$(cd "$(dirname "$0")" && pwd)
 REPO_DIR=$(cd "$U/../../.." && pwd)        # v3.2 mode K: the picker's work/ folder (spectrogram, boxes) is here
 # REC_ROOT (optional): the folder that holds recordings/NAME/, e.g. outside the tree for dev/regress.py's copies
 RECS=${REC_ROOT:-$U/recordings}
-case $RECS in /*) ;; *) RECS=$PWD/$RECS ;; esac
+case $RECS in /*|[A-Za-z]:[/\\]*) ;; *) RECS=$PWD/$RECS ;; esac   # absolute, or a Windows drive path
 [ -n "${REC_ROOT:-}" ] && export REC_ROOT=$RECS
 export WALK_DATA RECORDING=$RECS/$NAME
 [ -n "$KEY" ] && export ANSWER_KEY=$(realpath "$KEY")
 if [ -n "$KC" ]; then                       # v3.2: a relative INPUTS is the caller's, resolved before the cd below
-    KC=$(realpath "$KC") || exit 2
+    KC_DIR=$(cd "$(dirname "$KC")" && pwd) || exit 2   # no realpath (macOS before 13 has none); a missing
+    KC=$KC_DIR/$(basename "$KC")                       # folder stops here, exit 2
 fi
 W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME

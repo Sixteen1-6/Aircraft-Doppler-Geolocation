@@ -22,7 +22,6 @@ import io
 import math
 import os
 import re
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -49,7 +48,6 @@ TILES = {"light": (ESRI.format("Canvas/World_Light_Gray_Base"),
                      "Basemap: Esri, HERE, Garmin, USGS, © OpenStreetMap contributors, and the GIS user community"),
          "sat": (ESRI.format("World_Imagery"),
                  "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS user community")}
-UA = {"User-Agent": "aircraft-doppler-geolocation research (non-commercial)"}
 RM = 6378137.0
 CONUS_BOX = (24.0, 50.0, -125.0, -66.0)                  # lat0, lat1, lon0, lon1
 CLASSES = ("jet", "prop", "rotor", "unknown")
@@ -68,9 +66,20 @@ def tile(style, z, x, y):
     p = common.DATA / "tiles" / style / f"{z}_{x}_{y}"
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
-        url = TILES[style][0].format(z=z, x=x, y=y)
-        p.write_bytes(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())
+        from flyloc import net
+        net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
     return np.asarray(Image.open(io.BytesIO(p.read_bytes())).convert("RGB"), float) / 255.0
+
+
+def prefetch_tiles(style, z, xys):
+    """The box's missing tiles in one aria2c run. Only a speed-up: if the batch fails, tile() fetches each tile on
+    its own and raises for one that cannot be had."""
+    from flyloc import net
+    try:
+        net.download_many([(TILES[style][0].format(z=z, x=x, y=y), common.DATA / "tiles" / style / f"{z}_{x}_{y}")
+                           for x, y in xys], connections=8)
+    except OSError as e:
+        print(f"map tiles ({style}, zoom {z}): batch download failed ({str(e)[:120]}); fetching one by one")
 
 
 def tile_y(lat, n):
@@ -88,6 +97,7 @@ def basemap(ax, lat0, lat1, lon0, lon1, style="light", max_tiles=40):
         if (tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= max_tiles:
             break
         z -= 1
+    prefetch_tiles(style, z, [(x, y) for y in range(ty0, ty1 + 1) for x in range(tx0, tx1 + 1)])
     img = np.concatenate([np.concatenate([tile(style, z, x, y) for x in range(tx0, tx1 + 1)], axis=1)
                           for y in range(ty0, ty1 + 1)], axis=0)
     lonw, lone = tx0 / n * 360 - 180, (tx1 + 1) / n * 360 - 180
