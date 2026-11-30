@@ -24,6 +24,7 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-fast` | PR #16 (compiled step 4 scorer) merged in, extended to modes C and K | reviewed |
 | `dev/v32-e` | 5e: regress K/C and wrong-input runs, selftest_shift, K/C reports, V3.2.md, pulls | reviewed |
 | `dev/v32-f` | 5f: the pass test (heard test + v4's traffic check as one measurement) in K/C, `KC_PASS_TEST` (default `heard`), `selftest_pass.py` | reviewed |
+| `dev/v32-g` | PR #32 (`./locate AUDIO DATE`, every download through aria2, dependencies by uv) merged onto 5f; no conflicts, no code change of its own | tested (suite), not reviewed |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
 `harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
