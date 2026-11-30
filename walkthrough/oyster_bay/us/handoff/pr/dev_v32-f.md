@@ -128,7 +128,7 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
 
 ## How it was verified (no ADS-B data, no real spectrograms)
 
-- **pytest**: full suite **602 passed** (11 min on 4 shared cores; 24 new tests); `ruff check .` clean.
+- **pytest**: full suite **604 passed** (11 min on 4 shared cores; 26 new tests, 2 of them added in review); `ruff check .` clean.
   - `tests/test_pass_test.py` (11): settings equal their sources; the map's rows, columns, clipping, padding and gated
     columns; a planted plane found at 110 Hz with rank 2w + 1 and q equal to a brute-force share; a silent plane
     "unheard" within 3 km and "not found" beyond, "masked" without a kept trace; the test tone gives "unheard" on a
