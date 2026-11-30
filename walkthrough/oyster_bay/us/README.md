@@ -323,15 +323,17 @@ unheard downgrade). Mode A never reads it, and a frozen run (`FROZEN=1`) refuses
 every non-jet airframe within 10 km heard inside the recording is laid on step 6's map (steady view, log pitch rows,
 0.8 s columns, clipped to the recording's own 99th percentile) as its Doppler curve, at every placement of the
 recording; its brightness S is the best rest pitch's mean (fundamental and 2nd harmonic, a pitch step when ADS-B shows
-a power change). The finalist's own fly-overs' stretches are masked at every placement alike, S' is the largest S
+a power change). Every pass of the finalist's own search planes is left out (step 6's rule), the finalist's own
+fly-overs' stretches are masked at every placement alike, S' is the largest S
 within the finalist's clock slack, and q_rank is the share of placements at least as bright as the predicted one: under
 a wrong spot or clock the predicted placement is just one more placement, so q_rank is a p-value. A pass is **found**
-at q_rank ≤ 1/53 and is then a hold-out with its exact luck rate (the share of placements that would pass), joined to a
-detection within 30 s as a heard pass is. Within 3 km and not found, it is **unheard** when a test tone at the level of
-the faintest fly-over the picker kept would have been found, else **masked**; unheard only turns "located" into
-"ambiguous". The offset scan reads the same rule at every offset, and every decoy run uses it too. Its luck can be
+at q_rank ≤ 1/53 and is then a hold-out with its exact luck rate (the share of placements that would pass); passes
+whose curves can share a ridge (within the shorter curve's half-length plus the clock slack) are one test, and one
+joins a detection that near. Within 3 km and not found, it is **unheard** when a test tone at the level of the
+faintest fly-over the picker kept would have been found, else **masked**; unheard only turns "located" into
+"ambiguous", checked at the answer's representative (the heard test checks any member). The offset scan reads the same rule at every offset, and every decoy run uses it too. Its luck can be
 checked on a real recording without the key: `dev/selftest_pass.py` (random wrong spots and clocks, the share of
-q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f7).
+q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f8).
 
 ```bash
 KC_PASS_TEST=pass INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD

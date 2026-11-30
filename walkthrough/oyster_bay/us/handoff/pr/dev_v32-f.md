@@ -47,6 +47,8 @@ the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evi
   `kept_traces`; `evaluate(heard_items=...)` takes per-finalist (hold-outs, unheard) in place of the heard test's;
   `offset_scan(pass_scans=...)` reads `found_at` at each offset (offsets are from the window's start, so each is
   re-based to the spec's clock, C's pair clock, as `heard_scan` re-bases its heard time); `main` records `"pass_test"` (and `"pass_summary"`).
+  Second review: `combine_pass` (the pass test's chaining by curve reach), `own_search_rows` (the own search planes'
+  rows, `spec["own_rows"]`), `evaluate(unheard_rep=...)` (pass mode: the representative's unheard).
   The heard path (`load_heard`, `heard_tests`, `evaluate(heard_lists=...)`, `offset_scan` without `pass_scans`) is
   unchanged. Decoy runs are the same `main`, so they use the same mode.
 - **`kt_verdict.py`**: `same_pass_test` refuses a given run and decoy runs rated with different modes, or with another
@@ -60,8 +62,8 @@ the default `KC_PASS_TEST=heard`, every K/C output is as before except that `evi
   50-200 km ring round `--near`, never printed, or uniform in the CONUS box; starts uniform over the ADS-B day; the
   config's search fly-overs as own stretches); per x in 0.01, 0.02, 0.05, 0.1 the share of tested passes with
   q_rank ≤ x against x + 3σ, and the found rate against 1/53 and the mean exact q. Report-only; no site, no time.
-- Docs: README (the pass test, under K/C), V3.2.md (§1.6, the 5f settings table, judgement calls f1-f7, the 5f
-  checks and commands), HANDOFF.md.
+- Docs: README (the pass test, under K/C), V3.2.md (§1.6, the 5f settings table, judgement calls f1-f8 (f8 from
+  the second review), the 5f checks and commands), HANDOFF.md.
 
 ## Settings and their sources
 
@@ -97,21 +99,25 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
    within ±w of the brightest one read the same value, so a real tone ranks 2w + 1 at best (measured: exactly 3, 9, 17
    and 39 for w = 1, 4, 8, 19 on the synthetic world) and can be found only while 2w + 1 ≤ ⌊n/53⌋: at 0.8 s columns
    τ = 3 s needs 6.4 min of valid placements, C's 6 s 12 min, τ = 15 s 27.6 min. Another bright plane at another time
-   also occupies about 2w + 1 placements above the null. The task's full rank is built as written. A sub-lattice of
-   placements (only j ≡ j0 mod (2w + 1), as step 6's tiles) would keep the test exact and remove the plateau.
+   also occupies about 2w + 1 placements above the null. The task's full rank is built as written. An open limit:
+   a ±w clock makes 2w + 1 placements equally right, so 1/53 needs 53(2w + 1) of them. A sub-lattice of placements
+   (only j ≡ j0 mod (2w + 1), as step 6's tiles) removes the ties but divides n by 2w + 1 as well, so it needs the
+   same 53(2w + 1) (second review: refuted as a fix by both skeptics).
 2. **q is the share of placements that would pass**, not ⌊n/53⌋/n: equal without ties, smaller with them (the plateau
    makes ties common: 33/2079 against 39/2079 at w = 8). It is still the exact chance of "found" for a uniformly
    placed wrong hypothesis. A pass where no placement could pass (q = 0) is skipped, which is the same as a hold-out
    with q = 0.
 3. **A placement whose closest approach lies in an own stretch is never valid**, at every placement, so every pass
-   heard closest inside one is untested: the finalist's own planes there and any other plane heard along with them
-   (the task names only the own planes; step 6's lesson: nothing heard along with the own fly-overs is new evidence).
+   heard closest inside one is untested: any plane heard along with the own fly-overs (step 6's lesson: nothing heard
+   along with them is new evidence). Since the second review every pass of the own search airframes themselves is
+   skipped too, wherever it lies (step 6's rule).
 4. **No ring of site offsets.** On kt_world (three planes) the true answer holds a member 500 m off; its two true
    planes read "unheard" there, and under the any-member rule (V3.2.md c9) K's own verdict is "ambiguous: 2 aircraft
    ... not heard" with the pass test, where the heard test (which tries 16 spots up to 1 km) gives "located". The
    decoys are still beaten and the scan is not flagged (row 3, not row 4). A ring for the silence decision only was
    tried and dropped: at 1/53 per offset, the 16 offsets excused 8 of 32 silent planes by luck on the noise world.
-   Options: keep (power cost), check "unheard" at the representative only in pass mode, or a stricter ring.
+   **Decided in the second review:** in pass mode "unheard" is checked at the representative only (below); kt_world's
+   K verdict with the pass test is now "located".
 5. **The test tone is power-summed** (task) with each cell at the faintest kept fly-over's level, whose measurement
    holds its noise: slightly generous, so a little more "unheard" (only ever a downgrade). It is drawn only on usable
    columns and where it survives steady-tone removal (`quiet_heard.tone_survives`; the map is the steady view), and S
@@ -125,10 +131,14 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
    kt_world's 0.5 s ones.
 9. A pass's reported f0 can be its 2nd harmonic (f0 rows whose harmonic leaves the spectrogram read the fundamental
    alone): a label in the log, not used by any rule.
+10. **The test tone's level ignores the pass's distance** (V3.2.md f8, recorded in the second review, no code change):
+    L_tone is laid flat along any pass within `QUIET_R`; a plane at 3 km is about 15-20 dB below one at a few hundred
+    metres, so a far pass's "unheard" comes easier (only ever a downgrade). Option: scale by 20·log10(R_pass/R_kept).
 
 ## How it was verified (no ADS-B data, no real spectrograms)
 
-- **pytest**: full suite **604 passed** (11 min on 4 shared cores; 26 new tests, 2 of them added in review); `ruff check .` clean.
+- **pytest**: full suite **611 passed** (12 min on 4 shared cores; 33 new tests: 2 added in the first review, 7 in
+  the second); `ruff check .` clean.
   - `tests/test_pass_test.py` (11): settings equal their sources; the map's rows, columns, clipping, padding and gated
     columns; a planted plane found at 110 Hz with rank 2w + 1 and q equal to a brute-force share; a silent plane
     "unheard" within 3 km and "not found" beyond, "masked" without a kept trace; the test tone gives "unheard" on a
@@ -166,6 +176,61 @@ No number was set from a dev clip's outcome. The one value inherited from a v4 d
 - **Mode A's run.sh calls identical.** run.sh at `c09722f` and at this branch with a stand-in interpreter, without
   INPUTS, plain and with `FROZEN=1`: the calls and the stdout are byte-identical. `KC_PASS_TEST=pass FROZEN=1` is
   refused (exit 2).
+
+## Second review
+
+A review with skeptic verification; fixed on this branch, pass mode only unless said (the heard path and mode A
+unchanged, checked above). Fixed:
+
+1. *F3, an answer's "unheard".* `kt_evidence.evaluate(unheard_rep=...)`: with the pass test an answer's "unheard"
+   is its best sub-answer's representative's (`unheard[rep]`), the finalist its items, evidence and p_luck come
+   from; the any-member rule (c9) was set for the heard test, whose 16-spot ring absorbs a member's spot error, and
+   without a ring each extra member up to `MERGE_KM` away was one more chance to lose "located". The heard test keeps
+   it. Closes call f4. Test: a non-representative member reading a true plane "unheard" leaves the answer "located";
+   the same structure through the heard test is "ambiguous", as before. kt_world's K run with `pass`: "located"
+   (was "ambiguous: 2 aircraft ... not heard"; p_luck 0.00291 both).
+2. *F5, one tone confirming two passes.* `kt_evidence.combine_pass` (called by `combine` for the pass test's
+   hold-outs, which now carry their curve's `half` and the clock filter's `w_s`): passes chain when |t_i − t_j| ≤
+   min(half_i, half_j) + w·hop (the curves' own reach and the clock filter), and join a detection group within
+   min(half, `CURVE_HALF`) + w·hop of a member (step 5's checked ridge), never less than `K_GROUP_GAP`; linked passes
+   are connected components with combine's union-bound q. Test (the reviewer's repro): a silent follower 35 s
+   behind a heard plane on the same path (30 m/s at 1.5 km, a 2 h noise recording, steady view off) is "found";
+   the old 30 s rule gave two confirmed items, now one.
+3. *F1, the own search planes.* `pass_test.test_spot` skips every pass of `spec["own_rows"]` ("own search plane"),
+   filled in pass mode by `kt_evidence.own_search_rows`: K the finalist's matched plane (`row`, `hex`), C the pair's
+   `hex1`, `hex2`, every cache row with those addresses. Step 6's reason: their tracks and the clock were fitted
+   together, so their other passes (another lap) sit where that fit put them, not uniformly against the audio under
+   a wrong finalist. Header §4/§5 updated. Tests: a circling own plane whose second lap would be found is skipped;
+   the rows of K and C finalists.
+4. *modeA F2.* `dev/golden.py`'s environment records `KC_PASS_TEST` (`KC_ENV`) when set; unset, no key, so a mode-A
+   record is as before (`test_golden`'s fixed-hash test passes). Test: unset no key, set an environment difference.
+5. *modeA F1.* `common.KC_ONLY_OVERRIDES = ("KC_PASS_TEST",)`: `step3_quiet.overrides_text()` leaves it out (log
+   line and quiet.npz's `quiet_overrides`), so mode A never names it; it stays in `OVERRIDE_NAMES` (run.sh,
+   blind_check.sh), and step 3's frozen refusal checks `frozen_overrides()` itself, so `FROZEN=1` still refuses it.
+   `regress.py`'s `STRIP_PREFIX` comment corrected. Test: `KC_PASS_TEST=pass` set, `overrides_text() == ""`.
+6. *modeA F4.* HANDOFF.md: 5f reviewed.
+7. *Recorded, no code:* V3.2.md f8 (the test tone's level ignores the distance) and f1 (the plateau, stated as an
+   open limit).
+8. *Builder's find.* The K/C report (trace_report.py `--kc`, slides.py `--kc`, by_hand.kc_luck) said "heard test"
+   in pass mode; it now names the evidence from `evidence_k.json`'s `"pass_test"` ("heard test", "pass test", or
+   no heard or pass evidence; a file without the key reads as the heard test). Without `--kc`, and with `heard`, the
+   HTML is byte-identical (test_reports_kc's identity tests pass). Test: the evidence step's words in each mode.
+
+Tests added (7): `test_pass_test.py` (the own search plane's every pass skipped; the silent follower chained),
+`test_pass_test_kc.py` (unheard at the representative in pass mode, any member in heard mode; `own_search_rows`;
+step 3 never names `KC_PASS_TEST` but `FROZEN=1` still refuses it; `golden.py` records it only when set),
+`test_reports_kc.py` (the evidence step names the run's evidence). Full suite 611 passed; `ruff check .` clean;
+`handoff/harness/dev_v32-f_same_path.sh` against `c09722f`: heard `evidence_k.json` identical but the `"pass_test"`
+key, run.sh's mode A calls and stdout identical.
+
+Not changed, with reasons:
+
+- f1's residue-class tiling (a reviewer's proposal): both skeptics refuted it as a fix, since testing only j ≡ j0
+  mod (2w + 1) divides n by 2w + 1 too and needs the same 53(2w + 1) placements; f1 stays an open limit.
+- f8's distance scaling of the test tone: recorded as an open call, not built (downgrade-only).
+- modeA F1 was refuted as harmless by both skeptics (mode A reads no K/C setting); made literally true anyway, as
+  decided (5 above).
+- Heard mode: no change to its rules (any-member unheard, the 30 s chaining, its own-stretch handling).
 
 ## Must be checked on real data
 
