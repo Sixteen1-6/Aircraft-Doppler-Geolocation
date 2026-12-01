@@ -843,7 +843,8 @@ def seed_mode_a(dev_out, clip, name, walk):
     (WALK/NAME.<step>.log; the reports and kt_verdict.py's mode A read them), so run.sh skips A's steps 2-5. Real
     copies (copy2), never hard links: run.sh rewrites files there (step 1's log, the reports), and a write through a
     hard link would change the none run's file too. The terrain links are copied as links (one shared cache).
-    Returns "none" when seeded, else None (run.sh then runs mode A itself)."""
+    Returns "none" when seeded, else None: v3.2.1, run.sh then runs mode A's picker and step 1 only (regress strips
+    WITH_A), so the K/C verdict says mode A was not run (run.json's a_ran)."""
     man = finished(dev_out, clip, "none")
     if not man or man.get("status") != "done" or man.get("name") != name:
         return None

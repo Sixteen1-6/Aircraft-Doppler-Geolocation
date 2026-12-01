@@ -21,7 +21,8 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${WITH_A:-}" >> "$FAKE_LOG"
 [ "$1" = "-c" ] && echo "E1 + H1"
 [ "$2" = step5_holdout.py ] && [ -n "${INPUTS:-}" ] && echo "VERDICT: unchecked (stand-in)"
 [ "$1" = modes.py ] && [ "$2" = passtest ] && exec "$REAL_PY" "$@"   # PR-5f: the real check (no common.py import)
-[ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2; printf '%s\\n' "$FAKE_PLAN"; }
+[ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2
+                                          printf '%s\\n' "$FAKE_PLAN" | sed "s/$/${FAKE_CR:-}/"; }
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_FAIL:-}" ] && { echo "only 1 usable fly-over(s): the search needs two"
                                                                 exit 1; }
 [ "$2" = pick_events.py ] && [ -n "${FAKE_PICK_CRASH:-}" ] && { echo "RuntimeError: afg spectrogram failed"; exit 1; }
@@ -113,6 +114,16 @@ def test_with_a_or_a_needed_runs_mode_a_first(tmp_path, setup, extra):
         f"-u trace_report.py --logs {tmp_path / 'walk' / 'R'} --out {w}/report/trace",   # A's: as before
         f"-u slides.py --logs {tmp_path / 'walk' / 'R'} --out {w}/report/slides"]
     assert "===== mode A: steps 2-5 not run" not in r.stdout and "===== done" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_crlf_plan_is_read_as_lf(tmp_path, setup):
+    """Review of dev/v32-h: on Windows (Git Bash) Python writes CRLF into the pipe; "A needed" must still be seen."""
+    py, _rec, inputs = setup
+    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PLAN": "A needed\nRUN C C-abc 2", "FAKE_CR": "\r"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [_step(c) for c in calls] == ["modes.py", "step1_extract.py", *A_STEPS, "modes.py", *C_STEPS]
+    assert "===== mode C (C-abc, 2 clock window(s))" in r.stdout
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")

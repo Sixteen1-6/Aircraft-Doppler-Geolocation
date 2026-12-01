@@ -198,10 +198,9 @@ def main():
     w = data / "us" / name
     print(f"\nlocate: finished with exit {r.returncode}. Logs: {data}/{name}.*.log")
     reps = [w / "report" / "slides" / "index.html", w / "report" / "trace" / "index.html"]
-    reps += sorted(p for d in ("slides", "trace") for p in w.glob(f"[CK]-*/report/{d}/index.html")
-                   if p.stat().st_mtime >= t0 - 1)     # the K/C run's reports (this run's, not an older inputs')
-    for p in reps:
-        if p.exists():
+    reps += sorted(p for d in ("slides", "trace") for p in w.glob(f"[CK]-*/report/{d}/index.html"))
+    for p in reps:                                     # this run's reports only (not an earlier run's or inputs')
+        if p.exists() and p.stat().st_mtime >= t0 - 1:
             print(f"  {p}")
     sys.exit(r.returncode)
 

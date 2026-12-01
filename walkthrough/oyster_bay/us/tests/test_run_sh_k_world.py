@@ -61,7 +61,7 @@ def test_the_k_fallback_runs_when_the_picker_stops(made):
     res = json.loads((k / "result_k.json").read_text())
     assert "decoys" not in res and res["mode"] == "K" and res["mode_a"]["ran"] is False
     v = [ln for ln in out.splitlines() if ln.startswith("VERDICT (K): ")]
-    assert len(v) == 1 and "mode A not run" in v[0]
+    assert len(v) == 1 and "mode A stopped at the picker" in v[0] and "WITH_A" not in v[0]
     ran = [c["script"] for c in _calls(base / "calls1.log") if c["script"] != "modes.py"]
     assert ran == ["kt_seed.py", "kt_score.py", "kt_evidence.py", "kt_verdict.py"]
     assert not (root / "walk" / "us" / "syn" / "holdout.json").exists()

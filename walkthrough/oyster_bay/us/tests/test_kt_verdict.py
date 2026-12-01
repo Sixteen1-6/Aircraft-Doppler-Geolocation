@@ -135,3 +135,26 @@ def test_the_verdict_table(ev, hold, row, text):
     assert res["row"] == row and res["verdict"] == text
     assert (res["located"] is not None) == (row == 1) and res["mode_a"]["ran"] == (hold is not None)
     assert res["audio_margin"] == {"given": 0.02} and "decoys" not in res and "decoy_p_luck" not in res
+
+
+def test_mode_a_state_tells_ran_without_a_result_from_not_run_and_stopped(tmp_path):
+    """Review of dev/v32-h: mode A "ran" when its step 5 wrote no holdout.json (no finalist), which is not "not run";
+    with no config.json (the picker stopped: the K fallback) it is "stopped at the picker", which WITH_A cannot run."""
+    work, data, rec = tmp_path / "us" / "R", tmp_path, tmp_path / "rec"
+    work.mkdir(parents=True)
+    rec.mkdir()
+    st = lambda: kt_verdict.mode_a_state(work, data, "R", rec)
+    assert st() == (None, None, kt_verdict.A_STOPPED)                          # no config.json
+    (rec / "config.json").write_text("{}")
+    assert st() == (None, None, kt_verdict.A_NOT_RUN)
+    (work / "holdout_diag.json").write_text("{}")
+    assert st() == (None, kt_verdict.A_NO_RESULT, kt_verdict.A_NOT_RUN)
+    (data / "R.holdout.log").write_text("mode ...\nVERDICT: not located: no candidate reproduces the traced curves\n")
+    assert st()[1] == "not located: no candidate reproduces the traced curves"
+    (work / "holdout.json").write_text(json.dumps(_hold()))
+    assert st()[0] == _hold() and st()[1] is None
+    res = kt_verdict.decide("C", _ev("ambiguous"), None, 3.0, "not located: no candidate", kt_verdict.A_NOT_RUN)
+    assert res["row"] == 3 and res["mode_a"]["ran"] is True
+    assert res["verdict"] == "not located: no candidate (mode A's verdict); mode C: ambiguous"
+    res = kt_verdict.decide("K", _ev(), None, 3.0, None, kt_verdict.A_STOPPED)
+    assert res["verdict"] == "located (given time); " + kt_verdict.A_STOPPED and res["mode_a"]["ran"] is False

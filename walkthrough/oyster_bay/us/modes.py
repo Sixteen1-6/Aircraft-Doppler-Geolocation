@@ -579,8 +579,9 @@ def recorded_pass_tests(work):
     from e8d0130 on, kt_verdict only wrote one when that evidence matched KC_PASS_TEST (same_pass_test), and before
     PR-5f both were the heard test's (no evidence file left: "heard"). A C folder's S<k>/ holds steps 2-4's files
     only: run.sh runs kt_evidence.py and kt_verdict.py at the tag folder, never at a search, and steps 2-5 do not read
-    KC_PASS_TEST, so they are not read. SystemExit naming a file that cannot be read. (v3.2.1: no decoy folders; a
-    v3.2 folder that has them is refused by its VERSION before any of its files is read.)"""
+    KC_PASS_TEST, so they are not read. SystemExit naming a file that cannot be read. (v3.2.1: no decoy folders. A
+    v3.2 folder is refused by its VERSION at the first K/C step that runs, at the latest kt_verdict.py, which runs every
+    time, so it is never reused; this check may read its two files first.)"""
     work = Path(work)
     paths = [work / "evidence_k.json", work / "result_k.json"]
     out = {}

@@ -62,6 +62,7 @@ W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
 cd "$U" || exit 9
 A_FULL=1                                    # mode A's steps 2-5 and reports (always without INPUTS)
+KC_RUNS=""; KC_FALLBACK=""                  # set only from INPUTS' plan, never from the caller's environment
 if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mode A spends its time
     case $(tr '[:upper:]' '[:lower:]' <<< "${WITH_A:-}") in   # v3.2.1: mode A alongside a K/C run, only when asked
         1|true|yes) A_FULL=1 ;;
@@ -70,6 +71,7 @@ if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mod
                 "empty) not to" >&2; exit 2 ;;
     esac
     KC_PLAN=$("${PYTHON:-python3}" modes.py plan "$KC" --date "$DATE") || exit 2
+    KC_PLAN=$(tr -d '\r' <<< "$KC_PLAN")    # Windows (Git Bash): Python writes CRLF into the pipe
     KC_RUNS=$(grep '^RUN ' <<< "$KC_PLAN")  # v3.2.1: the C run ...
     KC_FALLBACK=$(grep '^FALLBACK K ' <<< "$KC_PLAN")   # ... and K, run only if the picker stops short of two
     grep -qx "A needed" <<< "$KC_PLAN" && A_FULL=1   # a start beyond an hour: mode A covers it

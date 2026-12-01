@@ -34,9 +34,12 @@ import numpy as np
 
 from common import (
     CLOCK_SLACK,
+    DATA,
     KC_CONFLICT_KM,
     KC_PASS_TEST,
     KC_VERSION,
+    NAME,
+    REC,
     RUN,
     WORK,
     WORK_A,
@@ -48,13 +51,16 @@ from common import (
 from modes import describe
 
 A_NOT_RUN = "mode A not run (no holdout.json: run.sh's WITH_A=1 runs it)"
+A_STOPPED = "mode A stopped at the picker (the search needs two fly-overs): no mode A result"
+A_NO_RESULT = "not located: mode A has no result (no holdout.json)"
 
 
-def mode_a_answer(hold):
+def mode_a_answer(hold, a_result=None, a_not_run=A_NOT_RUN):
     """Mode A's verdict and answer from its holdout.json (None: no result). Returns (verdict, answer or None): the
-    answer {"lat", "lon", "rec_start_utc"} of its finalist when A says located."""
+    answer {"lat", "lon", "rec_start_utc"} of its finalist when A says located. Without a holdout.json: a_result, the
+    verdict of a mode A that ran but wrote none (step 5 with no finalist), else a_not_run (mode_a_state)."""
     if hold is None:
-        return A_NOT_RUN, None
+        return (a_not_run if a_result is None else a_result), None
     v = hold.get("verdict", "")
     if not v.startswith("located") or not hold.get("finalists"):
         return v, None
@@ -68,18 +74,19 @@ def conflicts(kc, a, tau):
     return d > KC_CONFLICT_KM * 1000.0 or abs(kc["rec_start_utc"] - a["rec_start_utc"]) > tau + CLOCK_SLACK, d
 
 
-def decide(mode, ev, hold_a, tau):
-    """The K/C verdict (the docstring's table). ev: the run's evidence; hold_a: mode A's holdout.json (None: mode A
-    did not run); tau: the given start's tolerance. Returns the result dict (result_k.json), its "verdict" the text
-    after "VERDICT (<mode>): "."""
+def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
+    """The K/C verdict (the docstring's table). ev: the run's evidence; hold_a: mode A's holdout.json (None: none);
+    tau: the given start's tolerance; a_result: mode A's verdict when it ran but wrote no holdout.json (mode A ran);
+    a_not_run: the text for a mode A that did not run (A_NOT_RUN, or A_STOPPED: mode_a_state). Returns the result
+    dict (result_k.json), its "verdict" the text after "VERDICT (<mode>): "."""
     best = ev["answers"][ev["best"]] if ev.get("best") is not None else None
     kc_ans = None if best is None else {"lat": best["lat"], "lon": best["lon"], "rec_start_utc": best["rec_start_utc"],
                                         "window": best["window"], "p_luck": best["p_luck"],
                                         "evidence": best["evidence"], "members": len(best["members"])}
     scan = ev.get("scan")
     scan_ok = scan is None or not scan["flagged"]
-    a_ran = hold_a is not None
-    a_verdict, a_ans = mode_a_answer(hold_a)
+    a_ran = hold_a is not None or a_result is not None
+    a_verdict, a_ans = mode_a_answer(hold_a, a_result, a_not_run)
     k_loc = ev["verdict"] == "located"
     out = {"mode": mode, "pipeline_version": KC_VERSION, "kc_verdict": ev["verdict"], "kc_answer": kc_ans,
            "best_p_luck": ev["best_p_luck"], "e_others": ev["e_others"],
@@ -93,13 +100,13 @@ def decide(mode, ev, hold_a, tau):
     if ev["best_p_luck"] >= 1.0:                     # nothing to test: no answer confirms anything at the given time
         nothing = "nothing to test at the given time: no answer confirms anything"
         out.update(row=3, verdict=(f"{a_says}; mode {mode}: {ev['verdict']} ({nothing})" if a_ran
-                                   else f"not located ({nothing}); mode {mode}: {ev['verdict']}; {A_NOT_RUN}"))
+                                   else f"not located ({nothing}); mode {mode}: {ev['verdict']}; {a_verdict}"))
         return out
     if not scan_ok:
         why = f"the offset scan peaks at {scan['best_offset']:+.0f} s, outside +-{scan.get('inside', tau):g} s"
         out.update(row=4, offset_s=scan["best_offset"],
                    verdict=f"{a_says if a_ran else 'not located'}; the given time is not supported ({why}); best "
-                           f"offset {scan['best_offset']:+.0f} s (offset scan)" + ("" if a_ran else f"; {A_NOT_RUN}"))
+                           f"offset {scan['best_offset']:+.0f} s (offset scan)" + ("" if a_ran else f"; {a_verdict}"))
         return out
     if k_loc and a_ans is not None:
         bad, d = conflicts(kc_ans, a_ans, tau)
@@ -112,10 +119,10 @@ def decide(mode, ev, hold_a, tau):
             return out
     if k_loc:
         out.update(row=1, located=kc_ans,
-                   verdict="located (given time); " + (f"mode A: {a_verdict}" if a_ran else A_NOT_RUN))
+                   verdict="located (given time); " + (f"mode A: {a_verdict}" if a_ran else a_verdict))
         return out
     out.update(row=3, verdict=(f"{a_says}; mode {mode}: {ev['verdict']}" if a_ran
-                               else f"{ev['verdict']} (mode {mode}'s verdict); {A_NOT_RUN}"))
+                               else f"{ev['verdict']} (mode {mode}'s verdict); {a_verdict}"))
     return out
 
 
@@ -138,14 +145,31 @@ def given_tau(run):
     return float((ws or run["windows"])[0]["tol"])
 
 
+def mode_a_state(work_a=None, data=None, name=None, rec=None):
+    """(hold_a, a_result, a_not_run) for decide: mode A's holdout.json; when there is none, mode A's verdict if it ran
+    anyway (step 5 found no finalist: its log's VERDICT line, or its holdout_diag.json, then A_NO_RESULT); else why it
+    did not run: A_STOPPED when the recording has no config.json (the picker stopped: the K fallback), A_NOT_RUN
+    otherwise (v3.2.1: mode A's steps 2-5 run only with WITH_A=1 or "A needed")."""
+    work_a, data, name, rec = (WORK_A if work_a is None else work_a, DATA if data is None else data,
+                               NAME if name is None else name, REC if rec is None else rec)
+    if (work_a / "holdout.json").exists():
+        return read_json(work_a / "holdout.json"), None, A_NOT_RUN
+    log = data / f"{name}.holdout.log"
+    v = next((ln[len("VERDICT: "):] for ln in log.read_text().splitlines() if ln.startswith("VERDICT: ")), None) \
+        if log.is_file() else None
+    if v is not None or (work_a / "holdout_diag.json").exists():
+        return None, v or A_NO_RESULT, A_NOT_RUN
+    return None, None, (A_NOT_RUN if (rec / "config.json").exists() else A_STOPPED)
+
+
 def main(argv=None):                                # argv: unused (v3.2.1: no options)
     if RUN is None:
         raise SystemExit("kt_verdict.py is mode K's and C's: set INPUTS to an inputs.json")
     ev = read_json(WORK / "evidence_k.json")
     same_pass_test(WORK, ev)
-    hold_a = read_json(WORK_A / "holdout.json") if (WORK_A / "holdout.json").exists() else None
+    hold_a, a_result, a_not_run = mode_a_state()
     tau = given_tau(RUN)
-    res = decide(RUN["mode"], ev, hold_a, tau)
+    res = decide(RUN["mode"], ev, hold_a, tau, a_result, a_not_run)
     res["run"] = describe(RUN)
     res["pass_test"] = ev.get("pass_test", "heard")   # v3.2 PR-5f: the evidence's mode (same_pass_test: KC_PASS_TEST)
     write_json(WORK / "result_k.json", res, indent=1, default=float)

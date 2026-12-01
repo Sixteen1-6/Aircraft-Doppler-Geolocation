@@ -4,8 +4,10 @@
 # (dev_diagnostics_e2e_run_steps.py), every record hashed with the base's golden.py; then run.sh with a stand-in
 # interpreter and no INPUTS (fresh, and with every step's output there), its call log and stdout (times stripped).
 # The harness scripts are this branch's copies (the same on both sides). Compare with:
-#   python $S/v32h/golden_base.py compare $S/v32h/dev_v32-g/<x>.golden.json $S/v32h/dev_v32-h/<x>.golden.json
-#   diff $S/v32h/dev_v32-g/rs_<case>/calls.log $S/v32h/dev_v32-h/rs_<case>/calls.log   (and stdout.txt)
+#   PYTHONPATH=<a checkout's us/> python $S/v32h/golden_base.py compare $S/v32h/v32-g/<x>.golden.json \
+#       $S/v32h/v32-h/<x>.golden.json        (the worktree is removed at the end; golden.py imports settings)
+#   diff $S/v32h/v32-g/rs_<case>/calls.log $S/v32h/v32-h/rs_<case>/calls.log   (and stdout.txt)
+# The e2e harness reads real terrain tiles: it needs aria2c and the network.
 #     SCRATCH=/scratch REPO=/repo BASE=origin/dev/v32-g BRANCH=dev/v32-h bash dev_v32-h_same_path.sh
 set -u
 S=${SCRATCH:?set SCRATCH to a scratch folder outside the repo}
