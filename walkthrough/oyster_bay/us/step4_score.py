@@ -169,6 +169,16 @@ def prepare():
 
 def main():
     not_in_k(RUN, "step4_score.py")                  # v3.2: mode K runs kt_score.py instead
+    with np.load(WORK / "pairs_quiet.npz") as Q:
+        n0 = len(Q["lat"])
+    if n0 == 0:                                      # v3.2.1: no pair left (common in a clock-filtered search S<k>):
+        print(f"0 pairs to score against {SPEC.name}: nothing to score")   # an empty ranking, not a crash in
+        e = np.zeros(0)                                                     # afg_tracks (no window to read)
+        np.savez(WORK / "coarse.npz", pair_score=e, order=np.zeros(0, np.int64), lat=e, lon=e, score=e,
+                 pair=np.zeros(0, np.int64))
+        write_json(WORK / "ranked.json", [], indent=1)
+        print("\n0 of 0 hypotheses reproduce the traced curves; best 10:")
+        return
     S = prepare()
     evs, traces, fits, n, icao, fl, R, ter, pi, cand, spec, cfgs, cwin, clocks, pair_clock = (
         S[k] for k in ("evs", "traces", "fits", "n", "icao", "fl", "R", "ter", "pi", "cand", "spec", "cfgs",

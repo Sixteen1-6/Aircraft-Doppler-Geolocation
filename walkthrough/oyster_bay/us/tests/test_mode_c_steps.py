@@ -192,3 +192,20 @@ def test_step4_main_mode_a_passes_no_clock(monkeypatch, tmp_path):
     coarse, _pi, fine = _step4(monkeypatch, tmp_path, None, ())
     assert coarse and all(c is None for c in coarse)
     assert [c for _, c in fine] == [None] * len(fine) and sorted(p for g, _ in fine for p in g) == [0, 1, 2]
+
+
+def test_step4_main_with_no_pair_left_writes_an_empty_ranking(monkeypatch, tmp_path, capsys):
+    """v3.2.1 (Oyster Bay at tau = 15 s, search S4): the quiet check can leave a clock-filtered search no pair. Step 4
+    writes an empty ranked.json and coarse.npz (step 5 then has no finalist from that search) instead of failing in
+    afg_tracks with "no ADS-B samples inside the requested window"."""
+    P = {k: np.zeros(0) for k in ("lat", "lon", "t_a", "t_b", "d_a", "d_b")}
+    P.update(row_a=np.zeros(0, np.int64), row_b=np.zeros(0, np.int64))
+    np.savez(tmp_path / "pairs_quiet.npz", **P)
+    monkeypatch.setattr(s4, "WORK", tmp_path)
+    monkeypatch.setattr(s4, "RUN", None)
+    monkeypatch.setattr(s4, "prepare", lambda: pytest.fail("prepare() must not run without pairs"))
+    s4.main()
+    assert json.loads((tmp_path / "ranked.json").read_text()) == []
+    with np.load(tmp_path / "coarse.npz") as z:
+        assert all(z[k].size == 0 for k in z.files)
+    assert "0 of 0 hypotheses reproduce the traced curves" in capsys.readouterr().out

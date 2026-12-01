@@ -105,6 +105,18 @@ on the synthetic world, so the verdict is "not located (nothing to test ...)" (`
   - two docstrings (`regress.seed_mode_a`, `modes.recorded_pass_tests`).
   The identity checks above were run again after these fixes: still identical.
 
+## Found on a first real run (Oyster Bay, start given ±15 s, 2026-12-01)
+
+- **Fixed:** step 4 crashed ("no ADS-B samples inside the requested window") when the quiet check left a search no
+  pair. With a clock filter that is normal for an extra search S<k> (here S4: 3 pairs, 0 after the quiet check). It
+  now writes an empty `ranked.json` and `coarse.npz`. Mode A only changes in that case, which used to crash
+  (`test_step4_main_with_no_pair_left_writes_an_empty_ranking`).
+- **Not fixed (open):** the main search ranked the true pair first (about 130 m off, the start exactly the given
+  one, a 41 % lead), but the evidence step's best answer was a pair from extra search S6, about 2,440 km away
+  (p_luck 0.29 against 0.34 at the true site: 3 hold-out groups confirmed against 2, every q 0.07-0.27 on this
+  busy recording). The offset scan ran at that wrong answer and was flagged, so the verdict was "not located; the
+  given time is not supported". No wrong "located", but the reason given is wrong.
+
 ## Open calls
 
 - **Reports without mode A.** By default (no `WITH_A`) a K/C run's deck and trace are a "Mode A: not run" step plus
