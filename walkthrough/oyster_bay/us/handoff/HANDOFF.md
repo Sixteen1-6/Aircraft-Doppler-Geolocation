@@ -25,6 +25,7 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-e` | 5e: regress K/C and wrong-input runs, selftest_shift, K/C reports, V3.2.md, pulls | reviewed |
 | `dev/v32-f` | 5f: the pass test (heard test + v4's traffic check as one measurement) in K/C, `KC_PASS_TEST` (default `heard`), `selftest_pass.py` | reviewed |
 | `dev/v32-g` | PR #32 (`./locate AUDIO DATE`, every download through aria2, dependencies by uv) merged onto 5f; then mode K's decoy runs in parallel (`KC_DECOY_JOBS`, default 1: unchanged; `pr/dev_v32-g.md`, "Parallel decoys") | tested (suite, kt_world identity), not reviewed |
+| `dev/v32-h` | [PLAN_v3.2-exact.md](../PLAN_v3.2-exact.md): no decoys, no wrong-time self-test, exact times by C, K as the fallback, `WITH_A` (v3.2.1) | **planned (2026-12-01), not built** |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
 `harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
@@ -60,6 +61,13 @@ Done since this hand-off was first written (2026-11-29, later):
 - **The real-data checks below are the user's own.** The user runs them, with PR #16's faster step 4. This session
   ran none.
 
+**Amendment, 2026-12-01 ([PLAN_v3.2-exact.md](../PLAN_v3.2-exact.md), decided by the user):** the decoys (5c, 5e's
+reports, g's parallel decoys) and the wrong-time self-test (`selftest_shift.py`, `regress.py --wrong-time` and
+`--wrong-date`) are to be removed; exact start times go through mode C's pair search, with mode K only as the fallback
+when the picker keeps fewer than two fly-overs; with an input, mode A's steps 2-5 run only with `WITH_A=1`. Test clips
+are fed with correct start times; wrong-time behaviour is not verified for now. Built as `dev/v32-h` on `dev/v32-g`.
+Where the items below mention decoys, the self-tests or wrong-time runs, this amendment replaces them.
+
 Left:
 4. **On a machine with the data (≥ 15 GB RAM, ffmpeg, about 10 GB disk for two ADS-B days):**
    - **Step 0:** reproduce the committed v3.1 records on `main`, tag `pipeline-v3.1`, then check determinism with
@@ -69,7 +77,8 @@ Left:
      default with `golden.py close`.
    - **v3.1.1 diffs:** each 4a-4d per-clip diff, redacted, with the gates: TS03 byte-identical; TS05 and TS02's
      1,523 km finalist never located; no "located" more than 5 km off.
-   - **K/C on dev clips:** the self-tests and the runtime. Re-decide the 19 decoys after timing a run on Oyster Bay.
+   - **K/C on dev clips:** the runtime of the exact route (C at 3 s) and of the K fallback, and the graded results
+     at the correct start times (no decoys and no wrong-time self-test after PLAN_v3.2-exact).
    - **Truth:** `DEV_TRUTH`, made by the grader outside git on a machine that never runs the blind batch.
 5. **Open: v4 (`origin/timestampaudioclipeval`).** This is another contributor's competing next version. Its step 6
    traffic check is a strong idea. But its picker rules and several step 6 settings were taken from the TS02-TS06
