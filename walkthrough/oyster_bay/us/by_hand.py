@@ -315,3 +315,157 @@ def haversine(lat1, lon1, lat2, lon2):
              a=f"{a:.4e}".replace("e-0", r"\times10^{-").replace("e-", r"\times10^{-") + "}", d=f"{d:,.0f}")]
     return {"text": [], "eqs": eqs, "rows": [("Δφ, Δλ", f"{math.degrees(dp):.5f}°, {math.degrees(dl):.5f}°")],
             "d": d}
+
+
+# ---------------------------------------------------------------- 7 v3.2 modes K and C: luck at the best answer
+
+KC_ENUM_MAX = 16                         # items, choice: 2^16 subsets is still a quick exact sum, and a slide's table
+#                                          shows a few of them; past that the dynamic program's value is shown as is
+
+
+def _subsets_p(q, w, e_min, tol=1e-9):
+    """Exact enumeration: the chance that luck (item j lucky with chance q[j], worth w[j]) confirms a non-empty set
+    worth at least e_min, and the subsets that count [(members, worth, chance)]. step5_holdout.p_luck's rule (its
+    1e-9 tolerance), which kt_evidence.p_luck_dp reproduces without the O(2^n) sum."""
+    n = len(q)
+    terms = []
+    for m in range(1, n + 1):
+        for sub in itertools.combinations(range(n), m):
+            ws = float(sum(w[j] for j in sub))
+            if ws >= e_min - tol:
+                terms.append((sub, ws, float(np.prod([q[j] if j in sub else 1 - q[j] for j in range(n)]))))
+    return sum(t[2] for t in terms), terms
+
+
+def _reach(q, w, p_star):
+    """Exact enumeration of kt_evidence.sub_reach: the chance that luck gives a sub-answer (items q, w) a non-empty
+    confirmed set whose own p_luck is at most p_star (+1e-12). O(4^n): only for small n."""
+    n = len(q)
+    out = 0.0
+    for m in range(1, n + 1):
+        for sub in itertools.combinations(range(n), m):
+            ws = float(sum(w[j] for j in sub))
+            p_s = _subsets_p(q, w, ws)[0] if ws > 0 else 1.0     # p_luck is 1 at evidence 0 (p_luck_dp, p_reach_dp)
+            if p_s <= p_star + 1e-12:
+                out += float(np.prod([q[j] if j in sub else 1 - q[j] for j in range(n)]))
+    return out
+
+
+def tex_g(x, digits=6):
+    """A number as %g with its exponent in LaTeX (6.832e-05 -> 6.832\\times10^{-5}), for the K/C equations."""
+    t = f"{float(x):.{digits}g}"
+    if "e" not in t:
+        return t
+    m, ex = t.split("e")
+    return rf"{m}\times10^{{{int(ex)}}}"
+
+
+def kc_evidence_label(ev):
+    """v3.2 PR-5f: which heard/pass evidence a K/C run used, from evidence_k.json's "pass_test": "heard test" (also
+    for a file from before 5f, which has no such key), "pass test", or "no heard or pass evidence"."""
+    m = (ev or {}).get("pass_test") or "heard"
+    return {"heard": "heard test", "pass": "pass test"}.get(m, "no heard or pass evidence")
+
+
+def _item_name(x, groups, label="heard test"):
+    """An evidence item's name: its detection group's fits (E1+H2), or the heard airframe rows it holds (with the
+    pass test: "pass test row ...")."""
+    if x.get("kind") == "detection" and x.get("group") is not None:
+        g = int(x["group"])
+        return "+".join(groups[g]) if 0 <= g < len(groups) else f"group {g}"
+    return ("heard " if label == "heard test" else "pass test ") + ",".join(f"row {r}" for r in x.get("rows", []))
+
+
+def kc_luck(ev):
+    """v3.2 K/C (kt_evidence.py): the best answer's luck rates, evidence and p_luck, worked by hand from
+    evidence_k.json. Each detection group's q is the larger of the pooled rate and the representative's own
+    (PLAN_v3.2 §1.2 step 4: q = max(q_pool, q_own), q_own = (lucky shifts + 1) / (shifts + 1)); a heard pass's q is
+    1 / (wrong-time blocks + 1); a confirmation is worth ln(1/q). p_luck, the chance that luck alone gives at least
+    the answer's evidence, is summed here over every subset of its items (the dynamic program's exact value, step 5's
+    enumeration), and, with several seed groups' sub-answers on one site, the union bound min(1, p_best + each other
+    sub-answer's chance to reach p_best) (kt_evidence.answer_p). With one item, p_luck = q. Returns {"text", "eqs",
+    "rows", "p_sub" (the enumerated p_luck of the best sub-answer, None past KC_ENUM_MAX items), "p_answer" (None when
+    a sub-answer is too large to enumerate), "evidence", "q" (per item)}, or None without a best answer."""
+    if not ev or ev.get("best") is None or not ev.get("answers"):
+        return None
+    a = ev["answers"][ev["best"]]
+    label = kc_evidence_label(ev)
+    subs = a.get("subs") or [a]
+    b = int(a.get("best_sub", 0))
+    sub = subs[b]
+    items = sub["items"]
+    groups = ev.get("groups", [])
+    q = [float(x["q"]) for x in items]
+    w = [math.log(1 / min(max(qq, 1e-9), 1.0)) for qq in q]       # kt_evidence._w: q clipped to [1e-9, 1]
+    conf = [bool(x["conf"]) for x in items]
+    e = float(sum(wj for wj, c in zip(w, conf) if c))
+    rows = []
+    fin = (ev.get("finalists") or [])
+    rep = fin[sub["rep"]] if "rep" in sub and 0 <= sub["rep"] < len(fin) else None
+    n_sh = ev.get("group_shifts", [])
+    q_pool = {int(k): float(v) for k, v in (ev.get("q_pool") or {}).items()}
+    for j, (x, qq, wj, c) in enumerate(zip(items, q, w, conf), 1):
+        name = f"#{j} {_item_name(x, groups, label)}"
+        how = ""
+        g = x.get("group")
+        if x.get("kind") == "detection" and g is not None and rep is not None and len(sub.get("members", [])) == 1:
+            own = float((rep.get("q_own") or {}).get(str(g), (rep.get("q_own") or {}).get(g, float("nan"))))
+            n = int(n_sh[int(g)]) if int(g) < len(n_sh) else 0
+            if n and math.isfinite(own) and not x.get("rows"):
+                lucky = round(own * (n + 1) - 1)
+                how = (f"q_own = ({lucky}+1)/({n}+1) = {own:.4f}, q_pool = {q_pool.get(int(g), float('nan')):.4f}: "
+                       f"q = max = ")
+        elif x.get("kind") == "heard" and label == "pass test":
+            how = ("q = the share of placements that would pass (the pass test's rank rule; several passes: their "
+                   "sum, at most 1) = ")
+        elif x.get("kind") == "heard":
+            how = "q = 1/(blocks+1) (heard test's own null; several passes: their sum, at most 1) = "
+        rows.append((name, f"{how}{qq:.4f}, worth ln(1/q) = {wj:.2f}, " + ("confirmed" if c else "not confirmed")))
+    p_sub, terms = (None, [])
+    if len(items) <= KC_ENUM_MAX:
+        p_sub, terms = _subsets_p(q, w, e) if e > 0 else (1.0, [])
+        shown = sorted(terms, key=lambda t: -t[2])[:6]
+        rows += [("lucky set " + "+".join(f"#{j + 1}" for j in s), f"worth {ws:.2f} ≥ {e:.2f}; chance "
+                  + " · ".join(f"{q[j]:.4f}" if j in s else f"(1-{q[j]:.4f})" for j in range(len(q))) + f" = {p:.6f}")
+                 for s, ws, p in shown]
+        if len(terms) > len(shown):
+            rows.append((f"{len(terms) - len(shown)} more sets", f"adding {p_sub - sum(t[2] for t in shown):.6f}"))
+    p_answer = p_sub
+    eqs = [T(r"E=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}=«e»,\qquad q_j=\max\big(q_\mathrm{pool},\,q_\mathrm{own}"
+             r"\big),\quad q_\mathrm{own}=\frac{\text{lucky shifts}+1}{\text{shifts}+1}", e=f"{e:.2f}")]
+    if p_sub is not None:
+        eqs.append(T(r"p_\mathrm{luck}=\sum_{S\ne\varnothing:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ «e»}\ \prod_{j\in S}q_j"
+                     r"\prod_{j\notin S}(1-q_j)=«p»\quad(\text{saved: }«s»)",
+                     e=f"{e:.2f}", p=tex_g(p_sub), s=tex_g(sub["p_luck"])))
+        if len(items) == 1 and e > 0:            # one confirmed item: the only lucky set is {1}
+            eqs.append(T(r"\text{one item: }p_\mathrm{luck}=q_1=«q»", q=tex_g(q[0])))
+        elif e <= 0:
+            eqs.append(r"\text{nothing confirmed: }E=0,\ p_\mathrm{luck}=1")
+    if len(subs) > 1:
+        others = []
+        for k, s in enumerate(subs):
+            if k == b:
+                continue
+            qs = [float(x["q"]) for x in s["items"]]
+            ws = [math.log(1 / min(max(v, 1e-9), 1.0)) for v in qs]
+            others.append(_reach(qs, ws, float(sub["p_luck"])) if len(qs) <= 10 else None)
+        if p_sub is not None and all(o is not None for o in others):
+            p_answer = min(1.0, float(sub["p_luck"]) + sum(others))
+            eqs.append(T(r"p_\mathrm{luck,answer}=\min\Big(1,\ p_\mathrm{best}+\sum_{\text{other seed groups}}"
+                         r"P\big(p_\mathrm{luck}\le p_\mathrm{best}\big)\Big)=\min\big(1,\ «pb»+«o»\big)=«p»"
+                         r"\quad(\text{saved: }«s»)", pb=tex_g(sub["p_luck"]),
+                         o="+".join(tex_g(o) for o in others), p=tex_g(p_answer), s=tex_g(a["p_luck"])))
+        else:
+            p_answer = None
+        rows.append(("seed groups at this site", f"{len(subs)}: the best one's p_luck, priced for the other tries"))
+    lo, hi = common.K_SHIFT_RANGE                 # kt_evidence.shift_grid's count, when the file has no list
+    n_shifts = len(ev.get("shifts") or []) or 2 * int(round((hi - lo) / common.K_SHIFT_STEP))
+    text = [f"The best answer ({len(a.get('members', []))} finalist(s)) is scored on its best sub-answer's "
+            f"{len(items)} independent test(s): hold-out groups (fits heard within {common.K_GROUP_GAP:g} s of each "
+            f"other test once) and "
+            + {"heard test": "heard passes", "pass test": "passes the pass test found"}.get(label, "no heard or pass "
+                                                                                           "evidence")
+            + f". Luck is the same test at up to {n_shifts} wrong times.",
+            "" if p_sub is not None else f"{len(items)} items: 2^{len(items)} subsets is not hand work; the dynamic "
+            "program's value is the saved one."]
+    return {"text": text, "eqs": eqs, "rows": rows, "p_sub": p_sub, "p_answer": p_answer, "evidence": e, "q": q}

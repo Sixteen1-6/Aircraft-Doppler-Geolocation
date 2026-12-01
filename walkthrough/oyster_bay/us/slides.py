@@ -1,6 +1,6 @@
 """Slide deck for one run: from every flight over the US that day, step by step, down to one spot.
 
-    python slides.py --logs LOGPREFIX [--key ANSWER_KEY.json] --out DIR [--pdf]
+    python slides.py --logs LOGPREFIX [--key ANSWER_KEY.json] [--kc KC_FOLDER] --out DIR [--pdf]
     (RECORDING=recordings/<name> and WALK_DATA as for the steps; LOGPREFIX as for trace_report.py)
 
 Writes DIR/index.html (one slide at a time: arrow keys, the buttons or the step list; #N in the address opens
@@ -12,6 +12,10 @@ Maps are drawn on cached Esri web tiles (Light Gray Canvas for the US maps, Topo
 streets, World Imagery for the satellite close-up), credited on each map. An answer key with "private": true
 is never drawn on a map. Decks belong in the data folder, not the repository: a correct answer for a
 volunteer's recording is their location.
+
+v3.2 PR-5e: --kc KC_FOLDER (a K/C run's folder, as trace_report.py's) appends the K/C run's slides, one of them "by
+hand" (by_hand.kc_luck), to mode A's, which are unchanged (when mode A has a result: v3.2.1 runs its steps 2-5 only
+with WITH_A=1 or a start beyond an hour; otherwise the deck is the K/C part alone). Without --kc the deck is v3.1.1's.
 """
 import argparse
 import html
@@ -19,7 +23,6 @@ import io
 import math
 import os
 import re
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -46,7 +49,6 @@ TILES = {"light": (ESRI.format("Canvas/World_Light_Gray_Base"),
                      "Basemap: Esri, HERE, Garmin, USGS, © OpenStreetMap contributors, and the GIS user community"),
          "sat": (ESRI.format("World_Imagery"),
                  "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS user community")}
-UA = {"User-Agent": "aircraft-doppler-geolocation research (non-commercial)"}
 RM = 6378137.0
 CONUS_BOX = (24.0, 50.0, -125.0, -66.0)                  # lat0, lat1, lon0, lon1
 CLASSES = ("jet", "prop", "rotor", "unknown")
@@ -65,9 +67,20 @@ def tile(style, z, x, y):
     p = common.DATA / "tiles" / style / f"{z}_{x}_{y}"
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
-        url = TILES[style][0].format(z=z, x=x, y=y)
-        p.write_bytes(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())
+        from flyloc import net
+        net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
     return np.asarray(Image.open(io.BytesIO(p.read_bytes())).convert("RGB"), float) / 255.0
+
+
+def prefetch_tiles(style, z, xys):
+    """The box's missing tiles in one aria2c run. Only a speed-up: if the batch fails, tile() fetches each tile on
+    its own and raises for one that cannot be had."""
+    from flyloc import net
+    try:
+        net.download_many([(TILES[style][0].format(z=z, x=x, y=y), common.DATA / "tiles" / style / f"{z}_{x}_{y}")
+                           for x, y in xys], connections=8)
+    except OSError as e:
+        print(f"map tiles ({style}, zoom {z}): batch download failed ({str(e)[:120]}); fetching one by one")
 
 
 def tile_y(lat, n):
@@ -85,6 +98,7 @@ def basemap(ax, lat0, lat1, lon0, lon1, style="light", max_tiles=40):
         if (tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= max_tiles:
             break
         z -= 1
+    prefetch_tiles(style, z, [(x, y) for y in range(ty0, ty1 + 1) for x in range(tx0, tx1 + 1)])
     img = np.concatenate([np.concatenate([tile(style, z, x, y) for x in range(tx0, tx1 + 1)], axis=1)
                           for y in range(ty0, ty1 + 1)], axis=0)
     lonw, lone = tx0 / n * 360 - 180, (tx1 + 1) / n * 360 - 180
@@ -330,12 +344,18 @@ def main():
     ap.add_argument("--key")
     ap.add_argument("--out", required=True)
     ap.add_argument("--pdf", action="store_true")
+    ap.add_argument("--kc", help="v3.2: a K/C run's folder ($WALK_DATA/us/NAME/<mode>-<hash>): mode A's slides, then "
+                                 "the K/C slides")
     a = ap.parse_args()
     out = Path(a.out)
     (out / "fig").mkdir(parents=True, exist_ok=True)
     F = lambda name: out / "fig" / name
     L = tr.logs(a.logs)
-    key = common.read_json(a.key) if a.key else None
+    if a.kc and kc_deck_without_a(a, out, L):    # v3.2: mode A stopped at the picker or has no holdout.json
+        return
+    if tr.no_holdout_page(out, L, "slide deck"):
+        return
+    key = tr.read_key(a.key)
     show_truth = key is not None and not key.get("private")
     spec = audio.load_spec(REPO / CFG["spec"])
     view = audio.steady_view(spec, 20.0)
@@ -479,9 +499,9 @@ def main():
         "a straight, steady pass; a fit is kept if it looks like a plane.",
         f"Search pair: E1 at {evs[0]['t_rec']:.0f} s and E2 at {evs[1]['t_rec']:.0f} s. "
         f"Hold-outs, kept back to check the answer: {', '.join(f'{t:.0f}' for t in common.HOLDOUT_S)} s."],
-        [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le160\ \mathrm{m/s},\ \ 150\le d\le15000\ \mathrm m"],
+        [r"\text{keep if rms}\le1\%\,f_0,\ \ 30\le v\le150\ \mathrm{m/s},\ \ 150\le d\le10000\ \mathrm m"],
         rows, reads=[Rp(REPO / CFG["spec"])], writes=[Rp(boxes_path)] + rec_files,
-        code=[tr.block_src(US / "pick_events.py", r"    def measure\(b\):", r"if len\(kept\) < 2", 90),
+        code=[tr.block_src(US / "pick_events.py", r"^def measure\(", r"^def candidate\(", 120),
               tr.block_src(US / "pick_events.py", r"# v2: the strongest fly-over", r"for k, e in enumerate\(search")]))
 
     # ---- 3 the two search fly-overs
@@ -544,7 +564,7 @@ def main():
          ("E2 must have", e2.group(1).split(", ", 1)[1] if e2 else "-"),
          ("heard gap Δt", f"{evs[1]['t_rec'] - evs[0]['t_rec']:.1f} s")],
         reads=rec_files[:1] + [adsb_cache], writes=[D(WORK / "pairs.npz")],
-        code=[tr.block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"if not ok.any\(\)", 70)]))
+        code=[tr.block_src(US / "step2_pairs.py", r"# \(1\) tracks that cross", r"^    return a, b, na_", 70)]))
     cross = by_hand.crossing(R, ans, evs)
     deck.append(H_(f"5 · Where the {ans_short}'s two abeam lines cross", cross,
                    reads=[D(WORK / "tracks_pairs.npz")], code=[tr.func_src(US / "by_hand.py", "crossing")]))
@@ -681,7 +701,7 @@ def main():
         [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
          (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt 0.5"
-          if qf else r"\mathbb E[\text{other finalists reaching it by luck}]"
+          if "best_p_luck" in H else r"\mathbb E[\text{other finalists reaching it by luck}]"
           r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5")],
         ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
           for n, qq in qf.items()] if qf else
@@ -692,7 +712,8 @@ def main():
            for i, r in enumerate(finals) if r.get("holdout_evidence", 0) > 0 or i < 3],
         reads=[D(WORK / "ranked.json"), Rp(REC / "config.json") + " (hold-outs)"], writes=[D(WORK / "holdout.json")],
         code=[tr.func_src(US / "step5_holdout.py", "curve_fits"),
-              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# v3: finalists of different", 40)]))
+              tr.block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# finalists of different searches", 40),
+              tr.func_src(US / "step5_holdout.py", "p_luck")]))
     deck.append(H_("11 · Luck rates, evidence and the verdict", by_hand.luck(H, finals),
                    reads=[D(WORK / "holdout.json")], code=[tr.func_src(US / "by_hand.py", "luck")]))
     for name, _, hit in hits:
@@ -744,7 +765,7 @@ def main():
         f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
         ("Rule (v3.1): located only if one answer has the smallest p_luck (the chance of its hold-out evidence by "
          "luck), alone, and fewer than 0.5 other answers are expected to do as well by luck."
-         if H.get("luck", {}).get("per_flyover") else
+         if "best_p_luck" in H else
          "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "
          "another finalist less than half the time.")], reads=[D(WORK / "holdout.json")]))
 
@@ -797,7 +818,12 @@ def main():
                            code=[tr.func_src(US / "by_hand.py", "haversine")]))
 
     subtitle = f"{CFG['name']} · {CFG['date']} · {H['verdict']}"
-    page = render(f"{CFG['name']} run deck", subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
+    title = f"{CFG['name']} run deck"
+    if a.kc:                                     # v3.2: mode A's slides as they are, then the K/C run's
+        kc = tr.kc_read(a.kc)
+        deck += kc_slides(kc, out, key)
+        title, subtitle = kc_titles(kc, CFG, H["verdict"])
+    page = render(title, subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out))
     (out / "index.html").write_text(page)
     print(out / "index.html", f"({len(deck)} slides)")
     if a.pdf:
@@ -811,6 +837,57 @@ def main():
             pg.pdf(path=str(out / "slides.pdf"), width="1280px", height="720px", print_background=True)
             b.close()
         print(out / "slides.pdf")
+
+
+# ---------------------------------------------------------------- v3.2 modes K and C (--kc)
+
+def kc_slides(kc, out, key=None):
+    """The K/C run's slides: one per step of trace_report.kc_steps (the same rows, equations, figures and code, so the
+    deck and the trace never disagree), with one "by hand" slide: the best answer's luck rates and p_luck after the
+    evidence (by_hand.kc_luck). The given start is never shown: it is "given", every other start an offset from it
+    (as slide 6b)."""
+    deck = []
+    rd = lambda names: [D(kc["folder"] / n.split(" ")[0]) + (" " + n.split(" ", 1)[1] if " " in n else "")
+                        for n in names]
+    for st in tr.kc_steps(kc, out, key):
+        fig = st["figures"][0][0] if st["figures"] else None
+        deck.append(S(f"{st['title']}", fig, [st["plain"]], st["equations"], st["numbers"], reads=rd(st["reads"]),
+                      code=st["code"]))
+        if st["kc"] == "evidence":
+            w = by_hand.kc_luck(kc["evidence"])
+            if w is not None:
+                deck.append(H_(f"Mode {kc['mode']} · Luck rates and p_luck at the best answer", w,
+                               reads=rd([tr.KC_FILES["evidence"]]),
+                               code=[tr.func_src(US / "by_hand.py", "kc_luck"),
+                                     tr.func_src(US / "kt_evidence.py", "p_luck_dp")]))
+    return deck
+
+
+def kc_titles(kc, cfg, a_verdict):
+    """(title, subtitle) of a deck with the K/C slides: the K/C verdict beside mode A's."""
+    res = kc["result"]
+    v = f"VERDICT ({kc['mode']}): {res['verdict']}" if res else f"mode {kc['mode']}: no verdict (result_k.json missing)"
+    return f"{cfg['name']} run deck · mode {kc['mode']}", f"{cfg['name']} · {cfg['date']} · {v} · mode A: {a_verdict}"
+
+
+def kc_deck_without_a(a, out, L):
+    """--kc when mode A has no deck to show (it stopped at the picker, or wrote no holdout.json): a deck of the K/C
+    slides alone, after one slide with mode A's verdict. Returns True when it wrote that deck."""
+    if common.RUN is None and (WORK / "holdout.json").exists():
+        return False
+    kc = tr.kc_read(a.kc)
+    av = tr.kc_a_verdict(L, kc)
+    key = tr.read_key(a.key)
+    deck = [S(f"Where was this recorded? {CFG['name']}", None, [
+        f"Input: a recording, the UTC date it was made and a start time (mode {kc['mode']}).",
+        "Mode A (no time given, v3.1.1) has no deck for this run, so these slides are the K/C run's alone."],
+        nums=[("audio", f"{CFG['name']} ({float(CFG['rec_len']) / 60:.0f} min)"), ("UTC date", CFG["date"]),
+              ("mode A", av)])]
+    deck += kc_slides(kc, out, key)
+    title, subtitle = kc_titles(kc, CFG, av)
+    (out / "index.html").write_text(render(title, subtitle, deck).replace("{{MATHJAX}}", tr.local_mathjax(out)))
+    print(out / "index.html", f"({len(deck)} slides)")
+    return True
 
 
 DECK = r"""<!doctype html>

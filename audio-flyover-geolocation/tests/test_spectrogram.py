@@ -4,6 +4,8 @@ floor (--local-hz) and the steady-tone view (--steady).
 Run from the repository root:  python -m unittest discover -s tests -v
 Everything is synthetic; nothing is read from disk or the network.
 """
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -142,6 +144,62 @@ class LocalFloor(unittest.TestCase):
         tt = local["t"][sel]
         on = audio.sample_spec(local, tt, doppler_linear(tt, 80.0, 50.0, 600.0, 115.0))
         self.assertGreater(float(np.median(on)), 6.0)
+
+
+class PlainCorridor(unittest.TestCase):
+    """trace_curve(corridor_spec=) and trace --plain-corridor (off by default): pass 1 on the steady view, the
+    model-guided pass 2 on the plain spectrogram, which keeps the flat approach and departure the view removes."""
+    TRUE = (110.0, 60.0, 800.0, 200.0)                       # f0, v, d, t_cpa: 133 -> 94 Hz, |u| > 4 beyond 53 s
+
+    @classmethod
+    def setUpClass(cls):
+        t = np.arange(int(400 * FS)) / FS
+        x = 0.01 * np.random.default_rng(1).normal(size=t.size) + 0.004 * tone(t, doppler_linear(t, *cls.TRUE))
+        cls.spec = audio.compute_spectrogram(x, FS, 1.0, 0.2, 20, 600, 120)
+        cls.view = audio.steady_view(cls.spec, 20.0)
+        cls.box = (70.0, 330.0, 85.0, 135.0)
+
+    def far_on_curve(self, t, f):
+        _f0, v, d, tc = self.TRUE
+        far = np.abs(v * (t - tc) / d) > 4
+        return int((far & (np.abs(f - doppler_linear(t, *self.TRUE)) < 0.5)).sum())
+
+    def test_default_is_unchanged(self):
+        a = audio.trace_curve(self.view, *self.box, n_harm=3)
+        b = audio.trace_curve(self.view, *self.box, n_harm=3, corridor_spec=None)
+        self.assertTrue(all(np.array_equal(p, q) for p, q in zip(a, b)))
+
+    def test_plain_corridor_recovers_the_flat_ends(self):
+        from afg.physics import fit_linear
+        ts, fs_, _ = audio.trace_curve(self.view, *self.box, n_harm=3)
+        tp, fp, _ = audio.trace_curve(self.view, *self.box, n_harm=3, corridor_spec=self.spec)
+        self.assertLess(self.far_on_curve(ts, fs_), 10)                # the steady view removed them
+        self.assertGreater(self.far_on_curve(tp, fp), 30)
+        self.assertGreater(tp.size, 1.5 * ts.size)
+        v_s = fit_linear(ts, fs_, corr_factor=np.sqrt(5))["v"]
+        v_p = fit_linear(tp, fp, corr_factor=np.sqrt(5))["v"]
+        self.assertLess(abs(v_p - self.TRUE[1]), abs(v_s - self.TRUE[1]))   # the asymptotes pin the speed
+
+    def test_cli_flag(self):
+        import afg_cli
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.spec.npz")
+            audio.save_spec(self.spec, p)
+            box = ["--t0", "70", "--t1", "330", "--fmin", "85", "--fmax", "135"]
+            out = {}
+            for k, extra in (("off", []), ("on", ["--plain-corridor"])):
+                csv = os.path.join(d, f"{k}.csv")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    afg_cli.main(["trace", p, "--steady", "20", "--out", csv, *box, *extra])
+                out[k] = np.loadtxt(csv, delimiter=",", skiprows=2).reshape(-1, 3)
+            z = audio.load_spec(p)
+            v = audio.steady_view(z, 20.0)
+            for k, kw in (("off", {}), ("on", {"corridor_spec": z})):
+                t, f, s = audio.trace_curve(v, *self.box, n_harm=3, **kw)
+                ref = np.column_stack([np.round(t, 3), np.round(f, 4), np.round(s, 2)])
+                self.assertEqual(out[k].shape, ref.shape, k)
+                self.assertTrue(np.allclose(out[k], ref, atol=1e-6), k)
+            self.assertGreater(len(out["on"]), len(out["off"]))
 
 
 if __name__ == "__main__":

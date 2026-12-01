@@ -7,12 +7,11 @@ for flat areas or tests but is reported as a precision downgrade.
 """
 import math
 import os
-import urllib.error
-import urllib.request
 from collections import OrderedDict
 
 import numpy as np
 
+from . import net
 from .common import log
 
 COP30_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif"
@@ -36,15 +35,11 @@ def fetch_copernicus(bbox, outdir):
             dst = os.path.join(outdir, name + ".tif")
             if not os.path.exists(dst):
                 url = COP30_URL.format(name=name)
-                try:
-                    log("downloading", url)
-                    urllib.request.urlretrieve(url, dst + ".part")
-                    os.replace(dst + ".part", dst)
-                except urllib.error.HTTPError as e:
-                    if e.code in (403, 404):
-                        log(f"  no tile {name} (ocean?) - treated as sea level")
-                        continue
-                    raise
+                if not net.exists(url):             # no tile (ocean): the bucket answers 403 or 404
+                    log(f"  no tile {name} (ocean?) - treated as sea level")
+                    continue
+                log("downloading", url)
+                net.download(url, dst, connections=4)
             paths.append(dst)
     return paths
 

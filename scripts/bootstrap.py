@@ -4,6 +4,7 @@
   python scripts/bootstrap.py --install-apps  also install missing apps (Windows: winget; macOS: brew)
 
 Outside apps (all free):
+  aria2             required - every download (ADS-B days, terrain and map tiles, clips) goes through aria2c
   ffmpeg            required - decodes video and compressed audio
   QGIS              map of flight tracks and candidate locations (viz/qgis_load.py)
   Google Earth Pro  3D, time-animated view of the matched flights (google_earth_live.kml)
@@ -26,6 +27,7 @@ MAC = platform.system() == "Darwin"
 
 APPS = {
     # name: (how to detect, winget id, brew cask/formula, Linux hint)
+    "aria2": (lambda: shutil.which("aria2c"), "aria2.aria2", "aria2", "sudo apt install aria2"),
     "ffmpeg": (lambda: shutil.which("ffmpeg"), "Gyan.FFmpeg", "ffmpeg", "sudo apt install ffmpeg"),
     "QGIS": (lambda: find_qgis(), "OSGeo.QGIS_LTR", "--cask qgis", "see https://qgis.org/download/"),
     "Google Earth Pro": (lambda: find_google_earth(), "Google.EarthPro", "--cask google-earth-pro",

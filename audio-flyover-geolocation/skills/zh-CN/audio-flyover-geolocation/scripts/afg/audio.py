@@ -347,7 +347,7 @@ def track_ridge(S, max_jump=3, penalty=0.5, monotone=False, up_allow=1):
 
 def trace_curve(spec, t0, t1, fmin, fmax, n_harm=3, max_jump_hz=None, penalty=0.3,
                 monotone=True, anchors=None, corridor_hz=3.0, min_snr=3.0, refine=True, model_guided=True,
-                c=343.0):
+                c=343.0, corridor_spec=None):
     """Trace one Doppler curve inside a (time, frequency) box.
 
     Pass 1: optimal monotone ridge, keep its dominant contiguous run.
@@ -356,7 +356,13 @@ def trace_curve(spec, t0, t1, fmin, fmax, n_harm=3, max_jump_hz=None, penalty=0.
     rejects noise wander and bridges gaps (speech gating, dropouts).
     anchors: optional (t, f) points roughly on the curve (read off a PNG) to
     restrict pass 1 to a corridor - the 'trace it by hand' approach for very
-    faint curves. Returns (t, f, snr) of accepted points on the boxed line.
+    faint curves.
+    corridor_spec: optional spectrogram for pass 2 instead of spec (same
+    frames and bins), e.g. the plain one when spec is the steady-tone view
+    (steady_view): pass 1 still finds the curve among steady tones, and pass 2
+    then also traces the flat approach and departure that the view removes.
+    None (the default) runs pass 2 on spec, as before.
+    Returns (t, f, snr) of accepted points on the boxed line.
     """
     t, f, s, tt, _fg, _H = _trace_pass(spec, t0, t1, fmin, fmax, n_harm, max_jump_hz, penalty, monotone,
                                      anchors, corridor_hz, min_snr, refine)
@@ -372,8 +378,9 @@ def trace_curve(spec, t0, t1, fmin, fmax, n_harm=3, max_jump_hz=None, penalty=0.
     model = doppler_linear(tt, fit["f0"], fit["v"], fit["d"], fit["t_cpa_rx"], c)
     # step 2 Hz anchors along the model -> corridor re-trace
     anc = list(zip(tt[::max(1, len(tt) // 200)], model[::max(1, len(tt) // 200)]))
-    t2, f2, s2, *_ = _trace_pass(spec, t0, t1, fmin, fmax, n_harm, max_jump_hz, penalty, monotone,
-                                 anc, max(corridor_hz, 0.02 * fit["f0"]), min_snr, refine, keep_runs="all")
+    t2, f2, s2, *_ = _trace_pass(spec if corridor_spec is None else corridor_spec, t0, t1, fmin, fmax, n_harm,
+                                 max_jump_hz, penalty, monotone, anc, max(corridor_hz, 0.02 * fit["f0"]), min_snr,
+                                 refine, keep_runs="all")
     return (t2, f2, s2) if t2.size >= t.size * 0.8 else (t, f, s)
 
 

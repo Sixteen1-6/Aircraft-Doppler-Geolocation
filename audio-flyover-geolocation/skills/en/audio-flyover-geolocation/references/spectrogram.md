@@ -105,6 +105,10 @@ Two passes:
    - If the fit is physically plausible (5 < v < 0.6c, 30 < d < 20000 m), build a corridor along the model
      curve and re-trace the whole curve. The threshold relaxes to the null path's 90th percentile, which
      recovers both tails.
+   - `--plain-corridor` (with `--steady`; off by default): this second pass runs on the spectrogram as loaded,
+     steady tones kept, while the first still finds the curve on the steady view. The steady view removes the flat
+     approach and departure of a pass, so this gives the fit its asymptotes back; a steady tone inside the
+     corridor can then be traced too.
 
 ### Diagnosis
 

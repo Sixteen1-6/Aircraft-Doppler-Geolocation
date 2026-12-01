@@ -68,6 +68,81 @@ numbers above are from v2 and have not been re-run for this page.
   heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
   cut 9,503 flight pairs to 10.
 
+### What v3.1.1 changes (PLAN_v3.2 PR-4a, 4b, 4c, 4d)
+
+- **5, every pass is tested.** v3.1 matched each ADS-B piece only at its closest sample, so a plane that flew a
+  circuit and came back was tested on the wrong pass. Step 5 now tests every local range minimum of each piece
+  (afg's `cpa_events`), in the timing test and the luck check alike, so for a hold-out with a trace the extra chances
+  also raise its luck rate. Minima at a track end count for hold-outs with a trace; a hold-out without one keeps
+  v3.1's one test per piece, and its luck rate (`n_hour`) still counts only those tests, so it comes out as in v3.1.
+  The curve check's pitch step sits at the closest approach of the pass being tested. Every v3.1 timing match is
+  still tested (its curve check can differ: the pitch step's centre moved, and a plane's ADS-B window widens with its
+  extra passes). `WORK/VERSION`
+  says v3.1.1, so a v3.1 work folder is refused: use a new `WALK_DATA`.
+- **5, fast hold-outs can confirm (4b).** Step 5 matched only planes flying 15-120 m/s, but the picker keeps fits up
+  to 150 m/s, so a hold-out at turboprop speed could never confirm. The top is now 186 m/s: 150 m/s × 1.24, where
+  1.24 is the narrowest speed window afg's own search gives a fit (20 % + 4 %). The luck check uses the same window,
+  so the luck rates rise with it, both the traced ones and the timing-only chance (`holdout_chance_each`, from
+  `n_hour`). `holdout_diag.json`'s minima (the speed column) and `tracks_holdout.npz` follow the same window. The
+  bottom stays 15 m/s, for helicopters.
+- **2, heights above the ground (4c).** Step 2 took a plane's height above sea level (h + 30) as its height above
+  the microphone, so over high ground it put planes too high: a low pass over a site at 1.5 km was dropped as out
+  of reach, or placed with the wrong slant distances. It now subtracts the terrain under each plane (the same tiles
+  and datum as step 3: ground at elevation - 30 m ellipsoidal). Over sea-level ground the numbers are v3.1's
+  exactly, but the search covers the whole country, so pairs over high ground anywhere change, and with them
+  `pairs.npz` and every later step. The terrain is looked up only for samples that could be a fly-over (speed,
+  slant and clock tests, and high enough to clear the 30 m floor); the tiles go into the shared terrain folder, downloaded with
+  aria2c (missing tiles in one batch; aria2c retries, and a failed tile is tried twice more). A first run downloads up to about 4,000 zoom-9 tiles (estimate: the CONUS
+  box holds 4,080, a day's traffic touches fewer) at about 68 kB each (measured on 63 tiles), so up to about
+  280 MB, once for every recording.
+- **4 and 5, one height rule (4d).** Steps 2, 3 and 5's timing test give a sample with only a barometric altitude
+  its aircraft's median geometric - barometric offset, but the afg tracks of step 4 and step 5's curve check took
+  such a sample at standard pressure without it: on a 1000 hPa day about 110 m too high (13 hPa × 8.3 m/hPa, afg's
+  pressure-altitude rate). They now use the same rule, written above sea level as afg expects (the microphone at
+  elevation + 2 m). A sample with a geometric height, and every sample of a plane that broadcasts no geometric
+  height, keep v3.1's height exactly; a baro-only sample of a plane with fewer than 3 samples carrying both, which
+  steps 2 and 3 already dropped, is dropped here too, and the gap it leaves splits the track at 45 s as in steps 2
+  and 3 (so a track can lose samples or split into pieces, not only change height). Only `tracks_pairs.npz`,
+  `tracks_holdout.npz` and every output downstream of them can change: the step 4 scores, step 5's curve check
+  and so its confirmations, luck rates and verdicts in `holdout.json`, and the ranking built on them.
+### Step 4 speed (PR #16; the same ranking)
+
+Step 4 runs afg's scorer compiled with Numba (`fastscore.py`) on 4 threads in one process. Before, it ran in 4
+worker processes, which failed on Windows (the workers started empty: `KeyError: 'model'`) and would each have
+copied the 290 MB spectrogram. `check_fastscore.py` compares the two scorers on real spots.
+
+Measured on Oyster Bay (2,801 pairs, 180,329 spots, the real-audio spectrogram), on a Core Ultra 7 155H laptop.
+The old 4-process version could not run there, so its column is the 1-core time divided by 4, a best case:
+
+| | afg's scorer, 1 core (`STEP4_MODE=reference`, measured) | old 4 processes (estimate) | compiled, 4 threads (default, measured) |
+|---|---|---|---|
+| coarse pass | 517 s | ~130 s | 20 s |
+| fine pass (100 pairs) | 2,315 s | ~580 s | 46 s |
+| whole step (including 35-45 s loading tracks) | 2,892 s | ~750 s | 128 s |
+
+Against the 4-process estimate that is about 6x faster; on one core the compiled scorer alone is about 4x faster
+per coarse spot and 9x per fine spot.
+
+Both runs give the same ranking: identical pair order over all 2,801 pairs, the same 212 hypotheses (pairs,
+positions, clock shifts, pitch, trace check) in the same order, and totals within 2e-6. `STEP4_PRUNE=500` (off by
+default) scores the middle spots first and the full grid only for the best 500 pairs. It saves about 15 s more,
+but 10 of the 100 pairs sent to the fine pass change, so it is not used.
+
+In the v3.2 stack the same driver (`scorer.py`) serves step 4 in modes A and C and `kt_score.py` in mode K: the
+per-window clock of modes C and K goes into the compiled coarse pass as one clock per spot, and
+the fine pass keeps v3.1's four groups per window whatever `STEP4_WORKERS` is.
+- `STEP4_MODE=reference` is afg's own scorer, serially: every output is v3.1.1's bit for bit, so `dev/golden.py`
+  hash gates against records made before PR #16 run with it. The compiled default sums float32 samples in float64
+  where afg sums them in float32, so its scores (and `coarse.npz`, `ranked.json`, `ranked_k.json`) differ in about
+  the 7th digit; compare such runs with `dev/golden.py close REF_DEV_OUT FAST_DEV_OUT` (K/C folders included):
+  scores within `--rtol` (1e-5), coordinates within 1e-7 deg, times within 1e-3 s, printed lines within one unit of
+  their last place, integers, strings and order exact. `golden.py record` notes `STEP4_MODE`, `STEP4_WORKERS` and
+  numba's version, so `compare` says when two records come from different scorers.
+- `STEP4_PRUNE` changes results: a blind run (`FROZEN=1`) and `blind_check.sh` refuse it, and `dev/regress.py`
+  strips it.
+- Windows: the heard test's process pools (`step3_quiet.py` with `QUIET_MODE=heard`, `kt_evidence.py`) need fork,
+  which Windows lacks; there they run in one process, with the same results.
+
 ## The top of the ranking (v2)
 
 | # | Pair | Audio score | Held-out fly-over | Distance from the answer |
@@ -103,15 +178,25 @@ The real test is a new recording run with these settings frozen.
 
 ## Run it
 
-Needs ~10 GB free in `WALK_DATA` and network access to github.com (the day's flight archive), the AWS terrain
-tiles and the tar1090-db type table. Step 1 downloads the day's adsb.lol archive (`adsblol/globe_history_YYYY`,
-release `vYYYY.MM.DD-planes-readsb-prod-0`, about 4 GB) into `$WALK_DATA/adsb/` if it is not there yet, resuming
-a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
+Needs ~10 GB free in `WALK_DATA`, aria2 (`aria2c`: every download goes through it) and network access to github.com
+(the day's flight archive), the AWS terrain tiles and the tar1090-db type table. The simplest way to run it is
+`./locate AUDIO DATE` from the repository root (README); `run.sh` below is what it runs. Step 1 downloads the day's
+adsb.lol archive (`adsblol/globe_history_YYYY`,
+release `vYYYY.MM.DD-planes-readsb-prod-0`, about 2-4 GB) into `$WALK_DATA/adsb/` if it is not there yet, with
+aria2c on 8 connections, resuming a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
 release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by one, the spectrogram comes from
 `afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
+With `WALK_DATA` unset, the steps and `run.sh` use `$FLYOVER_DATA` (the project's data folder, outside the repo,
+same `adsb/` layout; with neither set, the steps use `us/data` as before and `run.sh` stops). Terrain tiles are
+cached once in `$WALK_DATA/terrain/` for every recording (up to about 280 MB from v3.1.1; a tile already in an
+older run's `$WALK_DATA/us/NAME/terrain/` is read from there). `$WALK_DATA/us/NAME/VERSION` names the pipeline version that made
+the folder (`settings.PIPELINE_VERSION`, with the git commit); a step stops on a folder made by another version, so
+use a new `WALK_DATA` (or delete the folder) after a version change. A folder made before VERSION existed is
+labelled v3.1. The picker's `recordings/NAME/` files carry no VERSION: `run.sh` reuses them whenever `config.json`
+exists, so delete them after a PR that changes the picker. The frozen settings are in `settings.py`.
 
 ```bash
-export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
+export WALK_DATA=/path/with/space SPEC=$PWD/work/oyster_bay.spec.npz
 cd walkthrough/oyster_bay/us
 python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
 ```
@@ -135,6 +220,168 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
+### v3.2.1: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1, PLAN_v3.2-exact)
+
+All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](V3.2.md).
+v3.2.1 ([PLAN_v3.2-exact.md](PLAN_v3.2-exact.md), the user's decisions of 2026-11-30 and 2026-12-01) has **no decoy
+runs and no wrong-time self-test**, sends **exact times to mode C** (K only as the fallback when the picker stops) and
+runs mode A alongside **only when asked** (`WITH_A=1`).
+
+v3.2 adds modes that use a given start time. They are reached only through an `inputs.json`, which is never written
+into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before.
+
+```json
+{"start_utc": "2024-01-01T12:00:00Z", "tol_s": 60,
+ "alternatives": [{"offset_s": 3600, "why": "DST"}, {"offset_s": -2400, "why": "stamp is the end", "tol_s": 120}],
+ "region": null, "source": "file time stamp, floored to the minute"}
+```
+
+`start_utc` (ISO UTC or epoch seconds) and `tol_s` are required; `alternatives` (other starts the true one may be:
+given + `offset_s`, with their own optional `tol_s`), `region` (`[lat_min, lon_min, lat_max, lon_max]`) and `source`
+are optional; any other key is refused. Each start's tolerance picks its mode: up to 3600 s (inclusive), exact times
+too, **C**: v3.1's pair search with the clock filter over the union of the windows and the clock passed into step 4's
+scorer (tolerance + 4 s); at tau = 3 s the filter keeps about 1/1,900 of the wrong pairs, and each answer is two
+fly-overs' lines crossing. Beyond 3600 s mode A covers that start ("A needed"), and the alternatives with their own
+smaller `tol_s` still run as C. **K** (a known time, below) runs only as the fallback: when the picker stops with
+"the search needs two" there are no pairs for C, and K searches the starts with a tolerance up to 15 s (inclusive)
+from single fly-overs. `python modes.py plan inputs.json` prints `A needed` or `A optional`, then `RUN C <tag> <n>` and
+`FALLBACK K <tag> <n>`. `python modes.py hours [--stamp-minus-length 2400] [--pst]` writes the usual alternatives: ±1 h
+(DST), +4..+7 h (CONUS daylight time written as UTC), +8 h (PST), and the stamp minus the length.
+
+```bash
+INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
+WITH_A=1 INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD   # A too
+```
+
+Mode A's picker and step 1 always run (they are shared); its steps 2-5 and reports run only with `WITH_A=1` (also
+`true`, `yes`; `0`, `false`, `no` or empty: not; anything else is refused) or when a start's tolerance exceeds an hour.
+Without `INPUTS`, `run.sh` is unchanged and never reads `WITH_A`. The K/C run reuses mode A's picker output and step 1
+and writes `$WALK_DATA/us/NAME/<mode>-<hash>/` (with its own `VERSION`, v3.2.1, and the inputs it was made from) and
+`$WALK_DATA/NAME.<mode>-<hash>.<step>.log`, never mode A's files. The hash names the inputs, salted by
+`$WALK_DATA/.kc_salt` (128 random bits, made on first use; never share or commit it). A start off the recording's
+UTC date (another day, an epoch in ms) is refused; an alternative whose window falls off that day (e.g. +4..+8 h
+past midnight) is not searched, with a note. Mode C's step 5 keeps v3.1.1's hold-out set and verdict rule, reported
+**unchecked** (`holdout.json`: `"verdict_checked": false`); each C finalist line names the window it used. The K/C
+verdict is `kt_verdict.py`'s (below). A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
+
+**Mode K, the fallback (PR-5b: seeds and scoring).** A known start removes the clock, so one fly-over is a search on
+its own and the picker's "needs two" stop does not apply: when the picker stops ("the search needs two"; any other
+picker failure still ends `run.sh`), mode A ends there, C is skipped (it needs two fly-overs) and K runs over the
+starts with a tolerance up to 15 s (`modes.py kbase` writes K's own base config; step 1 runs). Without such a start a
+stopped picker ends `run.sh` with exit 1, as in v3.1.1. A K folder made from a stopped pick is refused once
+`config.json` exists, and the other way round. Every usable fit seeds a search: the picker's kept fits,
+and every other traced, falling detection in `work/NAME.candidates.json` (not a part a merged box replaced), each with
+n_eff >= 8, not a junk fit (v >= 0.5 c, d at afg's fit bound, < 25 points) and not the same pass as one already
+taken, whatever its residual (`kt_fits.py`; a stale candidates.json, older than `boxes.json`, is refused).
+`kt_seed.py` lays, beside every propeller/unknown plane airborne at the heard time with a speed and height the fit
+allows, two patches left and right of its track (across: the fit's slant window at the plane's own speed and height;
+along: each across row centred where a microphone at that slant is abeam the plane, +-v (tau + t_tol), t_tol afg's
+max(3 sigma_t, 4 s)), in step 2's style; inputs.json's region only flags spots and finalists (`in_region`).
+`kt_score.py` scores each seed's patches with afg's scorer, one event and the given clock, coarse then fine (batches
+of 100 planes by coarse rank, per seed and window, until a batch gives no finalist), then afg's trace check; every
+trace-consistent hypothesis is a finalist, written to `$WALK_DATA/us/NAME/K-<hash>/ranked_k.json` (with
+`seeds_k.json`, `patches_k.npz`). Detections heard within 30 s of each other form one hold-out group
+(`kt_fits.group_holdouts`; each finalist names its seed's group). One curve is reproduced by many wrong planes, so
+K's finalists are proposals, not a location, until the rest of the recording confirms one.
+
+**The picker in K only (PR-5d).** Mode A keeps v3.1's picker. Before seeding, `kt_measure.py` measures the picker's
+boxes again for K (the same MAX_TRY falling boxes and tags, into `K-<hash>/measure/`, never the picker's files):
+`afg trace --steady 20 --plain-corridor` (afg's second, model-guided pass on the plain spectrogram, which keeps the
+flat approach and departure the steady view removes), afg fit, and, in place of `MERGE_GAP`, a physical merge of
+consecutive pieces in time order: the later one starts below the earlier one's end within afg detect's rise
+tolerance max(3 Hz, 3 %), the jump is at most 10 Hz/s x gap + 2 Hz, the gap lies where the joint curve's
+|u| = |v (t - t_cpa) / d| <= 1 (where window smear cuts a pass) or is a gate's hole (its ungated frames add up to no
+more than one analysis window), the joint curve lies inside each piece's own afg search windows (v, k = v^2/d and
+t_cpa from search_constraints of the piece's own fit: one pass, not two planes; 5d review), and the chain falls by at
+most 2v/(c+v) at the top of afg's speed window. Every later piece is tried, and the passing one with the smallest gap
+joins. A chain replaces its pieces when its fit is admitted. `kt_seed.py` then reads that list (`measure_k.json`)
+instead of candidates.json (rows standing for a picker's kept fit keep its name; when K refuses such a row's fit, the
+picker's own kept fit stands in). A fit seeds a search unless afg's whole speed
+window for it is faster than 150 m/s or its whole distance window nearer than 150 m (the picker's cuts, on
+search_constraints' floored windows); such a fit is still a hold-out. No residual or "implausible" cut, no new sigma
+inflation.
+
+**Evidence and the K/C verdict (PR-5c, PLAN_v3.2 §1.2 steps 4-6, §1.4; v3.2.1).** `kt_evidence.py` (K and C) tests
+each finalist on every hold-out group but its own search's: step 5's matcher and curve check, and a luck null that
+moves the whole group to 52 wrong times (a 30 s grid over 120-900 s either way); q per group is the larger of the
+pooled and the finalist's own rate. Mode C's hold-outs are every fit K would admit (the extra detections enter here
+only). The heard test (`quiet_heard.py`) runs at every finalist with the finalist's clock (K: the given start, slip
++-tau): a pass it can judge is one more hold-out, priced by its rank among its own wrong-time blocks, and grouped with
+a detection within 30 s; an unheard plane only turns "located" into "ambiguous". Finalists within 2 km and 10 s are
+one answer. In K an answer is scored per seed group and takes the best one, priced for every seed group it had (two
+fly-overs at a known time are worth one hold-out, not two); in C it takes the union over searches (v3.1's rule). A
+group confirmed by any member is priced by any member being lucky. p_luck is an exact dynamic program; E[others]
+sums over every other answer with something to test, confirming or not (step 5's rule). At the best answers an offset
+scan scores everything again with the start moved (below). `kt_verdict.py` then decides, on every
+`run.sh` run (it is cheap, and mode A's result may have appeared since), with mode A's `holdout.json` when there is one
+(written to `<mode>-<hash>/result_k.json`, printed as `VERDICT (K): ...` or `VERDICT (C): ...`). There are no decoys:
+"located" in K/C is mode A's bar (one best answer, E[others] < 0.5, no unheard airframe at it) plus the offset scan.
+
+| K/C result | Mode A | Reported |
+| --- | --- | --- |
+| nothing confirms at the given time | anything | A's verdict if A ran, else "not located (nothing to test at the given time)"; K/C's noted |
+| the offset scan flags the given start at a located best answer, or at every answer scanned | anything | A's verdict if A ran, else "not located"; "the given time is not supported; best offset X" |
+| located | ran, located elsewhere (> 5 km, or starts > tau + 4 s apart) | "conflict: given time suspect", nothing located |
+| located | did not run, not located, ambiguous, or the same answer | "located (given time)", A noted if it ran |
+| not located or ambiguous | anything | A's verdict if A ran, else K/C's |
+
+**The offset scan (v3.2.1, fair).** At each of the 3 best answers (`KC_SCAN_TOP`, the best first) every hold-out
+and heard pass is scored again with the start moved, with no time gate. The given start's window (every offset
+within +-(tau + 4 s), what the search used) is ranked by its best evidence against windows of the same width at other
+starts, tiled out to +-900 s (the luck null's own wrong-time range; further for a wide tau, so there are at least 10):
+p = (1 + other windows at least as good) / (others + 1), flagged when p > 0.5 (the given start does no better than a
+typical other start; a choice). The step is 3 s, or (tau + 4 s) / 6 for a wide tau. The day's plane positions are
+built once for all three scans. It counts against the given time when it is flagged at the best answer and that
+answer would be "located", or when it is flagged at every answer scanned; a flag at the best answer alone is noted.
+Why: on Oyster Bay (start given +-15 s) the old test, the best single offset in +-75 s against the best inside
++-19 s, flagged the true start at the true site (112 outside offsets against 39 inside give the outside about 3x the
+chances to win by luck), and at every other answer too.
+
+X is the scan's best offset. Logged only: the audio margin, the scan's margin, graded hold-out p-values and a
+pitch-step ordering. A region (inputs.json) picks the best answer inside it; the best one outside is reported. What
+the decoys and the wrong-time self-test checked is lost (PLAN_v3.2-exact §4): nothing tests a given time against
+other times but the luck model, the offset scan (+-900 s) and mode A when it runs; a whole-hour or
+end-as-start mistake is no longer named (with a wrong hour the clock filter keeps only pairs that fit the wrong time,
+so the expected outcome is "not located", but a wrong "located" is possible). Feed correct start times.
+
+**The pass test (stage 5f, `KC_PASS_TEST=pass`, `pass_test.py`; K and C only).** The heard test and v4's traffic
+check (step 6 on `origin/timestampaudioclipeval`) combined into one measurement, behind a switch: `KC_PASS_TEST=heard`
+(the default) is the heard test above, unchanged; `pass` replaces it with the pass test; `off` uses neither (and no
+unheard downgrade). Mode A never reads it, and a frozen run (`FROZEN=1`) refuses it. At each finalist every pass of
+every non-jet airframe within 10 km heard inside the recording is laid on step 6's map (steady view, log pitch rows,
+0.8 s columns, clipped to the recording's own 99th percentile) as its Doppler curve, at every placement of the
+recording; its brightness S is the best rest pitch's mean (fundamental and 2nd harmonic, a pitch step when ADS-B shows
+a power change). Every pass of the finalist's own search planes is left out (step 6's rule), the finalist's own
+fly-overs' stretches are masked at every placement alike, S' is the largest S
+within the finalist's clock slack, and q_rank is the share of placements at least as bright as the predicted one: under
+a wrong spot or clock the predicted placement is just one more placement, so q_rank is a p-value. A pass is **found**
+at q_rank ≤ 1/53 and is then a hold-out with its exact luck rate (the share of placements that would pass); passes
+whose curves can share a ridge (within the shorter curve's half-length plus the clock slack) are one test, and one
+joins a detection that near. Within 3 km and not found, it is **unheard** when a test tone at the level of the
+faintest fly-over the picker kept would have been found, else **masked**; unheard only turns "located" into
+"ambiguous", checked at the answer's representative (the heard test checks any member). The offset scan reads the same rule at every offset. Its luck can be
+checked on a real recording without the key: `dev/selftest_pass.py` (random wrong spots and clocks, the share of
+q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f9).
+
+```bash
+KC_PASS_TEST=pass INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
+RECORDING=recordings/NAME WALK_DATA=/path/with/space python dev/selftest_pass.py [--n 50] [--near LAT,LON]
+```
+
+Switching `KC_PASS_TEST` on a finished (or partly finished) K/C folder is refused. `run.sh` skips a finished
+`kt_evidence.py`, so the folder would keep its old evidence and the verdict and reports made from it; before the K/C
+run's first step it reads the folder's `evidence_k.json` and `result_k.json` (each records `"pass_test"`; an evidence
+file without it was made with `heard`, a `result_k.json` without it with the evidence's mode) and, when either was
+made with another mode than this run's, stops with exit 1 (`modes.py passtest`). The message names the current mode,
+the recorded one(s) and the files to delete: the evidence file, `result_k.json` and `report/`. A C folder's `S<k>/`
+hold no evidence and are not read. `kt_verdict.py` also refuses evidence made with another mode.
+
+`run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
+`recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run
+on a fresh clone: `python dev/prepare.py TS02` (or `--config recordings/NAME/config.json --audio FILE`) rebuilds them
+with the picker's own afg commands and checks the boxes against the config's detection list. It reuses a spectrogram
+already in `work/` and prints each one's content hash; `--rebuild` makes them again.
+
 ### A second quiet check: `QUIET_MODE=heard`
 
 Step 3 has a second mode, off by default and still experimental (it helps on Oyster Bay and does not yet
@@ -143,12 +390,114 @@ quiet, it takes the whole recording as quiet time and asks each aircraft inside 
 Doppler curve is in the spectrogram. Heard aircraft are excused, aircraft that could not be judged do not
 count, and only one that should show and does not rejects the spot. [QUIET.md](QUIET.md) has the assumptions,
 what was measured about pick-up distance, every setting, the audit tool (`quiet_audit.py`) and the results.
+v3.2 PR-1b fixed its test tone (now drawn into the map and put through the same test), made it test every pass
+of an aircraft (afg's minima code, track ends included), left out "unknown" aircraft faster than 186 m/s, and
+records every `QUIET_*`/`HEARD_*` override; QUIET.md's measurements predate those changes. With `FROZEN=1` (a blind
+run) `run.sh` refuses to start while any such override is set, and `blind_check.sh` fails while any is set.
 
 ```bash
 QUIET_MODE=heard python step3_quiet.py          # or export QUIET_MODE=heard before ./run.sh, with a new NAME
                                                 # (a NAME that already has step outputs keeps them)
 python -m pytest tests -q                       # its tests: synthetic data, no flight archive needed
 ```
+
+## Dev harness (v3.2 plan, PR-1)
+
+`dev/regress.py` runs the dev clips of [`dev/clips.json`](dev/clips.json) (Oyster Bay hand-picked and automatic,
+TS01-TS06) with no start time and with the start given to τ = 3, 15 and 60 s, then grades them:
+
+```bash
+DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=/outside/the/repo/truth.json] \
+    python dev/regress.py [--clips TS02,TS03] [--modes none,tau3] [--list] [--force] [--rebuild] [--grade-only]
+```
+
+- **Blind by construction.** Each run is `run.sh` on a copy of the recording in `DEV_OUT/runs/<clip>/<mode>/`,
+  without `answer_key.json`, with `ANSWER_KEY` pointing at a file that does not exist and without `DEV_TRUTH`,
+  `ANSWER_KEY_FILE` or any clock or spectrogram override in its environment. A clock mode adds
+  `"clock": {rec_start_utc, tol_s}` to the copy's `config.json` and every `S<k>/config.json`: τ = 3 s gives the
+  true start, τ = 15 s gives it 10 s late, τ = 60 s floors it to the minute (`run.json` records the offset in
+  seconds). TS01 and TS04 have no committed v3.1 pick and are re-picked once into `DEV_OUT/picks/` (`REC_ROOT`,
+  outside the tree; `--force` re-picks). A failed run is run again on the next invocation; a done or stopped one only
+  with `--force`.
+- **`DEV_TRUTH`** is a JSON file outside the repository, `{clip id: {"lat", "lon", "rec_start_utc", "pair": [hex1,
+  hex2], "heard": [{"t", "type", "v", "d"}, ...]}}`, made by the grader. `regress.py` refuses it inside the
+  repository or with a clip id outside the dev set, and `test-suite/tools/blind_check.sh` fails while it is set.
+  Without it the harness runs mode A only and reports verdicts; clock modes need its start times (Oyster Bay's
+  entries can be made from the public `recordings/oyster_bay/answer_key.json`).
+- **Output** (all in `DEV_OUT`): `metrics.json` per run (verdict, finalist count, E[others], error km and clock
+  error of the answer, picker recall = heard passes with a kept fit within 15 s and precision, and how far the true
+  pair got: step 2, step 3, coarse rank, fine rank, finalist), `summary.txt` (that table without sites or aircraft;
+  it stays in `DEV_OUT`, since a clock error next to a logged finalist start gives the true start back),
+  `summary_pr.txt` (only verdict, finalist count, E[others] and error km per run: the one table that may go into a
+  PR) and `golden.json`. A step 5 that finds no finalist is the verdict "not located", not a failure.
+- **Golden hashes.** `dev/golden.py` hashes every output by content (npz per array: name, dtype, shape, bytes; JSON
+  with sorted keys and run paths stripped) plus the verdict lines, and records the environment (versions, BLAS,
+  `PYTHONHASHSEED`, SHA-256 of the type table, the region npz, the audio and the spectrograms). A change that should
+  not move results must leave `python dev/golden.py compare before/golden.json after/golden.json` silent.
+  `DEV_OUT=/x/det WALK_DATA=... dev/determinism.sh [--clips TS02 --modes none]` checks determinism: the matrix twice,
+  with `PYTHONHASHSEED=1` and `=2`, into `/x/det/a` and `/x/det/b` sharing one `DEV_CACHE`, then `compare`. The
+  aircraft type table is fetched before the first run if missing, and its SHA-256 printed and recorded.
+- **v3.2 modes K and C (stage 5e).** Three more modes give the start in an `inputs.json` (`modes.py`'s schema,
+  `{start_utc, tol_s, source}`), written to `DEV_OUT/runs/<clip>/<mode>/inputs.json` and passed to `run.sh` as
+  `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start) and `k15` (τ = 15 s,
+  10 s late) take v3.2.1's exact route (mode C, or the K fallback when the pick stopped), and `c60` (τ = 60 s,
+  floored to the minute) is mode C. The run's kind in `run.json` is the mode that ran. The v3.1 clock modes
+  `tau3`/`tau15`/`tau60` stay as they were (`tau3` reproduces the committed known-start records).
+  - **Mode A is reused, by copy.** With `INPUTS`, `run.sh` runs mode A's picker and step 1, and its steps 2-5 only
+    with `WITH_A=1`, which regress strips. When the clip's `none` run is done in the same `DEV_OUT`, the K/C run's
+    `walk/us/NAME/` (less `report/`) and its step logs are a copy of the none run's (`run.json`:
+    `"mode_a_from": "none"`), so the K/C verdict reads mode A's result as having run (`a_ran`, the summary's "A"
+    column); without that copy it says mode A was not run, as a user's run without `WITH_A` does. It is a real copy,
+    not hard links: `run.sh` rewrites files there, and a write through a hard link would change the none run's files.
+  - **One salt per `DEV_CACHE`.** The K/C folder tags are `modes.kc_salt`'s HMAC of the inputs. The salt is made once
+    in `DEV_CACHE/.kc_salt` by `modes.kc_salt` itself and copied into each run's `walk/`, so two `DEV_OUT`s sharing a
+    `DEV_CACHE` get the same tags. It never enters git, `metrics.json` or a summary.
+  - **Outcome.** A K/C run is `done` when `walk/us/NAME/<K|C>-<tag>/result_k.json` exists. `run.json` records,
+    per K/C folder: the verdict, its table row, `located`, the offset-scan flag, E[others], best p_luck, the run's
+    own verdict, mode A's and whether mode A ran. Other statuses: `failed` (with the last step), `refused`
+    (`modes.day_check`: the given start is off the recording's ADS-B day; the start's epoch is blanked in the
+    reason), `skipped` (no `DEV_TRUTH`), and `stopped` (`c60` on a stopped pick: no K fallback above 15 s).
+  - **Grading.** With `DEV_TRUTH`: the error of the located answer and of the best answer, `located_wrong`
+    (more than 5 km off) and their clock errors (`metrics.json` and `summary.txt` only). Mode C's folder is graded
+    for the true pair like mode A's; mode K's `ranked_k.json` is not (its seeds are single fly-overs).
+  - **Summaries.** `summary.txt` and `summary_pr.txt` keep their mode A table unchanged and gain a K/C table.
+    `summary_pr.txt` shows the K/C verdict with every number of seconds blanked, the answer count, E[others] and the
+    error km. (v3.2.1: the wrong-time and wrong-date runs, `--wrong-time` and `--wrong-date`, are gone with the
+    decoys, PLAN_v3.2-exact §5.5.)
+  - **Golden.** `golden.json` hashes each K/C folder under the run's `"kc"`, keyed `K-<tag>`/`C-<tag>`: seeds,
+    ranking, evidence, result, `measure/`, C's steps 2-5 and the `VERDICT (K)` line. It does
+    not hash `inputs.json`, a low-entropy start. The salt's SHA-256 goes into the environment, so another salt shows
+    up as an environment difference. A run without K/C folders hashes exactly as before.
+
+  ```bash
+  DEV_OUT=/x/dev DEV_TRUTH=/x/truth.json WALK_DATA=/data python dev/regress.py --clips TS02 \
+      --modes none,k3,k15,c60
+  ```
+- **Proving a PR against its base when the base has no harness** (PR-1 itself: the base `run.sh` ignores `REC_ROOT`
+  and calls `python`, not `${PYTHON:-python3}`). Hash a plain in-tree `run.sh` run on each side, with one copy of
+  `golden.py` and two empty `WALK_DATA`s that link to one ADS-B folder:
+
+  ```bash
+  git worktree add /x/h dev/harness; G=/x/h/walkthrough/oyster_bay/us/dev/golden.py   # one golden.py for both
+  python dev/prepare.py oyster_bay                       # from us/ on dev/harness: spectrograms in work/ (gitignored)
+  for side in chore/v3.2-cleanup dev/harness; do         # base first, then the PR
+      git checkout "$side"; w=/x/walk-${side//\//_}; mkdir -p "$w"; ln -s /path/with/adsb/adsb "$w/adsb"
+      WALK_DATA=$w FLYLOC_DATA=/path/with/adsb ./run.sh oyster_bay ../../../audio/oyster_bay.webm 2026-09-08
+      FLYLOC_DATA=/path/with/adsb python $G record --name oyster_bay --walk "$w" --rec recordings/oyster_bay \
+          --out "/x/${side//\//_}.json"
+  done
+  python $G compare /x/chore_v3.2-cleanup.json /x/dev_harness.json   # attach the output to the PR
+  ```
+
+  Only the picker's files of `recordings/NAME/` are hashed (not `answer_key.json` or `results/`), and absolute
+  paths are stripped, so the in-tree run and a dev copy hash alike. If an output differs, check first whether
+  `python` and `python3` are different interpreters here (the base's `run.sh` calls `python`, the PR's
+  `${PYTHON:-python3}`): `PYTHON=python ./run.sh ...` on the PR side settles it.
+- **Tests:** `python -m pytest walkthrough/oyster_bay/us/tests` (synthetic data only; no ADS-B, no network).
+  `python dev/sim_e2e.py` runs the picker on afg's `simulate` output and prints its recall and precision
+  (report-only in CI).
+- **Deviations from the plan:** CI checks only that flyloc's CLI imports and parses: `flyloc selftest` needs a
+  cached ADS-B day and terrain tiles, which CI does not have.
 
 ## See what a run did
 
@@ -161,6 +510,46 @@ Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that
   read and wrote, and (click **code**) the functions that did it. `run.kml` opens the answer, the finalists and
   both planes' 3-D paths in Google Earth. `--pdf` also prints the deck to `slides.pdf`.
 - `trace/index.html`, the trace (`trace_report.py`): every step with all its equations, code and numbers.
+
+Three diagnostics files (v3.2 PR-2) say what a run tried and why; no result reads them, and `dev/golden.py` hashes
+them apart (`*_diag.json`), so they never count as a changed output. Their counting is in `diagnostics.py`, and
+every call that builds or writes one goes through `diagnostics.guarded`: an error there prints one
+`(diagnostics skipped: ...)` line on stderr and the step finishes as v3.1 would.
+
+- `work/NAME.candidates.json` (the picker, next to `boxes.json`): every box tried, single or merged, with its fit
+  (sigmas included), drop reasons, the share of its frames afg gated, the traced and fitted pitch slopes over the
+  first and last 10 s of its trace, and whether it was kept (as E1, H2, ...), dropped, replaced (with the merged
+  box that replaced it) or failed. It is also written when the picker stops with fewer than two fly-overs.
+- `$WALK_DATA/us/NAME/pairs_diag.json` (step 2): flight pairs with a valid crossing outside what step 4 scores
+  around the one kept (its +-1.6 km square grid, `NODE_HALF` x `NODE_STEP`; for a strip, its band), and how many
+  of those lie 2 min or more apart in time (another meeting of the same planes rather than one meeting's spread).
+  The crossings are binned into ~200 m cells as they come, so the file costs little memory.
+- `$WALK_DATA/us/NAME/holdout_diag.json` (step 5): every curve check of a timed plane, with which criterion opened
+  the power gate (climb-rate change, speed ratio, both, closed) and whether it would still confirm without the
+  speed criterion; every luck trial's best rms, with and without it (so the luck q without it is there too); and
+  per finalist and ADS-B piece, the local range minima inside the `n_hour` window (v3.1's pass 1 matched only each
+  piece's closest sample; v3.1.1 tests every one). Planes are cache rows and times recording seconds.
+
+**A K/C run's reports (v3.2 PR-5e).** With `INPUTS`, each K/C run ends, after its verdict, with its own two reports in
+`$WALK_DATA/us/NAME/<mode>-<hash>/report/{trace,slides}/` (`trace_report.py` / `slides.py --kc
+$WALK_DATA/us/NAME/<mode>-<hash>`); mode A's reports above are built as before, by the same call. A K/C report is mode
+A's, unchanged, followed by the K/C section, read only from the K/C folder's files: what was given (mode, tau, the
+windows and alternatives as offsets, the region as "given"), K's own measurement (`measure/measure_k.json`: every row
+measured, merged or replaced, each join with its gap, rise, jump, |u| and fall against their limits), the seeds and
+patches (`seeds_k.json`), the scoring (`ranked_k.json`), or for C its pair search (`holdout.json`, v3.1.1's rule,
+labelled unchecked), the evidence (`evidence_k.json`: hold-out groups, pooled q, the best answer's items with q =
+max(q_pool, q_own), p_luck, E[others], heard passes), the offset scan, and the verdict with mode A when it ran (the
+v3.2.1 table, its row marked). A "by hand" slide redoes the best answer's q, evidence and p_luck from the saved files,
+summed over every subset of its items (with one confirmed item, p_luck = q; with several seed groups on one site, the
+union bound), next to the saved value (`by_hand.kc_luck`; past 16 items the subsets are not hand work and only the
+saved value is shown: a choice). The given start is never printed: it is "given",
+and every other start is an offset from it; the user's own words in `inputs.json` (its `source`, an alternative's `why`)
+are shown with every digit as `#`, since they may hold the time (a choice). A file the run did not get to (it stopped
+partway) is shown as not written; when mode A stopped at the picker or wrote no `holdout.json` (v3.2.1: by default
+mode A's steps 2-5 do not run with `INPUTS`) the K/C report is mode A's verdict ("not run") and the K/C section alone,
+so it does not walk from every flight in the US down to the spot; `WITH_A=1` adds mode A's deck in front. They run without `INPUTS` (they read mode A's files), except when mode A stopped
+at the picker. Without `--kc` both scripts are v3.1.1's, byte for byte (`tests/test_reports_kc.py` builds both reports
+from a synthetic run with the code before `--kc`, from git, and with this code, and compares them).
 
 The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
 redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the

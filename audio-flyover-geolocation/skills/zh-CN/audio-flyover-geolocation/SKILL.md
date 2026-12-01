@@ -72,7 +72,7 @@ CTF/教学/科研；有合法授权的调查（如执法协助、经当事人同
 约定：`AFG="python <本skill目录>/scripts/afg_cli.py"`，工作目录 `work/`。每步都会产出 PNG，
 **你应当用读图能力亲自查看 PNG**（频谱、拟合叠加、热图），而不是只看数字。
 
-先确认环境：`pip install numpy scipy matplotlib`（DEM 需 `rasterio`；非 WAV 输入需 `ffmpeg`）。
+先确认环境：`pip install numpy scipy matplotlib`（DEM 需 `rasterio`；非 WAV 输入需 `ffmpeg`；所有下载（DEM 瓦片、机型表）都通过 `aria2c`，需先安装 aria2）。
 首次使用跑一次 `$AFG selftest --seed 7`（约 40–60 s，exit 0 = 管线正常）。
 
 ### 3.1 取音频与元数据

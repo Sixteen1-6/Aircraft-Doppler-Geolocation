@@ -22,7 +22,6 @@ import math
 import os
 import re
 import sys
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "flyover-test-suite", "sites.json")
@@ -45,10 +44,9 @@ def site_coords(record_id):
     cache = load_json(CACHE) if os.path.exists(CACHE) else {}
     key = str(record_id)
     if key not in cache:
-        rq = urllib.request.Request(f"https://zenodo.org/api/records/{record_id}",
-                                    headers={"User-Agent": "flyover-test-suite-grader"})
-        with urllib.request.urlopen(rq, timeout=60) as resp:
-            desc = json.load(resp)["metadata"]["description"]
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "flyover-locate"))
+        from flyloc import net  # every download goes through aria2c
+        desc = json.loads(net.read(f"https://zenodo.org/api/records/{record_id}"))["metadata"]["description"]
         desc = html.unescape(re.sub("<[^>]+>", " ", desc))
         lat = float(re.search(r"Latitude:\s*(-?[\d.]+)", desc).group(1))
         lon = float(re.search(r"Longitude:\s*(-?[\d.]+)", desc).group(1))

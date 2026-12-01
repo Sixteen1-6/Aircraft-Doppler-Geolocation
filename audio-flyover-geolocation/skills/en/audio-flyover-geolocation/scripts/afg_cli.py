@@ -141,13 +141,15 @@ def cmd_detect(a):
 
 
 def cmd_trace(a):
-    spec = audio.steady_view(audio.load_spec(a.spec), a.steady)
+    plain = audio.load_spec(a.spec)
+    spec = audio.steady_view(plain, a.steady)
     anchors = None
     if a.anchors:
         anchors = [tuple(float(v) for v in p.split(":")) for p in a.anchors.split(",")]
+    kw = {"corridor_spec": plain} if a.plain_corridor else {}
     t, f, s = audio.trace_curve(spec, a.t0, a.t1, a.fmin, a.fmax, n_harm=a.harmonics, anchors=anchors,
                                 corridor_hz=a.corridor, min_snr=a.min_snr, monotone=not a.no_monotone,
-                                penalty=a.penalty)
+                                penalty=a.penalty, **kw)
     with open(a.out, "w", encoding="utf-8", newline="") as fh:
         fh.write(f"# win_s={spec['win_s']} hop_s={spec['hop_s']} spec={os.path.abspath(a.spec)}\n")
         fh.write("t,f,snr_db\n")
@@ -801,6 +803,10 @@ def main(argv=None):
                    help="remove tones holding one frequency bin for more than about half this many seconds "
                         "(boats, generators, pumps; try 20) before tracing; 0 = off. Also removes the flat ends of "
                         "close passes")
+    s.add_argument("--plain-corridor", action="store_true",
+                   help="with --steady: run the second, model-guided pass on the spectrogram as loaded (steady tones "
+                        "kept), so the flat approach and departure the steady view removes are traced too; the first "
+                        "pass still finds the curve on the steady view. Off by default")
     s.set_defaults(fn=cmd_trace)
 
     s = sub.add_parser("fit", help="fit Doppler model to a trace -> event JSON (v, d, CPA time, f0, search windows)")
