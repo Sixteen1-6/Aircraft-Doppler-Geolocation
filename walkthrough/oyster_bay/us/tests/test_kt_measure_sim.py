@@ -127,7 +127,8 @@ def test_kt_measure_leaves_the_pickers_output_unchanged(sim, tmp_path):
     inp = tmp_path / "inputs.json"
     inp.write_text(json.dumps({"start_utc": sim["truth"]["rec_start_unix"] + 2.0, "tol_s": 3.0}))
     r = subprocess.run([sys.executable, "kt_measure.py"], cwd=US, capture_output=True, text=True,
-                       env={**sim["env"], "RECORDING": str(rec), "WALK_DATA": str(walk), "INPUTS": str(inp)})
+                       env={**sim["env"], "RECORDING": str(rec), "WALK_DATA": str(walk), "INPUTS": str(inp),
+                            "INPUTS_MODE": "K"})                   # v3.2.1: with a config.json, K only when asked
     assert r.returncode == 0, r.stdout + r.stderr
     assert picker() == before                                       # config, E/H files, traces, boxes, candidates
     (doc_p,) = (walk / "us" / name).glob("K-*/measure/measure_k.json")

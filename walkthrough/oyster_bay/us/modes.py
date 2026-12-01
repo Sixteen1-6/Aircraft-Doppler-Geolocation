@@ -14,16 +14,18 @@ be: the given start + offset_s, for a known kind of mistake (a whole-hour time-z
 taken as its start; hour_set() and stamp_minus_length() write them). Its own tol_s, when given, is how far that
 start may be off; without one it is tau.
 
-Mode selection (PLAN_v3.2 §1, "Mode boundaries"), by each start's own tolerance:
-    tau <= K_MAX_TOL (15 s, inclusive)       K   a known time: kt_seed.py, kt_score.py (PR-5b), not steps 2-5
-    K_MAX_TOL < tau <= C_MAX_TOL (3600 s)    C   v3.1's pair search over the union of the clock windows
-    tau > C_MAX_TOL                          A   (and no window of its own: mode A covers it)
-Mode A always runs too (run.sh runs it first or reuses it): the K/C verdict (PR-5c) is read alongside A's. The given
-start and its alternatives are grouped by the mode their tolerance selects: one K run over the K windows, one C run
-over the C windows. With tau > 3600 s the given start is A's alone, and only the alternatives with their own
-tol_s <= 3600 s run (as K or C by that tol_s).
+Mode selection (v3.2.1, PLAN_v3.2-exact §3), by each start's own tolerance:
+    tau <= C_MAX_TOL (3600 s, inclusive)     C   v3.1's pair search over the union of the clock windows (exact times
+                                                 too: at tau = 3 s the clock filter keeps about 1/1,900 of the pairs)
+    tau > C_MAX_TOL                          A   (and no window of its own: mode A is needed, run.sh runs it)
+The given start and its alternatives up to an hour form one C run. Mode K (kt_seed.py, kt_score.py) is only the
+fallback: run.sh runs it when the picker stops with "the search needs two" (so there are no pairs for C to search),
+over the windows with tau <= K_MAX_TOL (15 s, inclusive: one fly-over fixes the site along a track only while
+2 v tau < 3 km). Mode A's steps 2-5 run alongside only when asked (run.sh's WITH_A=1) or when a start's tolerance
+exceeds an hour ("A needed"); the K/C verdict (kt_verdict.py) reads mode A's holdout.json when there is one. There are
+no decoys (PLAN_v3.2-exact §5.4): a given start is checked by the luck model and the offset scan only.
 
-K/C outputs go to WALK_DATA/us/NAME/<mode>-<hash>/ (work_dir), with their own VERSION (KC_VERSION, "v3.2"), so they
+K/C outputs go to WALK_DATA/us/NAME/<mode>-<hash>/ (work_dir), with their own VERSION (KC_VERSION, "v3.2.1"), so they
 never overwrite mode A's files and mode A keeps v3.1.1. The hash is over the normalised inputs (input_hash): the
 same inputs reuse a folder, other inputs get another. It is salted (PLAN_v3.2: low-entropy answer-bearing data is
 never hashed unsalted; a start to the second and a few standard alternatives could be brute-forced from an unsalted
@@ -52,10 +54,6 @@ from settings import (
     C_MAX_TOL,
     CLOCK_SLACK,
     K_MAX_TOL,
-    KC_DECOY_GAP,
-    KC_DECOY_SEED,
-    KC_DECOY_SPAN,
-    KC_DECOYS,
     KC_VERSION,
     C,
 )
@@ -196,10 +194,8 @@ def input_hash(inp, salt):
 # ---- modes and runs -----------------------------------------------------------------------------------------------
 
 def mode_of(tol):
-    """The mode one start's tolerance selects (PLAN_v3.2 §1): K up to K_MAX_TOL inclusive, C up to C_MAX_TOL
-    inclusive, A beyond."""
-    if tol <= K_MAX_TOL:
-        return "K"
+    """The mode one start's tolerance selects (v3.2.1, PLAN_v3.2-exact §3): C up to C_MAX_TOL inclusive (exact times
+    too), A beyond. K is never selected by a tolerance: it is the fallback run (plan) when the picker stops."""
     if tol <= C_MAX_TOL:
         return "C"
     return "A"
@@ -218,9 +214,12 @@ def windows(inp):
 
 
 def plan(inp, *, salt):
-    """What the inputs select: {"primary": the given start's mode, "hash", "runs": [{"mode", "tag", "windows"}],
-    "notes": [...]}. Mode A is never listed: it always runs. Windows whose tolerance selects A are dropped (A
-    covers them), with a note. Runs come K first, then C. salt: kc_salt's, for the tag."""
+    """What the inputs select (v3.2.1, PLAN_v3.2-exact §3): {"primary": the given start's mode ("C", or "A" beyond
+    C_MAX_TOL), "hash", "runs": [the C run {"mode", "tag", "windows"}] (empty when every start is beyond C_MAX_TOL),
+    "fallback": the K run over the windows with tol <= K_MAX_TOL (None without one: run.sh runs it only when the
+    picker stops short of two fly-overs), "a_needed": a start's tolerance exceeds C_MAX_TOL (mode A covers it, so
+    run.sh runs mode A's steps 2-5 even without WITH_A), "notes": [...]}. Windows whose tolerance selects A are left to
+    mode A, with a note. salt: kc_salt's, for the tag."""
     h = input_hash(inp, salt)
     ws = windows(inp)
     notes = []
@@ -230,27 +229,32 @@ def plan(inp, *, salt):
     for w in ws[1:]:
         if w["mode"] == "A":
             notes.append(f"alternative {w['label']}: tol {w['tol']:g} s > {C_MAX_TOL:g} s, left to mode A")
-    runs = []
-    for m in ("K", "C"):
-        sel = [w for w in ws if w["mode"] == m]
-        if sel:
-            runs.append({"mode": m, "tag": f"{m}-{h}", "windows": sel})
-    return {"primary": ws[0]["mode"], "hash": h, "runs": runs, "notes": notes}
+    c = [w for w in ws if w["mode"] == "C"]
+    k = [dict(w, mode="K") for w in ws if w["tol"] <= K_MAX_TOL]
+    runs = [{"mode": "C", "tag": f"C-{h}", "windows": c}] if c else []
+    fallback = {"mode": "K", "tag": f"K-{h}", "windows": k} if k else None
+    return {"primary": ws[0]["mode"], "hash": h, "runs": runs, "fallback": fallback,
+            "a_needed": any(w["mode"] == "A" for w in ws), "notes": notes}
 
 
 def select_run(inp, mode=None, *, salt):
-    """The one run a step serves: the run of the given mode ("K" or "C"), or the only run when mode is None.
-    InputsError when there is none, or several and no mode."""
+    """The one run a step serves: the C run when mode is None or "C", the K fallback when mode is "K" (common.kc_run
+    and k_base ask for K when the picker wrote no config.json). InputsError when the inputs have no such run."""
     p = plan(inp, salt=salt)
-    runs = p["runs"]
-    if mode:
-        runs = [r for r in runs if r["mode"] == mode.upper()]
-    if not runs:
-        raise InputsError(f"no {mode or 'K/C'} run in these inputs (they select {p['primary']}"
-                          + ("" if p["runs"] else ", and no alternative selects K or C") + ")")
-    if len(runs) > 1:
-        raise InputsError("these inputs select a K run and a C run: set INPUTS_MODE=K or INPUTS_MODE=C")
-    return dict(runs[0], hash=p["hash"], inputs=inp, version=KC_VERSION)
+    m = (mode or "C").upper()
+    if m == "K":
+        run = p["fallback"]
+        if run is None:
+            raise InputsError(f"no K run in these inputs: mode K is the fallback over the starts with tol_s <= "
+                              f"{K_MAX_TOL:g} s, and there are none")
+    elif m == "C":
+        if not p["runs"]:
+            raise InputsError(f"no C run in these inputs (every start's tol_s is above {C_MAX_TOL:g} s: mode A "
+                              f"covers them)")
+        run = p["runs"][0]
+    else:
+        raise InputsError(f"INPUTS_MODE={mode!r}: use K or C")
+    return dict(run, hash=p["hash"], inputs=inp, version=KC_VERSION)
 
 
 # ---- the alternative sets (PLAN_v3.2 §1, "Inputs and the mode each selects") --------------------------------------
@@ -430,14 +434,11 @@ def window_of(rec_start, run):
 
 # ---- the K/C work folder --------------------------------------------------------------------------------------------
 
-def work_dir(data, name, tag, decoy=None):
-    """WALK_DATA/us/<recording>/<tag>/[D<kk>/]<search>: a search's config name is "<recording>/S<k>", so its K/C folder
-    sits under the recording's tag folder, as mode A's S<k>/ sits under the recording's folder. decoy (PR-5c): a
-    decoy run's number k (decoys()), whose whole procedure runs in the tag folder's D<kk>/ (decoy_folder)."""
+def work_dir(data, name, tag):
+    """WALK_DATA/us/<recording>/<tag>/<search>: a search's config name is "<recording>/S<k>", so its K/C folder sits
+    under the recording's tag folder, as mode A's S<k>/ sits under the recording's folder."""
     top, *rest = Path(name).parts
     base = Path(data) / "us" / top / tag
-    if decoy:
-        base = base / decoy_folder(decoy)
     return base / Path(*rest) if rest else base
 
 
@@ -460,11 +461,12 @@ def k_base(rec, data, environ=None):
     """v3.2 mode K (PR-5b), when the recording has no config.json (the picker stopped: fewer than two usable
     fly-overs; PLAN_v3.2 §1.2: "the picker's 'needs two' stop doesn't apply in K"): the base config `modes.py kbase`
     wrote into the K run's folder (name, date, rec_len, spec, detections; no events or hold-outs: kt_seed.py reads the
-    fits from the picker's candidates.json). Only mode K reaches it (common.py, with INPUTS set); mode C searches
-    pairs, which need the picker's config. SystemExit when there is none."""
+    fits from the picker's candidates.json). Only mode K reaches it (common.py, with INPUTS set): without INPUTS_MODE
+    it is the K fallback (v3.2.1: no config.json means the picker stopped); mode C searches pairs, which need the
+    picker's config. SystemExit when there is none."""
     env = os.environ if environ is None else environ
     try:
-        run = select_run(load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or None, salt=kc_salt(data))
+        run = select_run(load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or "K", salt=kc_salt(data))
     except (InputsError, OSError) as e:
         raise SystemExit(f"INPUTS: {e}") from None
     if run["mode"] != "K":
@@ -507,33 +509,33 @@ def write_k_base(path, name, date, spec, boxes=None, repo=None):
 def not_in_k(run, step):
     """Steps 2-5 are modes A and C: mode K runs kt_seed.py and kt_score.py instead (SystemExit)."""
     if run is not None and run["mode"] == "K":
-        raise SystemExit(f"{step} is mode A/C's: mode K (tol_s <= {K_MAX_TOL:g} s) runs kt_seed.py and kt_score.py")
+        raise SystemExit(f"{step} is mode A/C's: mode K (the fallback when the picker stops) runs kt_seed.py and "
+                         f"kt_score.py")
 
 
 def pr5c_hook(run, hyps):
     """PLAN_v3.2 PR-5c: K/C's step 5 additions run after step 5, in their own steps: kt_evidence.py (every traced,
     falling detection as a hold-out, grouped by overlapping +-HOLD_TOL windows with one shared shift in the luck
     null; per-finalist q from 52 shifts; the heard test at finalists; p_luck by a dynamic program; E[others] over every
-    answer that confirms anything; the offset scan) and kt_verdict.py (the decoys, the region, mode A alongside and
-    the K/C verdict, PLAN_v3.2 §1.4). Step 5 itself keeps v3.1.1's kept set and rule over the C finalists, reported
-    unchecked (kc_verdict). Returns the finalists unchanged."""
+    answer that confirms anything; the offset scan) and kt_verdict.py (the offset scan's flag, the region, mode A when
+    it ran and the K/C verdict, PLAN_v3.2-exact §3). Step 5 itself keeps v3.1.1's kept set and rule over the C
+    finalists, reported unchecked (kc_verdict). Returns the finalists unchanged."""
     print(f"mode {run['mode']} ({KC_VERSION}): the verdict below is v3.1.1's rule over the {run['mode']} finalists, "
-          f"UNCHECKED: the K/C verdict (PR-5c: extra hold-outs, heard test, decoys, offset scan, mode A alongside) is "
+          f"UNCHECKED: the K/C verdict (PR-5c: extra hold-outs, heard test, offset scan, mode A when it ran) is "
           f"kt_evidence.py's and kt_verdict.py's (result_k.json)")
     return hyps
 
 
-UNCHECKED = ("unchecked (v3.1.1's rule only; the K/C verdict, with decoys, the offset scan and mode A alongside, is "
-             "kt_verdict.py's)")
+UNCHECKED = ("unchecked (v3.1.1's rule only; the K/C verdict, with the extra hold-outs, the offset scan and mode A "
+             "when it ran, is kt_verdict.py's)")
 
 
 def kc_verdict(run, verdict):
     """The verdict step 5 reports in K/C. PLAN_v3.2 §1.4: a given time is a hypothesis, and K/C is never "located"
-    without the decoys, the offset scan and the comparison with mode A, which kt_verdict.py (PR-5c) applies. Without
-    them a wrong given time can drop the true pair and still leave a confident v3.1.1 "located" (the clock filter
-    shrinks the finalist pool, so E[others] falls), or a "located (audio only)" on the audio margin, which §1.2 keeps
-    out of the K/C verdict. So a "located..." becomes "unchecked (...): v3.1.1's rule over the C finalists says
-    located..."; "not located" and "ambiguous" are kept (they never claim a site)."""
+    without the extra hold-outs and heard test (kt_evidence.py), the offset scan and the comparison with mode A when it
+    ran, which kt_verdict.py applies. Without them a "located (audio only)" on the audio margin, which §1.2 keeps out
+    of the K/C verdict, would stand. So a "located..." becomes "unchecked (...): v3.1.1's rule over the C finalists
+    says located..."; "not located" and "ambiguous" are kept (they never claim a site)."""
     if verdict.startswith("located"):
         return f"{UNCHECKED}: v3.1.1's rule over the {run['mode']} finalists says {verdict}"
     return verdict
@@ -545,84 +547,6 @@ def describe(run):
     out = {"mode": run["mode"], "pipeline_version": KC_VERSION,
            "windows": [{"label": w["label"], "offset_s": w["offset_s"], "tol_s": w["tol"],
                         "searched": w.get("searched", True)} for w in run["windows"]]}
-    if run.get("decoy"):                             # PR-5c: a decoy run (its offset from the given start, its kind)
-        out["decoy"] = dict(run["decoy"])
-    return out
-
-
-# ---- v3.2 PR-5c: decoy start times (PLAN_v3.2 §1.2 step 5, §1.4 check 1) ------------------------------------------
-
-def decoy_folder(k):
-    """The folder (in the tag folder) where decoy k's whole run is written."""
-    return f"D{int(k):02d}"
-
-
-def _decoy_ok(run, delta, date, rec_len, gap):
-    """Can the run's windows, all moved by delta, be a decoy? Each moved searched window stays clear of every searched
-    window by both tolerances plus gap (so a decoy never re-tests a start the run searches: no decoy within
-    +-(2 tau + gap) of the given start), and lies wholly on the ADS-B day (a decoy with less traffic to search would
-    be beaten for free)."""
-    ws = [w for w in run["windows"] if w.get("searched", True)]
-    d0, d1 = day_span(date)
-    for w in ws:
-        s = w["start"] + delta
-        if not (d0 <= s - w["tol"] and s + rec_len + w["tol"] <= d1):
-            return False
-        if any(abs(s - v["start"]) <= w["tol"] + v["tol"] + gap for v in ws):
-            return False
-    return True
-
-
-def decoys(run, date, rec_len, n=KC_DECOYS, span=KC_DECOY_SPAN, gap=KC_DECOY_GAP, seed=KC_DECOY_SEED):
-    """The decoy starts of a K/C run (PLAN_v3.2 §1.2 step 5 and §1.4 check 1), as offsets to add to every window:
-    [{"k", "offset_s", "kind", "label"}], k = 1, 2, ... (a decoy run's folder D<kk>).
-      random  n offsets drawn uniformly (seeded: the same on every run) within +-span of the given start, to the
-              second; an offset is kept when the moved windows clear every searched window (no decoy within
-              +-(2 tau + gap) of the given start) and stay on the ADS-B day (_decoy_ok). When 2 (2 tau + gap) exceeds
-              span (mode C with tau near an hour), the range widens to +-2 (2 tau + gap), so half of it stays usable
-              (choice). Fewer than n when the day leaves too little room (10,000 draws).
-      hour    every whole-hour alternative of hour_set(dst, local_as_utc, pst) that _decoy_ok keeps and that is not
-              already a searched window: a whole-hour clock mistake must lose too.
-      length  -rec_len (stamp_minus_length: a file stamp at the recording's end) and +rec_len (the same mistake the
-              other way), on the same terms (PLAN_v3.2 §1.4: an offset of about the recording's length points to a
-              known mistake, so it must be one the decoys can name).
-    The given start must beat every decoy (kt_verdict.py); p = (1 + random decoys at least as good) / (n + 1)."""
-    import numpy as np
-    taus = [w["tol"] for w in run["windows"] if w.get("searched", True)] or [run["inputs"]["tol_s"]]
-    excl = 2 * max(taus) + gap
-    outer = max(span, 2 * excl)
-    rng = np.random.default_rng(seed)
-    out = []
-    for _ in range(10000):
-        if len(out) >= n:
-            break
-        d = float(np.round(rng.uniform(-outer, outer)))
-        if any(x["offset_s"] == d for x in out) or not _decoy_ok(run, d, date, rec_len, gap):
-            continue
-        out.append({"offset_s": d, "kind": "random", "label": f"decoy {d:+.0f} s"})
-    labelled = [("hour", a) for a in hour_set(dst=True, local_as_utc=True, pst=True)]
-    labelled += [("length", a) for a in stamp_minus_length(rec_len)]
-    labelled += [("length", {"offset_s": float(rec_len), "why": "the recording's length the other way"})]
-    for kind, a in labelled:
-        d = a["offset_s"]
-        if _decoy_ok(run, d, date, rec_len, gap) and all(x["offset_s"] != d for x in out):
-            out.append({"offset_s": d, "kind": kind, "label": f"{d:+.0f} s ({a['why']})"})
-    for k, x in enumerate(out, 1):
-        x["k"] = k
-    return out
-
-
-def decoy_run(run, decoy, date, rec_len):
-    """The run a decoy's steps serve: the same mode, tag and inputs, every window moved by the decoy's offset, and
-    "decoy" set. Each window keeps the given run's "searched" (day_check's): a decoy searches the windows the given run
-    searched and no others (exchangeable with it; _decoy_ok keeps those wholly on the ADS-B day). The inputs stay the
-    given ones (check_inputs_file). date, rec_len: unused, kept for the callers' signature."""
-    import copy
-    out = copy.deepcopy(run)
-    for w in out["windows"]:
-        w["start"] = w["start"] + decoy["offset_s"]
-        w["searched"] = bool(w.get("searched", True))
-    out["decoy"] = dict(decoy)
     return out
 
 
@@ -649,18 +573,16 @@ def kc_pass_test(environ=None):
 
 
 def recorded_pass_tests(work):
-    """{path: mode} for every file of the K/C folder work that records its heard/pass evidence: the given run's
-    evidence_k.json, every decoy run's D<kk>/evidence_k.json (kt_evidence.main's "pass_test") and result_k.json
-    (kt_verdict.main's), in that order. An evidence file without the key is from before PR-5f and was made by the heard
-    test. A result_k.json without the key takes the given run's evidence's mode: from e8d0130 on, kt_verdict only
-    wrote one when that evidence matched KC_PASS_TEST (same_pass_test), and before PR-5f both were the heard test's
-    (no evidence file left: "heard"). A C folder's S<k>/ and D<kk>/S<k>/ hold steps 2-4's files only: run.sh
-    runs kt_evidence.py and kt_verdict.py at the tag folder and its decoy folders, never at a search, and steps 2-5 do
-    not read KC_PASS_TEST, so they are not read. SystemExit naming a file that cannot be read."""
+    """{path: mode} for every file of the K/C folder work that records its heard/pass evidence: evidence_k.json
+    (kt_evidence.main's "pass_test") and result_k.json (kt_verdict.main's), in that order. An evidence file without the
+    key is from before PR-5f and was made by the heard test. A result_k.json without the key takes the evidence's mode:
+    from e8d0130 on, kt_verdict only wrote one when that evidence matched KC_PASS_TEST (same_pass_test), and before
+    PR-5f both were the heard test's (no evidence file left: "heard"). A C folder's S<k>/ holds steps 2-4's files
+    only: run.sh runs kt_evidence.py and kt_verdict.py at the tag folder, never at a search, and steps 2-5 do not read
+    KC_PASS_TEST, so they are not read. SystemExit naming a file that cannot be read. (v3.2.1: no decoy folders; a
+    v3.2 folder that has them is refused by its VERSION before any of its files is read.)"""
     work = Path(work)
-    paths = [work / "evidence_k.json"]
-    paths += sorted(p for p in work.glob("D*/evidence_k.json") if re.fullmatch(r"D\d{2,}", p.parent.name))
-    paths += [work / "result_k.json"]
+    paths = [work / "evidence_k.json", work / "result_k.json"]
     out = {}
     for p in paths:
         if not p.is_file():
@@ -677,10 +599,10 @@ def recorded_pass_tests(work):
 
 
 def check_pass_test(work, mode=None, environ=None):
-    """v3.2 PR-5f: run.sh skips kt_evidence.py where evidence_k.json exists, and the decoys and the verdict where
-    result_k.json exists, so a folder made under another KC_PASS_TEST would silently keep its old evidence, verdict and
-    reports. Refuses (SystemExit) when any file recorded_pass_tests reads was made with another mode than mode
-    (default KC_PASS_TEST, kc_pass_test; validated by pass_test_mode), naming the current mode, the recorded one(s) and
+    """v3.2 PR-5f: run.sh skips kt_evidence.py where evidence_k.json exists, so a folder made under another
+    KC_PASS_TEST would silently keep its old evidence, and a verdict and reports made from it. Refuses (SystemExit)
+    when any file recorded_pass_tests reads was made with another mode than mode (default KC_PASS_TEST,
+    kc_pass_test; validated by pass_test_mode), naming the current mode, the recorded one(s) and
     the exact files to delete: the evidence files that differ, result_k.json and report/ (both show the old verdict).
     A folder with none of these files, or whose files all match, passes silently. kt_verdict.same_pass_test refuses
     the same mix at the verdict (its wording)."""
@@ -705,9 +627,11 @@ def check_pass_test(work, mode=None, environ=None):
 # ---- command line: run.sh asks for the plan --------------------------------------------------------------------------
 
 def main(argv=None):
-    """python modes.py plan INPUTS [--date YYYY-MM-DD]   prints 'RUN <mode> <tag> <n windows>' per K/C run, notes on
-        stderr (exit 2: invalid; with --date, also a given start more than a day off that UTC date: common.kc_run
-        checks each window against the day exactly). The tag's salt is WALK_DATA's (kc_salt)
+    """python modes.py plan INPUTS [--date YYYY-MM-DD]   prints (v3.2.1) 'A needed' or 'A optional' (a start beyond
+        C_MAX_TOL needs mode A's steps 2-5; else they run only with run.sh's WITH_A=1), then 'RUN C <tag> <n windows>'
+        for the C run and 'FALLBACK K <tag> <n windows>' for the K run the picker's stop selects; notes on stderr (exit
+        2: invalid; with --date, also a given start more than a day off that UTC date: common.kc_run checks each
+        window against the day exactly). The tag's salt is WALK_DATA's (kc_salt)
     python modes.py hours [--pst] [--no-dst] [--no-local] [--stamp-minus-length L]   prints the alternatives (JSON)
     python modes.py kbase INPUTS --name NAME --date DATE --spec SPEC [--boxes BOXES] [--repo REPO]   v3.2 mode K: writes
         the K run's base config (k_base) into WALK_DATA/us/NAME/K-<hash>/ when the picker wrote no config.json
@@ -766,11 +690,18 @@ def main(argv=None):
     except (InputsError, OSError, ValueError) as e:
         print(f"inputs: {e}", file=sys.stderr)
         return 2
-    print(f"inputs: the given start selects mode {p['primary']}; mode A runs too", file=sys.stderr)
+    print(f"inputs: the given start selects mode {p['primary']}; mode A's steps 2-5 are "
+          + ("needed (a start's tolerance is above an hour)" if p["a_needed"] else "optional (WITH_A=1 runs them)")
+          + (f"; mode K is the fallback over {len(p['fallback']['windows'])} start(s) if the picker stops short of "
+             f"two fly-overs" if p["fallback"] else ""), file=sys.stderr)
     for n in p["notes"]:
         print(f"inputs: {n}", file=sys.stderr)
+    print("A needed" if p["a_needed"] else "A optional")
     for r in p["runs"]:
         print(f"RUN {r['mode']} {r['tag']} {len(r['windows'])}")
+    if p["fallback"]:
+        f = p["fallback"]
+        print(f"FALLBACK {f['mode']} {f['tag']} {len(f['windows'])}")
     return 0
 
 

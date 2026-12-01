@@ -100,8 +100,8 @@ def seed_reasons(fit):
 
 
 def measure_dir(data, name, tag):
-    """kt_measure.py's folder: the K run's tag folder's measure/ (WALK_DATA/us/<recording>/K-<hash>/measure/), shared
-    by the given run and every decoy run (the measurement does not depend on the clock)."""
+    """kt_measure.py's folder: the K run's tag folder's measure/ (WALK_DATA/us/<recording>/K-<hash>/measure/) (the
+    measurement does not depend on the clock)."""
     return Path(data) / "us" / Path(name).parts[0] / tag / MEASURE_DIR
 
 

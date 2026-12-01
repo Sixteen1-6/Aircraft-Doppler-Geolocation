@@ -25,7 +25,7 @@ synthetic harnesses. **Nothing has been run on real recordings.**
 | `dev/v32-e` | 5e: regress K/C and wrong-input runs, selftest_shift, K/C reports, V3.2.md, pulls | reviewed |
 | `dev/v32-f` | 5f: the pass test (heard test + v4's traffic check as one measurement) in K/C, `KC_PASS_TEST` (default `heard`), `selftest_pass.py` | reviewed |
 | `dev/v32-g` | PR #32 (`./locate AUDIO DATE`, every download through aria2, dependencies by uv) merged onto 5f; then mode K's decoy runs in parallel (`KC_DECOY_JOBS`, default 1: unchanged; `pr/dev_v32-g.md`, "Parallel decoys") | tested (suite, kt_world identity), not reviewed |
-| `dev/v32-h` | [PLAN_v3.2-exact.md](../PLAN_v3.2-exact.md): no decoys, no wrong-time self-test, exact times by C, K as the fallback, `WITH_A` (v3.2.1) | **planned (2026-12-01), not built** |
+| `dev/v32-h` | [PLAN_v3.2-exact.md](../PLAN_v3.2-exact.md): no decoys, no wrong-time self-test, exact times by C, K as the fallback, `WITH_A`, `./locate --with-a` (v3.2.1; `pr/dev_v32-h.md`) | built (2026-12-01): suite, ruff, mode A identity vs `dev/v32-g` (synthetic harnesses, `run.sh` stand-in); reviewed once |
 
 `pr/` holds each branch's PR description: what it does, which outputs change, and what must be checked on real data.
 `harness/` holds the synthetic scripts used for those checks. They read the scratch folder and the repository root
@@ -65,7 +65,7 @@ Done since this hand-off was first written (2026-11-29, later):
 reports, g's parallel decoys) and the wrong-time self-test (`selftest_shift.py`, `regress.py --wrong-time` and
 `--wrong-date`) are to be removed; exact start times go through mode C's pair search, with mode K only as the fallback
 when the picker keeps fewer than two fly-overs; with an input, mode A's steps 2-5 run only with `WITH_A=1`. Test clips
-are fed with correct start times; wrong-time behaviour is not verified for now. Built as `dev/v32-h` on `dev/v32-g`.
+are fed with correct start times; wrong-time behaviour is not verified for now. Built as `dev/v32-h` on `dev/v32-g` (`pr/dev_v32-h.md`).
 Where the items below mention decoys, the self-tests or wrong-time runs, this amendment replaces them.
 
 Left:

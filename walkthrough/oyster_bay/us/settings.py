@@ -14,16 +14,20 @@ PIPELINE_VERSION = "v3.1.1"              # written to WORK/VERSION; a step refus
 LEGACY_VERSION = "v3.1"                  # what made a WORK that has outputs but no VERSION: VERSION is new in v3.2
                                          # PR-3, so only v3.1 (or an earlier version) can have made it. A label, not
                                          # a setting: it stays "v3.1" when PIPELINE_VERSION is bumped
-KC_VERSION = "v3.2"                      # v3.2 PR-5: the version of mode K/C outputs (WORK/<mode>-<hash>/VERSION,
-                                         # holdout.json). Mode A (no inputs.json) keeps PIPELINE_VERSION. A label
+KC_VERSION = "v3.2.1"                    # v3.2 PR-5: the version of mode K/C outputs (WORK/<mode>-<hash>/VERSION,
+                                         # holdout.json). Mode A (no inputs.json) keeps PIPELINE_VERSION. A label.
+                                         # v3.2.1 (PLAN_v3.2-exact): no decoys, exact times by C, so a v3.2 K/C folder
+                                         # (decoy verdicts) is refused, not reused
 
 # ---- v3.2 modes (modes.py; PLAN_v3.2 §1, "Mode boundaries") --------------------------------------------------
 K_MAX_TOL = 15.0                         # s, largest start tolerance of mode K (inclusive): a known time fixes the
                                          # site along a track while 2 v tau < QUIET_R = 3000 m; at v = 100 m/s (choice,
-                                         # a fast GA speed) tau = 3000 / (2 x 100) = 15 s
-C_MAX_TOL = 3600.0                       # s, largest start tolerance of mode C (inclusive); beyond it mode A runs, plus
-                                         # the explicit alternatives (choice, PLAN_v3.2 §1: C's clock filter keeps about
-                                         # 2 (tau + t_tol + 4 s) / 50,000 s of the wrong pairs, 1/7 at 1 h)
+                                         # a fast GA speed) tau = 3000 / (2 x 100) = 15 s. v3.2.1 (PLAN_v3.2-exact):
+                                         # it gates only K's fallback run, when the picker stops short of two fly-overs
+C_MAX_TOL = 3600.0                       # s, largest start tolerance of mode C (inclusive): v3.2.1, every start up to
+                                         # it is C's (exact times too); beyond it mode A is needed (choice, PLAN_v3.2
+                                         # §1: C's clock filter keeps about 2 (tau + t_tol + 4 s) / 50,000 s of the
+                                         # wrong pairs, 1/7 at 1 h)
 
 # ---- physics and the map ------------------------------------------------------------------------------------
 C = 343.0                                # m/s, speed of sound (afg's default)
@@ -129,7 +133,7 @@ K_TOP_PLANES = TOP_PAIRS                 # planes per fine-pass batch, per seed 
                                          # max(3 sigma_t, 4 s), its own window floor, no K setting
 K_TRACK_PAD = 400.0                      # s, afg tracks are written +-400 s around each pass (step 4's inline window)
 
-# ---- v3.2 modes K and C: evidence, decoys, wrong-input checks, verdict (kt_evidence.py, kt_verdict.py; PLAN_v3.2
+# ---- v3.2 modes K and C: evidence, wrong-input checks, verdict (kt_evidence.py, kt_verdict.py; PLAN_v3.2
 # §1.2 steps 4-6, §1.3, §1.4, PR-5c) --------------------------------------------------------------------------
 K_SHIFT_RANGE = (120.0, 900.0)           # s, the luck null's wrong times: step 5's existing shift range
                                          # (step5_holdout.SHIFTS, uniform 120-900 s either way)
@@ -138,13 +142,6 @@ K_SHIFT_STEP = 2 * HOLD_TOL              # s, 30 s grid: shifted +-HOLD_TOL wind
                                          # way tile 120..900 s exactly (kt_evidence.K_SHIFTS, shift_grid)
 KC_E_OTHERS_MAX = 0.5                    # "located" needs fewer than this many other answers expected to reach the
                                          # best one's p_luck by luck: v3.1's bar (step5_holdout's 0.5), reused
-KC_DECOYS = 19                           # decoy start times (PLAN_v3.2 PR-5 and §5.4: p <= 1/20 = 0.05)
-KC_DECOY_SPAN = 7200.0                   # s, decoys are drawn within +-2 h of the given start (choice, PLAN_v3.2
-                                         # §1.2 step 5: so the traffic is comparable)
-KC_DECOY_GAP = 60.0                      # s, a decoy's windows stay this far clear of every searched window: no decoy
-                                         # within +-(2 tau + 60 s) of the given start (choice: the offset scan's pad)
-KC_DECOY_SEED = 20261129                 # seed of the decoy draw (choice: any fixed number; the draw is the same on
-                                         # every run, so a decoy run can be resumed and checked)
 KC_SCAN_PAD = 60.0                       # s, the offset scan covers +-(tau + 60 s) (choice, PLAN_v3.2 §1.4: a
                                          # minute-level typo)
 KC_SCAN_STEP = 1.0                       # s, the offset scan's step (task: 1 s steps)

@@ -116,12 +116,20 @@ def test_kept_pairs_are_the_same_rows_as_without_a_clock(run):
             assert np.array_equal(a[k][ka[p]], c[k][i]), (p, k)
 
 
-def test_one_window_is_v31s_config_clock_exactly(run):
-    _, w = run([(T0, 60.0)], name="w")
-    _, c = run(clock={"rec_start_utc": T0, "tol_s": 60.0}, name="c")
+@pytest.mark.parametrize("tol", [3.0, 15.0, 60.0])
+@pytest.mark.parametrize("off", [0.0, 2.0, -40.0])
+def test_one_window_is_v31s_config_clock_exactly(run, tol, off):
+    """v3.2.1 (PLAN_v3.2-exact §3 "Check"): mode C with one window at tau gives the same pairs.npz as v3.1's config
+    clock at tau (3 and 15 s: the exact times C now serves instead of K; 60 s), the start on time, a little off, or
+    off by more than tau, whatever survives."""
+    _, w = run([(T0 + off, tol)], name="w")
+    _, c = run(clock={"rec_start_utc": T0 + off, "tol_s": tol}, name="c")
     assert w.keys() - {"win"} == c.keys() and all(np.array_equal(w[k], c[k]) for k in c)
     assert not w["win"].any()                                          # every pair: the one window
-    assert {(int(a), int(b)) for a, b in zip(w["row_a"], w["row_b"])} == {TRUE}
+    pairs = {(int(a), int(b)) for a, b in zip(w["row_a"], w["row_b"])}
+    assert pairs <= {TRUE} and (TRUE in pairs or abs(off) > tol)
+    if abs(off) <= tol:
+        assert pairs == {TRUE}
 
 
 def test_the_v31_clock_path_ignores_windows(run):

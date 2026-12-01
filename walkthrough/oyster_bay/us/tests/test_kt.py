@@ -366,13 +366,15 @@ def test_k_base_stands_in_for_a_missing_config(tmp_path):
     base = json.loads((w["walk"] / "us" / "syn" / tag / "k_base.json").read_text())
     assert base["name"] == "syn" and base["rec_len"] == kt_world.REC_LEN and base["spec"] == "work/syn.spec.npz"
     assert base["events"] == [] and base["detections"] == [[260.0, 330.0]] and base["date"] == "2024-01-01"
-    assert (w["walk"] / "us" / "syn" / tag / "VERSION").read_text().startswith("v3.2")
+    assert (w["walk"] / "us" / "syn" / tag / "VERSION").read_text().split()[0] == "v3.2.1"
     got = modes.k_base(w["rec"], w["walk"], {"INPUTS": str(w["inputs"])})
     assert got == base
     c = tmp_path / "c.json"
     c.write_text(json.dumps({"start_utc": T0, "tol_s": 60}))
-    with pytest.raises(SystemExit, match="mode C searches pairs"):
+    with pytest.raises(SystemExit, match="no K run"):              # v3.2.1: K is the fallback over tol <= 15 s
         modes.k_base(w["rec"], w["walk"], {"INPUTS": str(c)})
+    with pytest.raises(SystemExit, match="mode C searches pairs"):
+        modes.k_base(w["rec"], w["walk"], {"INPUTS": str(c), "INPUTS_MODE": "C"})
     with pytest.raises(SystemExit, match="no mode K base"):
         modes.k_base(w["rec"], tmp_path / "other_walk", {"INPUTS": str(w["inputs"])})
     code = "import common, json; print(json.dumps([common.CFG['name'], common.RUN['mode'], str(common.WORK)]))"

@@ -103,12 +103,12 @@ none and uses SHIFTS as before. The K/C verdict is kt_evidence.py's and kt_verdi
 v3.2 mode C (PLAN_v3.2 §1.3, PR-5a; only with an inputs.json, common.RUN): the finalists are the consistent
 hypotheses whose start lies in one of the run's clock windows (tol + CLOCK_SLACK each, v3.1's given-clock rule per
 window); each records the window it used ("clock_window": "given" or the alternative's offset and why), and
-holdout.json gains "run" (mode, version v3.2, windows). The hold-out set is v3.1.1's kept set (it also drives step 3's
-quiet windows) and the verdict is v3.1.1's rule, but reported UNCHECKED (modes.kc_verdict): until PR-5c adds the
-decoys, the offset scan and the comparison with mode A (PLAN_v3.2 §1.4), a "located..." becomes "unchecked (...):
-... says located...", holdout.json says "verdict_checked": false and keeps v3.1.1's text as "verdict_v311_rule", and
-each finalist line names its window. modes.pr5c_hook marks where PR-5c adds the rest. Mode A has no RUN and runs as
-before.
+holdout.json gains "run" (mode, version v3.2.1, windows). The hold-out set is v3.1.1's kept set (it also drives step
+3's quiet windows) and the verdict is v3.1.1's rule, but reported UNCHECKED (modes.kc_verdict): the extra hold-outs,
+the offset scan and the comparison with mode A when it ran (kt_evidence.py, kt_verdict.py) come after this step, so a
+"located..." becomes "unchecked (...): ... says located...", holdout.json says "verdict_checked": false and keeps
+v3.1.1's text as "verdict_v311_rule", and each finalist line names its window. modes.pr5c_hook marks where they
+follow. Mode C serves exact start times too (v3.2.1, PLAN_v3.2-exact). Mode A has no RUN and runs as before.
 """
 
 

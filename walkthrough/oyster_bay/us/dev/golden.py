@@ -36,10 +36,11 @@ prints both (two DEV_OUTs made with different KC_PASS_TEST values show an enviro
 
 v3.2 (PR-5a): a K/C run's outputs sit in WORK/<mode>-<hash>/ (modes.work_dir). A mode A record leaves those folders
 out, so a K/C run beside mode A changes no mode A hash (no such folder existed before v3.2); --mode TAG records them.
-v3.2 stage 5e: a DEV_OUT record also hashes every K/C folder of a run (dev/regress.py's k3, k15, c60 and wrong-input
-modes) under the run's "kc", keyed "K-<tag>" or "C-<tag>" (kc_hashes): seeds_k.json, ranked_k.json, evidence_k.json,
-result_k.json, measure/, the decoys' D<kk>/, a C run's steps 2-5 files, and the "VERDICT (K): ..." line of its
-kt_verdict.py log. The tag is the inputs' HMAC under the DEV_CACHE's salt (modes.kc_salt), so it is normalised away,
+v3.2 stage 5e: a DEV_OUT record also hashes every K/C folder of a run (dev/regress.py's k3, k15 and c60 modes) under
+the run's "kc", keyed "K-<tag>" or "C-<tag>" (kc_hashes): seeds_k.json, ranked_k.json, evidence_k.json,
+result_k.json, measure/, a C run's steps 2-5 files, and the "VERDICT (K): ..." line of its kt_verdict.py log (v3.2.1:
+no decoy folders; k3 and k15 make a C folder, or a K one when the pick stopped). The tag is the inputs' HMAC under
+the DEV_CACHE's salt (modes.kc_salt), so it is normalised away,
 and strings that name the tag folder count as paths; the salt's SHA-256 goes into the environment ("kc_salt"), so two
 DEV_OUTs with different salts show an environment difference, not an output one. inputs.json is not hashed: it is
 regress.py's own input, and an unsalted hash of a start time to the second could be brute-forced (PLAN_v3.2 PR-6).

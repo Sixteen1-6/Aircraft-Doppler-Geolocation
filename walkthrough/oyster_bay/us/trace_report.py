@@ -659,8 +659,9 @@ def main():
 # ---------------------------------------------------------------- v3.2 modes K and C (--kc)
 #
 # With --kc FOLDER (run.sh, after each K/C run's verdict: $WALK_DATA/us/NAME/<mode>-<hash>/) the report is mode A's,
-# unchanged, followed by the K/C run's steps, read from that folder's files only (inputs.json, measure/measure_k.json,
-# seeds_k.json, ranked_k.json, holdout.json for C, evidence_k.json, result_k.json, D<kk>/evidence_k.json). A file a
+# unchanged (when mode A has a result: v3.2.1 runs its steps 2-5 only with WITH_A=1 or a start beyond an hour),
+# followed by the K/C run's steps, read from that folder's files only (inputs.json, measure/measure_k.json,
+# seeds_k.json, ranked_k.json, holdout.json for C, evidence_k.json, result_k.json). A file a
 # run did not get to (it stopped partway) is shown as missing; nothing is recomputed. The given start is never
 # printed: it is "given", and every other start is an offset from it (as mode A's "Given start time" step does).
 # Without --kc none of this is reached: main() is v3.1.1's, line for line.
@@ -670,18 +671,19 @@ KC_FILES = {"inputs": "inputs.json", "measure": "measure/measure_k.json", "seeds
             "result": "result_k.json"}
 KC_WRITER = {"measure": "kt_measure.py", "seeds": "kt_seed.py", "ranked": "kt_score.py", "holdout": "step5_holdout.py",
              "evidence": "kt_evidence.py", "result": "kt_verdict.py"}
-KC_TABLE = [(1, "located, checks 1-2 pass", "not located, ambiguous, or the same answer",
-             "located (given time), A noted"),
-            (2, "located", "located elsewhere", "conflict: given time suspect; both listed, nothing located"),
-            (3, "not located or ambiguous, checks 1-2 pass (or the time not checked)", "anything",
-             "A's verdict, K/C's noted"),
-            (4, "checks 1 or 2 fail", "anything", "A's verdict: the given time is not supported; best offset X")]
+KC_TABLE = [(1, "located, offset scan not flagged", "not run, not located, ambiguous, or the same answer",
+             "located (given time), A noted if it ran"),
+            (2, "located", "ran and located elsewhere", "conflict: given time suspect; both listed, nothing located"),
+            (3, "not located or ambiguous (or nothing to test), offset scan not flagged", "anything",
+             "A's verdict if A ran, else K/C's; K/C's noted"),
+            (4, "offset scan flagged", "anything",
+             "A's verdict if A ran, else not located: the given time is not supported; best offset X")]
 
 
 def kc_read(folder):
     """A K/C run's saved files (KC_FILES; None for each one missing or unreadable), its mode ("K" or "C", from the
     files or the folder's name), the given start (epoch s, from inputs.json: used for offsets only, never printed),
-    the decoy runs that finished, and "missing": the files not there, with the step that writes each."""
+    and "missing": the files not there, with the step that writes each."""
     folder = Path(folder)
     kc = {"folder": folder, "missing": []}
     for k, rel in KC_FILES.items():
@@ -701,7 +703,6 @@ def kc_read(folder):
     kc["missing"] = [rel for rel in kc["missing"] if rel not in {KC_FILES[k] for k in other}]
     inp = kc["inputs"] or {}
     kc["start"] = float(inp["start_utc"]) if isinstance(inp.get("start_utc"), (int, float)) else None
-    kc["decoy_runs"] = sorted(p.parent.name for p in folder.glob("D[0-9][0-9]/evidence_k.json"))
     return kc
 
 
@@ -770,31 +771,6 @@ def kc_tau(kc):
     return None if tol is None else float(tol)
 
 
-def fig_kc_decoys(res, path):
-    """Best p_luck at every decoy start (by offset from the given start) against the given start's. False when there
-    is nothing to draw."""
-    ds = (res or {}).get("decoy_p_luck") or []
-    if not ds:
-        return False
-    fig, ax = plt.subplots(figsize=(7.2, 3.2))
-    for kind, col, mk in (("random", "#888", "o"), ("hour", "#2a6fdb", "s"), ("length", "#7a1f5c", "^")):
-        x = [float(d["offset_s"]) / 3600 for d in ds if d["kind"] == kind]
-        y = [max(float(d["p_luck"]), 1e-12) for d in ds if d["kind"] == kind]
-        if x:
-            ax.scatter(x, y, s=22, c=col, marker=mk, label=f"{kind} decoys ({len(x)})")
-    p0 = max(float(res["best_p_luck"]), 1e-12)
-    ax.axhline(p0, color="#fb8761", lw=1.4, label=f"given start: {p0:.3g}")
-    ax.scatter([0], [p0], s=90, marker="*", c="#fb8761", zorder=5)
-    ax.set_yscale("log")
-    ax.set_xlabel("decoy start - given start (h)")
-    ax.set_ylabel("best p_luck (smaller is better)")
-    ax.set_title("the given start against every decoy start")
-    ax.legend(fontsize=7, loc="lower left")
-    fig.savefig(path)
-    plt.close(fig)
-    return True
-
-
 def fig_kc_scan(scan, path):
     """The offset scan's evidence E(delta) at the best answer, the window K/C searched shaded. False without one."""
     if not scan or not scan.get("offsets") or not scan.get("score"):
@@ -835,25 +811,26 @@ def kc_steps(kc, out, key=None):
     res, ev = kc["result"], kc["evidence"]
 
     # inputs
-    rows = [("mode", f"{M} (τ ≤ {common.K_MAX_TOL:g} s: K; up to {common.C_MAX_TOL:g} s: C)"),
+    rows = [("mode", f"{M} (τ up to {common.C_MAX_TOL:g} s: C, exact times too; K only when the picker stops short "
+                     f"of two fly-overs, over the starts with τ ≤ {common.K_MAX_TOL:g} s)"),
             ("start time", f"given, ± {tau:g} s (τ)" if tau is not None else "given")]
     rows += [(f"window {kc_label(w['label'])}", f"offset {float(w['offset_s']):+g} s, ± {float(w['tol_s']):g} s"
               + ("" if w.get("searched", True) else ", not searched (off the ADS-B day)")) for w in ws]
     rows += [("region", "given (applied at the verdict; the best answer outside it is reported)"
               if inp.get("region") else "none"),
              ("source of the time", kc_text(inp["source"]) if inp.get("source") else "-"),
-             ("decoy runs finished", f"{len(kc['decoy_runs'])}"
-              + (f" of {len(res['decoy_p_luck'])}" if res and res.get("decoy_p_luck") is not None else "")),
              ("files missing", ", ".join(kc["missing"]) or "none")]
     steps.append({"title": f"Mode {M}: what was given",
         "plain": "v3.2: this run was also told when the recording started, within a tolerance τ, and possibly other "
                  "starts it may be (alternatives, as offsets from the given one). A given time is a hypothesis to "
-                 "test, never a fact: the whole search runs again at decoy starts, the rest of the recording is "
-                 "scanned over nearby starts, and mode A (above, unchanged) is read alongside. The given start "
-                 "itself is not shown in the reports.",
-        "equations": [rf"\tau\le {kmax:g}\ \mathrm s\Rightarrow K,\qquad {kmax:g}\lt\tau\le {cmax:g}\ \mathrm s"
-                      r"\Rightarrow C" + (r",\qquad 15=\frac{3000\ \mathrm m}{2\cdot 100\ \mathrm{m/s}}"
-                                          if kmax == 15 else "")],
+                 "test, never a fact: the rest of the recording is held out as evidence, the evidence is scanned "
+                 "over nearby starts, and mode A is read alongside when it ran (v3.2.1: with WITH_A=1, or a start "
+                 "beyond an hour). Every start up to an hour is searched by mode C's pair search; mode K is only the "
+                 "fallback when the picker keeps fewer than two fly-overs. The given start itself is not shown in "
+                 "the reports.",
+        "equations": [rf"\tau\le {cmax:g}\ \mathrm s\Rightarrow C;\qquad\text{{picker stops}}\ \wedge\ \tau\le "
+                      rf"{kmax:g}\ \mathrm s\Rightarrow K"
+                      + (r",\qquad 15=\frac{3000\ \mathrm m}{2\cdot 100\ \mathrm{m/s}}" if kmax == 15 else "")],
         "numbers": rows, "figures": [],
         "code": [func_src(K / "modes.py", "mode_of"), func_src(K / "modes.py", "windows")],
         "kc": "inputs", "reads": ["inputs.json", "result_k.json (run)"]})
@@ -1039,34 +1016,6 @@ def kc_steps(kc, out, key=None):
                  func_src(K / "kt_evidence.py", "p_luck_dp"), func_src(K / "kt_evidence.py", "answer_p"),
                  func_src(K / "kt_evidence.py", "verdict_of")], "kc": "evidence", "reads": [KC_FILES["evidence"]]})
 
-    # decoys
-    rows = kc_missing(kc, "result") if res is None else []
-    figs = []
-    if res is not None:
-        dc = res.get("decoys") or {}
-        rows += [("decoys", f"{dc.get('n_random', 0)} random (within ±{common.KC_DECOY_SPAN / 3600:g} h), "
-                            f"{dc.get('n_hour', 0)} whole-hour, {dc.get('n_length', 0)} recording-length"),
-                 ("at least as good as the given start", ", ".join(str(k) for k in dc.get("at_least_as_good", []))
-                  or "none"),
-                 ("p", f"{dc.get('p', float('nan')):.4f}" + (" (beaten)" if dc.get("beaten") else
-                                                             " (NOT beaten)" + ("" if dc.get("enough", True) else
-                                                                                ": too few decoys")))]
-        rows += [(f"decoy {d['k']} ({d['kind']})", f"{float(d['offset_s']):+.0f} s: best p_luck {d['p_luck']:.4g}")
-                 for d in res.get("decoy_p_luck", [])]
-        if fig_kc_decoys(res, out / "fig" / "kc_decoys.png"):
-            figs.append(("kc_decoys.png", "Best p_luck at every decoy start against the given start's."))
-    steps.append({"title": f"Mode {M}: decoy starts",
-        "plain": f"The whole {M} procedure ran again at {common.KC_DECOYS} random starts within "
-                 f"±{common.KC_DECOY_SPAN / 3600:g} h of the given one, at every whole-hour time-zone or DST mistake "
-                 "and at ± the recording's length. The given start must beat every one on the best answer's p_luck "
-                 "(a tie counts against it).",
-        "equations": [r"p=\frac{1+k}{n+1},\quad k=\#\{\text{random decoys with }p_\mathrm{luck}\le "
-                      r"p_\mathrm{luck,given}\},\quad n=" + f"{common.KC_DECOYS}" + r"\ \Rightarrow\ p\le\frac1{"
-                      + f"{common.KC_DECOYS + 1}" + "}"],
-        "numbers": rows, "figures": figs,
-        "code": [func_src(K / "kt_verdict.py", "decoy_check"), func_src(K / "modes.py", "decoys")],
-        "kc": "decoys", "reads": [KC_FILES["result"], "D<kk>/evidence_k.json"]})
-
     # offset scan
     scan = (ev or {}).get("scan") or (res or {}).get("scan")
     rows = [("offset scan", "not run (no best answer, or kt_evidence.py did not finish)")] if not scan else [
@@ -1105,8 +1054,7 @@ def kc_steps(kc, out, key=None):
                                      f"apart: " + ("conflict" if cf["conflict"] else "the same answer")))
         am = res.get("audio_margin") or {}
         if am.get("given") is not None:
-            rows.append(("audio margin (reported only)", f"{am['given'] * 100:.1f} %, rank among {am['n']} random "
-                                                         f"decoys p = {am['rank_p']:.3f}"))
+            rows.append(("audio margin (reported only)", f"{am['given'] * 100:.1f} %"))
         if res.get("best_outside_region"):
             b = res["best_outside_region"]
             rows.append(("best answer outside the region", f"{b['lat']:.5f}, {b['lon']:.5f}, p_luck {b['p_luck']:.4g}"))
@@ -1115,13 +1063,13 @@ def kc_steps(kc, out, key=None):
             g_km = common.dist_m(key["lat"], key["lon"], ka["lat"], ka["lon"]) / 1000
             rows.append(("graded (answer key)", f"mode {M}'s best answer is {g_km:.2f} km from the truth"))
     steps.append({"title": f"Mode {M}: verdict, with mode A alongside",
-        "plain": "The K/C answer is reported only if the given start beat every decoy, the offset scan agrees, and "
-                 f"mode A did not locate somewhere else (more than {common.KC_CONFLICT_KM:g} km away, or a start "
-                 f"further than τ + {slack:g} s off). "
-                 "Otherwise mode A's verdict stands, with the K/C result noted. A rejected time is never combined "
-                 "with other evidence.",
-        "equations": [r"\text{located (given time)}\iff\text{own verdict located}\ \wedge\ p\le\tfrac1{"
-                      + f"{common.KC_DECOYS + 1}" + r"}\ \wedge\ "
+        "plain": "The K/C answer is reported only if its own verdict is located (one best answer, E[others] below "
+                 f"{common.KC_E_OTHERS_MAX:g}, no unheard airframe at it: mode A's bar), the offset scan agrees, and "
+                 f"mode A, when it ran, did not locate somewhere else (more than {common.KC_CONFLICT_KM:g} km away, "
+                 f"or a start further than τ + {slack:g} s off). "
+                 "Otherwise mode A's verdict stands when it ran, else the K/C run's own, with the K/C result noted. "
+                 "A rejected time is never combined with other evidence.",
+        "equations": [r"\text{located (given time)}\iff\text{own verdict located}\ \wedge\ "
                       r"\neg\text{scan flagged}\ \wedge\ \neg\text{conflict with A}"],
         "numbers": rows, "figures": [], "code": [func_src(K / "kt_verdict.py", "decide")], "kc": "verdict",
         "reads": [KC_FILES["result"]]})
@@ -1138,7 +1086,8 @@ def kc_meta(kc, meta, a_verdict):
 
 def kc_a_verdict(L, kc):
     """Mode A's verdict line when its report cannot be built: the picker's stop (common.py read mode K's base config:
-    there is no config.json), else its step 5 log's, else the K/C result's."""
+    there is no config.json), else its step 5 log's, else the K/C result's (v3.2.1: "mode A not run ..." when run.sh
+    skipped its steps 2-5, kt_verdict.A_NOT_RUN)."""
     if common.RUN is not None:
         why = "the search needs two fly-overs" if "the search needs two" in L["pick"] else "no config.json"
         return f"mode A stopped at the picker ({why}): no mode A result"
@@ -1147,13 +1096,14 @@ def kc_a_verdict(L, kc):
         return v
     if kc["result"] and (kc["result"].get("mode_a") or {}).get("verdict"):
         return kc["result"]["mode_a"]["verdict"]
-    return "mode A has no result"
+    return "mode A has no result (not run: run.sh's WITH_A=1 runs its steps 2-5)"
 
 
 def kc_without_a(a, out, L):
     """--kc when mode A has no report to show (it stopped at the picker, so common.py read mode K's base config, or it
-    wrote no holdout.json): a report of the K/C section alone, after one step with mode A's verdict. Returns True when
-    it wrote that report; False when mode A's report is there to be followed by the K/C section."""
+    wrote no holdout.json: v3.2.1 skips its steps 2-5 unless WITH_A=1): a report of the K/C section alone, after one
+    step with mode A's verdict. Returns True when it wrote that report; False when mode A's report is there to be
+    followed by the K/C section."""
     if common.RUN is None and (WORK / "holdout.json").exists():
         return False
     kc = kc_read(a.kc)

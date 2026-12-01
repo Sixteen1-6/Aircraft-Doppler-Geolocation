@@ -156,14 +156,14 @@ def test_pass_tests_load_once_share_masks_and_the_scan_reads_the_found_rule(flat
     assert "pass_passes" not in heard_scan                           # the heard path's scan dict is unchanged
 
 
-def test_the_verdict_refuses_a_mix_of_heard_and_pass_evidence(tmp_path):
+def test_the_verdict_refuses_evidence_of_another_mode(tmp_path):
     ev = {"pass_test": "pass"}
-    kv.same_pass_test(tmp_path, ev, {tmp_path / "D01": {"pass_test": "pass"}}, mode="pass")
-    with pytest.raises(SystemExit, match="KC_PASS_TEST is 'heard' but the given run's evidence was made with 'pass'"):
-        kv.same_pass_test(tmp_path, ev, {}, mode="heard")
-    with pytest.raises(SystemExit, match="D02 differ"):
-        kv.same_pass_test(tmp_path, ev, {tmp_path / "D02": {}}, mode="pass")      # no key: made by the heard test
-    kv.same_pass_test(tmp_path, {}, {tmp_path / "D01": {}}, mode="heard")         # files from before PR-5f
+    kv.same_pass_test(tmp_path, ev, mode="pass")
+    with pytest.raises(SystemExit, match="KC_PASS_TEST is 'heard' but the run's evidence was made with 'pass'"):
+        kv.same_pass_test(tmp_path, ev, mode="heard")
+    with pytest.raises(SystemExit, match="made with 'heard'"):
+        kv.same_pass_test(tmp_path, {}, mode="pass")                             # no key: made by the heard test
+    kv.same_pass_test(tmp_path, {}, mode="heard")                                # a file from before PR-5f
 
 
 def test_mode_a_never_imports_the_pass_test():

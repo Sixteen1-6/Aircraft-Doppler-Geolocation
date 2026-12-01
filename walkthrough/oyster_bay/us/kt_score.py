@@ -9,14 +9,14 @@ Each seed (one fly-over fit) is its own search, scored with that one event and t
      (nev = 1) and clock= in batches of K_TOP_PLANES (step 4's TOP_PAIRS): the fine pass and the hill-climb to 25 m,
      both sides of a track kept. The next batch runs while the last one gave a finalist, so the trace-consistent
      planes below the first 100 are checked too (PLAN_v3.2 §1.2 step 3, "every trace-consistent hypothesis"; PR-5b
-     review): a window stops at the first batch without a finalist, or when every plane is scored. PR-5c's nulls and
-     decoys must run this same rule, so E[others] and p_luck stay exchangeable;
+     review): a window stops at the first batch without a finalist, or when every plane is scored. PR-5c's nulls must
+     run this same rule, so E[others] and p_luck stay exchangeable;
   3. afg's trace_check: does the hypothesis' model curve reproduce the seed's traced points?
 Every hypothesis whose curve reproduces the trace (trace_check consistent) is a finalist: no top-25 cut. Its start
 lies inside its window (tol + CLOCK_SLACK, step 5's rule per window) by construction: score_point's clock forbids
 every other shift. Each finalist records its plane's coarse rank and batch, its seed's hold-out group (PR-5c: the
 seed's whole group is not evidence for it, and two seeds of one group are not independent searches) and in_region
-(inputs.json's region is applied at the verdict, PR-5c). The hold-out evidence, the decoys and the verdict are
+(inputs.json's region is applied at the verdict, PR-5c). The hold-out evidence and the verdict are
 PR-5c's; one curve alone is reproduced by many wrong planes (afg's trace_check docstring), so a K finalist is a
 proposal, not a location (PR-5c: kt_evidence.py rates it on the rest of the recording, kt_verdict.py decides).
 
@@ -189,7 +189,8 @@ def score_seed(s, fit, spots, wins, label, batch=K_TOP_PLANES):
 
 def main():
     if RUN is None or RUN["mode"] != "K":
-        raise SystemExit("kt_score.py is mode K's: set INPUTS to an inputs.json with tol_s <= 15 s")
+        raise SystemExit("kt_score.py is mode K's (v3.2.1: the fallback when the picker stops): set INPUTS to an "
+                         "inputs.json with tol_s <= 15 s, and INPUTS_MODE=K when the recording has a config.json")
     seeds = read_json(WORK / "seeds_k.json")
     base = "config.json" if (Path(REC) / "config.json").exists() else "k_base.json"
     if seeds.get("base") != base:

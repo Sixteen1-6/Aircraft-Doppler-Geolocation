@@ -41,7 +41,7 @@ Output: measure/NAME.<tag>.csv/.json (each box, and each merged chain "c3+c1" in
 measure/measure_k.json: every row (status measured, failed, merged or replaced), what the picker did with the
 same boxes (candidates.json: picker_status, and picker_kept, the kept fits its boxes meet), the admission and seed
 reasons (kt_fits: "admit" and "seed_why", empty lists when the fit is admitted / seeds), and every join tested with
-its numbers. kt_seed.py reads it (kt_fits.load_fits, measured=) in the given run and in every decoy run. With no
+its numbers. kt_seed.py reads it (kt_fits.load_fits, measured=). With no
 boxes.json (a hand-written config) it writes rows: null, and K reads the picker's candidates.json as before (PR-5b).
 Mode K only.
     INPUTS=inputs.json RECORDING=... python kt_measure.py
@@ -366,8 +366,8 @@ def main():
     from common import DATA, NAME, REC, REPO, RUN, SPEC, write_json
 
     if RUN is None or RUN["mode"] != "K":
-        raise SystemExit("kt_measure.py is mode K's: set INPUTS to an inputs.json with tol_s <= 15 s (INPUTS_MODE=K "
-                         "when it also selects C)")
+        raise SystemExit("kt_measure.py is mode K's (v3.2.1: the fallback when the picker stops): set INPUTS to an "
+                         "inputs.json with tol_s <= 15 s, and INPUTS_MODE=K when the recording has a config.json")
     t0 = time.time()
     out_dir = measure_dir(DATA, NAME, RUN["tag"])
     out_dir.mkdir(parents=True, exist_ok=True)

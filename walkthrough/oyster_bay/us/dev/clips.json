@@ -23,20 +23,10 @@
   "tau60": {"tol_s": 60, "start": "floor_minute",
             "note": "the start floored to the minute (0 to 59 s early); meaningful once v3.2's mode C exists"},
   "k3": {"tol_s": 3, "start": "exact", "inputs": true,
-         "note": "v3.2 mode K from an inputs.json (never config.json): the true start, tau 3 s (PLAN 4, condition 2)"},
+         "note": "v3.2.1 exact route from an inputs.json (never config.json): mode C, or K when the pick stopped; the true start, tau 3 s (PLAN 4, condition 2)"},
   "k15": {"tol_s": 15, "start": "offset", "offset_s": 10, "inputs": true,
-          "note": "v3.2 mode K at its boundary (tau 15 s, K_MAX_TOL inclusive): the start given 10 s late"},
+          "note": "v3.2.1 exact route at K_MAX_TOL (tau 15 s, inclusive: K is the fallback when the pick stopped): the start given 10 s late"},
   "c60": {"tol_s": 60, "start": "floor_minute", "inputs": true,
-          "note": "v3.2 mode C: the true start floored to the minute, tau 60 s (PLAN 4, condition 4)"},
-  "kw_dst": {"tol_s": 3, "start": "wrong", "offset_s": 3600, "inputs": true, "wrong": "time",
-             "note": "--wrong-time, PLAN 4 condition 3, DST: given 1 h late (the sign is a choice)"},
-  "kw_utc": {"tol_s": 3, "start": "wrong", "offset_s": -18000, "inputs": true, "wrong": "time",
-             "note": "--wrong-time, local time entered as UTC: given 5 h early (k = 5 of 4..7 is a choice)"},
-  "kw_len": {"tol_s": 3, "start": "wrong", "offset": "rec_len", "inputs": true, "wrong": "time",
-             "note": "--wrong-time, the file's end time taken as its start: given late by the config's rec_len"},
-  "kw_round": {"tol_s": 3, "start": "wrong", "offset_s": 25, "inputs": true, "wrong": "time",
-               "note": "--wrong-time, minute rounding: given 25 s late (inside 15-30 s; 25 and the sign: choice)"},
-  "kd7": {"tol_s": 3, "start": "exact", "days": 7, "inputs": true, "wrong": "date",
-          "note": "--wrong-date: the true time of day 7 days later (same weekday), on that date's ADS-B day"}
+          "note": "v3.2 mode C: the true start floored to the minute, tau 60 s (PLAN 4, condition 4)"}
  }
 }

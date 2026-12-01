@@ -23,7 +23,7 @@ For one seed and one window (start, tau), in step 2's style (its prefilter, terr
   - each patch is laid with spots at most NODE_STEP apart (step 4's grid step) along and across, edges included;
   - with a region in inputs.json, every spot is still kept and flagged in_region (counted): the region is applied at
     the verdict (PR-5c), so the best site outside it can be reported (PLAN §1) and a wrong region (an input to test,
-    §1.4) removes nothing from the search or from the decoys.
+    §1.4) removes nothing from the search.
 This is analytic placement (afg's run_search corridors exceed its node limit at CONUS scale: PLAN_v3.2 §1.2).
 
 Output (the K folder, WALK_DATA/us/NAME/K-<hash>/): seeds_k.json (fits, dropped rows, hold-out groups, counts per
@@ -144,8 +144,8 @@ def seed_patches(S, hagl, idx, th, e, start, tau, region=None):
 
 def main():
     if RUN is None or RUN["mode"] != "K":
-        raise SystemExit("kt_seed.py is mode K's: set INPUTS to an inputs.json with tol_s <= 15 s (INPUTS_MODE=K "
-                         "when it also selects C)")
+        raise SystemExit("kt_seed.py is mode K's (v3.2.1: the fallback when the picker stops): set INPUTS to an "
+                         "inputs.json with tol_s <= 15 s, and INPUTS_MODE=K when the recording has a config.json")
     wins = searched_windows(RUN)
     region = RUN["inputs"].get("region")
     base = "config.json" if (REC / "config.json").exists() else "k_base.json"

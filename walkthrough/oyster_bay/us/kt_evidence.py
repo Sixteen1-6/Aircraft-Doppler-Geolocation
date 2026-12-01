@@ -34,7 +34,7 @@ of every non-jet airframe within HOLD_R heard inside the recording, its Doppler 
 every placement of the recording, the finalist's own search fly-overs' stretches masked identically at every placement,
 and an exchangeable rank: found when it ranks among the best PT_ALPHA = 1/53 of the valid placements, q its exact luck
 rate (the share of placements that would pass). A found pass is a hold-out where a heard pass is (combine(), one
-airframe once), in the given run and in every decoy run, but chained by its curve's reach (combine_pass, the PR-5f
+airframe once), but chained by its curve's reach (combine_pass, the PR-5f
 review): two passes are one test when |t_i - t_j| <= min(half_i, half_j) + w x hop, and a pass joins a detection
 group within min(half, CURVE_HALF) + w x hop of a member (never less than K_GROUP_GAP), since one tone can make passes
 up to a curve's length apart "found". Every pass of a finalist's own search airframes is skipped (own_search_rows,
@@ -46,7 +46,7 @@ MERGE_KM away would be one more chance to lose "located". The offset scan reads 
 (pass_test.found_at).
 KC_PASS_TEST=heard (the default, settings.py) is the heard test above, its code path unchanged; KC_PASS_TEST=off uses
 neither (no heard/pass evidence, no unheard downgrade). The mode is recorded in evidence_k.json ("pass_test"), and
-kt_verdict refuses a given run and decoy runs made with different modes.
+kt_verdict refuses evidence made with another mode than KC_PASS_TEST.
 
 Answers. Finalists within MERGE_KM and MERGE_S of each other (step 5's numbers, any seed or search, chained; the
 answer's diameter is reported) are one answer, scored by sub-answer (answer_subs):
@@ -72,19 +72,19 @@ answer is taken among the answers inside it, and the best one outside is reporte
                member with the heard test, at its representative with the pass test)
   not located  no answer confirms anything
 Logged only, never in the verdict (PLAN_v3.2 PR-5, §1.2 step 6): the audio margin (audio_margin: v3.1's (#1 - #2) /
-#1 per search and at the best answer; kt_verdict.py ranks it among the decoys'), graded hold-out p-values (per
+#1 per search and at the best answer; kt_verdict.py reports it), graded hold-out p-values (per
 finalist and group: the rank of its best curve-check rms among its luck trials' best rms) and a pitch-step ordering
 (the confirming answers ordered by the groups they confirm only with a pitch step, then p_luck).
-This is the K/C run's own verdict; kt_verdict.py adds the decoys, the offset scan and mode A (PLAN_v3.2 §1.4).
+This is the K/C run's own verdict; kt_verdict.py adds the offset scan and mode A when it ran (PLAN_v3.2-exact §3).
 
-Offset scan (PLAN_v3.2 §1.4 check 2, not in a decoy run). At the best answer's representative site, every one of its
+Offset scan (PLAN_v3.2 §1.4 check 2). At the best answer's representative site, every one of its
 groups and heard passes is scored again with the start moved by delta = -(tau + KC_SCAN_PAD) .. +(tau + KC_SCAN_PAD) in
 KC_SCAN_STEP steps, with no time gate: E(delta) = the sum of ln(1/q) over the groups confirmed at that start (the curve
 check, and the heard test's statistic against its own null at that clock). It is flagged when the best E outside
 +-(tau + CLOCK_SLACK) (the window K's and C's scorer searches) beats the best inside (ties go to the given time); the
 difference is logged (out_minus_in).
 
-Output: WORK/evidence_k.json (in a decoy run, its D<kk>/ folder). Modes K and C only; mode A never reaches this file.
+Output: WORK/evidence_k.json. Modes K and C only; mode A never reaches this file.
 """
 import multiprocessing as mp
 import time
@@ -1040,7 +1040,7 @@ def main():
     mode = pass_test_mode()                          # v3.2 PR-5f: "heard" (default), "pass" or "off"
     hyps, fly, groups, held, specs, fits = (k_inputs if RUN["mode"] == "K" else c_inputs)(RUN)
     keys = [r["group"] for r in hyps] if RUN["mode"] == "K" else None   # K: one sub-answer per seed group
-    print(f"mode {RUN['mode']}{' decoy ' + RUN['decoy']['label'] if RUN.get('decoy') else ''}: {len(hyps)} finalists, "
+    print(f"mode {RUN['mode']}: {len(hyps)} finalists, "
           f"{len(fly)} hold-out fit(s) in {len(groups)} group(s): "
           + "; ".join("+".join(fly[j]["name"] for j in g) for g in groups))
     cache = load_cache() if hyps else None
@@ -1069,7 +1069,7 @@ def main():
     print("audio margin (reported only): "
           + ("none" if am["top"] is None else f"top {am['top'] * 100:.1f} %"
              + ("" if am["best"] is None else f", at the best answer {am['best'] * 100:.1f} %")))
-    if not RUN.get("decoy") and ev["best"] is not None:          # the offset scan: the given run only
+    if ev["best"] is not None:                       # the offset scan, at the best answer
         ans = ev["answers"][ev["best"]]
         rep = ans["rep"]
         ans["_heard_rep"] = ev["finalists"][rep]["heard"] if mode == "heard" else []

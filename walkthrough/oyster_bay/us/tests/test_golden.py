@@ -216,16 +216,17 @@ def test_mode_a_record_is_unchanged_by_stage_5e(tmp_path):
 
 
 def _kc_folder(work, tag, p_luck=0.01, mode="K"):
+    """A finished K/C folder (v3.2.1: no decoy folders)."""
     d = work / f"{mode}-{tag}"
-    (d / "D01").mkdir(parents=True)
-    (d / "measure").mkdir()
+    (d / "measure").mkdir(parents=True)
     (d / "inputs.json").write_text(json.dumps({"start_utc": 946728000.0 + int(tag[:4], 16), "tol_s": 3.0}))
     (d / "result_k.json").write_text(json.dumps({"mode": mode, "verdict": "located (given time); mode A: located",
                                                  "best_p_luck": p_luck, "folder": str(d)}))
     (d / "seeds_k.json").write_text(json.dumps({"seeds": [1, 2], "note": f"wrote {mode}-{tag}/seeds_k.json"}))
     np.savez(d / "measure" / "measure_k.npz", f=np.array([1.5, 2.5]))
-    (d / "D01" / "evidence_k.json").write_text(json.dumps({"best_p_luck": 0.5}))
-    (work.parent.parent / f"R.{mode}-{tag}.verdict.log").write_text("VERDICT (K): located (given time)\n  decoys\n")
+    (d / "evidence_k.json").write_text(json.dumps({"best_p_luck": p_luck}))
+    (work.parent.parent / f"R.{mode}-{tag}.verdict.log").write_text(
+        f"VERDICT ({mode}): located (given time)\n  offset scan: best +0 s (inside the window)\n")
     return d
 
 
@@ -240,7 +241,7 @@ def test_kc_folders_are_hashed_with_the_tag_normalised(tmp_path):
     kc = a["runs"]["TS02/k3"]["kc"]
     assert list(kc) == ["K-<tag>"]
     files = sorted(kc["K-<tag>"]["files"])
-    assert files == ["work/D01/evidence_k.json", "work/measure/measure_k.npz", "work/result_k.json",
+    assert files == ["work/evidence_k.json", "work/measure/measure_k.npz", "work/result_k.json",
                      "work/seeds_k.json"]                         # inputs.json is never hashed
     assert kc["K-<tag>"]["verdict"] == "VERDICT (K): located (given time)"
     assert golden.compare(a, b) == []                             # another salt and tag: the same outputs
@@ -256,13 +257,22 @@ def test_kc_compare_sees_a_kc_output_difference(tmp_path):
         rd = _mode_a_dev_out(tmp_path / out, mode="k3")
         _kc_folder(rd / "walk" / "us" / "R", "0123456789ab", p_luck=p)
         recs.append(golden.record_dev_out(tmp_path / out))
-    assert golden.compare(*recs) == ["TS02/k3 K-<tag>: work/result_k.json differs"]
+    assert golden.compare(*recs) == ["TS02/k3 K-<tag>: work/evidence_k.json differs",
+                                     "TS02/k3 K-<tag>: work/result_k.json differs"]
     del recs[1]["runs"]["TS02/k3"]["kc"]
     assert golden.compare(*recs) == ["TS02/k3 K-<tag>: only in A"]
 
 
+def test_a_c_folder_is_keyed_by_its_mode(tmp_path):
+    """v3.2.1: k3 and k15 make a C folder (the exact route), keyed "C-<tag>", with its own verdict line."""
+    rd = _mode_a_dev_out(tmp_path / "out", mode="k3")
+    _kc_folder(rd / "walk" / "us" / "R", "0123456789ab", mode="C")
+    kc = golden.record_dev_out(tmp_path / "out")["runs"]["TS02/k3"]["kc"]
+    assert list(kc) == ["C-<tag>"] and kc["C-<tag>"]["verdict"] == "VERDICT (C): located (given time)"
+
+
 def test_refused_runs_are_not_recorded(tmp_path):
-    rd = _mode_a_dev_out(tmp_path / "out", mode="kw_utc")
+    rd = _mode_a_dev_out(tmp_path / "out", mode="k3")
     man = json.loads((rd / "run.json").read_text())
     (rd / "run.json").write_text(json.dumps(dict(man, status="refused")))
     assert golden.record_dev_out(tmp_path / "out")["runs"] == {}

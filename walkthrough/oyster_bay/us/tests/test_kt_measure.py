@@ -334,16 +334,3 @@ def test_seed_why_is_named_as_in_kt_seed():
     assert 'row["seed_why"]' in src and 'row["seed"]' not in src
 
 
-def test_the_verdict_refuses_decoys_seeded_from_another_measurement(tmp_path):
-    """5d review: a K folder resumed across PR-5d could hold a given run seeded from one fit list and decoys from
-    another; the verdict refuses it."""
-    import kt_verdict
-    given, d1, d2 = tmp_path, tmp_path / "D01", tmp_path / "D02"
-    for d in (d1, d2):
-        d.mkdir()
-    for d in (given, d1, d2):
-        (d / "seeds_k.json").write_text(json.dumps({"measured": "/w/measure/measure_k.json"}))
-    kt_verdict.same_measurement(given, [d1, d2])
-    (d2 / "seeds_k.json").write_text(json.dumps({"fits": []}))            # a pre-5d decoy: no "measured" key
-    with pytest.raises(SystemExit, match="D02"):
-        kt_verdict.same_measurement(given, [d1, d2])

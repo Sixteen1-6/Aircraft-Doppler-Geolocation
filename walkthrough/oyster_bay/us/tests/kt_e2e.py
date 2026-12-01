@@ -3,8 +3,8 @@ no config.json), then kt_seed.main() and kt_score.main() with the cache and a fl
 network). Run by tests/test_kt.py and tests/test_kt_verdict.py:
     python tests/kt_e2e.py ROOT [STEPS]
 ROOT from kt_world.build; STEPS comma-separated, default seed,score; also evidence (kt_evidence.main, the heard tracks
-from the same cache, every type a C172), decoys (prints DECOYS n) and verdict (kt_verdict.main). KC_DECOY in the
-environment runs that decoy."""
+from the same cache, every type a C172) and verdict (kt_verdict.main). v3.2.1: INPUTS_MODE=K (mode K is the
+fallback run; without INPUTS_MODE a recording with a config.json would select mode C)."""
 import os
 import subprocess
 import sys
@@ -17,8 +17,9 @@ STEPS = (sys.argv[2] if len(sys.argv) > 2 else "seed,score").split(",")
 US = Path(__file__).resolve().parents[1]
 os.environ.update(RECORDING=str(ROOT / "recs" / "syn"), WALK_DATA=str(ROOT / "walk"), FLYLOC_DATA=str(ROOT / "flyloc"),
                   INPUTS=str(ROOT / "inputs.json"), SPEC=str(ROOT / "work" / "syn.spec.npz"))
-for k in ("ANSWER_KEY", "INPUTS_MODE", "REC_ROOT", "SCORE_STEADY", "QUIET_WORKERS"):
+for k in ("ANSWER_KEY", "REC_ROOT", "SCORE_STEADY", "QUIET_WORKERS"):
     os.environ.pop(k, None)
+os.environ["INPUTS_MODE"] = "K"
 if not (ROOT / "recs" / "syn" / "config.json").exists():     # the picker stopped: K's own base config
     r = subprocess.run([sys.executable, "modes.py", "kbase", str(ROOT / "inputs.json"), "--name", "syn", "--date",
                         "2024-01-01", "--spec", str(ROOT / "work" / "syn.spec.npz"), "--boxes",
@@ -67,7 +68,5 @@ if "score" in STEPS:
     kt_score.main()
 if "evidence" in STEPS:
     kt_evidence.main()
-if "decoys" in STEPS:
-    kt_verdict.main(["--decoys"])
 if "verdict" in STEPS:
     kt_verdict.main([])

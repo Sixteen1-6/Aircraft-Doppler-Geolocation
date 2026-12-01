@@ -9,10 +9,10 @@ recording at import) with the network blocked (MathJax falls back to its web add
 Checked:
   - without --kc the trace report and the deck are byte-identical to the code before this change (the commit before
     the one that added --kc, from git; skipped without that history);
-  - with --kc each is mode A's content, unchanged, followed by the K/C section; the by-hand slides reproduce the
-    saved decoy p and p_luck; the given start never appears;
-  - a K run that stopped partway (files missing), a C run, and mode A stopped at the picker (K only, INPUTS set)
-    still build.
+  - with --kc each is mode A's content, unchanged, followed by the K/C section; the by-hand slide reproduces the
+    saved p_luck; the given start never appears; v3.2.1: no decoy step, figure or slide;
+  - a K run that stopped partway (files missing), a C run, mode A stopped at the picker (K only, INPUTS set) and
+    mode A not run (v3.2.1, no WITH_A: no holdout.json) still build.
 """
 import json
 import os
@@ -174,25 +174,14 @@ def _evidence(groups, window="given"):
     return json.loads(json.dumps(ev, default=float))        # as written: int keys become strings
 
 
-def _decoys(p_given):
-    """Decoy runs' best p_luck: 19 random (two of them at least as good as the given start), 2 whole-hour, 1 length."""
-    ps = [1.0] * 17 + [p_given, p_given / 2]
-    out = [{"k": k + 1, "kind": "random", "offset_s": 300.0 * (k + 1) - 3000.0, "label": "decoy", "p_luck": x}
-           for k, x in enumerate(ps)]
-    out += [{"k": 20, "kind": "hour", "offset_s": -3600.0, "label": "-3600 s (DST)", "p_luck": 0.5},
-            {"k": 21, "kind": "hour", "offset_s": 3600.0, "label": "+3600 s (DST)", "p_luck": 1.0},
-            {"k": 22, "kind": "length", "offset_s": -2400.0, "label": "-2400 s (stamp)", "p_luck": 1.0}]
-    return out
-
-
 def _kc_folder(folder, mode, hold_a, windows):
     """A finished K (or C) run's folder."""
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "VERSION").write_text("v3.2\n")
+    (folder / "VERSION").write_text("v3.2.1\n")
     inp = {"start_utc": REC0, "tol_s": 3.0 if mode == "K" else 60.0,
            "alternatives": [{"offset_s": -3600.0, "why": "DST"}], "region": None, "source": "synthetic test"}
     (folder / "inputs.json").write_text(json.dumps(inp, indent=1, sort_keys=True) + "\n")
-    run = {"mode": mode, "pipeline_version": "v3.2", "windows": windows}
+    run = {"mode": mode, "pipeline_version": "v3.2.1", "windows": windows}
     groups = [["E1"], ["H1"], ["E2"]]
     if mode == "K":
         fit = lambda t, v, d: {"t_cpa_rx": t, "v": v, "d": d, "rms_hz": 0.4, "f0": 120.0, "n_eff": 30.0}
@@ -239,12 +228,7 @@ def _kc_folder(folder, mode, hold_a, windows):
     ev = _evidence(groups)
     ev["run"] = run
     (folder / "evidence_k.json").write_text(json.dumps(ev, indent=1))
-    decoys = _decoys(ev["best_p_luck"])
-    for d in decoys:
-        p = folder / modes.decoy_folder(d["k"])
-        p.mkdir(exist_ok=True)
-        (p / "evidence_k.json").write_text(json.dumps({"best_p_luck": d["p_luck"], "verdict": "-"}))
-    res = kv.decide(mode, ev, decoys, hold_a, 3.0)
+    res = kv.decide(mode, ev, hold_a, 3.0)
     res["run"] = run
     (folder / "result_k.json").write_text(json.dumps(res, indent=1, default=float))
     return ev, res
@@ -391,13 +375,14 @@ def test_the_kc_trace_is_mode_as_steps_unchanged_then_the_kc_steps(world, k_repo
     kc = "\n".join(sk[len(sa):])
     for t in ("Mode K: what was given", "Mode K: measure every falling detection again", "Mode K: seeds and patches",
               "Mode K: score the patches against the audio", "Mode K: hold-out evidence and luck",
-              "Mode K: decoy starts", "Mode K: offset scan", "Mode K: verdict, with mode A alongside"):
+              "Mode K: offset scan", "Mode K: verdict, with mode A alongside"):
         assert t in kc, t
+    assert "decoy" not in kc.lower()                               # v3.2.1: no decoys
     res = world["k_res"]
     assert "given, ± 3 s (τ)" in kc and "join c2 → c3" in kc and "merged c2+c3" in kc
-    assert f"{res['decoys']['p']:.4f}" in kc and res["verdict"] in kc.replace("&#x27;", "'")
+    assert res["verdict"] in kc.replace("&#x27;", "'") and res["row"] == 1
     assert f"row {res['row']} ←" in kc and "SYN0" in kc            # finalists named as mode A names its finalists
-    assert 'src="fig/kc_decoys.png"' in kc and 'src="fig/kc_scan.png"' in kc
+    assert 'src="fig/kc_scan.png"' in kc
     _no_given_start(kc)
     assert "+0.4 s from the given start" in kc
 
@@ -410,12 +395,8 @@ def test_the_kc_deck_is_mode_as_slides_then_kc_slides_with_by_hand_numbers(world
     kc = "\n".join(sk[len(sa):])
     _no_given_start(kc)
     hand = [s for s in sk[len(sa):] if 'class="slide worked"' in s]
-    assert len(hand) == 2
-    ev, res = world["k_ev"], world["k_res"]
-    dp = by_hand.decoy_p(res)
-    assert dp["p"] == pytest.approx(res["decoys"]["p"]) and dp["k"] == 2 and dp["n"] == 19
-    assert any("The decoy check" in s and f"=\\frac{{1+{dp['k']}}}{{{dp['n']}+1}}={dp['p']:.4f}" in s
-               and "saved: }" + f"{res['decoys']['p']:.4f}" in s for s in hand)
+    assert len(hand) == 1 and "decoy" not in kc.lower()            # v3.2.1: the luck slide only, no decoys
+    ev = world["k_ev"]
     w = by_hand.kc_luck(ev)
     a0 = ev["answers"][ev["best"]]
     assert w["p_sub"] == pytest.approx(a0["p_luck_best_sub"], rel=1e-9)
@@ -423,7 +404,7 @@ def test_the_kc_deck_is_mode_as_slides_then_kc_slides_with_by_hand_numbers(world
     assert any("Luck rates and p_luck" in s and f"={by_hand.tex_g(w['p_sub'])}\\quad(\\text{{saved: }}"
                f"{by_hand.tex_g(a0['p_luck_best_sub'])})" in s for s in hand)
     assert by_hand.tex_g(6.832e-05) == r"6.832\times10^{-5}" and by_hand.tex_g(0.25) == "0.25"
-    assert "class=\"fig\"><img src=\"fig/kc_decoys.png\"" in kc
+    assert "kc_decoys.png" not in kc
 
 
 def test_the_kc_reports_land_beside_mode_as(world, k_reports):
@@ -441,8 +422,6 @@ def test_a_c_run_and_a_k_run_that_stopped_partway_still_build(world, tmp_path):
     shutil.copytree(world["k"], part)
     for f in ("result_k.json", "evidence_k.json", "ranked_k.json"):
         (part / f).unlink()
-    for d in part.glob("D*"):
-        shutil.rmtree(d)
     for which in ("trace_report", "slides"):
         t = report(world, which, tmp_path / which, ["--kc", str(part)])
         assert "not written (kt_score.py did not run or did not finish)" in t
@@ -459,7 +438,7 @@ def test_mode_a_stopped_at_the_picker_gives_the_kc_part_alone(world, tmp_path):
     rec.mkdir(parents=True)
     inp = root / "inputs.json"
     inp.write_text(json.dumps({"start_utc": REC0, "tol_s": 3.0}))
-    tag = modes.select_run(modes.load(inp), salt=modes.kc_salt(walk))["tag"]
+    tag = modes.select_run(modes.load(inp), "K", salt=modes.kc_salt(walk))["tag"]   # v3.2.1: K is the fallback
     k = walk / "us" / world["name"] / tag
     shutil.copytree(world["k"], k)
     (k / "inputs.json").write_text(json.dumps(modes.load(inp), indent=1, sort_keys=True) + "\n")
@@ -471,7 +450,7 @@ def test_mode_a_stopped_at_the_picker_gives_the_kc_part_alone(world, tmp_path):
     for which in ("trace_report", "slides"):
         t = report(w, which, tmp_path / which, ["--kc", str(k)], env_extra={"INPUTS": str(inp)})
         assert "mode A stopped at the picker (the search needs two fly-overs)" in t
-        assert "Mode K: decoy starts" in t and "Score against the audio" not in t
+        assert "Mode K: offset scan" in t and "Score against the audio" not in t and "decoy" not in t.lower()
         _no_given_start(t)
 
 
@@ -487,6 +466,31 @@ def test_mode_a_without_holdout_json_gives_its_verdict_then_the_kc_part(world, t
     t = report(w, "trace_report", tmp_path / "t", ["--kc", str(walk / "us" / world["name"] / "K-0123456789ab")])
     assert v in t and "Mode K: verdict, with mode A alongside" in t and "Score against the audio" not in t
     assert "no holdout.json" in report(w, "trace_report", tmp_path / "a")      # mode A's own: the note, as before
+
+
+def test_mode_a_not_run_gives_the_not_run_verdict_then_the_kc_part(world, tmp_path):
+    """v3.2.1: with INPUTS and no WITH_A, run.sh skips mode A's steps 2-5 (no holdout.json, no step 5 log), and the
+    verdict says mode A did not run (kt_verdict.A_NOT_RUN). Both reports are that verdict, then the K/C section, with
+    no decoy anywhere."""
+    walk = tmp_path / "walk"
+    shutil.copytree(world["walk"], walk)
+    (walk / "us" / world["name"] / "holdout.json").unlink()
+    for step in ("pairs", "quiet", "score", "holdout"):
+        (walk / f"{world['name']}.{step}.log").unlink()
+    c = walk / "us" / world["name"] / "C-0123456789ab"
+    ev = json.loads((c / "evidence_k.json").read_text())
+    res = kv.decide("C", ev, None, 60.0)
+    assert res["mode_a"] == {"ran": False, "verdict": kv.A_NOT_RUN, "answer": None}
+    assert res["verdict"].endswith(kv.A_NOT_RUN) and res["row"] == 1
+    res["run"] = json.loads((world["c"] / "result_k.json").read_text())["run"]
+    (c / "result_k.json").write_text(json.dumps(res, indent=1, default=float))
+    w = dict(world, walk=walk)
+    for which in ("trace_report", "slides"):
+        t = report(w, which, tmp_path / which, ["--kc", str(c)])
+        assert kv.A_NOT_RUN in t.replace("&#x27;", "'"), which
+        assert "Mode C: verdict, with mode A alongside" in t and "Score against the audio" not in t
+        assert "decoy" not in t.lower()
+        _no_given_start(t)
 
 
 # ---------------------------------------------------------------- by hand, in process
@@ -520,15 +524,9 @@ def test_kc_luck_enumeration_equals_the_dp_for_mixed_items():
         assert w["p_sub"] == pytest.approx(p, rel=1e-9) and w["evidence"] == pytest.approx(e)
 
 
-def test_decoy_p_counts_ties_against_the_given_time():
-    res = {"best_p_luck": 0.01, "decoy_p_luck": [{"k": 1, "kind": "random", "offset_s": 100.0, "p_luck": 0.01},
-                                                  {"k": 2, "kind": "random", "offset_s": 200.0, "p_luck": 0.5},
-                                                  {"k": 3, "kind": "hour", "offset_s": 3600.0, "p_luck": 0.001}]}
-    w = by_hand.decoy_p(res)
-    assert (w["k"], w["n"]) == (1, 2) and w["p"] == pytest.approx(2 / 3)
-    dc = kv.decoy_check(0.01, [dict(d, label="x") for d in res["decoy_p_luck"]], n_min=2)
-    assert dc["p"] == pytest.approx(w["p"])
-    assert by_hand.decoy_p(None) is None and by_hand.kc_luck({"best": None, "answers": []}) is None
+def test_kc_luck_of_no_answer_is_none():
+    assert by_hand.kc_luck({"best": None, "answers": []}) is None
+    assert not hasattr(by_hand, "decoy_p") and not hasattr(tr, "fig_kc_decoys")   # v3.2.1: no decoys
 
 
 def test_kc_steps_on_an_empty_folder_say_what_is_missing(tmp_path):
@@ -538,7 +536,7 @@ def test_kc_steps_on_an_empty_folder_say_what_is_missing(tmp_path):
     kc = tr.kc_read(k)
     (tmp_path / "fig").mkdir()
     steps = tr.kc_steps(kc, tmp_path)
-    assert kc["mode"] == "K" and len(steps) == 8 and set(kc["missing"]) == set(tr.KC_FILES.values()) - {"holdout.json"}
+    assert kc["mode"] == "K" and len(steps) == 7 and set(kc["missing"]) == set(tr.KC_FILES.values()) - {"holdout.json"}
     rows = [v for s in steps for _, v in s["numbers"]]
     assert sum("not written" in str(v) for v in rows) >= 5
     assert tr.kc_meta(kc, {"title": "T", "query": ""}, "located")["verdict"].startswith("mode K: no verdict")

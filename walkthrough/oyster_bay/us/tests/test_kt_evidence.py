@@ -1,24 +1,18 @@
-"""v3.2 PR-5c: mode K/C's evidence (kt_evidence.py), decoys (modes.decoys) and verdict (kt_verdict.decide), on synthetic
+"""v3.2 PR-5c, v3.2.1: mode K/C's evidence (kt_evidence.py) and verdict (kt_verdict.decide; no decoys), on synthetic
 data only: no ADS-B day, no spectrogram, no network. The end-to-end runs on kt_world's synthetic recording are in
 test_kt_verdict.py."""
-import json
 import math
-import os
-import subprocess
-import sys
 
 import kt_evidence as ke
 import kt_verdict as kv
 import numpy as np
 import pytest
 import step5_holdout as s5
-from conftest import US, write_recording
 from scipy.stats import binom
 from test_quiet_heard import MIC, QUIET, REC0, REC_LEN, ST, draw, flat_tracks, noise, track
 
 import quiet_heard as qh
 
-import modes
 import settings
 
 T0 = float(np.datetime64("2024-01-01T12:00:00", "s").astype("int64"))
@@ -317,81 +311,6 @@ def test_the_region_picks_the_best_answer_inside_and_reports_the_best_outside():
     assert v["best"] is None and v["verdict"] == "not located: no candidate in the region confirms a hold-out"
 
 
-# ---- decoys ------------------------------------------------------------------------------------------------------
-
-def _run(tol=3.0, start=T0, alts=(), mode=None):
-    inp = modes.validate({"start_utc": start, "tol_s": tol, "alternatives": list(alts)})
-    run = modes.select_run(inp, mode, salt=SALT)
-    modes.day_check(run, "2024-01-01", 2400.0)
-    return run
-
-
-def test_decoys_are_19_seeded_starts_within_2_h_plus_the_whole_hour_alternatives():
-    run = _run()
-    d = modes.decoys(run, "2024-01-01", 2400.0)
-    rand = [x["offset_s"] for x in d if x["kind"] == "random"]
-    hours = [x["offset_s"] for x in d if x["kind"] == "hour"]
-    assert len(rand) == settings.KC_DECOYS == 19 and len(set(rand)) == 19
-    assert all(2 * 3.0 + 60.0 < abs(o) <= 7200.0 for o in rand) and all(o == round(o) for o in rand)
-    assert sorted(hours) == [-3600.0, 3600.0, 14400.0, 18000.0, 21600.0, 25200.0, 28800.0]
-    # an offset of about the recording's length (a stamp at its end) is a known mistake the decoys can name (§1.4)
-    assert [(x["offset_s"], x["label"]) for x in d if x["kind"] == "length"] == [
-        (-2400.0, "-2400 s (stamp is the end of the recording)"),
-        (2400.0, "+2400 s (the recording's length the other way)")]
-    assert [x["k"] for x in d] == list(range(1, 29)) and d == modes.decoys(run, "2024-01-01", 2400.0)   # seeded
-    assert [x["kind"] for x in d] == ["random"] * 19 + ["hour"] * 7 + ["length"] * 2
-    # windows clear every searched window (an alternative is a hypothesis, never a decoy); all on the ADS-B day
-    run2 = _run(alts=[{"offset_s": 3600.0, "why": "DST"}])
-    d2 = modes.decoys(run2, "2024-01-01", 2400.0)
-    assert 3600.0 not in [x["offset_s"] for x in d2] and -3600.0 not in [x["offset_s"] for x in d2]
-    assert all(min(abs(x["offset_s"] + a - b) for a in (0, 3600) for b in (0, 3600)) > 66.0 for x in d2)
-    late = _run(start=T0 + 9 * 3600)                          # 21:00 UTC: little of the day is left after the start
-    d3 = modes.decoys(late, "2024-01-01", 2400.0)
-    day_end = T0 + 12 * 3600
-    assert all(T0 + 9 * 3600 + x["offset_s"] + 2400 + 3 <= day_end for x in d3)
-    assert [x["offset_s"] for x in d3 if x["kind"] == "hour"] == [-3600.0, 3600.0]   # +4 h and later: off the day
-    c = _run(tol=1800.0)                                      # mode C, tau 30 min: the range widens to keep room
-    dc = modes.decoys(c, "2024-01-01", 2400.0)
-    assert all(abs(x["offset_s"]) > 2 * 1800 + 60 for x in dc) and max(abs(x["offset_s"]) for x in dc) > 7200
-    assert [x["offset_s"] for x in dc if x["kind"] == "hour"] == [14400.0, 18000.0, 21600.0, 25200.0, 28800.0]
-    assert not [x for x in dc if x["kind"] == "length"]                   # +-2400 s is inside +-(2 tau + 60 s)
-
-
-def test_a_decoy_run_searches_the_given_runs_windows_only():
-    """A decoy keeps each window's "searched" from the given run: a window the given run could not search (off the
-    ADS-B day) is not searched in a decoy either, even when the moved window lies on the day (exchangeability)."""
-    run = _run(start=T0 + 10 * 3600, alts=[{"offset_s": 3 * 3600.0, "why": "late"}])   # 22:00 and 01:00 next day
-    assert [w["searched"] for w in run["windows"]] == [True, False]
-    early = {"k": 1, "offset_s": -7000.0, "kind": "random", "label": "decoy -7000 s"}   # second window: on the day
-    assert modes.mark_searched(modes.decoy_run(run, early, "2024-01-01", 2400.0), "2024-01-01", 2400.0) == []
-    dr = modes.decoy_run(run, early, "2024-01-01", 2400.0)
-    assert [w["searched"] for w in dr["windows"]] == [True, False]
-    assert [w["start"] for w in dr["windows"]] == [w["start"] + early["offset_s"] for w in run["windows"]]
-
-
-def test_a_decoy_run_moves_every_window_and_writes_its_own_folder(tmp_path):
-    """A fresh interpreter, as a step runs, with KC_DECOY=2: WORK is the tag folder's D02/, every window moved by
-    decoy 2's offset, the inputs and tag unchanged; KC_DECOY out of range is refused; without it, the given run."""
-    rec = write_recording(tmp_path / "recs", "kd", date="2024-01-01")
-    p = tmp_path / "in.json"
-    p.write_text(json.dumps({"start_utc": T0, "tol_s": 60, "alternatives": [{"offset_s": 600, "why": "x"}]}))
-    code = ("import common, json; print(json.dumps([str(common.WORK), common.WINDOWS, common.RUN.get('decoy'), "
-            "len(common.RUN['decoys'])]))")
-    env = {k: v for k, v in os.environ.items() if k not in ("INPUTS", "INPUTS_MODE", "KC_DECOY")}
-    env.update(WALK_DATA=str(tmp_path / "walk"), INPUTS=str(p), RECORDING=str(rec))
-    given = json.loads(subprocess.run([sys.executable, "-c", code], env=env, cwd=US, capture_output=True, text=True,
-                                      check=True).stdout.splitlines()[-1])
-    dec = json.loads(subprocess.run([sys.executable, "-c", code], env=dict(env, KC_DECOY="2"), cwd=US,
-                                    capture_output=True, text=True, check=True).stdout.splitlines()[-1])
-    assert given[2] is None and dec[0] == str(os.path.join(given[0], "D02")) and dec[3] == given[3]
-    off = dec[2]["offset_s"]
-    assert dec[2]["k"] == 2 and [w[0] for w in dec[1]] == [w[0] + off for w in given[1]]
-    assert [w[1] for w in dec[1]] == [w[1] for w in given[1]] == [60.0, 60.0]
-    r = subprocess.run([sys.executable, "-c", code], env=dict(env, KC_DECOY="99"), cwd=US, capture_output=True,
-                       text=True)
-    assert r.returncode != 0 and "KC_DECOY='99'" in r.stderr
-
-
 # ---- the K/C verdict: the table of PLAN_v3.2 §1.4 -----------------------------------------------------------------
 
 def _ev(verdict="located", p=1e-4, scan_flag=False, scan_best=0.0, lat=40.0, start=T0):
@@ -402,70 +321,52 @@ def _ev(verdict="located", p=1e-4, scan_flag=False, scan_best=0.0, lat=40.0, sta
                      "flagged": scan_flag, "tau": 3.0, "pad": 60.0}}
 
 
-def _decoys(ps=None, hours=1.0):
-    ps = [1.0] * 19 if ps is None else ps
-    out = [{"k": k + 1, "kind": "random", "offset_s": 100.0 * (k + 1), "label": f"decoy {100 * (k + 1):+d} s",
-            "p_luck": x} for k, x in enumerate(ps)]
-    out += [{"k": 20, "kind": "hour", "offset_s": -3600.0, "label": "-3600 s (DST, 1 h ahead)", "p_luck": hours}]
-    return out
-
-
 def _hold_a(verdict="located", lat=40.0, start=T0):
     return {"verdict": verdict, "finalists": [0] if verdict.startswith("located") else [],
             "candidates": [{"lat": lat, "lon": -100.0, "rec_start_utc": start}]}
 
 
 def test_the_verdict_table():
-    # row 1: located, checks pass; A not located, or the same answer
+    """v3.2.1 (PLAN_v3.2-exact §3): no decoys; the offset scan and mode A, when it ran, are the only checks."""
+    # row 1: located, scan not flagged; A not run, not located, or the same answer
     for a in (None, _hold_a("ambiguous: 2 candidates"), _hold_a(), _hold_a(lat=40.01, start=T0 + 5)):
-        r = kv.decide("K", _ev(), _decoys(), a, 3.0)
-        assert r["row"] == 1 and r["verdict"].startswith("located (given time); mode A: ") and r["located"]
-    assert r["conflict"]["conflict"] is False and r["decoys"]["beaten"] and r["decoys"]["p"] == pytest.approx(0.05)
+        r = kv.decide("K", _ev(), a, 3.0)
+        assert r["row"] == 1 and r["verdict"].startswith("located (given time); ") and r["located"]
+        assert r["mode_a"]["ran"] == (a is not None) and "decoys" not in r
+    assert r["conflict"]["conflict"] is False
+    assert kv.decide("K", _ev(), None, 3.0)["verdict"] == "located (given time); " + kv.A_NOT_RUN
     # row 2: A located elsewhere (> 5 km, or a start further than tau + CLOCK_SLACK)
     for a in (_hold_a(lat=40.1), _hold_a(start=T0 + 3.0 + settings.CLOCK_SLACK + 1)):
-        r = kv.decide("K", _ev(), _decoys(), a, 3.0)
+        r = kv.decide("K", _ev(), a, 3.0)
         assert r["row"] == 2 and r["verdict"].startswith("conflict: given time suspect; nothing located")
         assert r["located"] is None
-    # row 3: K/C not located or ambiguous, checks pass: A's verdict, K's noted
-    r = kv.decide("C", _ev("ambiguous: 2 answers have the same evidence"), _decoys(), _hold_a(), 3.0)
+    # row 3: K/C not located or ambiguous: A's verdict if it ran (K/C's noted), else K/C's
+    r = kv.decide("C", _ev("ambiguous: 2 answers have the same evidence"), _hold_a(), 3.0)
     assert r["row"] == 3 and r["verdict"] == ("located (mode A's verdict); mode C: ambiguous: 2 answers have the same "
                                               "evidence")
-    # row 4: a decoy does as well (a tie counts against the given time), or a whole-hour alternative, or the scan
-    r = kv.decide("K", _ev(), _decoys([1.0] * 18 + [1e-4]), None, 3.0)
-    assert r["row"] == 4 and "the given time is not supported" in r["verdict"] and r["offset_s"] == 1900.0
-    assert r["decoys"]["p"] == pytest.approx(2 / 20) and r["verdict"].startswith("not located: mode A has no result")
-    r = kv.decide("K", _ev(), _decoys(hours=1e-6), _hold_a(), 3.0)
-    assert r["row"] == 4 and r["offset_s"] == -3600.0
-    assert "best offset -3600 s (-3600 s (DST, 1 h ahead))" in r["verdict"]
-    assert r["verdict"].startswith("located (mode A's verdict); the given time is not supported")
-    r = kv.decide("K", _ev(scan_flag=True, scan_best=42.0), _decoys(), None, 3.0)
+    r = kv.decide("C", _ev("ambiguous: 2 answers have the same evidence"), None, 3.0)
+    assert r["row"] == 3 and r["verdict"].startswith("ambiguous: 2 answers have the same evidence (mode C's verdict)")
+    # row 4: the offset scan peaks outside +-(tau + CLOCK_SLACK)
+    r = kv.decide("K", _ev(scan_flag=True, scan_best=42.0), None, 3.0)
     assert r["row"] == 4 and r["offset_s"] == 42.0 and "offset scan peaks at +42 s" in r["verdict"]
-    # nothing to test (p_luck 1 at the given time and every decoy, e.g. one fly-over and no heard pass): the decoys
-    # cannot tell the given time from a wrong one, so it is A's verdict with K's noted, never "not supported"
-    r = kv.decide("K", _ev("not located: no candidate confirms a hold-out", p=1.0), _decoys(), _hold_a(), 3.0)
+    assert r["verdict"].startswith("not located; the given time is not supported") and r["located"] is None
+    r = kv.decide("K", _ev(scan_flag=True, scan_best=42.0), _hold_a(), 3.0)
+    assert r["row"] == 4 and r["verdict"].startswith("located (mode A's verdict); the given time is not supported")
+    # nothing to test (p_luck 1, e.g. one fly-over and no heard pass): never "not supported"
+    r = kv.decide("K", _ev("not located: no candidate confirms a hold-out", p=1.0), _hold_a(), 3.0)
     assert r["row"] == 3 and "not supported" not in r["verdict"] and "nothing to test" in r["verdict"]
     assert r["verdict"].startswith("located (mode A's verdict); mode K: not located")
-    # but a given time with nothing while a decoy confirms something is not supported
-    r = kv.decide("K", _ev("not located: no candidate confirms a hold-out", p=1.0), _decoys([1.0] * 18 + [0.3]), None,
-                  3.0)
-    assert r["row"] == 4 and r["offset_s"] == 1900.0
-    # fewer than 19 random decoys: p would exceed 1/20, so a "located" is not checked (row 3) ...
-    for few in ([1.0] * 5, []):
-        r = kv.decide("K", _ev(), _decoys(few), None, 3.0)
-        assert r["row"] == 3 and r["located"] is None and not r["decoys"]["beaten"] and not r["decoys"]["enough"]
-        assert "too few decoys" in r["verdict"] and "mode K: located" in r["verdict"]
-    assert kv.decide("K", _ev(), [], None, 3.0)["row"] == 3                  # only hour decoys or none at all
-    # ... while a decoy that does as well still fails the given time
-    r = kv.decide("K", _ev(), _decoys([1.0] * 4 + [1e-5]), None, 3.0)
-    assert r["row"] == 4 and r["decoys"]["failed"]
+    r = kv.decide("K", _ev("not located: no candidate confirms a hold-out", p=1.0, scan_flag=True), None, 3.0)
+    assert r["row"] == 3 and r["verdict"].startswith("not located (nothing to test at the given time")
 
 
-# ---- shift-as-truth: a wrong given time is "located" at most 1 time in 20 ----------------------------------------
+# ---- a wrong given time, without decoys (PLAN_v3.2-exact §4) ----------------------------------------
 
 def _luck_start(rng, n_fin=12, n_groups=4, shifts=52):
     """One start's run when every finalist is wrong (luck only): finalist i confirms group g with chance r[i, g], at
     the start and at each luck shift alike. The rates are heavy-tailed and shared by a busy start (busy), and differ
-    from finalist to finalist: the luck model's own q is then often wrong, which only the decoys can catch."""
+    from finalist to finalist: the luck model's own q is then often wrong, which v3.2's decoys could catch (v3.2.1 has
+    none)."""
     busy = rng.lognormal(0.0, 1.0)
     r = np.clip(busy * rng.lognormal(-3.5, 1.2, (n_fin, n_groups)), 0.0, 0.6)
     conf = rng.random((n_fin, n_groups)) < r
@@ -485,26 +386,17 @@ def _luck_start(rng, n_fin=12, n_groups=4, shifts=52):
     return ev
 
 
-def test_shift_as_truth_a_decoy_time_given_as_the_start_is_rarely_located():
-    """PLAN_v3.2 PR-5's check without the key: when the given time is wrong (here: a luck-only run, every finalist
-    wrong), any "located" is false. Over 300 synthetic recordings, the given time and its 19 decoys are 20 exchangeable
-    wrong starts; "located" must come out at most 1/20 of the time (tolerance: 3 binomial sigmas). Each start in turn
-    as the given one is located at most once per recording (only a strict winner beats the other 19)."""
+def test_without_decoys_a_wrong_start_is_located_as_often_as_its_own_verdict_says():
+    """PLAN_v3.2-exact §4, the known cost of removing the decoys: when the given time is wrong (a luck-only run, every
+    finalist wrong), the verdict is the run's own (row 1 exactly when kt_evidence says "located", mode A not run), so
+    on this adversarial generator (heterogeneous luck rates the luck model's q often gets wrong) about 20 % of wrong
+    starts are "located" (the plan: 60 of 300); 19 decoys kept that under 1 in 20. Not a prediction for real clips;
+    it matters only when the given time is wrong."""
     rng = np.random.default_rng(2026)
     n_rec, located, own = 300, 0, 0
     for _ in range(n_rec):
-        evs = [_luck_start(rng) for _ in range(20)]
-        dec = [{"k": k, "kind": "random", "offset_s": 100.0 * k, "label": f"decoy {k}", "p_luck": e["best_p_luck"]}
-               for k, e in enumerate(evs[1:], 1)]
-        r = kv.decide("K", evs[0], dec, None, 3.0)
-        located += r["row"] == 1
-        own += evs[0]["verdict"] == "located"
-        each = 0
-        for s in range(20):                                   # every start in turn as the given one
-            d = [{"k": k, "kind": "random", "offset_s": 1.0 * k, "label": "", "p_luck": e["best_p_luck"]}
-                 for k, e in enumerate(evs) if k != s]
-            each += kv.decide("K", evs[s], d, None, 3.0)["row"] == 1
-        assert each <= 1
-    bound = 1 / 20 + 3 * math.sqrt(0.05 * 0.95 / n_rec)
-    assert located / n_rec <= bound, (located, own)
-    assert located <= own                                    # the decoys only ever remove a "located"
+        ev = _luck_start(rng)
+        located += kv.decide("K", ev, None, 3.0)["row"] == 1
+        own += ev["verdict"] == "located"
+    assert located == own
+    assert 0.1 <= located / n_rec <= 0.3, located

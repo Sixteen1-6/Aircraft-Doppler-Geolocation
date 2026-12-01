@@ -128,8 +128,8 @@ positions, clock shifts, pitch, trace check) in the same order, and totals withi
 default) scores the middle spots first and the full grid only for the best 500 pairs. It saves about 15 s more,
 but 10 of the 100 pairs sent to the fine pass change, so it is not used.
 
-In the v3.2 stack the same driver (`scorer.py`) serves step 4 in modes A and C and `kt_score.py` in mode K, decoy
-runs included: the per-window clock of modes C and K goes into the compiled coarse pass as one clock per spot, and
+In the v3.2 stack the same driver (`scorer.py`) serves step 4 in modes A and C and `kt_score.py` in mode K: the
+per-window clock of modes C and K goes into the compiled coarse pass as one clock per spot, and
 the fine pass keeps v3.1's four groups per window whatever `STEP4_WORKERS` is.
 - `STEP4_MODE=reference` is afg's own scorer, serially: every output is v3.1.1's bit for bit, so `dev/golden.py`
   hash gates against records made before PR #16 run with it. The compiled default sums float32 samples in float64
@@ -220,9 +220,12 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
-### v3.2: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1)
+### v3.2.1: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1, PLAN_v3.2-exact)
 
 All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](V3.2.md).
+v3.2.1 ([PLAN_v3.2-exact.md](PLAN_v3.2-exact.md), the user's decisions of 2026-11-30 and 2026-12-01) has **no decoy
+runs and no wrong-time self-test**, sends **exact times to mode C** (K only as the fallback when the picker stops) and
+runs mode A alongside **only when asked** (`WITH_A=1`).
 
 v3.2 adds modes that use a given start time. They are reached only through an `inputs.json`, which is never written
 into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before.
@@ -235,18 +238,25 @@ into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before
 
 `start_utc` (ISO UTC or epoch seconds) and `tol_s` are required; `alternatives` (other starts the true one may be:
 given + `offset_s`, with their own optional `tol_s`), `region` (`[lat_min, lon_min, lat_max, lon_max]`) and `source`
-are optional; any other key is refused. Each start's tolerance picks its mode: up to 15 s (inclusive) **K**, a known
-time (below); up to 3600 s **C**, v3.1's pair search with the clock filter over the union of the windows and the
-clock passed into step 4's scorer (tolerance + 4 s); beyond 3600 s only mode A, plus the alternatives that have their
-own smaller `tol_s`. `python modes.py hours [--stamp-minus-length 2400] [--pst]` writes the usual alternatives: ±1 h
+are optional; any other key is refused. Each start's tolerance picks its mode: up to 3600 s (inclusive), exact times
+too, **C**: v3.1's pair search with the clock filter over the union of the windows and the clock passed into step 4's
+scorer (tolerance + 4 s); at tau = 3 s the filter keeps about 1/1,900 of the wrong pairs, and each answer is two
+fly-overs' lines crossing. Beyond 3600 s mode A covers that start ("A needed"), and the alternatives with their own
+smaller `tol_s` still run as C. **K** (a known time, below) runs only as the fallback: when the picker stops with
+"the search needs two" there are no pairs for C, and K searches the starts with a tolerance up to 15 s (inclusive)
+from single fly-overs. `python modes.py plan inputs.json` prints `A needed` or `A optional`, then `RUN C <tag> <n>` and
+`FALLBACK K <tag> <n>`. `python modes.py hours [--stamp-minus-length 2400] [--pst]` writes the usual alternatives: ±1 h
 (DST), +4..+7 h (CONUS daylight time written as UTC), +8 h (PST), and the stamp minus the length.
 
 ```bash
 INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
+WITH_A=1 INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD   # A too
 ```
 
-Mode A runs first (or is reused): the K/C verdict is read alongside it. The K/C runs reuse mode A's picker output and
-write `$WALK_DATA/us/NAME/<mode>-<hash>/` (with their own `VERSION`, v3.2, and the inputs they were made from) and
+Mode A's picker and step 1 always run (they are shared); its steps 2-5 and reports run only with `WITH_A=1` (also
+`true`, `yes`; `0`, `false`, `no` or empty: not; anything else is refused) or when a start's tolerance exceeds an hour.
+Without `INPUTS`, `run.sh` is unchanged and never reads `WITH_A`. The K/C run reuses mode A's picker output and step 1
+and writes `$WALK_DATA/us/NAME/<mode>-<hash>/` (with its own `VERSION`, v3.2.1, and the inputs it was made from) and
 `$WALK_DATA/NAME.<mode>-<hash>.<step>.log`, never mode A's files. The hash names the inputs, salted by
 `$WALK_DATA/.kc_salt` (128 random bits, made on first use; never share or commit it). A start off the recording's
 UTC date (another day, an epoch in ms) is refused; an alternative whose window falls off that day (e.g. +4..+8 h
@@ -254,10 +264,12 @@ past midnight) is not searched, with a note. Mode C's step 5 keeps v3.1.1's hold
 **unchecked** (`holdout.json`: `"verdict_checked": false`); each C finalist line names the window it used. The K/C
 verdict is `kt_verdict.py`'s (below). A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
 
-**Mode K (PR-5b: seeds and scoring).** A known start removes
-the clock, so one fly-over is a search on its own and the picker's "needs two" stop does not apply: when the picker
-stops ("the search needs two"; any other picker failure still ends `run.sh`), mode A ends there and K runs anyway
-(`modes.py kbase` writes K's own base config; step 1 runs). Every usable fit seeds a search: the picker's kept fits,
+**Mode K, the fallback (PR-5b: seeds and scoring).** A known start removes the clock, so one fly-over is a search on
+its own and the picker's "needs two" stop does not apply: when the picker stops ("the search needs two"; any other
+picker failure still ends `run.sh`), mode A ends there, C is skipped (it needs two fly-overs) and K runs over the
+starts with a tolerance up to 15 s (`modes.py kbase` writes K's own base config; step 1 runs). Without such a start a
+stopped picker ends `run.sh` with exit 1, as in v3.1.1. A K folder made from a stopped pick is refused once
+`config.json` exists, and the other way round. Every usable fit seeds a search: the picker's kept fits,
 and every other traced, falling detection in `work/NAME.candidates.json` (not a part a merged box replaced), each with
 n_eff >= 8, not a junk fit (v >= 0.5 c, d at afg's fit bound, < 25 points) and not the same pass as one already
 taken, whatever its residual (`kt_fits.py`; a stale candidates.json, older than `boxes.json`, is refused).
@@ -284,12 +296,12 @@ t_cpa from search_constraints of the piece's own fit: one pass, not two planes; 
 most 2v/(c+v) at the top of afg's speed window. Every later piece is tried, and the passing one with the smallest gap
 joins. A chain replaces its pieces when its fit is admitted. `kt_seed.py` then reads that list (`measure_k.json`)
 instead of candidates.json (rows standing for a picker's kept fit keep its name; when K refuses such a row's fit, the
-picker's own kept fit stands in), in the given run and in every decoy. A fit seeds a search unless afg's whole speed
+picker's own kept fit stands in). A fit seeds a search unless afg's whole speed
 window for it is faster than 150 m/s or its whole distance window nearer than 150 m (the picker's cuts, on
 search_constraints' floored windows); such a fit is still a hold-out. No residual or "implausible" cut, no new sigma
 inflation.
 
-**Evidence, decoys and the K/C verdict (PR-5c, PLAN_v3.2 §1.2 steps 4-6, §1.4).** `kt_evidence.py` (K and C) tests
+**Evidence and the K/C verdict (PR-5c, PLAN_v3.2 §1.2 steps 4-6, §1.4; v3.2.1).** `kt_evidence.py` (K and C) tests
 each finalist on every hold-out group but its own search's: step 5's matcher and curve check, and a luck null that
 moves the whole group to 52 wrong times (a 30 s grid over 120-900 s either way); q per group is the larger of the
 pooled and the finalist's own rate. Mode C's hold-outs are every fit K would admit (the extra detections enter here
@@ -300,36 +312,25 @@ one answer. In K an answer is scored per seed group and takes the best one, pric
 fly-overs at a known time are worth one hold-out, not two); in C it takes the union over searches (v3.1's rule). A
 group confirmed by any member is priced by any member being lucky. p_luck is an exact dynamic program; E[others]
 sums over every other answer with something to test, confirming or not (step 5's rule). At the best answer an offset
-scan scores everything again with the start moved by +-(tau + 60 s). Then the whole K or C procedure is run again at
-19 seeded decoy starts within +-2 h (none within +-(2 tau + 60 s) of a searched window), at every whole-hour
-alternative and at +-the recording's length (`KC_DECOY=k`, in `<mode>-<hash>/D<kk>/`), and `kt_verdict.py` decides
-(written to `<mode>-<hash>/result_k.json`, printed as `VERDICT (K): ...` or `VERDICT (C): ...`):
+scan scores everything again with the start moved by +-(tau + 60 s). `kt_verdict.py` then decides, on every
+`run.sh` run (it is cheap, and mode A's result may have appeared since), with mode A's `holdout.json` when there is one
+(written to `<mode>-<hash>/result_k.json`, printed as `VERDICT (K): ...` or `VERDICT (C): ...`). There are no decoys:
+"located" in K/C is mode A's bar (one best answer, E[others] < 0.5, no unheard airframe at it) plus the offset scan.
 
 | K/C result | Mode A | Reported |
 | --- | --- | --- |
-| nothing confirms at the given time or at any decoy | anything | A's verdict, K/C's noted ("nothing to test") |
-| a decoy does as well (ties count), or the offset scan peaks outside +-(tau + 4 s) | anything | A's verdict, "the given time is not supported; best offset X" |
-| fewer than 19 random decoys fit on the ADS-B day | anything | A's verdict, K/C's noted ("too few decoys") |
-| located | located elsewhere (> 5 km, or starts > tau + 4 s apart) | "conflict: given time suspect", nothing located |
-| located | not located, ambiguous, or the same answer | "located (given time)", A noted |
-| not located or ambiguous | anything | A's verdict, K/C's noted |
+| nothing confirms at the given time | anything | A's verdict if A ran, else "not located (nothing to test at the given time)"; K/C's noted |
+| the offset scan peaks outside +-(tau + 4 s) | anything | A's verdict if A ran, else "not located"; "the given time is not supported; best offset X" |
+| located | ran, located elsewhere (> 5 km, or starts > tau + 4 s apart) | "conflict: given time suspect", nothing located |
+| located | did not run, not located, ambiguous, or the same answer | "located (given time)", A noted if it ran |
+| not located or ambiguous | anything | A's verdict if A ran, else K/C's |
 
-X is the decoy (often a whole hour, or the recording's length) or the scan offset that did better. Logged only: the
-audio margin, ranked among the decoys', the scan's margin, graded hold-out p-values and a pitch-step ordering. A region (inputs.json) picks the best answer
-inside it; the best one outside is reported. Delete `result_k.json` to decide again (e.g. after mode A ran again).
-
-**Decoy runs in parallel (dev/v32-g).** `KC_DECOY_JOBS=J` (default 1: one after another, as before) runs up to J of
-mode K's decoy runs at once, each its own job (seed, kscore, evidence in order; the same calls, logs and skip rules),
-so the K folder is the same file for file whatever J, and a folder made with one J (or by the code before this
-change) is finished by another. A failed step starts no further decoy, lets the running ones finish, prints the
-failed decoy's log end and exits 1 without a verdict. Mode C's decoys stay one at a time. Each job holds its own copy
-of the day's cache, so size J by memory: J x (one decoy step's peak) must fit, with `STEP4_WORKERS` about
-cores / (clips at once x J) (V3.2.md section 1.7 has the rule, the collision audit and what a stopped step leaves):
-
-```bash
-KC_DECOY_JOBS=4 STEP4_WORKERS=4 INPUTS=/path/inputs.json WALK_DATA=... ./run.sh NAME audio DATE   # 16 cores
-KC_DECOY_JOBS=4 STEP4_WORKERS=4 ./locate audio.flac 2024-01-01 --start 2024-01-01T12:00:00       # the same
-```
+X is the scan's best offset. Logged only: the audio margin, the scan's margin, graded hold-out p-values and a
+pitch-step ordering. A region (inputs.json) picks the best answer inside it; the best one outside is reported. What
+the decoys and the wrong-time self-test checked is lost (PLAN_v3.2-exact §4): nothing tests a given time against
+other times but the luck model, the offset scan (+-(tau + 60 s)) and mode A when it runs; a whole-hour or
+end-as-start mistake is no longer named (with a wrong hour the clock filter keeps only pairs that fit the wrong time,
+so the expected outcome is "not located", but a wrong "located" is possible). Feed correct start times.
 
 **The pass test (stage 5f, `KC_PASS_TEST=pass`, `pass_test.py`; K and C only).** The heard test and v4's traffic
 check (step 6 on `origin/timestampaudioclipeval`) combined into one measurement, behind a switch: `KC_PASS_TEST=heard`
@@ -346,7 +347,7 @@ at q_rank ≤ 1/53 and is then a hold-out with its exact luck rate (the share of
 whose curves can share a ridge (within the shorter curve's half-length plus the clock slack) are one test, and one
 joins a detection that near. Within 3 km and not found, it is **unheard** when a test tone at the level of the
 faintest fly-over the picker kept would have been found, else **masked**; unheard only turns "located" into
-"ambiguous", checked at the answer's representative (the heard test checks any member). The offset scan reads the same rule at every offset, and every decoy run uses it too. Its luck can be
+"ambiguous", checked at the answer's representative (the heard test checks any member). The offset scan reads the same rule at every offset. Its luck can be
 checked on a real recording without the key: `dev/selftest_pass.py` (random wrong spots and clocks, the share of
 q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f9).
 
@@ -355,13 +356,13 @@ KC_PASS_TEST=pass INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh N
 RECORDING=recordings/NAME WALK_DATA=/path/with/space python dev/selftest_pass.py [--n 50] [--near LAT,LON]
 ```
 
-Switching `KC_PASS_TEST` on a finished (or partly finished) K/C folder is refused. `run.sh` skips a finished step,
-so the folder would keep its old evidence, verdict and reports; before each K/C run's first step it reads the
-folder's `evidence_k.json`, `D*/evidence_k.json` and `result_k.json` (each records `"pass_test"`; an evidence file without it
-was made with `heard`, a `result_k.json` without it with the given evidence's mode) and, when any was made with another mode than this run's, stops with exit 1 (`modes.py passtest`).
-The message names the current mode, the recorded one(s) and the files to delete: the evidence files that differ,
-`result_k.json` and `report/`. A C folder's `S<k>/` hold no evidence and are not read. `kt_verdict.py` also refuses
-a given run and decoy runs made with different modes.
+Switching `KC_PASS_TEST` on a finished (or partly finished) K/C folder is refused. `run.sh` skips a finished
+`kt_evidence.py`, so the folder would keep its old evidence and the verdict and reports made from it; before the K/C
+run's first step it reads the folder's `evidence_k.json` and `result_k.json` (each records `"pass_test"`; an evidence
+file without it was made with `heard`, a `result_k.json` without it with the evidence's mode) and, when either was
+made with another mode than this run's, stops with exit 1 (`modes.py passtest`). The message names the current mode,
+the recorded one(s) and the files to delete: the evidence file, `result_k.json` and `report/`. A C folder's `S<k>/`
+hold no evidence and are not read. `kt_verdict.py` also refuses evidence made with another mode.
 
 `run.sh` calls `${PYTHON:-python3}`, and `REC_ROOT=/folder` makes it (and the picker) use `/folder/NAME/` instead of
 `recordings/NAME/`. A committed recording needs its spectrograms and detection boxes in `work/` before it can run
@@ -426,48 +427,39 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   aircraft type table is fetched before the first run if missing, and its SHA-256 printed and recorded.
 - **v3.2 modes K and C (stage 5e).** Three more modes give the start in an `inputs.json` (`modes.py`'s schema,
   `{start_utc, tol_s, source}`), written to `DEV_OUT/runs/<clip>/<mode>/inputs.json` and passed to `run.sh` as
-  `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start: mode K), `k15`
-  (τ = 15 s, 10 s late: K at its inclusive boundary) and `c60` (τ = 60 s, floored to the minute: mode C). The
-  v3.1 clock modes `tau3`/`tau15`/`tau60` stay as they were (`tau3` reproduces the committed known-start records).
-  - **Mode A is reused, by copy.** `run.sh` runs mode A first in every K/C call. When the clip's `none` run is done
-    in the same `DEV_OUT`, the K/C run's `walk/us/NAME/` (less `report/`) and its step logs are a copy of the none
-    run's, so `run.sh` skips A's steps 2-5 (`run.json`: `"mode_a_from": "none"`). It is a real copy, not hard
-    links: `run.sh` rewrites files there, and a write through a hard link would change the none run's files.
+  `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start) and `k15` (τ = 15 s,
+  10 s late) take v3.2.1's exact route (mode C, or the K fallback when the pick stopped), and `c60` (τ = 60 s,
+  floored to the minute) is mode C. The run's kind in `run.json` is the mode that ran. The v3.1 clock modes
+  `tau3`/`tau15`/`tau60` stay as they were (`tau3` reproduces the committed known-start records).
+  - **Mode A is reused, by copy.** With `INPUTS`, `run.sh` runs mode A's picker and step 1, and its steps 2-5 only
+    with `WITH_A=1`, which regress strips. When the clip's `none` run is done in the same `DEV_OUT`, the K/C run's
+    `walk/us/NAME/` (less `report/`) and its step logs are a copy of the none run's (`run.json`:
+    `"mode_a_from": "none"`), so the K/C verdict reads mode A's result as having run (`a_ran`, the summary's "A"
+    column); without that copy it says mode A was not run, as a user's run without `WITH_A` does. It is a real copy,
+    not hard links: `run.sh` rewrites files there, and a write through a hard link would change the none run's files.
   - **One salt per `DEV_CACHE`.** The K/C folder tags are `modes.kc_salt`'s HMAC of the inputs. The salt is made once
     in `DEV_CACHE/.kc_salt` by `modes.kc_salt` itself and copied into each run's `walk/`, so two `DEV_OUT`s sharing a
     `DEV_CACHE` get the same tags. It never enters git, `metrics.json` or a summary.
   - **Outcome.** A K/C run is `done` when `walk/us/NAME/<K|C>-<tag>/result_k.json` exists. `run.json` records,
-    per K/C folder: the verdict, its table row, `located`, the decoys (p, beaten, enough, random count), the
-    offset-scan flag, E[others], best p_luck, the run's own verdict and mode A's. Other statuses: `failed` (with the
-    last step), `refused` (`modes.day_check`: the given start is off the recording's ADS-B day; the start's epoch is
-    blanked in the reason), `skipped` (no `DEV_TRUTH`, or a missing wrong-date day), and `stopped` (mode C on a
-    stopped pick; K runs without the picker's two fly-overs).
+    per K/C folder: the verdict, its table row, `located`, the offset-scan flag, E[others], best p_luck, the run's
+    own verdict, mode A's and whether mode A ran. Other statuses: `failed` (with the last step), `refused`
+    (`modes.day_check`: the given start is off the recording's ADS-B day; the start's epoch is blanked in the
+    reason), `skipped` (no `DEV_TRUTH`), and `stopped` (`c60` on a stopped pick: no K fallback above 15 s).
   - **Grading.** With `DEV_TRUTH`: the error of the located answer and of the best answer, `located_wrong`
     (more than 5 km off) and their clock errors (`metrics.json` and `summary.txt` only). Mode C's folder is graded
     for the true pair like mode A's; mode K's `ranked_k.json` is not (its seeds are single fly-overs).
-  - **`--wrong-time`** adds one K run (τ = 3 s) per mechanism of the plan's §4 condition 3, each a fixed choice
-    within the plan's range: `kw_dst` +1 h, `kw_utc` −5 h (local time entered as UTC, k = 5 of 4-7), `kw_len` + the
-    config's `rec_len` (file end taken as start) and `kw_round` +25 s (minute rounding). Any "located" there is a
-    false positive (`"false_located": true`). `given_flagged` (every K/C run, `metrics.json` and `summary.txt`) says
-    whether the result is row 2 or 4 of the plan's §1.4 table ("given time suspect" or "not supported"): the plan's
-    §4 wants every wrong-time run flagged, and on a true-time run a flag is a false alarm. A wrong start off the
-    ADS-B day (`kw_utc` early in the UTC day) is `refused`, neither flagged nor located.
-  - **`--wrong-date`** adds `kd7`: the true time of day 7 days later (same weekday), τ = 3 s, with the copy's
-    configs and `run.sh`'s DATE moved to that date. A "located" within 5 km of the truth is a weekly regular
-    (`"weekly_regular": true`, counted apart, never a success); any other is a false positive. Mode A is not
-    seeded here (it runs on the other day). If that ADS-B day is not in `FLYLOC_DATA`, the run is skipped. With
-    `--fetch-days`, step 1 downloads it instead (about 4 GB); without that flag, nothing is ever downloaded silently.
   - **Summaries.** `summary.txt` and `summary_pr.txt` keep their mode A table unchanged and gain a K/C table.
     `summary_pr.txt` shows the K/C verdict with every number of seconds blanked, the answer count, E[others] and the
-    error km. For a wrong run it shows only `false located: yes/no`.
+    error km. (v3.2.1: the wrong-time and wrong-date runs, `--wrong-time` and `--wrong-date`, are gone with the
+    decoys, PLAN_v3.2-exact §5.5.)
   - **Golden.** `golden.json` hashes each K/C folder under the run's `"kc"`, keyed `K-<tag>`/`C-<tag>`: seeds,
-    ranking, evidence, result, `measure/`, the decoys' `D<kk>/`, C's steps 2-5 and the `VERDICT (K)` line. It does
+    ranking, evidence, result, `measure/`, C's steps 2-5 and the `VERDICT (K)` line. It does
     not hash `inputs.json`, a low-entropy start. The salt's SHA-256 goes into the environment, so another salt shows
     up as an environment difference. A run without K/C folders hashes exactly as before.
 
   ```bash
   DEV_OUT=/x/dev DEV_TRUTH=/x/truth.json WALK_DATA=/data python dev/regress.py --clips TS02 \
-      --modes none,k3,k15,c60 --wrong-time --wrong-date [--fetch-days]
+      --modes none,k3,k15,c60
   ```
 - **Proving a PR against its base when the base has no harness** (PR-1 itself: the base `run.sh` ignores `REC_ROOT`
   and calls `python`, not `${PYTHON:-python3}`). Hash a plain in-tree `run.sh` run on each side, with one copy of
@@ -492,19 +484,6 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
 - **Tests:** `python -m pytest walkthrough/oyster_bay/us/tests` (synthetic data only; no ADS-B, no network).
   `python dev/sim_e2e.py` runs the picker on afg's `simulate` output and prints its recall and precision
   (report-only in CI).
-- **K/C check without the key** (v3.2 PR-5e, `dev/selftest_shift.py RUN_DIR ...` or `--dev-out DEV_OUT`,
-  `[--json OUT]`): on finished K/C run folders (`<mode>-<hash>/` with `evidence_k.json`, `result_k.json` and every
-  `D<kk>/evidence_k.json`, mode A's `holdout.json` one folder up), each random decoy in turn is treated as the given
-  time and decided by `kt_verdict.decide` itself, with the given run as a random decoy in its pool. Every finalist is
-  then wrong (when the given time is true), so any "located" is a false positive. Expected: at most 1/20 of rotated
-  starts if the given time is wrong too, and about 0 if it is true. The report prints the bound 1/20 + 3σ but does not
-  pass or fail. Two random decoys can sit closer than tol + tol + `KC_DECOY_GAP` (decoys are kept clear of the given
-  start only), and such a neighbour re-tests a rotated start's own traffic and biases the rate low: each rotation
-  counts its near neighbours, and the summary also gives the rate over the rotations with none. Decoy runs have no
-  offset scan, so check 2 is not exercised. The luck-shift view is not available from the files (`evidence_k.json`
-  does not record which shifts were lucky), so the report gives only the lucky-trial rate recovered from `q_own`. It
-  needs no truth and no re-run, only reads the folders, and prints offsets in seconds, never sites, aircraft or the
-  given start. Exit 0, or 2 for an unreadable folder.
 - **Deviations from the plan:** CI checks only that flyloc's CLI imports and parses: `flyloc selftest` needs a
   cached ADS-B day and terrain tiles, which CI does not have.
 
@@ -547,16 +526,16 @@ windows and alternatives as offsets, the region as "given"), K's own measurement
 measured, merged or replaced, each join with its gap, rise, jump, |u| and fall against their limits), the seeds and
 patches (`seeds_k.json`), the scoring (`ranked_k.json`), or for C its pair search (`holdout.json`, v3.1.1's rule,
 labelled unchecked), the evidence (`evidence_k.json`: hold-out groups, pooled q, the best answer's items with q =
-max(q_pool, q_own), p_luck, E[others], heard passes), the decoys (`result_k.json`: each decoy's offset and best p_luck,
-p = (1 + k) / (n + 1)), the offset scan, and the verdict with mode A alongside (the §1.4 table, its row marked). Two "by
-hand" slides redo the arithmetic from the saved files: the decoy check's p from its counts, and the best answer's q,
-evidence and p_luck summed over every subset of its items (with one confirmed item, p_luck = q; with several seed groups
-on one site, the union bound), each next to the saved value (`by_hand.decoy_p`, `by_hand.kc_luck`; past 16 items the
-subsets are not hand work and only the saved value is shown: a choice). The given start is never printed: it is "given",
+max(q_pool, q_own), p_luck, E[others], heard passes), the offset scan, and the verdict with mode A when it ran (the
+v3.2.1 table, its row marked). A "by hand" slide redoes the best answer's q, evidence and p_luck from the saved files,
+summed over every subset of its items (with one confirmed item, p_luck = q; with several seed groups on one site, the
+union bound), next to the saved value (`by_hand.kc_luck`; past 16 items the subsets are not hand work and only the
+saved value is shown: a choice). The given start is never printed: it is "given",
 and every other start is an offset from it; the user's own words in `inputs.json` (its `source`, an alternative's `why`)
 are shown with every digit as `#`, since they may hold the time (a choice). A file the run did not get to (it stopped
-partway) is shown as not written; when mode A stopped at the picker (or wrote no `holdout.json`) the K/C report is mode
-A's verdict and the K/C section alone. They run without `INPUTS` (they read mode A's files), except when mode A stopped
+partway) is shown as not written; when mode A stopped at the picker or wrote no `holdout.json` (v3.2.1: by default
+mode A's steps 2-5 do not run with `INPUTS`) the K/C report is mode A's verdict ("not run") and the K/C section alone,
+so it does not walk from every flight in the US down to the spot; `WITH_A=1` adds mode A's deck in front. They run without `INPUTS` (they read mode A's files), except when mode A stopped
 at the picker. Without `--kc` both scripts are v3.1.1's, byte for byte (`tests/test_reports_kc.py` builds both reports
 from a synthetic run with the code before `--kc`, from git, and with this code, and compares them).
 

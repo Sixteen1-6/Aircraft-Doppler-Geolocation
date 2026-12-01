@@ -4,7 +4,7 @@ PR #16 (dev/step4-speedup) made step 4 score with fastscore.py, afg's brightness
 STEP4_WORKERS threads in one process, instead of multiprocessing.Pool(4): Windows starts pool workers empty, so the
 old step 4 failed there with KeyError, and each worker copied the spectrogram. This module is that driver, shared by
 step4_score.py (modes A and C) and kt_score.py (mode K, which had the same Pool(4) pattern), so every pass that
-scores the spectrogram runs the same way in every mode, the decoy runs included.
+scores the spectrogram runs the same way in every mode.
 
 STEP4_MODE (environment):
   fast       (the default) fastscore: the same formulas in the same order as afg; afg averages float32 samples in

@@ -15,6 +15,7 @@
     ./locate AUDIO DATE                                  audio and its UTC date (YYYY-MM-DD), nothing else
     ./locate AUDIO DATE --start 2024-04-06T15:42:50 [--tol 15]     the start time too, when it is known
     ./locate INPUT.json                                  the same as a file (below)
+    --with-a                                             with a start time: also mode A (the audio and date alone)
 
 INPUT.json holds "audio" and "date" (required) and, optionally, what is known about the start ("start_utc",
 "tol_s", "alternatives", "region", "source": the keys of walkthrough/oyster_bay/us/modes.py) and "name":
@@ -27,16 +28,19 @@ Needs only uv (https://docs.astral.sh/uv/) and aria2 (`apt install aria2`, `brew
 download (the day's ADS-B archive, terrain and map tiles) goes through aria2c. On Windows run it as
 `uv run --script locate ...` from a shell that has bash (Git Bash).
 
-It runs walkthrough/oyster_bay/us/run.sh: mode A always (the audio and the date); with a start time also mode K
-(a tolerance of 15 s or less) or mode C (up to an hour), as modes.py chooses. Results, logs and the downloads go
+It runs walkthrough/oyster_bay/us/run.sh (v3.2.1). With the audio and the date only: mode A. With a start time whose
+tolerance is up to an hour (exact times too): mode C, the pair search at that time; mode K only as the fallback when
+the picker keeps fewer than two fly-overs and the tolerance is 15 s or less. Mode A's search then runs too only with
+--with-a, or when a tolerance exceeds an hour (mode A covers that start); the picker and the day's extract always
+run. There are no decoy runs. Results, logs and the downloads go
 to the data folder (--data, else $WALK_DATA, else $FLYOVER_DATA, else ~/flyover-data), the picker's fits and
 configs included (<data>/recordings/NAME/). Only the picker's spectrograms go into the checkout's work/ folder,
 which git ignores. The run's name is the audio file's name, its date and a short hash of the audio, so a run is
 reused (finished steps skipped) only for the same audio and date.
 
-Settings that change no result pass through to run.sh from the environment: KC_DECOY_JOBS (mode K's decoy runs at
-once, default 1) and STEP4_WORKERS (scoring threads per step, default 4); size them as V3.2.md section 1.7 says.
-Settings that would change a result (UNSET below: inputs, clock, answer key, quiet-check overrides) are dropped.
+Settings that change no result pass through to run.sh from the environment: STEP4_WORKERS (scoring threads per step,
+default 4). Settings that would change a result or what is run (UNSET below: inputs, clock, answer key, quiet-check
+overrides, WITH_A: use --with-a) are dropped.
 """
 import argparse
 import datetime as dt
@@ -53,10 +57,11 @@ REPO = Path(__file__).resolve().parent
 US = REPO / "walkthrough" / "oyster_bay" / "us"
 START_KEYS = ("start_utc", "tol_s", "alternatives", "region", "source")       # modes.py's input file
 FILE_KEYS = ("audio", "date", "name") + START_KEYS
-DEFAULT_TOL_S = 15.0           # a start given without a tolerance: mode K's largest (modes.K_MAX_TOL)
+DEFAULT_TOL_S = 15.0           # a start given without a tolerance: mode K's largest (modes.K_MAX_TOL), so the
+                               # K fallback can run when the picker stops; mode C searches it otherwise
 # environment settings that would change a result: a run of ./locate depends on what it is given, nothing else
-UNSET = ("INPUTS", "INPUTS_MODE", "KC_DECOY", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "ANSWER_KEY_FILE", "SPEC",
-         "SCORE_STEADY", "RECORDING", "EVENT_EXEMPT_S", "STEP4_PRUNE")
+UNSET = ("INPUTS", "INPUTS_MODE", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "ANSWER_KEY_FILE", "SPEC",
+         "SCORE_STEADY", "RECORDING", "EVENT_EXEMPT_S", "STEP4_PRUNE", "WITH_A")
 UNSET_PREFIXES = ("QUIET_", "HEARD_")
 
 
@@ -158,6 +163,8 @@ def main():
     ap.add_argument("--tol", type=float, help=f"how far --start may be off, s (default {DEFAULT_TOL_S:g})")
     ap.add_argument("--name", help="the run's name (default: the audio file's name, the date, a hash of the audio)")
     ap.add_argument("--data", help="the data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)")
+    ap.add_argument("--with-a", action="store_true", help="with a start time, also run mode A's search (audio and "
+                                                          "date alone) alongside mode C's, as a cross-check")
     a = ap.parse_args()
     spec = read_input(a)
     check(spec)
@@ -178,14 +185,22 @@ def main():
         inp = d / f"{name}.inputs.json"
         inp.write_text(json.dumps(known, indent=1))
         env["INPUTS"] = str(inp)
+        if a.with_a:
+            env["WITH_A"] = "1"                        # run.sh: mode A's steps 2-5 alongside the K/C run
+    elif a.with_a:
+        print("locate: --with-a: no start time is given, so mode A is the run anyway", flush=True)
     print(f"locate: {name}: {Path(spec['audio']).name}, {spec['date']}"
           + (f", start given (tolerance {known['tol_s']:g} s)" if "start_utc" in known else
              ", what is known about the start: " + ", ".join(known) if known else ", audio and date only")
-          + f"; data in {data}", flush=True)
+          + (" with mode A too" if known and a.with_a else "") + f"; data in {data}", flush=True)
+    t0 = dt.datetime.now().timestamp()
     r = subprocess.run(["bash", str(US / "run.sh"), name, spec["audio"], spec["date"]], env=env, cwd=US)
     w = data / "us" / name
     print(f"\nlocate: finished with exit {r.returncode}. Logs: {data}/{name}.*.log")
-    for p in (w / "report" / "slides" / "index.html", w / "report" / "trace" / "index.html"):
+    reps = [w / "report" / "slides" / "index.html", w / "report" / "trace" / "index.html"]
+    reps += sorted(p for d in ("slides", "trace") for p in w.glob(f"[CK]-*/report/{d}/index.html")
+                   if p.stat().st_mtime >= t0 - 1)     # the K/C run's reports (this run's, not an older inputs')
+    for p in reps:
         if p.exists():
             print(f"  {p}")
     sys.exit(r.returncode)

@@ -44,7 +44,7 @@ if str(US) not in sys.path:
 import settings
 
 X_LEVELS = (0.01, 0.02, 0.05, 0.1)       # the p-levels reported (task)
-SIGMAS = 3.0                             # the bound's binomial sigmas (as dev/selftest_shift.py)
+SIGMAS = 3.0                             # the bound's binomial sigmas (as v3.2's dev/selftest_shift.py, now removed)
 NEAR_KM = (50.0, 200.0)                  # km, the ring of wrong spots round --near (choice, see the docstring)
 N_DRAWS = 50                             # wrong hypotheses per run (choice: about a minute each on a 40 min clip)
 SEED = 1                                 # the draw's seed (choice: any fixed number, so a report can be repeated)

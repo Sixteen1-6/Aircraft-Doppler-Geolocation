@@ -63,10 +63,6 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     K_TRACK_PAD,
     K_V_MAX_C,
     KC_CONFLICT_KM,
-    KC_DECOY_GAP,
-    KC_DECOY_SEED,
-    KC_DECOY_SPAN,
-    KC_DECOYS,
     KC_DP_MAX_STATES,
     KC_DP_RES,
     KC_E_OTHERS_MAX,
@@ -215,23 +211,21 @@ WORK_A = WORK                            # v3.2: mode A's folder (a K/C run read
 
 
 def kc_run(environ=None):
-    """v3.2 PR-5a (modes.py): the K/C run INPUTS (the path of an inputs.json) selects, INPUTS_MODE (K or C) choosing
-    when the inputs select both, and its work folder WALK_DATA/us/<recording>/<mode>-<hash>/[S<k>/]
-    (modes.work_dir: beside mode A's files, never over them), stamped with
-    KC_VERSION ("v3.2") and holding the normalised inputs. A config with a v3.1 clock (pick_events.py --start-utc)
-    is refused: that single-clock path and INPUTS would filter twice. Mode K (PR-5b) runs kt_seed.py and kt_score.py
-    (steps 2-5 refuse it: modes.not_in_k), and needs no config.json (modes.k_base). The run tag is
-    salted (modes.kc_salt, WALK_DATA/.kc_salt). Each window is checked against the ADS-B day (config "date",
-    modes.day_check): a given start off the day is refused, an alternative off it is not searched (a note).
-    PR-5c: run["decoys"] lists the run's decoy starts (modes.decoys); with KC_DECOY=k (1, 2, ...) the steps serve
-    decoy k instead: every window moved by its offset (modes.decoy_run), written to the tag folder's D<kk>/ (the
-    whole K or C procedure is run again there, PLAN_v3.2 §1.2 step 5). Returns (run, work); SystemExit on bad
-    inputs."""
+    """v3.2 PR-5a (modes.py): the K/C run INPUTS (the path of an inputs.json) selects, and its work folder
+    WALK_DATA/us/<recording>/<mode>-<hash>/[S<k>/] (modes.work_dir: beside mode A's files, never over them), stamped
+    with KC_VERSION ("v3.2.1") and holding the normalised inputs. v3.2.1 (PLAN_v3.2-exact): INPUTS_MODE (K or C)
+    chooses the run; without it the run is C (modes.select_run), or K when the recording has no config.json (the
+    picker stopped short of two fly-overs: K is the fallback that runs then, from modes.k_base's config). A config
+    with a v3.1 clock (pick_events.py --start-utc) is refused: that single-clock path and INPUTS would filter twice.
+    Mode K (PR-5b) runs kt_seed.py and kt_score.py (steps 2-5 refuse it: modes.not_in_k). The run tag is salted
+    (modes.kc_salt, WALK_DATA/.kc_salt). Each window is checked against the ADS-B day (config "date",
+    modes.day_check): a given start off the day is refused, an alternative off it is not searched (a note). Returns
+    (run, work); SystemExit on bad inputs."""
     import modes
     env = os.environ if environ is None else environ
+    mode = env.get("INPUTS_MODE", "").strip() or ("K" if not (REC / "config.json").exists() else None)
     try:
-        run = modes.select_run(modes.load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or None,
-                               salt=modes.kc_salt(DATA))
+        run = modes.select_run(modes.load(env["INPUTS"]), mode, salt=modes.kc_salt(DATA))
         notes = modes.day_check(run, CFG["date"], float(CFG["rec_len"]))
     except (modes.InputsError, OSError) as e:
         raise SystemExit(f"INPUTS: {e}") from None
@@ -240,19 +234,7 @@ def kc_run(environ=None):
     if CFG.get("clock"):
         raise SystemExit("INPUTS: this recording's config.json has a v3.1 clock (pick_events.py --start-utc); give "
                          "the start in inputs.json only (re-pick without --start-utc)")
-    run["decoys"] = modes.decoys(run, CFG["date"], float(CFG["rec_len"]))
-    dec = env.get("KC_DECOY", "").strip()
-    if dec:                                          # v3.2 PR-5c: one decoy's run
-        try:
-            k = int(dec)
-            d = next(x for x in run["decoys"] if x["k"] == k)
-        except (ValueError, StopIteration):
-            raise SystemExit(f"KC_DECOY={dec!r}: this run has decoys 1..{len(run['decoys'])}") from None
-        decs = run["decoys"]
-        run = modes.decoy_run(run, d, CFG["date"], float(CFG["rec_len"]))
-        run["decoys"] = decs
-        print(f"INPUTS: decoy {k} of {len(decs)} ({d['label']}): every window moved by {d['offset_s']:+.0f} s")
-    work = modes.work_dir(DATA, NAME, run["tag"], (run.get("decoy") or {}).get("k"))
+    work = modes.work_dir(DATA, NAME, run["tag"])
     work.mkdir(parents=True, exist_ok=True)
     check_version(work, run["version"])
     modes.check_inputs_file(work, run["inputs"])

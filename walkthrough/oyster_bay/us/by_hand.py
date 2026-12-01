@@ -317,7 +317,7 @@ def haversine(lat1, lon1, lat2, lon2):
             "d": d}
 
 
-# ---------------------------------------------------------------- 7 v3.2 modes K and C: luck at the best answer, decoys
+# ---------------------------------------------------------------- 7 v3.2 modes K and C: luck at the best answer
 
 KC_ENUM_MAX = 16                         # items, choice: 2^16 subsets is still a quick exact sum, and a slide's table
 #                                          shows a few of them; past that the dynamic program's value is shown as is
@@ -469,37 +469,3 @@ def kc_luck(ev):
             "" if p_sub is not None else f"{len(items)} items: 2^{len(items)} subsets is not hand work; the dynamic "
             "program's value is the saved one."]
     return {"text": text, "eqs": eqs, "rows": rows, "p_sub": p_sub, "p_answer": p_answer, "evidence": e, "q": q}
-
-
-def decoy_p(res):
-    """v3.2 K/C (kt_verdict.decoy_check): the decoy check's p from result_k.json's counts. A decoy is at least as good
-    as the given start when its best p_luck is at most the given one's (ties count against the given time, tolerance
-    1e-12 + 1e-9 p); p = (1 + random decoys at least as good) / (random decoys + 1) (PLAN_v3.2 §1.2 step 5: with 19,
-    p <= 1/20 when none is). Whole-hour and recording-length decoys must lose too, but are not counted in p.
-    Returns {"text", "eqs", "rows", "p", "k", "n"}, or None without the decoys' list."""
-    if not res or res.get("decoy_p_luck") is None:
-        return None
-    p0 = float(res["best_p_luck"])
-    tol = 1e-12 + 1e-9 * p0
-    ds = res["decoy_p_luck"]
-    good = [d for d in ds if float(d["p_luck"]) <= p0 + tol]
-    n = sum(d["kind"] == "random" for d in ds)
-    k = sum(d["kind"] == "random" for d in good)
-    p = (1.0 + k) / (n + 1.0)
-    rows = [("given start: best p_luck", f"{p0:.6g}"),
-            ("random decoys", f"{n}, of which {k} at least as good"),
-            ("whole-hour / length decoys", f"{sum(d['kind'] == 'hour' for d in ds)} / "
-                                           f"{sum(d['kind'] == 'length' for d in ds)}, of which "
-                                           f"{sum(d['kind'] != 'random' for d in good)} at least as good")]
-    rows += [(f"decoy {d['k']} ({d['kind']}, {float(d['offset_s']):+.0f} s)",
-              f"p_luck {float(d['p_luck']):.6g} ≤ {p0:.6g}: at least as good") for d in good[:6]]
-    if len(good) > 6:
-        rows.append((f"{len(good) - 6} more", "at least as good"))
-    saved = (res.get("decoys") or {}).get("p")
-    eqs = [T(r"p=\frac{1+k}{n+1}=\frac{1+«k»}{«n»+1}=«p»\quad(\text{saved: }«s»)", k=k, n=n, p=f"{p:.4f}",
-             s="-" if saved is None else f"{float(saved):.4f}"),
-           r"\text{decoy at least as good: }p_\mathrm{luck,decoy}\le p_\mathrm{luck,given}"]
-    text = ["The whole procedure ran again at every decoy start: every window moved by the decoy's offset. The given "
-            "start has to beat all of them on the best answer's p_luck; k counts the random decoys that do at least "
-            "as well."]
-    return {"text": text, "eqs": eqs, "rows": rows, "p": p, "k": k, "n": n}

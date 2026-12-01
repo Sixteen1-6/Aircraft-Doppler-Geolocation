@@ -13,8 +13,9 @@ streets, World Imagery for the satellite close-up), credited on each map. An ans
 is never drawn on a map. Decks belong in the data folder, not the repository: a correct answer for a
 volunteer's recording is their location.
 
-v3.2 PR-5e: --kc KC_FOLDER (a K/C run's folder, as trace_report.py's) appends the K/C run's slides, two of them "by
-hand" (by_hand.kc_luck, by_hand.decoy_p), to mode A's, which are unchanged. Without --kc the deck is v3.1.1's.
+v3.2 PR-5e: --kc KC_FOLDER (a K/C run's folder, as trace_report.py's) appends the K/C run's slides, one of them "by
+hand" (by_hand.kc_luck), to mode A's, which are unchanged (when mode A has a result: v3.2.1 runs its steps 2-5 only
+with WITH_A=1 or a start beyond an hour; otherwise the deck is the K/C part alone). Without --kc the deck is v3.1.1's.
 """
 import argparse
 import html
@@ -842,9 +843,9 @@ def main():
 
 def kc_slides(kc, out, key=None):
     """The K/C run's slides: one per step of trace_report.kc_steps (the same rows, equations, figures and code, so the
-    deck and the trace never disagree), with two "by hand" slides: the best answer's luck rates and p_luck after the
-    evidence (by_hand.kc_luck), and the decoy check's p from its counts after the decoys (by_hand.decoy_p). The given
-    start is never shown: it is "given", every other start an offset from it (as slide 6b)."""
+    deck and the trace never disagree), with one "by hand" slide: the best answer's luck rates and p_luck after the
+    evidence (by_hand.kc_luck). The given start is never shown: it is "given", every other start an offset from it
+    (as slide 6b)."""
     deck = []
     rd = lambda names: [D(kc["folder"] / n.split(" ")[0]) + (" " + n.split(" ", 1)[1] if " " in n else "")
                         for n in names]
@@ -859,13 +860,6 @@ def kc_slides(kc, out, key=None):
                                reads=rd([tr.KC_FILES["evidence"]]),
                                code=[tr.func_src(US / "by_hand.py", "kc_luck"),
                                      tr.func_src(US / "kt_evidence.py", "p_luck_dp")]))
-        if st["kc"] == "decoys":
-            w = by_hand.decoy_p(kc["result"])
-            if w is not None:
-                deck.append(H_(f"Mode {kc['mode']} · The decoy check's p from its counts", w,
-                               reads=rd([tr.KC_FILES["result"]]),
-                               code=[tr.func_src(US / "by_hand.py", "decoy_p"),
-                                     tr.func_src(US / "kt_verdict.py", "decoy_check")]))
     return deck
 
 
