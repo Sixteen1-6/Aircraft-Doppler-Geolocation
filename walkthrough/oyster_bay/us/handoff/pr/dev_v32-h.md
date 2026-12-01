@@ -71,7 +71,7 @@ on the synthetic world, so the verdict is "not located (nothing to test ...)" (`
 
 ## How it was verified (no real data here)
 
-- **Tests:** the walkthrough suite, RESULT_TESTS (`dev/v32-g`: 656 passed). Removed: the decoy and self-test tests
+- **Tests:** the walkthrough suite, 643 passed (`dev/v32-g`: 656; the difference is the removed decoy and self-test tests). Removed: the decoy and self-test tests
   (`test_run_sh_decoy_jobs*.py`, `test_selftest_shift.py`, the decoy cases elsewhere). New or rewritten:
   - `test_run_sh_k_world.py`: run.sh's K fallback end to end on kt_world (picker stopped, K's steps for real): no
     `D<kk>/`, VERSION v3.2.1, "mode A not run"; a second run runs only the verdict and the K folder comes out the
@@ -92,7 +92,18 @@ on the synthetic world, so the verdict is "not located (nothing to test ...)" (`
   - `run.sh` with a stand-in interpreter, no `INPUTS` (and `WITH_A=maybe`, which must be ignored): fresh, with every
     step's output already there, and with an answer key. The call logs and stdout (times stripped) are identical to
     the base's.
-- **One review pass** by a separate reviewer: REVIEW_RESULT.
+- **One review pass** by a separate reviewer. No high-severity finding; mode A's path was confirmed unchanged. Fixed
+  (second commit), each with a test:
+  - the verdict said "mode A not run ... WITH_A=1 runs it" when mode A ran but its step 5 wrote no `holdout.json`,
+    and when the picker had stopped. Now `kt_verdict.mode_a_state` reads mode A's step 5 log (or its
+    `holdout_diag.json`) and gives A's own verdict, or "mode A stopped at the picker";
+  - on Windows (Git Bash) `modes.py plan` writes CRLF, so "A needed" was missed and a start beyond an hour searched
+    by nobody: run.sh strips the CR;
+  - `KC_RUNS`/`KC_FALLBACK` could leak in from the caller's environment without `INPUTS` (as `KC_RUNS` could on
+    `dev/v32-g`): now set empty first;
+  - `./locate` listed an earlier run's mode A report as this run's;
+  - two docstrings (`regress.seed_mode_a`, `modes.recorded_pass_tests`).
+  The identity checks above were run again after these fixes: still identical.
 
 ## Open calls
 
