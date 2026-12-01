@@ -198,7 +198,9 @@ def extract(date, box, variant="prod", workers=None):
         raise RuntimeError("no aircraft inside the region")
     lens = np.array([len(f[5]) for f in flights])
     tmp = dst.with_name(dst.stem + "_tmp.npz")
-    np.savez_compressed(
+    # uncompressed (np.savez): compressing ~4 GB took 182 s on one core and every later load decompressed it again
+    # (18 s); stored, it is written in seconds and loads in ~7 s, byte-identical (a day takes ~3.9 GB instead of 1.4)
+    np.savez(
         tmp, box=np.array(box), icao=np.array([f[0] for f in flights]), reg=np.array([f[1] for f in flights]),
         type=np.array([f[2] for f in flights]), desc=np.array([f[3] for f in flights]),
         cat=np.array([f[4] for f in flights]), start=np.concatenate([[0], np.cumsum(lens)[:-1]]),
