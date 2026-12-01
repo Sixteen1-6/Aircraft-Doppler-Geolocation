@@ -4,7 +4,9 @@ The plan is [PLAN_v3.2.md](../PLAN_v3.2.md) on `dev/v3.2-plan` (§5: decisions).
 machine with **no ADS-B data, no spectrograms and no ffmpeg**. It was checked only with unit tests (324+), ruff and
 synthetic harnesses. **Nothing has been run on real recordings.**
 
-## Branches (stacked, each on the one before; all pushed, none merged)
+## Branches (stacked, each on the one before)
+
+**2026-12-01: the whole stack, with `dev/v3.2-plan` (PLAN_v3.2.md), was merged into `main` through PR #35 (`dev/v32-h`), and these branches and their PRs were then deleted and closed.** The table is kept as the record of what each one did; `pr/` keeps each PR's description.
 
 | Branch | Plan item | State |
 | --- | --- | --- |
