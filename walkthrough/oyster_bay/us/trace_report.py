@@ -784,7 +784,11 @@ def fig_kc_scan(scan, path):
                label=f"best {float(scan['best_offset']):+.0f} s")
     ax.set_xlabel("start moved by δ (s)")
     ax.set_ylabel("evidence E(δ) (nats)")
-    ax.set_title("offset scan at the best answer" + (": FLAGGED" if scan.get("flagged") else ""))
+    if scan.get("p") is not None:                    # v3.2.1: the given window's rank among same-width windows
+        ax.set_title(f"offset scan at the best answer: rank {scan['rank']} of {scan['n_windows']}, p = "
+                     f"{float(scan['p']):.2f}" + (" FLAGGED" if scan.get("flagged") else ""))
+    else:
+        ax.set_title("offset scan at the best answer" + (": FLAGGED" if scan.get("flagged") else ""))
     ax.legend(fontsize=7, loc="upper left")
     fig.savefig(path)
     plt.close(fig)
@@ -1021,17 +1025,31 @@ def kc_steps(kc, out, key=None):
     rows = [("offset scan", "not run (no best answer, or kt_evidence.py did not finish)")] if not scan else [
         ("range", f"±{float(scan.get('tau', 0)) + float(scan.get('pad', 0)):g} s around the given start"),
         ("best offset", f"{float(scan['best_offset']):+.0f} s"),
-        ("best inside / outside", f"{float(scan['best_in']):.2f} / {float(scan['best_out']):.2f} "
-                                  f"(inside: ±{float(scan.get('inside', 0)):g} s)"),
-        ("flagged", "yes: the given time looks off" if scan.get("flagged") else "no")]
+        ("given window / best other window", f"{float(scan['best_in']):.2f} / {float(scan['best_out']):.2f} "
+                                             f"(given window: ±{float(scan.get('inside', 0)):g} s)")]
+    if scan and scan.get("p") is not None:
+        rows += [("windows", f"{scan['n_windows']} of {scan['window_points']} offsets each, step "
+                             f"{float(scan['step']):.2f} s"),
+                 ("rank of the given window", f"{scan['rank']} of {scan['n_windows']}: p = {float(scan['p']):.3f} "
+                                              f"(flagged above {float(scan.get('p_max', common.KC_SCAN_P_MAX)):g})")]
+    if scan:
+        rows += [("flagged", "yes: the given time does no better than other times here" if scan.get("flagged")
+                  else "no")]
+    for sc in (ev or {}).get("scans", [])[1:]:       # v3.2.1: the next best answers' scans
+        rows += [(f"answer {sc.get('answer')} (p_luck {float(sc.get('p_luck', 1.0)):.3g})",
+                  f"rank {sc.get('rank')} of {sc.get('n_windows')}, p = {float(sc.get('p', 1.0)):.3f}"
+                  + (", flagged" if sc.get("flagged") else ", supported"))]
     figs = [("kc_scan.png", "Evidence at the best answer with the start moved by δ.")] \
         if scan and fig_kc_scan(scan, out / "fig" / "kc_scan.png") else []
     steps.append({"title": f"Mode {M}: offset scan",
-        "plain": f"At the best answer, every test is scored again with the start moved over ±(τ + "
-                 f"{common.KC_SCAN_PAD:g} s), with no time "
-                 "gate. A peak outside the window searched means the given time is off.",
-        "equations": [r"E(\delta)=\sum_{j\ \text{confirmed at}\ T_0+\delta}\ln\frac1{q_j},\qquad\text{flagged if}\ "
-                      r"\max_{|\delta|\gt\tau+" + f"{slack:g}" + r"}E\gt\max_{|\delta|\le\tau+" + f"{slack:g}" + r"}E"],
+        "plain": f"At the best answers (up to {common.KC_SCAN_TOP}), every test is scored again with the start moved "
+                 f"out to ±{common.KC_SCAN_REACH:g} s, with no time gate. The window the search used (the given start "
+                 "± (τ + slack)) is ranked by its best evidence against windows of the same width at other starts: "
+                 "a given time that does no better than a typical other time is flagged. It counts against the given "
+                 "time when it is flagged at a located answer, or at every answer scanned.",
+        "equations": [r"E(\delta)=\sum_{j\ \text{confirmed at}\ T_0+\delta}\ln\frac1{q_j},\qquad "
+                      r"p=\frac{1+\#\{w:\max_{\delta\in w}E\ge\max_{|\delta|\le\tau+" + f"{slack:g}" + r"}E\}}"
+                      r"{n_w+1},\qquad\text{flagged if}\ p\gt" + f"{common.KC_SCAN_P_MAX:g}"],
         "numbers": rows, "figures": figs, "code": [func_src(K / "kt_evidence.py", "offset_scan")], "kc": "scan",
         "reads": [KC_FILES["evidence"]]})
 

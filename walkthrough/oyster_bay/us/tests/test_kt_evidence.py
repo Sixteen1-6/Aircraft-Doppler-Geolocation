@@ -400,3 +400,96 @@ def test_without_decoys_a_wrong_start_is_located_as_often_as_its_own_verdict_say
         own += ev["verdict"] == "located"
     assert located == own
     assert 0.1 <= located / n_rec <= 0.3, located
+
+
+# ---- the offset scan, fair since v3.2.1 --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tau", [0.0, 3.0, 15.0, 60.0, 600.0, 3600.0])
+def test_scan_grid_tiles_same_width_windows_the_given_one_first(tau):
+    deltas, wins = ke.scan_grid(tau)
+    h = tau + settings.CLOCK_SLACK
+    a, b = wins[0]
+    assert np.allclose(deltas[a:b + 1], -deltas[a:b + 1][::-1]) and 0.0 in deltas[a:b + 1]   # centred on 0
+    assert np.all(np.abs(deltas[a:b + 1]) <= h + 1e-9)                                      # the searched window
+    n = b - a + 1
+    step = deltas[1] - deltas[0]
+    assert step == pytest.approx(max(settings.KC_SCAN_STEP, h / settings.KC_SCAN_HALF_POINTS))
+    assert n == 2 * int(np.floor(h / step + 1e-9)) + 1 and all(e - s + 1 == n for s, e in wins)   # same width
+    if h / settings.KC_SCAN_HALF_POINTS >= settings.KC_SCAN_STEP:   # a wide tau: 13 points a window
+        assert n == 2 * settings.KC_SCAN_HALF_POINTS + 1
+    idx = sorted(i for s, e in wins for i in range(s, e + 1))
+    assert idx == list(range(deltas.size))                                                  # a tiling, no overlap
+    assert len(wins) - 1 >= settings.KC_SCAN_MIN_WINDOWS
+    if tau <= 60.0:                                  # out to the luck null's +-900 s
+        assert settings.KC_SCAN_REACH - n * step < deltas.max() <= settings.KC_SCAN_REACH + 1e-9
+
+
+def test_rank_windows_ranks_the_given_window_fairly_ties_against_it():
+    deltas, wins = ke.scan_grid(15.0)
+    score = np.zeros(deltas.size)
+    a, b = wins[0]
+    score[(a + b) // 2] = 4.5                        # the given start
+    r = ke.rank_windows(score, deltas, wins)
+    assert r["p"] == pytest.approx(1 / len(wins)) and not r["flagged"] and r["best"] == 0.0
+    for w in wins[1:4]:                              # three other windows as good (a tie) or better
+        score[w[0]] = 4.5
+    score[wins[4][1]] = 6.0
+    r = ke.rank_windows(score, deltas, wins)
+    assert r["rank_minus_1"] == 4 and r["p"] == pytest.approx(5 / len(wins)) and not r["flagged"]
+    for w in wins[5:]:                               # every other window better: the given time is flagged
+        score[w[0]] = 5.0
+    r = ke.rank_windows(score, deltas, wins)
+    assert r["flagged"] and r["p"] == 1.0 and r["best"] == deltas[wins[4][1]] and r["best_out"] == 6.0
+    # one lucky offset outside no longer flags a good given start (the old test did: best outside > best inside)
+    score = np.zeros(deltas.size)
+    score[(a + b) // 2] = 4.54
+    score[wins[3][0]] = 4.90
+    assert not ke.rank_windows(score, deltas, wins)["flagged"]
+
+
+def test_scan_answers_are_the_best_then_the_next_by_p_luck():
+    ans = [{"p_luck": p, "evidence": e} for p, e in ((0.34, 4.5), (0.75, 1.9), (0.83, 2.9), (0.86, 2.6), (1.0, 0.0),
+                                                    (0.29, 5.7))]
+    assert ke.scan_answers({"best": 5, "answers": ans}) == [5, 0, 1]
+    assert ke.scan_answers({"best": 5, "answers": ans}, top=1) == [5]
+    assert ke.scan_answers({"best": None, "answers": ans}) == []
+    assert ke.scan_answers({"best": 4, "answers": ans[4:5]}) == [4]
+
+
+def test_offset_scan_uses_the_shared_day(monkeypatch):
+    """scan_day is not called when the day is passed in (kt_evidence.main builds it once for every scan)."""
+    monkeypatch.setattr(ke, "scan_day", lambda cache=None: pytest.fail("the day was rebuilt"))
+    ans = {"rep": 0, "items": []}
+    out = ke.offset_scan(ans, [{"lat": 40.0, "lon": -100.0, "elev": 0.0}], [], [], [], {}, (T0, 3.0),
+                         day=("z", "cls", "S", "X", "tree"))
+    assert out["n_windows"] - 1 >= settings.KC_SCAN_MIN_WINDOWS and out["best_in"] == 0.0 and out["p"] == 1.0
+
+
+def _scan(flagged, answer=0, p=None):
+    return {"answer": answer, "lat": 40.0 + answer, "lon": -100.0, "p_luck": 0.3, "flagged": flagged,
+            "best_offset": 300.0 if flagged else 0.0, "best_in": 1.0, "best_out": 2.0 if flagged else 0.5,
+            "out_minus_in": 1.0, "p": p if p is not None else (0.8 if flagged else 0.1), "rank": 9 if flagged else 2,
+            "n_windows": 21, "tau": 3.0, "inside": 7.0, "pad": 897.0}
+
+
+def test_the_verdict_reads_the_scans_at_several_answers():
+    """v3.2.1: a flag at the best answer counts against the given time when that answer would be located; otherwise
+    only a flag at every scanned answer does, and a flag at the best answer alone is noted."""
+    ev = _ev()
+    ev["scans"] = [_scan(True), _scan(False, 1)]
+    ev["scan"] = ev["scans"][0]
+    r = kv.decide("K", ev, None, 3.0)                # located: its own clock must hold
+    assert r["row"] == 4 and "ranks 9 of 21 same-width stretches of time, p = 0.80" in r["verdict"]
+    ev = _ev("ambiguous: the evidence could be luck")
+    ev["scans"] = [_scan(True), _scan(False, 1)]
+    ev["scan"] = ev["scans"][0]
+    r = kv.decide("C", ev, None, 3.0)
+    assert r["row"] == 3 and "but does at answer 1 (41.000, -100.000; p = 0.10)" in r["verdict"]
+    assert [s["flagged"] for s in r["scans"]] == [True, False]
+    ev["scans"] = [_scan(True), _scan(True, 1)]
+    r = kv.decide("C", ev, None, 3.0)
+    assert r["row"] == 4 and "and at the next 1 answer(s) too" in r["verdict"]
+    ev["scans"] = [_scan(False), _scan(True, 1)]
+    ev["scan"] = ev["scans"][0]
+    r = kv.decide("C", ev, None, 3.0)
+    assert r["row"] == 3 and "but does at answer" not in r["verdict"]

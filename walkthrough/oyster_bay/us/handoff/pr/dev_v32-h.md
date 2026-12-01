@@ -117,6 +117,24 @@ on the synthetic world, so the verdict is "not located (nothing to test ...)" (`
   busy recording). The offset scan ran at that wrong answer and was flagged, so the verdict was "not located; the
   given time is not supported". No wrong "located", but the reason given is wrong.
 
+## The offset scan made fair (asked for after the Oyster Bay run)
+
+- **Why:** the old scan (best single offset in ±(τ + 60 s) against the best inside ±(τ + 4 s)) flagged the given time
+  at every answer on Oyster Bay, the true site included (4.90 at +58 s against 4.54 inside): 112 outside offsets
+  against 39 inside give the outside about 3× the chances to win by luck.
+- **Now** (`kt_evidence.scan_grid`, `rank_windows`, `scan_answers`, `scan_day`): the given start's window is ranked by
+  its best evidence against same-width windows of other starts out to ±900 s (the luck null's range), p = (1 + others
+  at least as good) / (others + 1), flagged when p > 0.5. It runs at the 3 best answers, with the day's positions built
+  once. `kt_verdict`: the time is "not supported" when the scan flags a best answer that would be located, or flags at
+  every scanned answer; a flag at the best answer alone is noted. New settings, all labelled: `KC_SCAN_REACH` (900 s,
+  reused), `KC_SCAN_STEP` 3 s, `KC_SCAN_HALF_POINTS` 6, `KC_SCAN_MIN_WINDOWS` 10, `KC_SCAN_P_MAX` 0.5, `KC_SCAN_TOP` 3
+  (choices); `KC_SCAN_PAD` removed.
+- **On Oyster Bay** (evidence and verdict re-run on the same search results): Houston p = 0.53 flagged, the true site
+  p = 0.09 (rank 4 of 43, best offset +0 s) supported, Oklahoma p = 0.67 flagged. Verdict "ambiguous ... the given
+  time does no better than other times at the best answer, but does at answer 0" instead of "not supported". Scans
+  86 s (with the shared day), 37 s, 42 s; the evidence step 294 s (was 207 s with one scan over ±75 s).
+- Tests: 654 passed (grid, ranking, scanned answers, shared day, the verdict's rules).
+
 ## Open calls
 
 - **Reports without mode A.** By default (no `WITH_A`) a K/C run's deck and trace are a "Mode A: not run" step plus

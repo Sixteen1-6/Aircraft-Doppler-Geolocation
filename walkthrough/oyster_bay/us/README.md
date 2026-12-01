@@ -311,8 +311,8 @@ a detection within 30 s; an unheard plane only turns "located" into "ambiguous".
 one answer. In K an answer is scored per seed group and takes the best one, priced for every seed group it had (two
 fly-overs at a known time are worth one hold-out, not two); in C it takes the union over searches (v3.1's rule). A
 group confirmed by any member is priced by any member being lucky. p_luck is an exact dynamic program; E[others]
-sums over every other answer with something to test, confirming or not (step 5's rule). At the best answer an offset
-scan scores everything again with the start moved by +-(tau + 60 s). `kt_verdict.py` then decides, on every
+sums over every other answer with something to test, confirming or not (step 5's rule). At the best answers an offset
+scan scores everything again with the start moved (below). `kt_verdict.py` then decides, on every
 `run.sh` run (it is cheap, and mode A's result may have appeared since), with mode A's `holdout.json` when there is one
 (written to `<mode>-<hash>/result_k.json`, printed as `VERDICT (K): ...` or `VERDICT (C): ...`). There are no decoys:
 "located" in K/C is mode A's bar (one best answer, E[others] < 0.5, no unheard airframe at it) plus the offset scan.
@@ -320,15 +320,27 @@ scan scores everything again with the start moved by +-(tau + 60 s). `kt_verdict
 | K/C result | Mode A | Reported |
 | --- | --- | --- |
 | nothing confirms at the given time | anything | A's verdict if A ran, else "not located (nothing to test at the given time)"; K/C's noted |
-| the offset scan peaks outside +-(tau + 4 s) | anything | A's verdict if A ran, else "not located"; "the given time is not supported; best offset X" |
+| the offset scan flags the given start at a located best answer, or at every answer scanned | anything | A's verdict if A ran, else "not located"; "the given time is not supported; best offset X" |
 | located | ran, located elsewhere (> 5 km, or starts > tau + 4 s apart) | "conflict: given time suspect", nothing located |
 | located | did not run, not located, ambiguous, or the same answer | "located (given time)", A noted if it ran |
 | not located or ambiguous | anything | A's verdict if A ran, else K/C's |
 
+**The offset scan (v3.2.1, fair).** At each of the 3 best answers (`KC_SCAN_TOP`, the best first) every hold-out
+and heard pass is scored again with the start moved, with no time gate. The given start's window (every offset
+within +-(tau + 4 s), what the search used) is ranked by its best evidence against windows of the same width at other
+starts, tiled out to +-900 s (the luck null's own wrong-time range; further for a wide tau, so there are at least 10):
+p = (1 + other windows at least as good) / (others + 1), flagged when p > 0.5 (the given start does no better than a
+typical other start; a choice). The step is 3 s, or (tau + 4 s) / 6 for a wide tau. The day's plane positions are
+built once for all three scans. It counts against the given time when it is flagged at the best answer and that
+answer would be "located", or when it is flagged at every answer scanned; a flag at the best answer alone is noted.
+Why: on Oyster Bay (start given +-15 s) the old test, the best single offset in +-75 s against the best inside
++-19 s, flagged the true start at the true site (112 outside offsets against 39 inside give the outside about 3x the
+chances to win by luck), and at every other answer too.
+
 X is the scan's best offset. Logged only: the audio margin, the scan's margin, graded hold-out p-values and a
 pitch-step ordering. A region (inputs.json) picks the best answer inside it; the best one outside is reported. What
 the decoys and the wrong-time self-test checked is lost (PLAN_v3.2-exact §4): nothing tests a given time against
-other times but the luck model, the offset scan (+-(tau + 60 s)) and mode A when it runs; a whole-hour or
+other times but the luck model, the offset scan (+-900 s) and mode A when it runs; a whole-hour or
 end-as-start mistake is no longer named (with a wrong hour the clock filter keeps only pairs that fit the wrong time,
 so the expected outcome is "not located", but a wrong "located" is possible). Feed correct start times.
 

@@ -142,9 +142,23 @@ K_SHIFT_STEP = 2 * HOLD_TOL              # s, 30 s grid: shifted +-HOLD_TOL wind
                                          # way tile 120..900 s exactly (kt_evidence.K_SHIFTS, shift_grid)
 KC_E_OTHERS_MAX = 0.5                    # "located" needs fewer than this many other answers expected to reach the
                                          # best one's p_luck by luck: v3.1's bar (step5_holdout's 0.5), reused
-KC_SCAN_PAD = 60.0                       # s, the offset scan covers +-(tau + 60 s) (choice, PLAN_v3.2 §1.4: a
-                                         # minute-level typo)
-KC_SCAN_STEP = 1.0                       # s, the offset scan's step (task: 1 s steps)
+# The offset scan (kt_evidence.offset_scan; v3.2.1, after the Oyster Bay run at tau 15 s, where the old scan, best
+# inside +-(tau + 4 s) against best outside over +-(tau + 60 s), flagged the true start at the true site: 112 outside
+# offsets against 39 inside give the outside more chances to win by luck). Now fair: the given start's window, every
+# offset within +-(tau + CLOCK_SLACK), is ranked against same-width windows of other starts.
+KC_SCAN_REACH = K_SHIFT_RANGE[1]         # s, the other windows tile out to +-900 s: the luck null's own wrong-time
+                                         # range (K_SHIFT_RANGE), reused
+KC_SCAN_STEP = 3.0                       # s, the scan's smallest step: a fifth of HOLD_TOL (15 s), so no +-HOLD_TOL
+                                         # timing match is stepped over (choice); the same grid in every window
+KC_SCAN_HALF_POINTS = 6                  # grid points either side of the given start in its window: the step grows to
+                                         # (tau + CLOCK_SLACK) / 6 for a wide tau, so every window has 13 points and a
+                                         # scan's cost stays bounded whatever tau (choice)
+KC_SCAN_MIN_WINDOWS = 10                 # other windows at least (5 a side; the reach grows past 900 s for a wide tau):
+                                         # p is then resolved to 1/11 (choice)
+KC_SCAN_P_MAX = 0.5                      # flagged when p > 0.5: the given start does no better than a typical other
+                                         # start (choice); p = (1 + other windows at least as good) / (others + 1)
+KC_SCAN_TOP = 3                          # the scan runs at the best answers by p_luck, up to 3 (choice): at the best
+                                         # one for a "located", at all of them before the time is called unsupported
 KC_CONFLICT_KM = 5.0                     # km, a K/C answer and mode A's conflict when farther apart than this
                                          # (PLAN_v3.2 §1.4), or when their starts differ by more than tau + CLOCK_SLACK
 KC_DP_RES = 1e-12                        # nats: p_luck's dynamic program merges evidence sums this close (exact up to

@@ -6,15 +6,19 @@ its holdout.json may also be there from an earlier run). There are no decoys (PL
 is the same bar as mode A's, one best answer with E[others] < KC_E_OTHERS_MAX and no unheard airframe at it
 (kt_evidence.py's own verdict), plus two checks on the given time:
 
-  1. The offset scan (§1.4 check 2, kt_evidence.offset_scan): flagged when the best start lies outside
-     +-(tau + CLOCK_SLACK).
+  1. The offset scan (§1.4 check 2, kt_evidence.offset_scan; fair since v3.2.1): at each of the best answers (up
+     to KC_SCAN_TOP), the given start's window ranked against same-width windows of other starts, flagged when it
+     does no better than a typical one (p > KC_SCAN_P_MAX). It counts against the given time when it is flagged at
+     the best answer and that answer would be "located" (a location rests on its own clock), or when it is flagged
+     at every scanned answer (the time explains the evidence nowhere we looked); a flag at the best answer alone is
+     noted.
   2. Mode A, when it ran (§1.4 check 3): a conflict when both are "located" and their answers are more than
      KC_CONFLICT_KM apart or their starts more than tau + CLOCK_SLACK apart (answers only, never evidence values).
 
 The table (PLAN_v3.2-exact §3), in order:
   nothing to test (no answer confirms anything)  -> A's verdict if A ran, else "not located (nothing to test at the
                                                     given time)"; K/C's noted                               (row 3)
-  offset scan flagged                            -> A's verdict if A ran, else "not located"; "the given time is not
+  offset scan counts against the given time (1.)-> A's verdict if A ran, else "not located"; "the given time is not
                                                     supported; best offset X" (X: the scan's best offset)  (row 4)
   K/C located, A ran and located elsewhere       -> "conflict: given time suspect", both answers listed, nothing
                                                     located                                                 (row 2)
@@ -84,7 +88,10 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
                                         "window": best["window"], "p_luck": best["p_luck"],
                                         "evidence": best["evidence"], "members": len(best["members"])}
     scan = ev.get("scan")
-    scan_ok = scan is None or not scan["flagged"]
+    scans = ev.get("scans") or ([scan] if scan else [])
+    best_flag = scan is not None and bool(scan["flagged"])
+    all_flag = bool(scans) and all(s["flagged"] for s in scans)
+    scan_ok = not (best_flag if ev["verdict"] == "located" else all_flag)
     a_ran = hold_a is not None or a_result is not None
     a_verdict, a_ans = mode_a_answer(hold_a, a_result, a_not_run)
     k_loc = ev["verdict"] == "located"
@@ -92,7 +99,9 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
            "best_p_luck": ev["best_p_luck"], "e_others": ev["e_others"],
            "scan": None if scan is None else {k: scan.get(k) for k in ("best_offset", "best_in", "best_out",
                                                                          "out_minus_in", "flagged", "tau", "inside",
-                                                                         "pad")},
+                                                                         "pad", "p", "rank", "n_windows")},
+           "scans": [{k: s.get(k) for k in ("answer", "lat", "lon", "p_luck", "best_offset", "p", "rank", "n_windows",
+                                            "flagged")} for s in scans],
            "audio_margin": {"given": (ev.get("audio_margin") or {}).get("top")},
            "mode_a": {"ran": a_ran, "verdict": a_verdict, "answer": a_ans}, "conflict": None, "located": None,
            "best_outside_region": ev.get("best_outside_region")}
@@ -103,7 +112,8 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
                                    else f"not located ({nothing}); mode {mode}: {ev['verdict']}; {a_verdict}"))
         return out
     if not scan_ok:
-        why = f"the offset scan peaks at {scan['best_offset']:+.0f} s, outside +-{scan.get('inside', tau):g} s"
+        why = scan_why(scan) + ("" if len(scans) < 2 or ev["verdict"] == "located"
+                                else f", and at the next {len(scans) - 1} answer(s) too")
         out.update(row=4, offset_s=scan["best_offset"],
                    verdict=f"{a_says if a_ran else 'not located'}; the given time is not supported ({why}); best "
                            f"offset {scan['best_offset']:+.0f} s (offset scan)" + ("" if a_ran else f"; {a_verdict}"))
@@ -123,7 +133,21 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
         return out
     out.update(row=3, verdict=(f"{a_says}; mode {mode}: {ev['verdict']}" if a_ran
                                else f"{ev['verdict']} (mode {mode}'s verdict); {a_verdict}"))
+    if best_flag:                                    # noted: the time is supported at another answer, not the best
+        ok = next(s for s in scans if not s["flagged"])
+        where = f" ({ok['lat']:.3f}, {ok['lon']:.3f}; p = {ok['p']:.2f})" if ok.get("lat") is not None else ""
+        out["verdict"] += (f"; the given time does no better than other times at the best answer, but does at answer "
+                           f"{ok.get('answer')}{where}")
     return out
+
+
+def scan_why(scan):
+    """The offset scan's flag in words: the rank of the given start's window among same-width windows (v3.2.1), or
+    the old peak test's words for a scan made before it."""
+    if scan.get("p") is None:
+        return f"the offset scan peaks at {scan['best_offset']:+.0f} s, outside +-{scan.get('inside', 0):g} s"
+    return (f"at the best answer the given start ranks {scan['rank']} of {scan['n_windows']} same-width stretches of "
+            f"time, p = {scan['p']:.2f}")
 
 
 def same_pass_test(work, ev, mode=None):
@@ -179,9 +203,13 @@ def main(argv=None):                                # argv: unused (v3.2.1: no o
         print(f"  mode {RUN['mode']} best answer: {a['lat']:.5f}, {a['lon']:.5f}, recording start "
               f"{np.datetime64(int(round(a['rec_start_utc'])), 's')} UTC, window {a['window']}; p_luck "
               f"{a['p_luck']:.4g}, E[others] {res['e_others']:.3f}; own verdict: {res['kc_verdict']}")
-    print("  offset scan: " + ("not run" if res["scan"] is None else f"best {res['scan']['best_offset']:+.0f} s"
-                               + (" FLAGGED" if res["scan"]["flagged"] else " (inside the window)")
-                               + f", outside - inside {res['scan']['best_out'] - res['scan']['best_in']:+.2f}"))
+    if not res["scans"]:
+        print("  offset scan: not run")
+    for s in res["scans"]:
+        at = "" if s.get("lat") is None else f" ({s['lat']:.5f}, {s['lon']:.5f}, p_luck {s['p_luck']:.3g})"
+        print(f"  offset scan at answer {s.get('answer')}{at}: "
+              + (f"rank {s['rank']} of {s['n_windows']}, p = {s['p']:.2f}" if s.get("p") is not None else "")
+              + (", FLAGGED" if s["flagged"] else ", supported") + f", best {s['best_offset']:+.0f} s")
     am = res["audio_margin"]
     print("  audio margin (reported only): " + ("none" if am["given"] is None else f"{am['given'] * 100:.1f} %"))
     ma = res["mode_a"]

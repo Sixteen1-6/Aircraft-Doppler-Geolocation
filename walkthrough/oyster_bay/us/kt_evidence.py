@@ -77,12 +77,14 @@ finalist and group: the rank of its best curve-check rms among its luck trials' 
 (the confirming answers ordered by the groups they confirm only with a pitch step, then p_luck).
 This is the K/C run's own verdict; kt_verdict.py adds the offset scan and mode A when it ran (PLAN_v3.2-exact §3).
 
-Offset scan (PLAN_v3.2 §1.4 check 2). At the best answer's representative site, every one of its
-groups and heard passes is scored again with the start moved by delta = -(tau + KC_SCAN_PAD) .. +(tau + KC_SCAN_PAD) in
-KC_SCAN_STEP steps, with no time gate: E(delta) = the sum of ln(1/q) over the groups confirmed at that start (the curve
-check, and the heard test's statistic against its own null at that clock). It is flagged when the best E outside
-+-(tau + CLOCK_SLACK) (the window K's and C's scorer searches) beats the best inside (ties go to the given time); the
-difference is logged (out_minus_in).
+Offset scan (PLAN_v3.2 §1.4 check 2; fair since v3.2.1). At the representative site of each of the KC_SCAN_TOP best
+answers (the best first; scan_answers), every one of its groups and heard passes is scored again with the start moved
+by delta over scan_grid's offsets, with no time gate: E(delta) = the sum of ln(1/q) over the groups confirmed at that
+start (the curve check, and the heard test's statistic against its own null at that clock). The given start's window
+(every offset within +-(tau + CLOCK_SLACK), the window K's and C's scorer searches) is ranked by its best E against
+same-width windows of other starts tiled out to +-KC_SCAN_REACH (900 s, the luck null's range): p = (1 + other
+windows at least as good) / (others + 1), flagged when p > KC_SCAN_P_MAX (0.5). The day's positions are built once
+for all scans (scan_day). evidence_k.json: "scans" (one per scanned answer) and "scan" (the best answer's).
 
 Output: WORK/evidence_k.json. Modes K and C only; mode A never reaches this file.
 """
@@ -109,8 +111,12 @@ from common import (
     KC_DP_RES,
     KC_E_OTHERS_MAX,
     KC_PASS_TEST,
-    KC_SCAN_PAD,
+    KC_SCAN_HALF_POINTS,
+    KC_SCAN_MIN_WINDOWS,
+    KC_SCAN_P_MAX,
+    KC_SCAN_REACH,
     KC_SCAN_STEP,
+    KC_SCAN_TOP,
     KC_VERSION,
     NAME,
     QUIET_R,
@@ -872,20 +878,87 @@ def heard_scan(hm, t, X, V, mics, rec0, heard_c, quiet, null_ok, st, offsets):
     return ((T - med) / sig >= st.z) & (null.max() < T), T
 
 
+def scan_grid(tau, reach=KC_SCAN_REACH, step=KC_SCAN_STEP, half=KC_SCAN_HALF_POINTS, min_windows=KC_SCAN_MIN_WINDOWS):
+    """The offset scan's grid (v3.2.1): (deltas, windows). The given start's window is every grid offset within
+    +-(tau + CLOCK_SLACK), the window K's and C's scorer searches, so a finalist the search may return is inside it.
+    The step is max(step, (tau + CLOCK_SLACK) / half), so that window has n = 2 m + 1 points (m = its points a side,
+    at least half); the other windows are the next n points, then the next n, ..., out to +-reach on both sides, at
+    least min_windows of them in all (the reach grows for a wide tau). windows: [(start index, end index)] into
+    deltas, the given window first. Every window has exactly n points on one grid: exchangeable."""
+    h = tau + CLOCK_SLACK
+    st = max(float(step), h / half)
+    m = int(np.floor(h / st + 1e-9))
+    n = 2 * m + 1
+    side = max(int(np.floor((reach / st - m) / n)), -(-min_windows // 2))
+    k_max = m + side * n
+    deltas = st * np.arange(-k_max, k_max + 1)
+    c = k_max                                        # index of delta 0
+    wins = [(c - m, c + m)]
+    for j in range(side):
+        a = c + m + 1 + j * n
+        wins.append((a, a + n - 1))
+        b = c - m - 1 - j * n
+        wins.append((b - n + 1, b))
+    return deltas, wins
+
+
+def rank_windows(score, deltas, wins, p_max=KC_SCAN_P_MAX):
+    """The offset scan's test (v3.2.1) on E(delta) = score over scan_grid's (deltas, wins): each window's statistic
+    is its largest E; the given window (wins[0]) is ranked against the others, ties against it:
+    p = (1 + others at least as good) / (others + 1), flagged when p > p_max. best: the given window's best offset
+    (nearest 0), or, when flagged, the best other window's (the one nearest the given start when several tie); 0 when
+    nothing scores."""
+    score = np.asarray(score, float)
+    wmax = np.array([score[a:b + 1].max() for a, b in wins])
+    best_in, others = float(wmax[0]), wmax[1:]
+    n_at_least = int(np.sum(others >= best_in - 1e-12))
+    p = (1.0 + n_at_least) / (others.size + 1.0)
+    flagged = bool(p > p_max)
+    best_out = float(others.max(initial=0.0))
+
+    def peak(a, b):                                  # the window's best offset, nearest the given start
+        sub = np.arange(a, b + 1)
+        top = sub[score[sub] >= score[sub].max() - 1e-12]
+        return float(deltas[top[np.argmin(np.abs(deltas[top]))]])
+    if flagged and others.size and best_out > 0:     # the best other window, nearest the given start
+        cand = [1 + int(j) for j in np.flatnonzero(others >= best_out - 1e-12)]
+        k = min(cand, key=lambda i: abs(deltas[(wins[i][0] + wins[i][1]) // 2]))
+        best = peak(*wins[k])
+    else:
+        best = peak(*wins[0]) if best_in > 0 else 0.0
+    return {"best_in": best_in, "best_out": best_out, "p": p, "flagged": flagged, "best": best,
+            "rank_minus_1": n_at_least}
+
+
+def scan_day(cache=None):
+    """The whole day's positions the offset scan matches hold-outs against: (z, cls, S, X, tree), built once per
+    kt_evidence run and shared by every scanned answer (v3.2.1: they were rebuilt in each scan, about half its
+    time)."""
+    z, cls = load_cache() if cache is None else cache
+    S = resample(z, cls, tuple(QUIET_R))
+    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    return z, cls, S, X, cKDTree(X)
+
+
 def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=None, path=None,
-                pad=KC_SCAN_PAD, step=KC_SCAN_STEP, pass_scans=None):
-    """PLAN_v3.2 §1.4 check 2 at answer ans (an evidence answer dict): its groups and heard passes scored with the
-    representative's start moved to window start + delta, delta in -(tau + pad) .. tau + pad (window: (start, tau)),
-    no time gate. "Inside" is |delta| <= tau + CLOCK_SLACK, the window K's and C's scorer searches (cfg["clock"] =
-    (start, tau + CLOCK_SLACK)), so a finalist the search may return never flags itself. pass_scans (v3.2 PR-5f,
+                reach=KC_SCAN_REACH, step=KC_SCAN_STEP, pass_scans=None, day=None, p_max=KC_SCAN_P_MAX):
+    """PLAN_v3.2 §1.4 check 2 at answer ans (an evidence answer dict), made fair in v3.2.1: its groups and heard
+    passes scored with the representative's start moved to window start + delta over scan_grid's offsets, no time
+    gate, E(delta) = the sum of the confirmed items' weights. Each window's statistic is its largest E; the given
+    start's window (|delta| <= tau + CLOCK_SLACK) is ranked against the other same-width windows:
+    p = (1 + other windows at least as good) / (other windows + 1), ties against the given start, and the given time
+    is flagged when p > p_max (it does no better than a typical other start). The old test (the best single offset
+    outside against the best inside) gave the outside about 3x the chances to win by luck. pass_scans (v3.2 PR-5f,
     KC_PASS_TEST=pass): the representative's pass_test scans, each pass's found rule read at every offset
     (pass_test.found_at: its statistic is the same curve moved in recording time, so it is read, not recomputed).
-    Returns {"offsets", "score", "best_offset", "best_in", "best_out", "out_minus_in" (logged: the scan's margin),
-    "flagged", "tau", "inside"} (and "pass_passes" with pass_scans)."""
+    day: scan_day()'s positions (built here when None). Returns {"offsets", "score", "best_offset" (the given
+    window's best offset, or the best other window's when flagged), "best_in", "best_out" (the best other window's
+    E), "out_minus_in", "p", "rank", "n_windows", "window_points", "step", "flagged", "tau", "inside", "pad" (reach
+    - tau)} (and "pass_passes" with pass_scans)."""
     import step5_holdout as s5
     start, tau = window
     rep = hyps[ans["rep"]]
-    deltas = np.arange(-(tau + pad), tau + pad + step / 2, step)
+    deltas, wins = scan_grid(tau, reach, step)
     det = [x for x in ans["items"] if x["kind"] == "detection"]
     w = {id(x): float(_w(x["q"])) for x in ans["items"]}
     score = np.zeros(deltas.size)
@@ -895,10 +968,8 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
         ids = sorted(j for g in gs for j in groups[g])
         pseudo = [dict(lat=rep["lat"], lon=rep["lon"], elev=rep["elev"], rec_start_utc=start + d, holdout_ids=ids)
                   for d in deltas]
-        z, cls = load_cache() if cache is None else cache
-        S = resample(z, cls, tuple(QUIET_R))
-        X = geo.ecef(S["lat"], S["lon"], S["h"])
-        timing, _, _ = s5.pass1(pseudo, fly, [set()] * len(fly), S, X, cKDTree(X), shifts=())
+        z, cls, S, X, tree = scan_day(cache) if day is None else day
+        timing, _, _ = s5.pass1(pseudo, fly, [set()] * len(fly), S, X, tree, shifts=())
         conf = curve_pass(z, cls, timing, [], pseudo, fly, (), path or WORK / "tracks_scan.npz")[0] if timing \
             else {}
         member = {j: g for g, mem in enumerate(groups) for j in mem}
@@ -936,21 +1007,29 @@ def offset_scan(ans, hyps, fly, groups, held, spec, window, heard=None, cache=No
                 hit[id(item)] |= pt.found_at(sc, rel)
     for x in ans["items"]:
         score += w[id(x)] * hit[id(x)]
-    inside = np.abs(deltas) <= tau + CLOCK_SLACK + 1e-9      # the search's own window: tau + CLOCK_SLACK (kt_score)
-    best_in = float(score[inside].max(initial=0.0))
-    best_out = float(score[~inside].max(initial=0.0))
-    top = np.flatnonzero(score >= score.max() - 1e-12) if score.size else np.zeros(0, int)
-    best = float(deltas[top[np.argmin(np.abs(deltas[top]))]]) if top.size else 0.0
-    if best_out <= best_in:                          # ties go to the given time
-        top_in = np.flatnonzero(inside & (score >= best_in - 1e-12))
-        best = float(deltas[top_in[np.argmin(np.abs(deltas[top_in]))]]) if best_in > 0 else 0.0
+    r = rank_windows(score, deltas, wins, p_max)
+    best_in, best_out, p, flagged, best, n_at_least = (r[k] for k in ("best_in", "best_out", "p", "flagged", "best",
+                                                                      "rank_minus_1"))
+    rch = float(np.abs(deltas).max(initial=0.0))
     out = {"offsets": [float(d) for d in deltas], "score": [float(s) for s in score], "best_offset": best,
-           "best_in": best_in, "best_out": best_out, "out_minus_in": best_out - best_in,
-           "flagged": bool(best_out > best_in), "tau": float(tau), "inside": float(tau + CLOCK_SLACK),
-           "pad": float(pad), "groups": gs, "heard_passes": len(passes)}
+           "best_in": best_in, "best_out": best_out, "out_minus_in": best_out - best_in, "p": p,
+           "rank": 1 + n_at_least, "n_windows": int(len(wins)), "window_points": int(wins[0][1] - wins[0][0] + 1),
+           "step": float(deltas[1] - deltas[0]) if deltas.size > 1 else 0.0, "flagged": flagged,
+           "tau": float(tau), "inside": float(tau + CLOCK_SLACK), "pad": rch - float(tau), "p_max": float(p_max),
+           "groups": gs, "heard_passes": len(passes)}
     if pass_scans is not None:
         out["pass_passes"] = len(pass_scans)
     return out
+
+
+def scan_answers(ev, top=KC_SCAN_TOP):
+    """The answers the offset scan runs at (v3.2.1): the best one, then the next by p_luck (and evidence) among the
+    answers that confirm something, up to top in all. None without a best answer."""
+    if ev.get("best") is None:
+        return []
+    rest = sorted((i for i, a in enumerate(ev["answers"]) if i != ev["best"] and a["evidence"] > 0),
+                  key=lambda i: (ev["answers"][i]["p_luck"], -ev["answers"][i]["evidence"]))
+    return [ev["best"], *rest][:top]
 
 
 # ---- the run's inputs --------------------------------------------------------------------------------------------
@@ -1069,22 +1148,28 @@ def main():
     print("audio margin (reported only): "
           + ("none" if am["top"] is None else f"top {am['top'] * 100:.1f} %"
              + ("" if am["best"] is None else f", at the best answer {am['best'] * 100:.1f} %")))
-    if ev["best"] is not None:                       # the offset scan, at the best answer
-        ans = ev["answers"][ev["best"]]
+    ev["scans"] = []
+    day = None
+    for i in scan_answers(ev):                       # v3.2.1: the offset scan at the best answers, the best first
+        ans = ev["answers"][i]
         rep = ans["rep"]
         ans["_heard_rep"] = ev["finalists"][rep]["heard"] if mode == "heard" else []
         wins = windows_by_label(RUN)
         win = wins.get(ev["finalists"][rep]["window"]) or next(iter(wins.values()))
-        if mode == "pass":
-            ev["scan"] = offset_scan(ans, hyps, fly, groups, held, specs[rep], win, heard, cache,
-                                     pass_scans=pres[rep]["scans"])
-        else:
-            ev["scan"] = offset_scan(ans, hyps, fly, groups, held, specs[rep], win, heard, cache)
+        t1 = time.time()
+        day = scan_day(cache) if day is None else day    # the day's positions, built once for every scan
+        sc = offset_scan(ans, hyps, fly, groups, held, specs[rep], win, heard, cache, day=day,
+                         pass_scans=pres[rep]["scans"] if mode == "pass" else None)
         ans.pop("_heard_rep")
-        sc = ev["scan"]
-        print(f"offset scan at the best answer over +-{sc['tau'] + sc['pad']:g} s: best {sc['best_offset']:+.0f} s "
-              f"(inside +-{sc['inside']:g} s: {sc['best_in']:.2f}, outside: {sc['best_out']:.2f})"
-              + ("  FLAGGED: the given time looks off" if sc["flagged"] else ""))
+        sc.update(answer=i, lat=ans["lat"], lon=ans["lon"], p_luck=ans["p_luck"], seconds=round(time.time() - t1, 1))
+        ev["scans"].append(sc)
+        print(f"offset scan at answer {i}{' (the best)' if i == ev['best'] else ''} over +-{sc['tau'] + sc['pad']:g} s "
+              f"({sc['n_windows']} windows of {sc['window_points']} offsets, step {sc['step']:.1f} s): the given "
+              f"start ranks {sc['rank']} of {sc['n_windows']}, p = {sc['p']:.2f}; inside {sc['best_in']:.2f}, best "
+              f"other {sc['best_out']:.2f} at {sc['best_offset']:+.0f} s"
+              + ("  FLAGGED: the given time does no better than other times here" if sc["flagged"] else "")
+              + f" ({sc['seconds']:.0f} s)")
+    ev["scan"] = ev["scans"][0] if ev["scans"] else None   # at the best answer (kt_verdict, the reports)
     ev["seconds"] = round(time.time() - t0, 1)
     write_json(WORK / "evidence_k.json", ev, indent=1, default=float)
     print(f"wrote {WORK / 'evidence_k.json'} ({ev['seconds']:.0f} s)")
