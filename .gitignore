@@ -23,6 +23,10 @@ test-suite/answers/
 GRADED.md
 *.tar
 
+# One machine's settings for test-suite/tools/run_blind.py
+test-suite/blind.local.toml
+test-suite/blind.local.json
+
 # External curator bundles must not be copied into the public test suite
 test-suite/private/
 test-suite/**/answer-reference.json
