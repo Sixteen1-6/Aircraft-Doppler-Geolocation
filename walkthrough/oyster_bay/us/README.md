@@ -458,10 +458,21 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   `DEV_OUT=/x/det WALK_DATA=... dev/determinism.sh [--clips TS02 --modes none]` checks determinism: the matrix twice,
   with `PYTHONHASHSEED=1` and `=2`, into `/x/det/a` and `/x/det/b` sharing one `DEV_CACHE`, then `compare`. The
   aircraft type table is fetched before the first run if missing, and its SHA-256 printed and recorded.
+- **The picker's metric (v3.3, `dev/pick_metric.py`).** Fixed before the v3.3 picker work is measured (PLAN_v3.3
+  §2.4). From the picker's own files (no step 2-5 run): per clip, the kept fits matched one to one to DEV_TRUTH's
+  heard passes within `HOLD_TOL` = 15 s (recall, false keeps, duplicates), pulls (fit − truth)/σ of the matched fits,
+  and a funnel that says where a heard pass is lost (detected, falling box, tried, fitted, kept). `compare BASE NEW`
+  applies a picker PR's pass/fail rule, stated in the script (no clip loses a kept pass; at most one more false keep
+  per clip and two in all; no new duplicate; with regress's `metrics.json`, no clip loses its located verdict or its
+  true pair's rank) and flags a gain carried by one or two clips. The graded file stays outside the repository; the
+  printed tables hold counts and rates only.
+  `python dev/pick_metric.py grade --out /outside/graded.json --truth /outside/truth.json --work ../../../work
+  TS02=recordings/TS02_v31ks ...`, then `python dev/pick_metric.py compare base.json new.json`.
 - **v3.2 modes K and C (stage 5e).** Three more modes give the start in an `inputs.json` (`modes.py`'s schema,
   `{start_utc, tol_s, source}`), written to `DEV_OUT/runs/<clip>/<mode>/inputs.json` and passed to `run.sh` as
   `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start) and `k15` (τ = 15 s,
-  10 s late) take v3.2.1's exact route (mode C, or the K fallback when the pick stopped), and `c60` (τ = 60 s,
+  10 s late) take v3.2.1's exact route (mode C; on a stopped pick, "stopped", since the K fallback is parked in
+  v3.3), and `c60` (τ = 60 s,
   floored to the minute) is mode C. The run's kind in `run.json` is the mode that ran. The v3.1 clock modes
   `tau3`/`tau15`/`tau60` stay as they were (`tau3` reproduces the committed known-start records).
   - **Mode A is reused, by copy.** With `INPUTS`, `run.sh` runs mode A's picker and step 1, and its steps 2-5 only
