@@ -72,7 +72,7 @@ Only speed differs between machines: how many clips run at once (`jobs`) and how
 process may use (CPU affinity and cgroup limits count; 7 GB per clip by default) and can be set per person or
 machine, first to last: a flag (`--jobs 4 --threads 6`), a `BLIND_*` environment variable (`BLIND_JOBS=4`), a config
 file (`--config`, `$BLIND_CONFIG`, the git-ignored `test-suite/blind.local.toml`, or `~/.config/flyover/blind.toml`;
-see [`tools/blind.example.toml`](tools/blind.example.toml)). `--cores` and `--mem-gb` plan for a share of a machine;
+see [`tools/blind.example.toml`](tools/blind.example.toml)). `--share 0.5` plans with half the detected machine, `--cores` and `--mem-gb` with fixed amounts;
 `--mem-per-clip-gb` takes the peak that `summary.json` measured on yours. `python test-suite/tools/run_blind.py
 --help` lists every setting.
 5. The grader then grades on their own machine (below). The grading write-up stays outside the repo

@@ -39,6 +39,7 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
     threads           --threads N             BLIND_THREADS             auto (STEP4_WORKERS if set)
     cores             --cores N               BLIND_CORES               auto
     mem_gb            --mem-gb G              BLIND_MEM_GB              auto
+    share             --share F               BLIND_SHARE               1 (0.5: plan with half the detected machine)
     mem_per_clip_gb   --mem-per-clip-gb G     BLIND_MEM_PER_CLIP_GB     7
     reserve_cores     --reserve-cores N       BLIND_RESERVE_CORES       1 (0 with 4 cores or fewer)
     reserve_mem_gb    --reserve-mem-gb G      BLIND_RESERVE_MEM_GB      10 % of memory, at least 2
@@ -84,6 +85,7 @@ KEYS = {
     "threads": (int, "threads", "BLIND_THREADS"),
     "cores": (int, "cores", "BLIND_CORES"),
     "mem_gb": (float, "mem_gb", "BLIND_MEM_GB"),
+    "share": (float, "share", "BLIND_SHARE"),
     "mem_per_clip_gb": (float, "mem_per_clip_gb", "BLIND_MEM_PER_CLIP_GB"),
     "reserve_cores": (int, "reserve_cores", "BLIND_RESERVE_CORES"),
     "reserve_mem_gb": (float, "reserve_mem_gb", "BLIND_RESERVE_MEM_GB"),
@@ -304,8 +306,8 @@ def size(n_clips, cores, mem_gb, mem_per_clip_gb=7.0, reserve_cores=None, reserv
         j = max(1, min(n_clips, by_mem, usable // threads))
     else:
         j = max(1, min(n_clips, by_mem, by_cpu))
-        limit = min((n_clips, "clips"), (by_mem, "memory"), (by_cpu, "cores"))
-        notes.append(f"{j} jobs, limited by {limit[1]}")
+        limits = [name for v, name in ((n_clips, "clips"), (by_mem, "memory"), (by_cpu, "cores")) if v == j]
+        notes.append(f"{j} jobs, limited by {' and '.join(limits) or 'memory'}")
     j = min(j, n_clips) or 1
     t = threads or max(1, usable // j)
     if j * t > usable:
@@ -508,6 +510,7 @@ def parse_args(argv=None):
     ap.add_argument("--threads", type=int, help="step 4 scoring threads per clip (STEP4_WORKERS)")
     ap.add_argument("--cores", type=int, help="cores to plan with, instead of the machine's")
     ap.add_argument("--mem-gb", type=float, help="memory to plan with, GB, instead of the machine's")
+    ap.add_argument("--share", type=float, help="fraction of the detected cores and memory to plan with (0-1]")
     ap.add_argument("--mem-per-clip-gb", type=float, help="peak memory of one clip's run, GB (default 7)")
     ap.add_argument("--reserve-cores", type=int, help="cores left free for the rest of the machine")
     ap.add_argument("--reserve-mem-gb", type=float, help="memory left free for the rest of the machine, GB")
@@ -540,8 +543,11 @@ def main(argv=None):
 
     cores, core_note = detect_cores()
     mem, mem_note = detect_mem_gb()
-    cores_used = s["cores"] or cores
-    mem_used = s["mem_gb"] if s["mem_gb"] is not None else mem
+    share = 1.0 if s["share"] is None else s["share"]
+    if not 0 < share <= 1:
+        fail(f"share must be above 0 and at most 1, not {share:g}")
+    cores_used = s["cores"] or max(1, int(cores * share))       # --cores / --mem-gb are taken as given
+    mem_used = s["mem_gb"] if s["mem_gb"] is not None else mem * share
     n_jobs, n_threads, notes = size(len(cids), cores_used, mem_used,
                                     mem_per_clip_gb=s["mem_per_clip_gb"] if s["mem_per_clip_gb"] else 7.0,
                                     reserve_cores=s["reserve_cores"], reserve_mem_gb=s["reserve_mem_gb"],

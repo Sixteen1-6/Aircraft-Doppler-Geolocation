@@ -10,6 +10,7 @@
 # threads = 4                  # step 4 scoring threads per clip, passed as STEP4_WORKERS (default: cores / jobs)
 # cores = 16                   # plan with this many cores instead of the machine's (e.g. share it with others)
 # mem_gb = 64                  # plan with this much memory, GB, instead of the machine's
+# share = 0.5                  # plan with this fraction of the detected cores and memory (keep the rest for work)
 # mem_per_clip_gb = 7          # peak memory of one clip's run; summary.json records the measured peak, so set it
                                # from a real run on your machine
 # reserve_cores = 1            # cores left for everything else (default 1, or 0 with 4 cores or fewer)

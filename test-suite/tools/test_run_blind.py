@@ -254,10 +254,26 @@ def test_batch_without_warmup_respects_jobs(tmp_path):
     assert t[-1] - t[0] < 0.5                                         # all five at once
 
 
-def test_dry_run_prints_plan(capsys, monkeypatch):
+def clean_env(monkeypatch):
     for k in list(os.environ):
         if k in rb.FORBIDDEN or k.startswith(("BLIND_", *rb.FORBIDDEN_PREFIXES)):
             monkeypatch.delenv(k)
+
+
+def test_share_scales_the_detected_machine(capsys, monkeypatch):
+    clean_env(monkeypatch)
+    monkeypatch.setattr(rb, "detect_cores", lambda: (16, ""))
+    monkeypatch.setattr(rb, "detect_mem_gb", lambda: (64.0, "total"))
+    assert rb.main(["TS11-TS20", "--share", "0.5", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "7 usable cores (8 - 1 reserved), 28.8 GB budget (32.0 - 3.2 reserved)" in out
+    assert "3 at once, STEP4_WORKERS=2 each" in out
+    with pytest.raises(SystemExit):
+        rb.main(["--share", "1.5", "--dry-run"])
+
+
+def test_dry_run_prints_plan(capsys, monkeypatch):
+    clean_env(monkeypatch)
     assert rb.main(["TS11-TS12", "--cores", "8", "--mem-gb", "32", "--dry-run", "--data", "/tmp/fd"]) == 0
     out = capsys.readouterr().out
     assert "2 clip(s) TS11, TS12; 2 at once, STEP4_WORKERS=3 each" in out
