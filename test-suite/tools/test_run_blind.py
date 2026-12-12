@@ -3,6 +3,7 @@
 No audio, ADS-B data or uv needed: the batch test runs a small shell script in place of ./locate.
 """
 import argparse
+import itertools
 import json
 import os
 import stat
@@ -225,8 +226,8 @@ def test_batch_warms_up_then_fans_out(tmp_path):
     script = stand_in(tmp_path)
     jobs = make_jobs(tmp_path, script, ["A", "B", "C", "D"])
     env = dict(os.environ, STEP4_WORKERS="3", FROZEN="1")
-    done = rb.run_batch(jobs, 3, env, tmp_path, warmup=True, poll_s=0.05)
-    assert sorted(j.cid for j in done) == ["A", "B", "C", "D"]
+    done, left = rb.run_batch(jobs, 3, env, tmp_path, warmup=True, poll_s=0.05)
+    assert sorted(j.cid for j in done) == ["A", "B", "C", "D"] and left == []
     assert all(j.code == 0 for j in done)
     starts = {ln.split()[1]: float(ln.split()[2]) for ln in (tmp_path / "starts.txt").read_text().splitlines()}
     warm_at = (tmp_path / "A.extract.log").stat().st_mtime
@@ -238,7 +239,7 @@ def test_batch_warms_up_then_fans_out(tmp_path):
 def test_batch_moves_warmup_on_when_the_first_run_fails_early(tmp_path):
     script = stand_in(tmp_path, fail_before_extract=("A",))
     jobs = make_jobs(tmp_path, script, ["A", "B", "C"])
-    done = rb.run_batch(jobs, 2, dict(os.environ), tmp_path, warmup=True, poll_s=0.05)
+    done, _ = rb.run_batch(jobs, 2, dict(os.environ), tmp_path, warmup=True, poll_s=0.05)
     codes = {j.cid: j.code for j in done}
     assert codes == {"A": 1, "B": 0, "C": 0}
     starts = [ln.split()[1] for ln in (tmp_path / "starts.txt").read_text().splitlines()]
@@ -248,10 +249,78 @@ def test_batch_moves_warmup_on_when_the_first_run_fails_early(tmp_path):
 def test_batch_without_warmup_respects_jobs(tmp_path):
     script = stand_in(tmp_path)
     jobs = make_jobs(tmp_path, script, ["A", "B", "C", "D", "E"])
-    done = rb.run_batch(jobs, 5, dict(os.environ), tmp_path, warmup=False, poll_s=0.05)
+    done, _ = rb.run_batch(jobs, 5, dict(os.environ), tmp_path, warmup=False, poll_s=0.05)
     assert len(done) == 5
     t = sorted(float(ln.split()[2]) for ln in (tmp_path / "starts.txt").read_text().splitlines())
     assert t[-1] - t[0] < 0.5                                         # all five at once
+
+
+def start_times(tmp_path):
+    return sorted(float(ln.split()[2]) for ln in (tmp_path / "starts.txt").read_text().splitlines())
+
+
+def test_batch_stops_after_two_warmup_failures(tmp_path):
+    script = stand_in(tmp_path, fail_before_extract=("A", "B", "C", "D"))
+    jobs = make_jobs(tmp_path, script, ["A", "B", "C", "D"])
+    done, left = rb.run_batch(jobs, 4, dict(os.environ), tmp_path, warmup=True, poll_s=0.05)
+    assert [j.cid for j in done] == ["A", "B"] and [j.cid for j in left] == ["C", "D"]
+
+
+def test_batch_jobs_file_changes_the_limit(tmp_path):
+    script = stand_in(tmp_path)
+    jobs = make_jobs(tmp_path, script, ["A", "B", "C"])
+    jf = tmp_path / "jobs"
+    jf.write_text("3\n")
+    done, _ = rb.run_batch(jobs, 1, dict(os.environ), tmp_path, warmup=False, poll_s=0.05, jobs_file=jf)
+    assert len(done) == 3
+    t = start_times(tmp_path)
+    assert t[-1] - t[0] < 0.5                                          # the file's 3, not the argument's 1
+
+
+def test_batch_waits_for_memory(tmp_path, monkeypatch):
+    monkeypatch.setattr(rb, "free_mem_gb", lambda: 1.0)
+    script = stand_in(tmp_path)
+    jobs = make_jobs(tmp_path, script, ["A", "B", "C"])
+    done, _ = rb.run_batch(jobs, 3, dict(os.environ), tmp_path, warmup=False, poll_s=0.05, mem_per_clip_gb=7)
+    assert len(done) == 3
+    t = start_times(tmp_path)
+    assert all(b - a >= 0.7 for a, b in itertools.pairwise(t))              # one at a time: never 7 GB free
+
+
+@pytest.mark.skipif(os.name == "nt", reason="ps")
+def test_batch_measures_each_clips_process_group(tmp_path):
+    script = stand_in(tmp_path)
+    jobs = make_jobs(tmp_path, script, ["A"])
+    done, _ = rb.run_batch(jobs, 1, dict(os.environ), tmp_path, warmup=False, poll_s=0.05)
+    assert done[0].tree_gb > 0
+
+
+def test_core_kinds_by_their_names(monkeypatch):
+    vals = {"hw.perflevel0.physicalcpu": "6", "hw.perflevel0.name": "Super",
+            "hw.perflevel1.physicalcpu": "12", "hw.perflevel1.name": "Performance"}
+    monkeypatch.setattr(rb, "_sysctl", vals.get)
+    monkeypatch.setattr(rb.sys, "platform", "darwin")
+    assert rb.detect_cores()[1] == "6 Super + 12 Performance cores"
+
+
+def test_free_memory_from_vm_stat(monkeypatch):
+    out = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:      65536.\n"
+           "Pages active:     900000.\nPages inactive:   131072.\nPages speculative: 65536.\n")
+    monkeypatch.setattr(rb.sys, "platform", "darwin")
+    monkeypatch.setattr(rb.subprocess, "run", lambda *a, **k: argparse.Namespace(stdout=out))
+    assert rb.free_mem_gb() == pytest.approx(4.0)                 # (65536 + 131072 + 65536) x 16 KiB
+
+
+def test_missing_tools_stop_before_anything_runs(monkeypatch, tmp_path, capsys):
+    clean_env(monkeypatch)
+    real = rb.shutil.which
+    monkeypatch.setattr(rb.shutil, "which", lambda t: None if t == "aria2c" else real(t))
+    monkeypatch.setattr(rb.subprocess, "run", lambda *a, **k: pytest.fail("ran something"))
+    monkeypatch.setattr(rb, "detect_cores", lambda: (8, ""))
+    monkeypatch.setattr(rb, "detect_mem_gb", lambda: (32.0, "total"))
+    with pytest.raises(SystemExit):
+        rb.main(["TS11", "--data", str(tmp_path)])
+    assert "aria2c" in capsys.readouterr().err
 
 
 def clean_env(monkeypatch):

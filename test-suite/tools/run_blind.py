@@ -16,11 +16,16 @@ What it does, in order:
      drops and blind_check.sh fails on);
   2. runs test-suite/tools/blind_check.sh (with --allow-known-history only when asked) and stops if it fails;
   3. checks each clip's SHA-256 against test-suite/clips.json (a Git LFS pointer is reported as such);
-  4. runs the first clip alone until its step 1 has cached the day's US positions (every clip of the suite shares
-     one ADS-B day, and parallel downloads of it would collide), then the rest, at most `jobs` at once;
-  5. writes, in DATA/blind_TAG/: plan.json, guard.txt, CLIP.locate.log per clip, summary.json (exit codes, wall
-     times, peak memory, verdicts) and results.json (one entry per clip in grade.py's format, for the grader).
-It never grades. Running it again resumes: ./locate skips the steps a run already finished.
+  4. refuses to start without uv, aria2c (every download of ./locate goes through it) and bash;
+  5. runs the first clip alone until its step 1 has cached the day's US positions (every clip of the suite shares
+     one ADS-B day, and parallel downloads of it would collide), then the rest, at most `jobs` at once, each started
+     only when the free memory holds another clip (wait_for_memory); if two clips in a row end before step 1 has
+     cached the day, something they share is broken and the batch stops instead of failing every clip;
+  6. writes, in DATA/blind_TAG/: plan.json, guard.txt, CLIP.locate.log per clip, summary.json (exit codes, wall
+     times, peak memory of each clip's whole process tree, verdicts) and results.json (one entry per clip in
+     grade.py's format, for the grader).
+It never grades. Running it again resumes: ./locate skips the steps a run already finished. To change how many clips
+run at once during a run, write the number to DATA/blind_TAG/jobs (running clips are never stopped for it).
 
 SIZING. jobs = min(clips, memory budget / memory per clip, usable cores / min threads); threads = usable cores / jobs.
 Usable cores are the logical cores this process may use (CPU affinity and cgroup quotas count) minus reserve_cores.
@@ -49,6 +54,7 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
     allow_known_history --allow-known-history BLIND_ALLOW_KNOWN_HISTORY false
     caffeinate        --no-caffeinate         BLIND_CAFFEINATE          true (macOS: keeps the machine awake)
     warmup            --no-warmup             BLIND_WARMUP              true
+    wait_for_memory   --no-memory-wait        BLIND_WAIT_FOR_MEMORY     true
 """
 import argparse
 import contextlib
@@ -95,6 +101,7 @@ KEYS = {
     "allow_known_history": (bool, "allow_known_history", "BLIND_ALLOW_KNOWN_HISTORY"),
     "caffeinate": (bool, "caffeinate", "BLIND_CAFFEINATE"),
     "warmup": (bool, "warmup", "BLIND_WARMUP"),
+    "wait_for_memory": (bool, "wait_for_memory", "BLIND_WAIT_FOR_MEMORY"),
 }
 
 
@@ -240,10 +247,14 @@ def detect_cores():
     if quota:
         n = max(1, min(n, int(quota)))
     note = ""
-    if sys.platform == "darwin":
-        perf, eff = _sysctl("hw.perflevel0.physicalcpu"), _sysctl("hw.perflevel1.physicalcpu")
-        if perf and eff:
-            note = f"{perf} performance + {eff} efficiency cores"
+    if sys.platform == "darwin":                               # Apple silicon: core kinds by their own names
+        levels = []
+        for i in range(4):
+            count, name = _sysctl(f"hw.perflevel{i}.physicalcpu"), _sysctl(f"hw.perflevel{i}.name")
+            if not count:
+                break
+            levels.append(f"{count} {name or f'level-{i}'}")
+        note = " + ".join(levels) + " cores" if levels else ""
     return n, note
 
 
@@ -283,6 +294,41 @@ def detect_mem_gb():
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
             return st.ullAvailPhys / GB, "available"
     return 8.0, "unknown (8 GB assumed)"
+
+
+def free_mem_gb():
+    """Memory free for another clip now, GB: Linux MemAvailable (cgroup room counts), macOS vm_stat's free,
+    inactive and speculative pages; None where it cannot be read (then no clip waits for memory)."""
+    if sys.platform.startswith("linux"):
+        gb, _ = detect_mem_gb()
+        return gb
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        page = re.search(r"page size of (\d+) bytes", out)
+        pages = sum(int(m.group(1)) for k in ("free", "inactive", "speculative")
+                    if (m := re.search(rf"^Pages {k}:\s+(\d+)", out, re.M)))
+        return pages * int(page.group(1)) / GB if page else None
+    return None
+
+
+def group_rss_gb():
+    """{process group: resident memory of all its processes, GB} from ps (macOS, Linux); {} where there is no ps.
+    Each clip runs in its own process group (session), so this is a clip's whole tree: step 3's workers too."""
+    if os.name == "nt":
+        return {}
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pgid=,rss="], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    tot = {}
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) == 2 and f[0].isdigit() and f[1].isdigit():
+            tot[int(f[0])] = tot.get(int(f[0]), 0) + int(f[1])
+    return {g: kb / 1024 ** 2 for g, kb in tot.items()}
 
 
 def size(n_clips, cores, mem_gb, mem_per_clip_gb=7.0, reserve_cores=None, reserve_mem_gb=None, min_threads=2,
@@ -401,9 +447,10 @@ class Job:
     def __init__(self, cid, clip, name, cmd, log):
         self.cid, self.clip, self.name, self.cmd, self.log = cid, clip, name, cmd, log
         self.proc = self.t0 = self.t1 = self.code = self.rss_gb = None
+        self.tree_gb = 0.0                                       # peak of the whole process group's memory
 
     def start(self, env):
-        self.fh = open(self.log, "ab")                           # noqa: SIM115 - closed in reap()
+        self.fh = open(self.log, "ab")                           # noqa: SIM115 - closed in poll()
         self.fh.write(f"\n# run_blind {dt.datetime.now().isoformat(timespec='seconds')}: {' '.join(self.cmd)}\n"
                       .encode())
         self.fh.flush()
@@ -412,7 +459,7 @@ class Job:
         self.t0 = time.time()
 
     def poll(self):
-        """True once finished; reaps with wait4 where there is one, for the run's peak memory."""
+        """True once finished; reaps with wait4 where there is one, for its largest process's peak memory."""
         if self.code is not None:
             return True
         if hasattr(os, "wait4"):
@@ -454,14 +501,33 @@ def fmt_s(s):
     return f"{s // 3600}h{s // 60 % 60:02d}m{s % 60:02d}s" if s >= 3600 else f"{s // 60}m{s % 60:02d}s"
 
 
-def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=None):
-    """Run every job, at most n_jobs at once. With warmup, one job runs alone until its step 1 has cached the day
-    (or it ends; then the next one tries). Ctrl-C or SIGTERM stops every running job's whole process group."""
+def read_jobs_file(path, default):
+    """The number of clips at once written in the jobs file, else default."""
+    try:
+        n = int((path.read_text() if path else "").strip())
+    except (OSError, ValueError):
+        return default
+    return n if n > 0 else default
+
+
+def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=None, jobs_file=None,
+              mem_per_clip_gb=None, max_warmup_failures=2):
+    """Run every job, at most n_jobs at once (or the number in jobs_file, read on every poll). With warmup, one job
+    runs alone until its step 1 has cached the day; if it ends first, the next one tries, and after
+    max_warmup_failures such ends in a row the batch stops. With mem_per_clip_gb, a job starts only when that much
+    memory is free (or nothing runs). Ctrl-C or SIGTERM stops every running job's whole process group.
+    Returns (finished or stopped jobs, jobs never started)."""
     pending, running, done = list(jobs_list), [], []
     is_warm = not warmup
+    warm_fails, waiting_said, limit_now = 0, False, n_jobs
 
     def on_term(*_):
         raise KeyboardInterrupt
+
+    def sample():
+        rss = group_rss_gb()
+        for j in running:
+            j.tree_gb = max(j.tree_gb, rss.get(j.proc.pid, 0.0))
 
     old = signal.signal(signal.SIGTERM, on_term) if os.name != "nt" else None
     try:
@@ -469,20 +535,41 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
             if not is_warm and running and warm(running[0], data):
                 is_warm = True
                 print(f"run_blind: {running[0].cid} has cached the day's US positions; starting the rest", flush=True)
-            room = n_jobs if is_warm else 1
+            limit = read_jobs_file(jobs_file, n_jobs)
+            if limit != limit_now:
+                print(f"run_blind: {limit} clip(s) at once from now on ({jobs_file})", flush=True)
+                limit_now = limit
+            room = limit if is_warm else 1
             while pending and len(running) < room:
+                free = free_mem_gb() if mem_per_clip_gb and running else None
+                if free is not None and free < mem_per_clip_gb:
+                    if not waiting_said:
+                        print(f"run_blind: waiting for memory: {free:.1f} GB free, {mem_per_clip_gb:g} GB per clip "
+                              f"({len(running)} running)", flush=True)
+                        waiting_said = True
+                    break
+                waiting_said = False
                 j = pending.pop(0)
                 j.start(env)
                 running.append(j)
                 print(f"run_blind: {j.cid} started ({j.name}; log {j.log})", flush=True)
             time.sleep(poll_s)
+            sample()
             for j in [j for j in running if j.poll()]:
                 running.remove(j)
                 done.append(j)
-                if not is_warm and warm(j, data):
-                    is_warm = True
+                if not is_warm:
+                    if warm(j, data):
+                        is_warm = True
+                    else:
+                        warm_fails += 1
                 if on_done:
                     on_done(j)
+            if not is_warm and not running and warm_fails >= max_warmup_failures and pending:
+                print(f"run_blind: {warm_fails} clips in a row ended before step 1 cached the day's ADS-B positions: "
+                      "something they share is broken (see their logs: tools, network, disk); stopping, "
+                      f"{len(pending)} clip(s) not started", flush=True)
+                break
     except KeyboardInterrupt:
         for j in running:
             j.stop()
@@ -497,7 +584,7 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
     finally:
         if old is not None:
             signal.signal(signal.SIGTERM, old)
-    return done
+    return done, pending
 
 
 # ------------------------------------------------------------------------------------------------------- main
@@ -523,6 +610,8 @@ def parse_args(argv=None):
                     help="macOS: do not keep the machine awake")
     ap.add_argument("--no-warmup", dest="warmup", action="store_const", const=False, default=None,
                     help="start all jobs at once (only when the day's US positions are already cached)")
+    ap.add_argument("--no-memory-wait", dest="wait_for_memory", action="store_const", const=False, default=None,
+                    help="start clips without checking that the free memory holds one more")
     ap.add_argument("--dry-run", action="store_true", help="print the machine, the plan and the commands; run nothing")
     return ap.parse_args(argv)
 
@@ -549,7 +638,7 @@ def main(argv=None):
     cores_used = s["cores"] or max(1, int(cores * share))       # --cores / --mem-gb are taken as given
     mem_used = s["mem_gb"] if s["mem_gb"] is not None else mem * share
     n_jobs, n_threads, notes = size(len(cids), cores_used, mem_used,
-                                    mem_per_clip_gb=s["mem_per_clip_gb"] if s["mem_per_clip_gb"] else 7.0,
+                                    mem_per_clip_gb=s["mem_per_clip_gb"] or 7.0,
                                     reserve_cores=s["reserve_cores"], reserve_mem_gb=s["reserve_mem_gb"],
                                     min_threads=s["min_threads"] or 2, jobs=s["jobs"], threads=s["threads"])
     data = Path(s["data"] or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
@@ -562,6 +651,8 @@ def main(argv=None):
     allow = bool(s["allow_known_history"])
     caffeinate = s["caffeinate"] is not False and sys.platform == "darwin" and shutil.which("caffeinate")
     warmup = s["warmup"] is not False
+    mem_per_clip = s["mem_per_clip_gb"] if s["mem_per_clip_gb"] else 7.0
+    mem_wait = s["wait_for_memory"] is not False
 
     machine = {"host": platform.node(), "system": f"{platform.system()} {platform.release()}",
                "machine": platform.machine(), "python": platform.python_version(),
@@ -569,6 +660,7 @@ def main(argv=None):
                "mem_note": mem_note}
     plan = {"clips": cids, "jobs": n_jobs, "threads_per_clip": n_threads, "data": str(data), "tag": tag,
             "allow_known_history": allow, "warmup": warmup, "caffeinate": bool(caffeinate),
+            "wait_for_memory": mem_wait, "mem_per_clip_gb": mem_per_clip, "jobs_file": str(batch / "jobs"),
             "settings": {k: v for k, v in s.items() if v is not None}, "sources": {k: v for k, v in src.items() if v},
             "config_file": str(cfg_file) if cfg_file else None, "notes": notes, "machine": machine}
     print(f"run_blind: {machine['host']}: {cores} cores" + (f" ({core_note})" if core_note else "")
@@ -588,10 +680,15 @@ def main(argv=None):
             print("  " + " ".join(j.cmd))
         return 0
 
-    if not uv and os.name == "nt":
-        fail("uv is needed (https://docs.astral.sh/uv/): ./locate runs as a uv script")
-    if not uv:
-        print("run_blind: uv is not on PATH; running ./locate directly (its shebang needs uv)", file=sys.stderr)
+    missing = [hint for tool, hint in (
+        ("uv", "uv (https://docs.astral.sh/uv/getting-started/installation/): ./locate runs as a uv script"),
+        ("aria2c", "aria2c: every download of ./locate goes through it (brew install aria2, apt install aria2, "
+                   "winget install aria2.aria2; without admin rights: micromamba create -p ~/.local/share/aria2 "
+                   "-c conda-forge aria2, then put its bin/ on PATH)"),
+        ("bash", "bash: ./locate runs walkthrough/oyster_bay/us/run.sh (on Windows: Git Bash)"))
+        if not shutil.which(tool)]
+    if missing:
+        fail("missing on PATH, nothing was run:\n  " + "\n  ".join(missing), 1)
     batch.mkdir(parents=True, exist_ok=True)
     guard = subprocess.run(["bash", str(TOOLS / "blind_check.sh")] + (["--allow-known-history"] if allow else []),
                            cwd=REPO, capture_output=True, text=True)
@@ -609,6 +706,7 @@ def main(argv=None):
     plan.update(commit=head, guard=guard.stdout.strip().splitlines()[-1:] or None,
                 started=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     (batch / "plan.json").write_text(json.dumps(plan, indent=1))
+    (batch / "jobs").write_text(f"{n_jobs}\n")
 
     env = dict(os.environ)
     env.update(FROZEN="1", STEP4_WORKERS=str(n_threads), PYTHONUNBUFFERED="1")
@@ -617,10 +715,11 @@ def main(argv=None):
     def on_done(j):
         verdict = answer(data, j.name)[3]
         print(f"run_blind: {j.cid} finished in {fmt_s(j.t1 - j.t0)}, exit {j.code}"
-              + (f", peak {j.rss_gb:.1f} GB" if j.rss_gb else "") + f": {verdict or 'no verdict'}", flush=True)
+              + (f", peak {j.tree_gb:.1f} GB" if j.tree_gb else "") + f": {verdict or 'no verdict'}", flush=True)
 
     t0 = time.time()
-    done = run_batch(jobs_list, n_jobs, env, data, warmup=warmup, on_done=on_done)
+    done, not_started = run_batch(jobs_list, n_jobs, env, data, warmup=warmup, on_done=on_done,
+                                  jobs_file=batch / "jobs", mem_per_clip_gb=mem_per_clip if mem_wait else None)
     if awake:
         awake.terminate()
 
@@ -628,17 +727,20 @@ def main(argv=None):
     for j in sorted(done, key=lambda j: cids.index(j.cid)):
         lat, lon, start, verdict, source = answer(data, j.name)
         rows.append({"clip": j.cid, "name": j.name, "exit": j.code, "wall_s": round((j.t1 or time.time()) - j.t0),
-                     "peak_rss_gb": round(j.rss_gb, 2) if j.rss_gb else None, "verdict": verdict, "lat": lat,
+                     "peak_tree_gb": round(j.tree_gb, 2) if j.tree_gb else None,
+                     "peak_process_gb": round(j.rss_gb, 2) if j.rss_gb else None, "verdict": verdict, "lat": lat,
                      "lon": lon, "start_utc": start, "answer_from": source, "log": str(j.log)})
         results.append({"clip": j.cid, "lat": lat, "lon": lon, "start_utc": start, "verdict": verdict})
     summary = {**plan, "finished": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-               "wall_s": round(time.time() - t0), "runs": rows}
+               "wall_s": round(time.time() - t0), "runs": rows, "not_started": [j.cid for j in not_started]}
     (batch / "summary.json").write_text(json.dumps(summary, indent=1))
     (batch / "results.json").write_text(json.dumps(results, indent=1))
     print(f"\n{'clip':<6} {'exit':>4} {'wall':>9} {'peak GB':>7}  verdict")
     for r in rows:
-        peak = f"{r['peak_rss_gb']:.1f}" if r["peak_rss_gb"] else "-"
+        peak = f"{r['peak_tree_gb']:.1f}" if r["peak_tree_gb"] else "-"
         print(f"{r['clip']:<6} {r['exit']!s:>4} {fmt_s(r['wall_s']):>9} {peak:>7}  {r['verdict'] or '-'}")
+    for j in not_started:
+        print(f"{j.cid:<6} {'-':>4} {'-':>9} {'-':>7}  not started")
     print(f"\nrun_blind: {len(rows)} clip(s) in {fmt_s(summary['wall_s'])}; {batch / 'summary.json'}, "
           f"{batch / 'results.json'} (for the grader; not graded here)")
     return 0 if all(r["exit"] == 0 for r in rows) and len(rows) == len(cids) else 1
