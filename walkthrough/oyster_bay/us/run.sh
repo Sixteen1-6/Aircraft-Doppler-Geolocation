@@ -34,6 +34,7 @@
 # afterwards to add the grading (finished steps are skipped; only the reports are rebuilt).
 #
 # Logs:    $WALK_DATA/NAME.<step>.log
+# Timing:  $WALK_DATA/NAME.timing.tsv  (v3.3 PR-E1: every step's seconds, appended; this run's table at the end)
 # Reports: $WALK_DATA/us/NAME/report/slides/index.html  (the deck: every flight in the US down to one spot)
 #          $WALK_DATA/us/NAME/report/trace/index.html   (every step with its equations and code)
 # Delete a step's output in $WALK_DATA/us/NAME/ to run that step again.
@@ -76,19 +77,44 @@ if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mod
     grep -qx "A needed" <<< "$KC_PLAN" && A_FULL=1   # a start beyond an hour: mode A covers it
 fi
 
+# v3.3 PR-E1: every step's seconds, appended to $L.timing.tsv (beside the logs, outside $W, so dev/golden.py never
+# hashes it): run id (this run.sh's UTC start), step, seconds, status (ok, failed, stopped; "part" for a step's own
+# split, e.g. step 1's download and extract, which the totals leave out). The table for this run is printed at exit.
+TIMING=$L.timing.tsv
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
+export RUN_TIMING=$TIMING RUN_ID             # step1_extract.py adds its download/extract split
+timing() { printf '%s\t%s\t%s\t%s\n' "$RUN_ID" "$1" "$2" "$3" >> "$TIMING"; }
+timing_table() {
+    grep -q "^$RUN_ID	" "$TIMING" 2>/dev/null || return 0
+    echo "===== timing (s; this run's rows in $TIMING)"
+    awk -F'\t' -v id="$RUN_ID" -v wall="$SECONDS" '$1 == id {
+        printf "  %-34s %7s  %s\n", $2, $3, $4
+        if ($4 != "part") t += $3; if ($2 ~ /\.download$/) d += $3 }
+        END { printf "  %-34s %7d\n  %-34s %7d\n  %-34s %7d\n", "steps", t, "steps without the ADS-B download",
+              t - d, "run.sh wall clock", wall }' "$TIMING"
+}
+trap timing_table EXIT
+
 run() {
-    local step=$1; shift
+    local step=$1 t0=$SECONDS; shift
     echo "===== $step $(date -u +%H:%M:%S)"
-    "${PYTHON:-python3}" -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
+    "${PYTHON:-python3}" -u "$@" > "$L.$step.log" 2>&1 || { timing "$step" $((SECONDS - t0)) failed
+                                                         tail -8 "$L.$step.log"; exit 1; }
+    timing "$step" $((SECONDS - t0)) ok
 }
 
 A_STOP=""                                   # v3.3 PR-A: set when the picker stops short of two fly-overs on a run
 if [ ! -f "$RECORDING/config.json" ] && [ -n "${KC_RUNS:-}" ]; then   # with a C run (mode K went on from here until
     echo "===== pick $(date -u +%H:%M:%S)"                             # v3.3; it is parked)
-    "${PYTHON:-python3}" -u pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
-        ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1 || {
-        grep -q "the search needs two" "$L.pick.log" || { tail -8 "$L.pick.log"; exit 1; }   # any other failure: as run()
-        tail -3 "$L.pick.log"; A_STOP=1; }
+    T0=$SECONDS
+    if "${PYTHON:-python3}" -u pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
+        ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1; then
+        timing pick $((SECONDS - T0)) ok
+    elif grep -q "the search needs two" "$L.pick.log"; then
+        timing pick $((SECONDS - T0)) stopped; tail -3 "$L.pick.log"; A_STOP=1
+    else
+        timing pick $((SECONDS - T0)) failed; tail -8 "$L.pick.log"; exit 1   # any other failure: as run()
+    fi
 fi
 if [ -n "$A_STOP" ]; then                   # v3.3 PR-A: the parked verdict, then stop (nothing else can run)
     KEPT=$(grep -oE "only [0-9]+ usable" "$L.pick.log" | grep -oE "[0-9]+" | tail -1)

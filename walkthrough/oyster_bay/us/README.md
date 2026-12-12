@@ -220,6 +220,13 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
+**Timing (v3.3 PR-E1).** `run.sh` appends every step's seconds to `$WALK_DATA/NAME.timing.tsv` (run id, step,
+seconds, status `ok`, `failed` or `stopped`), beside the logs and outside `$WALK_DATA/us/NAME/`, so `dev/golden.py`
+never hashes it, and prints this run's table at exit: the steps, their total, the total without the ADS-B download,
+and run.sh's wall clock. Step 1 adds its own split (`extract.download`, `extract.extract`, status `part`, left out of
+the totals): the download is network-bound and done once per date, so it is outside mode A's time budget (PLAN_v3.3
+§3); the extract is inside. A step skipped because its output exists has no row.
+
 ### v3.2.1: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1, PLAN_v3.2-exact)
 
 All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](V3.2.md).
