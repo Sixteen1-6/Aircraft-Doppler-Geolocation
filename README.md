@@ -70,7 +70,7 @@ of file lives, and how the test-suite answers are kept.
 | Evaluations of outside tools | [`evaluations/`](evaluations/) |
 | Research | `research/*` branches until merged (seismic-enf: mains-hum dating) |
 
-Blind runs start with `test-suite/tools/blind_check.sh` ([protocol](walkthrough/oyster_bay/us/BLIND.md)).
+Blind runs start with `test-suite/tools/blind_check.sh` ([protocol](walkthrough/oyster_bay/us/BLIND.md)); `test-suite/tools/run_blind.py` runs a batch of clips that way, sized to the machine ([test-suite/README.md](test-suite/README.md#a-batch-on-one-machine-run_blindpy)).
 
 ## Requirements
 

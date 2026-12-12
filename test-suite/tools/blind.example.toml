@@ -1,0 +1,22 @@
+# Settings for test-suite/tools/run_blind.py. Copy this file to test-suite/blind.local.toml (git-ignored: this
+# machine only) or to ~/.config/flyover/blind.toml (this user, every clone), or point --config / $BLIND_CONFIG at it.
+# Leave a setting out (or commented) to have it worked out from the machine. A flag or a BLIND_* environment variable
+# overrides what is here. None of these change a result: they only decide how many clips run at once and how many
+# step 4 threads each uses.
+
+[blind]
+# clips = "TS11-TS20"          # or ["TS11", "TS14", "TS16-TS18"]
+# jobs = 4                     # clips at once (default: from cores and memory)
+# threads = 4                  # step 4 scoring threads per clip, passed as STEP4_WORKERS (default: cores / jobs)
+# cores = 16                   # plan with this many cores instead of the machine's (e.g. share it with others)
+# mem_gb = 64                  # plan with this much memory, GB, instead of the machine's
+# mem_per_clip_gb = 7          # peak memory of one clip's run; summary.json records the measured peak, so set it
+                               # from a real run on your machine
+# reserve_cores = 1            # cores left for everything else (default 1, or 0 with 4 cores or fewer)
+# reserve_mem_gb = 4           # memory left for everything else, GB (default 10 %, at least 2)
+# min_threads = 2              # fewest threads per clip when choosing jobs
+# data = "~/flyover-data"      # data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)
+# tag = "v321"                 # run names are CLIP_TAG (default: the pipeline version without dots)
+# allow_known_history = true   # pass --allow-known-history to blind_check.sh (needed on a clone of main)
+# caffeinate = true            # macOS: keep the machine awake while the batch runs
+# warmup = true                # one clip first until the day's ADS-B positions are cached, then the rest

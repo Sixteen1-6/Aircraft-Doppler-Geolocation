@@ -1,0 +1,264 @@
+"""Tests of run_blind.py: sizing, settings precedence, clip ranges, answers, and a batch on stand-in runs.
+
+No audio, ADS-B data or uv needed: the batch test runs a small shell script in place of ./locate.
+"""
+import argparse
+import json
+import os
+import stat
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import run_blind as rb
+
+SUITE = {f"TS{i:02d}": {"clip": f"TS{i:02d}", "file": f"clips/TS{i:02d}.flac", "date_utc": "2024-04-06",
+                        "sha256": "0" * 64} for i in range(1, 21)}
+
+
+def ns(**kw):
+    base = {k[1]: None for k in rb.KEYS.values()}
+    base["clips"] = []
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+# ------------------------------------------------------------------------------------------------------ sizing
+
+def test_size_big_machine_is_limited_by_cores():
+    j, t, notes = rb.size(10, cores=16, mem_gb=128)
+    assert (j, t) == (7, 2)                       # 15 usable cores // 2 min threads = 7 jobs; 15 // 7 = 2 threads
+    assert any("limited by cores" in n for n in notes)
+
+
+def test_size_memory_limits_jobs():
+    j, t, notes = rb.size(10, cores=16, mem_gb=32)   # 32 - 3.2 reserved = 28.8 GB // 7 = 4 jobs
+    assert (j, t) == (4, 3)
+    assert any("limited by memory" in n for n in notes)
+
+
+def test_size_few_clips_get_more_threads():
+    j, t, _ = rb.size(2, cores=24, mem_gb=128)
+    assert (j, t) == (2, 11)
+
+
+def test_size_small_machine_runs_one_at_a_time():
+    assert rb.size(10, cores=4, mem_gb=15)[:2] == (1, 4)
+
+
+def test_size_explicit_jobs_and_threads_win_and_warn():
+    j, t, notes = rb.size(10, cores=8, mem_gb=16, jobs=6, threads=4)
+    assert (j, t) == (6, 4)
+    assert any(n.startswith("warning:") for n in notes)      # 6 x 7 GB over a 14 GB budget
+    assert any("threads on" in n for n in notes)             # 24 threads on 7 usable cores
+
+
+def test_size_threads_given_derives_jobs():
+    j, t, _ = rb.size(10, cores=33, mem_gb=256, threads=8)
+    assert (j, t) == (4, 8)
+
+
+def test_size_reserves_and_memory_per_clip_are_settings():
+    j, t, _ = rb.size(10, cores=10, mem_gb=64, reserve_cores=0, reserve_mem_gb=0, mem_per_clip_gb=4, min_threads=1)
+    assert (j, t) == (10, 1)
+
+
+def test_size_never_more_jobs_than_clips():
+    assert rb.size(1, cores=64, mem_gb=512, jobs=8)[0] == 1
+
+
+# ---------------------------------------------------------------------------------------------------- settings
+
+def test_precedence_flag_env_config_default():
+    cfg = {"jobs": 3, "threads": 5, "mem_per_clip_gb": 4, "clips": ["TS11", "TS12"]}
+    env = {"BLIND_THREADS": "6", "BLIND_CORES": "12"}
+    s, src = rb.resolve(ns(jobs=2), cfg, env=env, cfg_name="cfg.toml")
+    assert (s["jobs"], src["jobs"]) == (2, "flag")
+    assert (s["threads"], src["threads"]) == (6, "env BLIND_THREADS")
+    assert (s["cores"], src["cores"]) == (12, "env BLIND_CORES")
+    assert (s["mem_per_clip_gb"], src["mem_per_clip_gb"]) == (4.0, "cfg.toml")
+    assert s["clips"] == "TS11,TS12"
+    assert s["mem_gb"] is None and src["mem_gb"] is None
+
+
+def test_step4_workers_counts_as_threads_last():
+    s, src = rb.resolve(ns(), {}, env={"STEP4_WORKERS": "3"})
+    assert (s["threads"], src["threads"]) == (3, "env STEP4_WORKERS")
+    s, _ = rb.resolve(ns(), {"threads": 9}, env={"STEP4_WORKERS": "3"})
+    assert s["threads"] == 9
+
+
+def test_booleans_and_bad_values():
+    s, _ = rb.resolve(ns(), {"caffeinate": "no", "warmup": True}, env={"BLIND_ALLOW_KNOWN_HISTORY": "yes"})
+    assert s["caffeinate"] is False and s["warmup"] is True and s["allow_known_history"] is True
+    with pytest.raises(ValueError):
+        rb.resolve(ns(), {}, env={"BLIND_JOBS": "many"})
+    with pytest.raises(ValueError):
+        rb.resolve(ns(), {"jobs": -1}, env={})
+    with pytest.raises(ValueError):
+        rb.resolve(ns(), {"warmup": "maybe"}, env={})
+
+
+def test_config_files_toml_json_and_lookup(tmp_path):
+    toml = tmp_path / "blind.toml"
+    toml.write_text('[blind]\njobs = 4\nclips = "TS11-TS13"\n')
+    assert rb.read_config(toml) == {"jobs": 4, "clips": "TS11-TS13"}
+    js = tmp_path / "b.json"
+    js.write_text(json.dumps({"threads": 2}))
+    assert rb.read_config(js) == {"threads": 2}
+    bad = tmp_path / "bad.toml"
+    bad.write_text("jobz = 4\n")
+    with pytest.raises(ValueError, match="unknown setting"):
+        rb.read_config(bad)
+    assert rb.config_path(str(js), env={}) == js
+    assert rb.config_path(None, env={"BLIND_CONFIG": str(toml)}) == toml
+    with pytest.raises(FileNotFoundError):
+        rb.config_path(str(tmp_path / "missing.toml"), env={})
+    user = tmp_path / "xdg" / "flyover" / "blind.toml"
+    user.parent.mkdir(parents=True)
+    user.write_text("jobs = 1\n")
+    local = rb.SUITE / "blind.local.toml"
+    if not local.exists():                                   # the repo-local file comes first; skip if one exists
+        assert rb.config_path(None, env={"XDG_CONFIG_HOME": str(tmp_path / "xdg")}) == user
+
+
+def test_example_config_parses():
+    cfg = rb.read_config(rb.TOOLS / "blind.example.toml")
+    assert set(cfg) <= set(rb.KEYS)
+
+
+def test_expand_clips():
+    assert rb.expand_clips("TS11-TS13", SUITE) == ["TS11", "TS12", "TS13"]
+    assert rb.expand_clips("ts14, TS11 TS12-TS12", SUITE) == ["TS14", "TS11", "TS12"]
+    with pytest.raises(ValueError):
+        rb.expand_clips("TS21", SUITE)
+    with pytest.raises(ValueError):
+        rb.expand_clips("TS13-TS11", SUITE)
+
+
+def test_forbidden_environment_is_refused():
+    with pytest.raises(SystemExit):
+        rb.check_env({"QUIET_WORKERS": "4"})
+    with pytest.raises(SystemExit):
+        rb.check_env({"ANSWER_KEY_FILE": "/k.json"})
+    rb.check_env({"STEP4_WORKERS": "4", "PATH": "/bin"})
+
+
+def test_lfs_pointer_is_reported(tmp_path, monkeypatch):
+    monkeypatch.setattr(rb, "SUITE", tmp_path)
+    (tmp_path / "clips").mkdir()
+    (tmp_path / "clips" / "TS11.flac").write_text("version https://git-lfs.github.com/spec/v1\noid sha256:00\n")
+    assert "Git LFS pointer" in rb.check_clip(SUITE["TS11"])
+    assert "missing" in rb.check_clip(SUITE["TS12"])
+
+
+def test_pipeline_tag():
+    assert rb.pipeline_tag() == "v321"
+
+
+# ----------------------------------------------------------------------------------------------------- answers
+
+def write_run(data, name, holdout=None, ranked=None, verdict=None):
+    w = data / "us" / name
+    w.mkdir(parents=True, exist_ok=True)
+    if holdout is not None:
+        (w / "holdout.json").write_text(json.dumps(holdout))
+    if ranked is not None:
+        (w / "ranked.json").write_text(json.dumps(ranked))
+    if verdict:
+        (data / f"{name}.holdout.log").write_text(f"...\nVERDICT: {verdict}\n  finalist ...\n")
+
+
+def test_answer_takes_the_first_finalist(tmp_path):
+    cands = [{"lat": 1, "lon": 2, "rec_start_utc": 1712419200.4, "search": 0},
+             {"lat": 3, "lon": 4, "rec_start_utc": 1712419300, "search": 1}]
+    write_run(tmp_path, "a", holdout={"verdict": "located", "finalists": [1], "candidates": cands})
+    assert rb.answer(tmp_path, "a") == (3, 4, "2024-04-06T16:01:40Z", "located", "step 5 finalist")
+
+
+def test_answer_without_finalist_and_without_holdout(tmp_path):
+    cands = [{"lat": 5, "lon": 6, "rec_start_utc": 1712419200, "search": 1},
+             {"lat": 7, "lon": 8, "rec_start_utc": 1712419200, "search": 0}]
+    write_run(tmp_path, "b", holdout={"verdict": "not located: x", "finalists": [], "candidates": cands})
+    assert rb.answer(tmp_path, "b")[:2] == (7, 8)
+    write_run(tmp_path, "c", ranked=[{"lat": 9, "lon": 10, "rec_start_utc": 1712419200}],
+              verdict="not located: no candidate confirms a hold-out")
+    lat, lon, _, verdict, source = rb.answer(tmp_path, "c")
+    assert (lat, lon, source) == (9, 10, "step 4 best (no holdout.json)")
+    assert verdict.startswith("not located")
+    assert rb.answer(tmp_path, "nothing") == (None, None, None, None, None)
+
+
+# ------------------------------------------------------------------------------------------------------- batch
+
+def stand_in(tmp_path, fail_before_extract=()):
+    """A script in place of ./locate: after a moment it writes NAME.extract.log, then step 5's files."""
+    script = tmp_path / "fake_locate.sh"
+    fails = " ".join(fail_before_extract)
+    script.write_text(textwrap.dedent(f"""\
+        #!/bin/bash
+        name=$1; data=$2
+        echo "started $name $(date +%s.%N)" >> "$data/starts.txt"
+        for f in {fails}; do [ "$name" = "$f" ] && {{ echo "picker failed"; exit 1; }}; done
+        sleep 0.3
+        echo "cached US positions in x (0 s)" > "$data/$name.extract.log"
+        sleep 0.5
+        mkdir -p "$data/us/$name"
+        echo '{{"verdict": "located", "finalists": [0],' \\
+             '"candidates": [{{"lat": 1.5, "lon": 2.5, "rec_start_utc": 0}}]}}' > "$data/us/$name/holdout.json"
+        echo "VERDICT: located" > "$data/$name.holdout.log"
+        echo "STEP4_WORKERS=$STEP4_WORKERS FROZEN=$FROZEN"
+        """))
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return script
+
+
+def make_jobs(tmp_path, script, names):
+    return [rb.Job(n, SUITE["TS11"], n, ["bash", str(script), n, str(tmp_path)], tmp_path / f"{n}.locate.log")
+            for n in names]
+
+
+def test_batch_warms_up_then_fans_out(tmp_path):
+    script = stand_in(tmp_path)
+    jobs = make_jobs(tmp_path, script, ["A", "B", "C", "D"])
+    env = dict(os.environ, STEP4_WORKERS="3", FROZEN="1")
+    done = rb.run_batch(jobs, 3, env, tmp_path, warmup=True, poll_s=0.05)
+    assert sorted(j.cid for j in done) == ["A", "B", "C", "D"]
+    assert all(j.code == 0 for j in done)
+    starts = {ln.split()[1]: float(ln.split()[2]) for ln in (tmp_path / "starts.txt").read_text().splitlines()}
+    warm_at = (tmp_path / "A.extract.log").stat().st_mtime
+    assert all(starts[n] >= warm_at - 0.05 for n in "BCD")          # the rest start only once A has warmed up
+    assert "STEP4_WORKERS=3 FROZEN=1" in (tmp_path / "B.locate.log").read_text()
+    assert rb.answer(tmp_path, "C")[:2] == (1.5, 2.5)
+
+
+def test_batch_moves_warmup_on_when_the_first_run_fails_early(tmp_path):
+    script = stand_in(tmp_path, fail_before_extract=("A",))
+    jobs = make_jobs(tmp_path, script, ["A", "B", "C"])
+    done = rb.run_batch(jobs, 2, dict(os.environ), tmp_path, warmup=True, poll_s=0.05)
+    codes = {j.cid: j.code for j in done}
+    assert codes == {"A": 1, "B": 0, "C": 0}
+    starts = [ln.split()[1] for ln in (tmp_path / "starts.txt").read_text().splitlines()]
+    assert starts == ["A", "B", "C"]
+
+
+def test_batch_without_warmup_respects_jobs(tmp_path):
+    script = stand_in(tmp_path)
+    jobs = make_jobs(tmp_path, script, ["A", "B", "C", "D", "E"])
+    done = rb.run_batch(jobs, 5, dict(os.environ), tmp_path, warmup=False, poll_s=0.05)
+    assert len(done) == 5
+    t = sorted(float(ln.split()[2]) for ln in (tmp_path / "starts.txt").read_text().splitlines())
+    assert t[-1] - t[0] < 0.5                                         # all five at once
+
+
+def test_dry_run_prints_plan(capsys, monkeypatch):
+    for k in list(os.environ):
+        if k in rb.FORBIDDEN or k.startswith(("BLIND_", *rb.FORBIDDEN_PREFIXES)):
+            monkeypatch.delenv(k)
+    assert rb.main(["TS11-TS12", "--cores", "8", "--mem-gb", "32", "--dry-run", "--data", "/tmp/fd"]) == 0
+    out = capsys.readouterr().out
+    assert "2 clip(s) TS11, TS12; 2 at once, STEP4_WORKERS=3 each" in out
+    assert "--name TS11_v321 --data /tmp/fd" in out
