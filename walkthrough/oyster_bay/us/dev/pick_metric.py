@@ -5,6 +5,8 @@ What it measures, per clip, from the picker's own files (no step 2-5 run needed)
 - the recording folder (recordings/<name>/ or a copy): config.json's kept fly-overs (flyovers, else events and
   hold-outs), each with its afg fit where the config names one;
 - optionally the picker's work files (work/<name>.boxes.json, work/<name>.candidates.json) for the funnel below;
+  a pick that stopped short of two fly-overs writes no config.json, and then its kept fits are candidates.json's
+  rows marked "kept" (shown as e.g. "1s" under kept);
 - optionally DEV_TRUTH (dev/regress.py's file, outside the repository): each clip's "heard" passes, {t: the
   reception time of closest approach in recording seconds, type, v: m/s, d: m}. Without it (the cabin clip, or no
   truth at hand) a clip gets counts only.
@@ -169,15 +171,26 @@ def pull_summary(rows):
 
 # ---- grading one clip -----------------------------------------------------------------------------------------
 
+def stopped_kept(cands):
+    """A pick that stopped short of two fly-overs writes no config.json, but candidates.json marks the fits it kept
+    (status "kept"): those, as kept_rows lists them."""
+    return [{"name": str(c.get("name") or c.get("tag")), "t": float(c["fit"]["t_cpa_rx"]), "fit": c["fit"]}
+            for c in cands or [] if c.get("status") == "kept" and _num((c.get("fit") or {}).get("t_cpa_rx"))]
+
+
 def grade_clip(clip, rec, truth=None, work=None):
     """One clip's metric: counts from the picker's files, and with truth (DEV_TRUTH's entry) recall, false keeps,
-    duplicates, pulls and the funnel. Per-pass rows (times into the clip, types) are kept for the graded file only."""
+    duplicates, pulls and the funnel. Per-pass rows (times into the clip, types) are kept for the graded file only.
+    A recording folder without config.json is a stopped pick: its kept fits come from candidates.json (work)."""
     rec = Path(rec)
-    kept = kept_rows(rec)
-    name = json.loads((rec / "config.json").read_text()).get("name") or rec.name
+    stopped = not (rec / "config.json").is_file()
+    name = rec.name if stopped else json.loads((rec / "config.json").read_text()).get("name") or rec.name
     files = work_files(work, name) if work else {"boxes": None, "candidates": None}
+    if stopped and files["candidates"] is None:
+        raise SystemExit(f"pick_metric: {rec}: no config.json and no {name}.candidates.json in the work folder")
+    kept = stopped_kept(files["candidates"]) if stopped else kept_rows(rec)
     cands = files["candidates"]
-    m = {"clip": clip, "kept": len(kept), "graded": truth is not None,
+    m = {"clip": clip, "kept": len(kept), "stopped": stopped, "graded": truth is not None,
          "boxes": None if files["boxes"] is None else len(files["boxes"]),
          "falling": None if files["boxes"] is None else sum(b.get("trend") == "descending" for b in files["boxes"]),
          "tried": None if cands is None else len(cands),
@@ -214,13 +227,15 @@ def _f(x, fmt):
 
 
 def table_lines(doc):
-    """Counts, rates and pull aggregates per clip; no time, type, site or aircraft."""
+    """Counts, rates and pull aggregates per clip; no time, type, site or aircraft. "1s" under kept: a stopped pick
+    (fewer than two kept, so no config.json)."""
     out = [f"{'clip':16s} {'boxes':>5s} {'fall':>4s} {'tried':>5s} {'fit':>4s} {'kept':>4s} | {'heard':>5s} "
            f"{'match':>5s} {'recall':>6s} {'false':>5s} {'dup':>3s} | funnel det/fall/tried/fit/kept | "
            + " ".join(f"{hk + ' n med >3':>16s}" for _, hk in PULL_KEYS)]
     for m in doc["clips"]:
+        kept = f"{m['kept']}{'s' if m.get('stopped') else ''}"
         line = (f"{m['clip']:16s} {_f(m['boxes'], '%d'):>5s} {_f(m['falling'], '%d'):>4s} {_f(m['tried'], '%d'):>5s} "
-                f"{_f(m['fitted'], '%d'):>4s} {m['kept']:>4d} | ")
+                f"{_f(m['fitted'], '%d'):>4s} {kept:>4s} | ")
         if m.get("graded"):
             fu = "/".join(_f(m["funnel"][s], "%d") for s in STAGES)
             ps = m["pull_summary"]
@@ -320,14 +335,16 @@ def compare_lines(res):
 
 # ---- command line -----------------------------------------------------------------------------------------------
 
-def _clip_args(items):
+def _clip_args(items, work=None):
     out = []
     for it in items:
         if "=" not in it:
             raise SystemExit(f"pick_metric: {it!r}: give CLIP=REC_DIR")
         c, r = it.split("=", 1)
-        if not (Path(r) / "config.json").is_file():
-            raise SystemExit(f"pick_metric: {r}: no config.json (the picker kept fewer than two, or not a recording)")
+        stopped = work and (Path(work) / f"{Path(r).name}.candidates.json").is_file()
+        if not (Path(r) / "config.json").is_file() and not stopped:
+            raise SystemExit(f"pick_metric: {r}: no config.json (not a recording; a stopped pick needs --work with "
+                             "its candidates.json)")
         out.append((c, Path(r)))
     return out
 
@@ -349,7 +366,7 @@ def main(argv=None):
     c.add_argument("--regress-new")
     a = ap.parse_args(argv)
     if a.cmd == "grade":
-        clips = _clip_args(a.clips)
+        clips = _clip_args(a.clips, a.work)
         truth = None
         if a.truth:
             regress.refuse_inside(a.out, "pick_metric --out (it holds per-pass rows from DEV_TRUTH)")

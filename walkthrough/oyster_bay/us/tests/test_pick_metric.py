@@ -67,8 +67,8 @@ def test_the_funnel_says_where_a_pass_is_lost(tmp_path):
 
 def test_without_truth_a_clip_gets_counts_only_and_the_table_holds_no_time_or_type(tmp_path):
     doc = pm.grade([("cabin", _rec(tmp_path, "C")), ("TS02", _rec(tmp_path))], {"TS02": TRUTH})
-    assert doc["clips"][0] == {"clip": "cabin", "kept": 3, "graded": False, "boxes": None, "falling": None,
-                               "tried": None, "fitted": None}
+    assert doc["clips"][0] == {"clip": "cabin", "kept": 3, "stopped": False, "graded": False, "boxes": None,
+                               "falling": None, "tried": None, "fitted": None}
     text = "\n".join(pm.table_lines(doc))
     assert "(not graded: counts only)" in text and "0.67" in text
     for secret in ("605", "1010", "2000", "XA", "XB", "XC", "1500", "600"):
@@ -157,3 +157,22 @@ def test_cli_grade_keeps_the_graded_file_out_of_the_repository(tmp_path):
     assert r.returncode == 1 and "FAIL R1 TS02" in r.stdout
     r = run("grade", "--out", str(out), f"cabin={tmp_path}")
     assert r.returncode != 0 and "no config.json" in r.stderr
+
+
+def test_a_stopped_pick_is_graded_from_its_candidates(tmp_path):
+    """No config.json (the picker kept fewer than two): the fits candidates.json marks "kept" are the kept ones."""
+    rec = tmp_path / "picks" / "S"
+    rec.mkdir(parents=True)
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "S.candidates.json").write_text(json.dumps({"candidates": [
+        {"tag": "c1", "box": {"t0": 590.0, "t1": 640.0}, "fit": {"t_cpa_rx": 607.0, "v": 61.0, "d": 1000.0,
+                                                               "sigma": {"v": 0.5}}, "status": "kept"},
+        {"tag": "c2", "box": {"t0": 1990.0, "t1": 2030.0}, "fit": {"t_cpa_rx": 2003.0}, "status": "dropped"}]}))
+    m = pm.grade_clip("TS02", rec, TRUTH, work)
+    assert m["stopped"] and (m["kept"], m["matched"], m["false"]) == (1, 1, 0)
+    assert m["rows"]["pulls"][0]["v"] == pytest.approx(-2.0)
+    assert m["funnel"]["fitted"] == 2 and m["funnel"]["kept"] == 1
+    assert " 1s |" in pm.table_lines({"clips": [m]})[1]
+    with pytest.raises(SystemExit, match=r"no config\.json"):
+        pm.grade_clip("TS02", rec, TRUTH, tmp_path / "nowork")

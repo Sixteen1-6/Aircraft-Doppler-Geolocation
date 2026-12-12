@@ -466,8 +466,10 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   per clip and two in all; no new duplicate; with regress's `metrics.json`, no clip loses its located verdict or its
   true pair's rank) and flags a gain carried by one or two clips. The graded file stays outside the repository; the
   printed tables hold counts and rates only.
-  `python dev/pick_metric.py grade --out /outside/graded.json --truth /outside/truth.json --work ../../../work
-  TS02=recordings/TS02_v31ks ...`, then `python dev/pick_metric.py compare base.json new.json`.
+  `python dev/pick_runs.py --out /outside/pick-main [--truth /outside/truth.json] [--jobs 2]` re-picks every dev clip
+  with this checkout's picker into that folder (and says whether each pick keeps the committed recording's
+  fly-overs), then grades it; run it once per side, each side from its own checkout, then
+  `python dev/pick_metric.py compare /outside/pick-main/graded.json /outside/pick-branch/graded.json`.
 - **v3.2 modes K and C (stage 5e).** Three more modes give the start in an `inputs.json` (`modes.py`'s schema,
   `{start_utc, tol_s, source}`), written to `DEV_OUT/runs/<clip>/<mode>/inputs.json` and passed to `run.sh` as
   `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start) and `k15` (τ = 15 s,
