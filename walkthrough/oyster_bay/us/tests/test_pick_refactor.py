@@ -278,8 +278,9 @@ def test_measure_traces_fits_and_records(tmp_path, monkeypatch):
          "score_z": 9.5}
     e, why = pe.measure(b, pk)
     assert [c[0] for c in calls] == ["trace", "fit"]
-    assert calls[0][1:] == [str(tmp_path / "missing.spec.npz"), "--steady", "20", "--out", str(tmp_path / "rec.c3.csv"),
-                            "--t0", "1.0", "--t1", "50.0", "--fmin", "80.0", "--fmax", "120.0"]
+    assert calls[0][1:] == [str(tmp_path / "missing.spec.npz"), "--steady", "20", "--plain-corridor", "--out",
+                            str(tmp_path / "rec.c3.csv"), "--t0", "1.0", "--t1", "50.0", "--fmin", "80.0", "--fmax",
+                            "120.0"]                                  # v3.3 PR-B2: --plain-corridor
     assert why == ["implausible", "speed 155 m/s"] and ref_why(e, 30) == ["implausible"]
     assert e["_tag"] == "c3" and e["_z"] == 9.5 and e["_csv"] == str(tmp_path / "rec.c3.csv")
     assert len(pk.tried) == 1 and pk.tried[0]["_why"] is why       # PR-2 reads the list when it writes the file
