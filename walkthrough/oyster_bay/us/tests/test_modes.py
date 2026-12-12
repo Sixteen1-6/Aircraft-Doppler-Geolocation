@@ -132,20 +132,15 @@ def test_modes_data_dir_is_commons():
                                           (15.000001, "C", False), (60.0, "C", False), (3600.0, "C", False),
                                           (3600.000001, "A", False), (86400.0, "A", False)])
 def test_mode_boundaries(tol, mode, k):
-    """v3.2.1: every tolerance up to an hour is C's (exact times too); K is the fallback over tol <= 15 s
-    (inclusive); beyond an hour mode A is needed."""
+    """v3.2.1: every tolerance up to an hour is C's (exact times too); beyond an hour mode A is needed. v3.3 PR-A: k
+    marks what was mode K's fallback (tol <= 15 s); K is parked, so no tolerance has a K run any more."""
     assert modes.mode_of(tol) == mode
     p = modes.plan(_inp(tol_s=tol), salt=SALT)
     assert p["primary"] == mode and p["a_needed"] == (mode == "A")
     assert [r["mode"] for r in p["runs"]] == ([] if mode == "A" else [mode])
-    assert (p["fallback"] is not None) == k
-    if k:
-        assert p["fallback"]["mode"] == "K" and p["fallback"]["tag"] == f"K-{p['hash']}"
-        assert [w["mode"] for w in p["fallback"]["windows"]] == ["K"]
-        assert modes.select_run(_inp(tol_s=tol), "K", salt=SALT)["mode"] == "K"
-    else:
-        with pytest.raises(modes.InputsError, match="no K run"):
-            modes.select_run(_inp(tol_s=tol), "K", salt=SALT)
+    assert "fallback" not in p
+    with pytest.raises(modes.InputsError, match="mode K is parked"):
+        modes.select_run(_inp(tol_s=tol), "K", salt=SALT)
     if mode == "C":
         assert modes.select_run(_inp(tol_s=tol), salt=SALT)["mode"] == "C"      # no mode: C
 
@@ -154,6 +149,19 @@ def test_boundaries_are_the_settings():
     assert settings.K_MAX_TOL == 15.0 and settings.C_MAX_TOL == 3600.0 and settings.KC_VERSION == "v3.2.1"
     assert settings.QUIET_R["prop"] / (2 * 100.0) == settings.K_MAX_TOL          # 2 v tau = QUIET_R at 100 m/s
     assert settings.PIPELINE_VERSION == "v3.1.1"                                 # mode A keeps v3.1.1
+
+
+def test_mode_k_is_parked():
+    """v3.3 PR-A (PARKED_MODE_K.md): K_ENABLED is False and no plan selects K, whatever the tolerances, so reviving K
+    takes a code change, not a setting or an environment variable."""
+    assert settings.K_ENABLED is False
+    for inp in (_inp(tol_s=0.0), _inp(tol_s=3.0), _inp(tol_s=15.0), _inp(tol_s=7200),
+                _inp(alternatives=[{"offset_s": 3600, "why": "a", "tol_s": 3}, {"offset_s": -60, "why": "b",
+                                                                                 "tol_s": 15}])):
+        p = modes.plan(inp, salt=SALT)
+        assert "fallback" not in p and all(r["mode"] == "C" for r in p["runs"])
+        assert all(w["mode"] != "K" for r in p["runs"] for w in r["windows"])
+    assert not hasattr(modes, "k_base") and not hasattr(modes, "write_k_base") and not hasattr(modes, "K_BASE")
 
 
 def test_no_inputs_is_mode_a():
@@ -172,17 +180,18 @@ def test_c_run_over_the_union_of_its_windows():
 
 
 def test_alternatives_run_by_their_own_tolerance():
-    """v3.2.1: one C run over every start up to an hour; the K fallback over those within 15 s; one beyond an hour
-    is mode A's (and makes it needed)."""
+    """v3.2.1: one C run over every start up to an hour; one beyond an hour is mode A's (and makes it needed). v3.3
+    PR-A: no K fallback (mode K is parked)."""
     inp = _inp(alternatives=[{"offset_s": 3600, "why": "a", "tol_s": 3}, {"offset_s": 7200, "why": "b"},
                              {"offset_s": -3600, "why": "c", "tol_s": 5000}])
     p = modes.plan(inp, salt=SALT)
     assert [(r["mode"], [w["offset_s"] for w in r["windows"]]) for r in p["runs"]] == [("C", [0.0, 3600.0, 7200.0])]
-    assert [w["offset_s"] for w in p["fallback"]["windows"]] == [3600.0] and p["a_needed"]
+    assert "fallback" not in p and p["a_needed"]
     assert any("tol 5000 s" in n for n in p["notes"])
     assert modes.select_run(inp, salt=SALT)["windows"][2]["offset_s"] == 7200.0
     assert modes.select_run(inp, "c", salt=SALT)["tag"].startswith("C-")
-    assert modes.select_run(inp, "K", salt=SALT)["tag"].startswith("K-")
+    with pytest.raises(modes.InputsError, match="mode K is parked"):
+        modes.select_run(inp, "K", salt=SALT)
     with pytest.raises(modes.InputsError, match="INPUTS_MODE='A'"):
         modes.select_run(inp, "A", salt=SALT)
 
@@ -194,7 +203,7 @@ def test_beyond_an_hour_a_runs_plus_the_explicit_alternatives():
     p = modes.plan(inp, salt=SALT)
     assert p["primary"] == "A" and p["a_needed"]
     assert [(r["mode"], [w["offset_s"] for w in r["windows"]]) for r in p["runs"]] == [("C", [3600.0, 14400.0])]
-    assert [w["offset_s"] for w in p["fallback"]["windows"]] == [14400.0]
+    assert "fallback" not in p
     assert all(w["label"] != "given" for r in p["runs"] for w in r["windows"])
     assert len(p["notes"]) == 2
     with pytest.raises(modes.InputsError, match="no C run"):
@@ -405,28 +414,26 @@ def test_kc_run_makes_its_own_versioned_folder(tmp_path, jan1):
     shutil.rmtree(work)
 
 
-def test_kc_run_gives_c_for_an_exact_time_and_k_when_asked(tmp_path, jan1):
-    """v3.2.1: tol 15 s with a config.json is C; INPUTS_MODE=K gives the K fallback's folder (run.sh asks for it only
-    when the picker stopped, and then there is no config.json: common.py's own default is K)."""
+def test_kc_run_gives_c_for_an_exact_time_and_refuses_k(tmp_path, jan1):
+    """v3.2.1: tol 15 s with a config.json is C. v3.3 PR-A: INPUTS_MODE=K is refused (mode K is parked; until v3.3 it
+    gave the K fallback's folder), and no folder is made for it."""
     run, work = common.kc_run({"INPUTS": _write(tmp_path, tol_s=15)})
     assert run["mode"] == "C" and run["tag"].startswith("C-")
-    shutil.rmtree(work)
-    run, work = common.kc_run({"INPUTS": _write(tmp_path, tol_s=15), "INPUTS_MODE": "K"})
-    assert run["mode"] == "K" and work.name == run["tag"] and run["tag"].startswith("K-")
     assert (work / "VERSION").read_text().split()[0] == "v3.2.1" and "decoys" not in run
     shutil.rmtree(work)
-    with pytest.raises(SystemExit, match="no K run"):
-        common.kc_run({"INPUTS": _write(tmp_path, tol_s=16), "INPUTS_MODE": "K"})
+    for tol in (3, 15, 16):
+        with pytest.raises(SystemExit, match="mode K is parked"):
+            common.kc_run({"INPUTS": _write(tmp_path, tol_s=tol), "INPUTS_MODE": "K"})
+    assert not list((common.DATA / "us" / common.NAME).glob("K-*"))
 
 
-def test_kc_run_defaults_to_k_without_a_config(tmp_path, monkeypatch, jan1):
-    """No config.json (the picker stopped): without INPUTS_MODE the run is the K fallback."""
+def test_kc_run_without_a_config_is_c_not_k(tmp_path, monkeypatch, jan1):
+    """v3.3 PR-A: no config.json (the picker stopped) no longer defaults to mode K: kc_run selects C (run.sh never gets
+    this far on a stopped pick: it writes the parked verdict, modes.py parked)."""
     monkeypatch.setattr(common, "REC", tmp_path / "no_such_recording")
     run, work = common.kc_run({"INPUTS": _write(tmp_path, tol_s=3)})
-    assert run["mode"] == "K"
+    assert run["mode"] == "C"
     shutil.rmtree(work)
-    with pytest.raises(SystemExit, match="no K run"):
-        common.kc_run({"INPUTS": _write(tmp_path, tol_s=60)})
 
 
 def test_kc_run_refusals(tmp_path, monkeypatch, jan1):
@@ -478,19 +485,85 @@ def test_common_with_inputs_reads_and_writes_the_c_folder(tmp_path):
     assert json.loads(res.stdout) == [str(walk / "us" / "kc"), str(walk / "us" / "kc"), [], None]
 
 
+def test_cli_parked_writes_the_stop_verdict_into_the_c_folder(tmp_path):
+    """v3.3 PR-A: run.sh's stop with a start (the picker kept fewer than two fly-overs): 'modes.py parked' writes
+    result_k.json into the C run's folder (VERSION, inputs.json as kc_run stamps them) with no location, exit 0; a
+    second call writes the same; no C run (beyond an hour) is exit 3 and writes nothing; bad inputs are exit 2."""
+    walk = tmp_path / "walk"
+    env = dict(os.environ, WALK_DATA=str(walk))
+    p = _write(tmp_path, tol_s=3)
+    cmd = [sys.executable, "modes.py", "parked", p, "--name", "R", "--date", "2024-01-01", "--kept", "1"]
+    r = subprocess.run(cmd, cwd=US, env=env, capture_output=True, text=True)
+    tag = modes.select_run(modes.load(p), salt=modes.kc_salt(walk))["tag"]
+    folder = walk / "us" / "R" / tag
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.splitlines() == [
+        "VERDICT (C): not located (mode K is parked (PARKED_MODE_K.md): the picker kept 1 fly-over(s), and mode C "
+        "needs two)", f"  wrote {folder / 'result_k.json'}"]
+    res = json.loads((folder / "result_k.json").read_text())
+    assert res["mode"] == "C" and res["parked"] == "K" and res["kept"] == 1 and res["located"] is None
+    assert res["kc_answer"] is None and res["pipeline_version"] == settings.KC_VERSION and res["date"] == "2024-01-01"
+    assert res["verdict"] == res["kc_verdict"] and res["verdict"].startswith("not located (mode K is parked")
+    assert (folder / "VERSION").read_text().split()[0] == settings.KC_VERSION
+    assert json.loads((folder / "inputs.json").read_text()) == modes.load(p)
+    assert sorted(x.name for x in (walk / "us" / "R").iterdir()) == [tag]          # no K folder
+    first = (folder / "result_k.json").read_bytes()
+    assert subprocess.run(cmd, cwd=US, env=env, capture_output=True).returncode == 0
+    assert (folder / "result_k.json").read_bytes() == first
+    (tmp_path / "far").mkdir()
+    q = _write(tmp_path / "far", tol_s=7200)
+    r = subprocess.run([*cmd[:3], q, *cmd[4:]], cwd=US, env=dict(env, WALK_DATA=str(tmp_path / "w2")),
+                       capture_output=True, text=True)
+    assert r.returncode == 3 and r.stdout == "" and not (tmp_path / "w2" / "us").exists()
+    (tmp_path / "bad").mkdir()
+    bad = _write(tmp_path / "bad", tol_s="x")
+    r = subprocess.run([*cmd[:3], bad, *cmd[4:]], cwd=US, env=env, capture_output=True, text=True)
+    assert r.returncode == 2 and "tol_s" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_a_c_step_without_a_config_names_the_parked_k(tmp_path):
+    """v3.3 PR-A: common.py with INPUTS and no config.json (the picker stopped) refuses, naming the parked mode K;
+    until v3.3 it read K's base config (k_base.json) there."""
+    rec = tmp_path / "rec" / "R"
+    rec.mkdir(parents=True)
+    p = _write(tmp_path, tol_s=3)
+    env = {k: v for k, v in os.environ.items() if k != "INPUTS_MODE"}
+    env.update(RECORDING=str(rec), INPUTS=p, WALK_DATA=str(tmp_path / "walk"))
+    r = subprocess.run([sys.executable, "-c", "import common"], cwd=US, env=env, capture_output=True, text=True)
+    assert r.returncode != 0 and "config.json is missing" in r.stderr and "PARKED_MODE_K.md" in r.stderr, r.stderr
+    assert "Traceback" not in r.stderr
+
+
+def test_no_active_script_imports_a_parked_one():
+    """v3.3 PR-A: nothing outside parked/ imports kt_seed, kt_score, kt_measure or modes_k, or puts parked/ on the
+    path; the pieces C keeps using (the physical join) are in pieces.py."""
+    parked = {"kt_seed", "kt_score", "kt_measure", "modes_k"}
+    files = [*US.glob("*.py"), *US.glob("dev/*.py"), *US.glob("tests/*.py"), US / "run.sh", US.parents[2] / "locate"]
+    for f in files:
+        text = f.read_text()
+        for name in parked:
+            assert not any(ln.split("#")[0].strip().startswith((f"import {name}", f"from {name} "))
+                           for ln in text.splitlines()), (f, name)
+        assert "parked/mode_k" not in "\n".join(ln.split("#")[0] for ln in text.splitlines()
+                                                if "sys.path" in ln), f
+        if f.suffix == ".sh" or f.name == "locate":
+            assert not any(f"{name}.py" in ln.split("#")[0] for ln in text.splitlines() for name in parked), f
+    assert not any((US / f"{n}.py").exists() for n in parked) and (US / "parked/mode_k/kt_seed.py").exists()
+
+
 def test_cli_plan(tmp_path):
-    """v3.2.1: 'A needed' or 'A optional', the C run, the K fallback (run.sh reads these three lines)."""
+    """v3.2.1: 'A needed' or 'A optional', then the C run (run.sh reads these lines). v3.3 PR-A: no 'FALLBACK K'
+    line (mode K is parked)."""
     p = _write(tmp_path, alternatives=[{"offset_s": 3600, "why": "a", "tol_s": 3}])
     env = dict(os.environ, WALK_DATA=str(tmp_path / "walk"))
     r = subprocess.run([sys.executable, "modes.py", "plan", p, "--date", "2024-01-01"], cwd=US, env=env,
                        capture_output=True, text=True)
     h = modes.input_hash(modes.load(p), modes.kc_salt(tmp_path / "walk"))
-    assert r.returncode == 0 and r.stdout.splitlines() == ["A optional", f"RUN C C-{h} 2", f"FALLBACK K K-{h} 1"], \
-        r.stderr
+    assert r.returncode == 0 and r.stdout.splitlines() == ["A optional", f"RUN C C-{h} 2"], r.stderr
     assert "mode A's steps 2-5 are optional" in r.stderr
     for kw, want in ((dict(tol_s=60), ["A optional", "RUN C C-{} 1"]),
                      (dict(tol_s=3, alternatives=[{"offset_s": 3600, "tol_s": 7200}]),
-                      ["A needed", "RUN C C-{} 1", "FALLBACK K K-{} 1"]),
+                      ["A needed", "RUN C C-{} 1"]),
                      (dict(tol_s=7200), ["A needed"])):
         q = _write(tmp_path, **kw)
         h = modes.input_hash(modes.load(q), modes.kc_salt(tmp_path / "walk"))

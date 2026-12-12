@@ -1,11 +1,12 @@
-"""v3.2 run.sh with INPUTS. v3.2.1 (PLAN_v3.2-exact): `modes.py plan` prints "A needed" or "A optional", the C run
-("RUN C <tag> <n>") and the K fallback ("FALLBACK K <tag> <n>"). Mode A's picker and step 1 always run (with no INPUTS
-in their environment); its steps 2-5 and reports only with WITH_A=1 (also true, yes) or "A needed". The C run reuses
-A's picker output in WORK/<tag>/ with its own logs: steps 2-5, kt_evidence.py, kt_verdict.py (on every run: there are
-no decoys) and its reports (trace_report.py and slides.py --kc <its folder>, without INPUTS). Mode K runs only when the
-picker stops short of two fly-overs (mode A ends there; C is skipped). PR-5f: before the K/C run's first step,
-`modes.py passtest <its folder>` (run for real) refuses a folder made under another KC_PASS_TEST. Without INPUTS the
-calls are mode A's (tests/test_run_sh.py). A stand-in interpreter records every call."""
+"""v3.2 run.sh with INPUTS. v3.2.1 (PLAN_v3.2-exact): `modes.py plan` prints "A needed" or "A optional" and the C run
+("RUN C <tag> <n>"; v3.3 PR-A: no "FALLBACK K" line, mode K is parked). Mode A's picker and step 1 always run (with
+no INPUTS in their environment); its steps 2-5 and reports only with WITH_A=1 (also true, yes) or "A needed". The C
+run reuses A's picker output in WORK/<tag>/ with its own logs: steps 2-5, kt_evidence.py, kt_verdict.py (on every
+run: there are no decoys) and its reports (trace_report.py and slides.py --kc <its folder>, without INPUTS). v3.3
+PR-A: when the picker stops short of two fly-overs on a run with a C run, run.sh writes the parked verdict (modes.py
+parked) and exits 0; until v3.3 mode K ran then. PR-5f: before the C run's first step, `modes.py passtest <its
+folder>` (run for real) refuses a folder made under another KC_PASS_TEST. Without INPUTS the calls are mode A's
+(tests/test_run_sh.py). A stand-in interpreter records every call."""
 import json
 import os
 import shutil
@@ -30,7 +31,7 @@ echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${WITH_A:-}" >> "$FAKE_LOG"
     exit 1
 exit 0
 """
-PLAN = "A optional\nRUN C C-abc 2\nFALLBACK K K-abc 1"     # an exact time: C, K as the fallback
+PLAN = "A optional\nRUN C C-abc 2"                        # an exact time: C (v3.3 PR-A: no K fallback)
 A_STEPS = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "-c", "step2_pairs.py", "step3_quiet.py",
            "step4_score.py", "step5_holdout.py", "trace_report.py", "slides.py"]   # mode A's steps 2-5 and reports
 C_STEPS = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "step2_pairs.py", "step3_quiet.py", "step4_score.py",
@@ -182,15 +183,15 @@ def test_a_relative_inputs_path_is_the_callers(tmp_path, setup):
 def test_run_sh_mode_a_lines_are_unchanged():
     """Every line of v3.1.1's run.sh body is still there, in order; the K/C part comes after A has finished. PR-5e:
     mode A's report calls are v3.1.1's, word for word, and the K/C reports are called only after a K/C verdict.
-    v3.2.1: mode A's steps 2-5 sit under one test of A_FULL, which is always set without INPUTS."""
+    v3.2.1: mode A's steps 2-5 sit under one test of A_FULL, which is always set without INPUTS. v3.3 PR-A: one K/C
+    branch (C's), K's is parked."""
     src = (US / "run.sh").read_text()
     for ln in ('run trace trace_report.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/report/trace"',
                'run slides slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/report/slides"'):
         assert f"\n{ln}\n" in src and src.index(ln) < src.index('[ -n "$KC" ] || exit 0')
     body = src[src.index("while read -r _ MODE TAG NWIN"):]
-    assert body.count('kc_reports "$TAG"') == 2
-    assert all(body.index('run "$TAG.verdict" kt_verdict.py', i) < body.index('kc_reports "$TAG"', i)
-               for i in (0, body.index('kc_reports "$TAG"') + 1))
+    assert body.count('kc_reports "$TAG"') == 1                       # v3.3 PR-A: C's alone (K's branch is parked)
+    assert body.index('run "$TAG.verdict" kt_verdict.py') < body.index('kc_reports "$TAG"')
     assert src.index("unset INPUTS INPUTS_MODE") < src.index('run pick pick_events.py')
     assert src.index("\nA_FULL=1 ") < src.index('if [ -n "$KC" ]; then                       # v3.2: refuse bad')
     assert src.index("run extract step1_extract.py") < src.index('if [ -n "$A_FULL" ]; then') < \
@@ -202,59 +203,51 @@ def test_run_sh_mode_a_lines_are_unchanged():
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_mode_k_runs_when_the_picker_stops(tmp_path, setup):
-    """PR-5b, v3.2.1: a picker that stops short of two fly-overs ends mode A there (no step runs), and the K fallback
-    writes its base config (modes.py kbase), runs step 1, its own steps, the verdict and its reports; mode C, which
-    needs the picker's pairs, is skipped."""
+def test_a_stopped_pick_with_a_start_writes_the_parked_verdict(tmp_path, setup):
+    """v3.3 PR-A: a picker that stops short of two fly-overs on a run with a C run ends there with exit 0: run.sh says
+    mode K is parked, writes the verdict (modes.py parked, with the number the picker kept) and runs nothing else (no
+    step 1, no K step, no C step, no report). Until v3.3 the K fallback ran here."""
     py, rec, inputs = setup
     (rec / "config.json").unlink()
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1", "WITH_A": "1", "FAKE_PLAN": PLAN})
     assert r.returncode == 0, r.stdout + r.stderr
-    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py", "modes.py", "step1_extract.py",
-                                         "kt_measure.py", "kt_seed.py", "kt_score.py", "kt_evidence.py",
-                                         "kt_verdict.py", "trace_report.py", "slides.py"]
-    w = tmp_path / "walk" / "us" / "R"                               # PR-5e: the K report, with INPUTS (no config.json:
-    assert all(f"--kc {w}/K-abc --out {w}/K-abc/report/" in c[3] for c in calls[-2:])   # K's base config), A has none
+    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py", "modes.py"]
     assert calls[1][1:3] == ["", ""]                               # the pick is mode A's: no INPUTS
-    assert calls[2][3] == f"modes.py passtest {w}/K-abc"           # PR-5f: before K's base config (no common.py)
-    kb = calls[3][3].split()
-    assert kb[:3] == ["modes.py", "kbase", str(inputs)] and kb[kb.index("--name") + 1] == "R"
-    assert kb[kb.index("--spec") + 1].endswith("/work/R.spec.npz") and calls[3][1:3] == [str(inputs), "K"]
-    assert all(c[1:3] == [str(inputs), "K"] for c in calls[2:])
-    assert "mode A stopped at the picker" in r.stdout and "===== mode C (C-abc): skipped" in r.stdout
-    assert r.stdout.index("===== mode C (C-abc): skipped") < r.stdout.index("===== mode K (K-abc, 1 clock window(s))")
+    assert calls[2][3] == f"modes.py parked {inputs} --name R --date 2024-01-01 --kept 1" and calls[2][1:3] == ["", ""]
+    assert "===== mode K is parked (PARKED_MODE_K.md): not located, the picker kept 1 fly-over(s)" in r.stdout
+    assert "===== mode C (C-abc): not run, it needs the picker's two fly-overs" in r.stdout
+    assert not (tmp_path / "walk" / "us" / "R" / "K-abc").exists()
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_a_stopped_picker_still_stops_mode_a_without_k(tmp_path, setup):
-    """Without a K fallback (no INPUTS, or no start within 15 s) a stopped pick ends run.sh with exit 1, as in
-    v3.1.1."""
+def test_a_stopped_pick_without_a_c_run_still_ends_with_exit_1(tmp_path, setup):
+    """No INPUTS, or every start beyond an hour (no C run): a stopped pick ends run.sh with exit 1, as in v3.1.1, and
+    no parked verdict is written."""
     py, rec, inputs = setup
     (rec / "config.json").unlink()
-    for extra in ({}, {"INPUTS": str(inputs), "FAKE_PLAN": "A optional\nRUN C C-abc 1"}):
+    for extra in ({}, {"INPUTS": str(inputs), "FAKE_PLAN": "A needed"}):
         r, calls = _run(tmp_path, py, {"FAKE_PICK_FAIL": "1", **extra})
         assert r.returncode == 1 and _step(calls[-1]) == "pick_events.py", r.stdout
-        assert "the search needs two" in r.stdout
+        assert "the search needs two" in r.stdout and "parked" not in r.stdout
         (tmp_path / "calls.log").unlink()
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 def test_a_picker_crash_is_not_a_stop(tmp_path, setup):
-    """PR-5b review: only "the search needs two" lets mode K go on without mode A; any other picker failure ends
-    run.sh with exit 1 (K would read an earlier pick's files)."""
+    """PR-5b review: only "the search needs two" is a stop (v3.3 PR-A: the parked verdict); any other picker failure
+    ends run.sh with exit 1."""
     py, rec, inputs = setup
     (rec / "config.json").unlink()
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_CRASH": "1", "FAKE_PLAN": PLAN})
     assert r.returncode == 1 and [_step(c) for c in calls] == ["modes.py", "pick_events.py"], r.stdout
-    assert "afg spectrogram failed" in r.stdout and "mode A stopped" not in r.stdout
+    assert "afg spectrogram failed" in r.stdout and "parked" not in r.stdout
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_the_k_fallback_needs_the_pickers_stop(tmp_path, setup):
-    """v3.2.1: with a config.json (the picker kept two fly-overs) mode K never runs, whatever its folder holds; a K
-    folder seeded from a config.json is refused once config.json has gone (PR-5b review: run.sh skips finished K
-    steps)."""
-    py, rec, inputs = setup
+def test_a_leftover_k_folder_is_ignored(tmp_path, setup):
+    """v3.3 PR-A: a K folder made before v3.3 is left alone: with a config.json the C run goes on and nothing runs in
+    mode K."""
+    py, _rec, inputs = setup
     k = tmp_path / "walk" / "us" / "R" / "K-abc"
     k.mkdir(parents=True)
     (k / "k_base.json").write_text("{}")
@@ -262,12 +255,7 @@ def test_the_k_fallback_needs_the_pickers_stop(tmp_path, setup):
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PLAN": PLAN})
     assert r.returncode == 0, r.stdout + r.stderr
     assert not [c for c in calls if c[2] == "K"] and "===== mode C done" in r.stdout
-    (tmp_path / "calls.log").unlink()
-    (k / "k_base.json").unlink()
-    (rec / "config.json").unlink()
-    r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PICK_FAIL": "1", "FAKE_PLAN": PLAN})
-    assert r.returncode == 1 and "from a config.json" in r.stderr and "delete that folder" in r.stderr
-    assert [_step(c) for c in calls] == ["modes.py", "pick_events.py"]
+    assert sorted(p.name for p in k.iterdir()) == ["k_base.json", "seeds_k.json"]
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
@@ -282,12 +270,11 @@ def test_a_failed_kc_report_ends_with_exit_1(tmp_path, setup):
 
 
 def _finished(tmp_path, mode):
-    """A finished K or C folder (every step's output, the verdict and the reports), made with the heard test:
-    evidence_k.json "pass_test": "heard". A K folder is one the fallback made (k_base.json)."""
+    """A finished C folder (every step's output, the verdict and the reports), made with the heard test:
+    evidence_k.json "pass_test": "heard". (v3.3 PR-A: K folders are no longer made.)"""
     w = tmp_path / "walk" / "us" / "R" / f"{mode}-abc"
-    files = (["k_base.json", "measure/measure_k.json", "seeds_k.json", "ranked_k.json"]
-             if mode == "K" else ["pairs.npz", "pairs_quiet.npz", "ranked.json", "holdout.json", "S2/pairs.npz",
-                                  "S2/pairs_quiet.npz", "S2/ranked.json"])
+    files = ["pairs.npz", "pairs_quiet.npz", "ranked.json", "holdout.json", "S2/pairs.npz", "S2/pairs_quiet.npz",
+             "S2/ranked.json"]
     for f in files:
         (w / f).parent.mkdir(parents=True, exist_ok=True)
         (w / f).write_text("x")
@@ -298,17 +285,14 @@ def _finished(tmp_path, mode):
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-@pytest.mark.parametrize("mode,new", [("K", "pass"), ("C", "off")])
+@pytest.mark.parametrize("mode,new", [("C", "pass"), ("C", "off")])
 def test_a_finished_kc_folder_is_refused_after_kc_pass_test_changed(tmp_path, setup, mode, new):
     """PR-5f: a finished folder made with the heard test, run again with another KC_PASS_TEST: run.sh refuses it
     (exit 1) before any of its steps, naming the files to delete. With KC_PASS_TEST unchanged it is skipped as before
-    (only the check, the verdict and the reports run; K also runs step 1, as it does whenever the picker stopped)."""
-    py, rec, inputs = setup
+    (only the check, the verdict and the reports run). v3.3 PR-A: K's case is parked; C is checked with both."""
+    py, _rec, inputs = setup
     w = _finished(tmp_path, mode)
     extra = {"FAKE_PLAN": PLAN.replace("2", "1")}
-    if mode == "K":
-        (rec / "config.json").unlink()
-        extra["FAKE_PICK_FAIL"] = "1"
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "KC_PASS_TEST": new, **extra})
     assert r.returncode == 1, r.stdout + r.stderr
     err = r.stderr[r.stderr.index("run.sh: KC_PASS_TEST"):]          # (after the stand-in's missing logs' grep notes)
@@ -323,9 +307,8 @@ def test_a_finished_kc_folder_is_refused_after_kc_pass_test_changed(tmp_path, se
     for v in ({}, {"KC_PASS_TEST": "heard"}):                          # unchanged: skipped as before
         r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), **extra, **v})
         assert r.returncode == 0 and "KC_PASS_TEST" not in r.stderr, r.stdout + r.stderr
-        ran = [_step(c) for c in calls if c[1]]                      # (C's reports run without INPUTS, K's with)
-        assert ran == (["modes.py", "step1_extract.py", "kt_verdict.py", "trace_report.py", "slides.py"]
-                       if mode == "K" else ["modes.py", "kt_verdict.py"])
+        ran = [_step(c) for c in calls if c[1]]                      # (C's reports run without INPUTS)
+        assert ran == ["modes.py", "kt_verdict.py"]
         assert [_step(c) for c in calls if "--kc" in c[3]] == ["trace_report.py", "slides.py"]
         assert f"===== mode {mode} done" in r.stdout
         (tmp_path / "calls.log").unlink()

@@ -29,8 +29,9 @@ download (the day's ADS-B archive, terrain and map tiles) goes through aria2c. O
 `uv run --script locate ...` from a shell that has bash (Git Bash).
 
 It runs walkthrough/oyster_bay/us/run.sh (v3.2.1). With the audio and the date only: mode A. With a start time whose
-tolerance is up to an hour (exact times too): mode C, the pair search at that time; mode K only as the fallback when
-the picker keeps fewer than two fly-overs and the tolerance is 15 s or less. Mode A's search then runs too only with
+tolerance is up to an hour (exact times too): mode C, the pair search at that time. If the picker keeps fewer than
+two fly-overs, a run with a start time ends "not located" (exit 0): mode K, the fallback for that case until v3.3, is
+parked (walkthrough/oyster_bay/us/PARKED_MODE_K.md). Mode A's search then runs too only with
 --with-a, or when a tolerance exceeds an hour (mode A covers that start); the picker and the day's extract always
 run. There are no decoy runs. Results, logs and the downloads go
 to the data folder (--data, else $WALK_DATA, else $FLYOVER_DATA, else ~/flyover-data), the picker's fits and
@@ -57,8 +58,8 @@ REPO = Path(__file__).resolve().parent
 US = REPO / "walkthrough" / "oyster_bay" / "us"
 START_KEYS = ("start_utc", "tol_s", "alternatives", "region", "source")       # modes.py's input file
 FILE_KEYS = ("audio", "date", "name") + START_KEYS
-DEFAULT_TOL_S = 15.0           # a start given without a tolerance: mode K's largest (modes.K_MAX_TOL), so the
-                               # K fallback can run when the picker stops; mode C searches it otherwise
+DEFAULT_TOL_S = 15.0           # a start given without a tolerance (choice): kept at 15 s, what was mode K's largest
+                               # (settings.K_MAX_TOL, parked in v3.3 PR-A), because changing it changes mode C's windows
 # environment settings that would change a result: a run of ./locate depends on what it is given, nothing else
 UNSET = ("INPUTS", "INPUTS_MODE", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "ANSWER_KEY_FILE", "SPEC",
          "SCORE_STEADY", "RECORDING", "EVENT_EXEMPT_S", "STEP4_PRUNE", "WITH_A")

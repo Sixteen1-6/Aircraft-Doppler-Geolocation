@@ -19,11 +19,7 @@ KC_VERSION = "v3.2.1"                    # v3.2 PR-5: the version of mode K/C ou
                                          # v3.2.1 (PLAN_v3.2-exact): no decoys, exact times by C, so a v3.2 K/C folder
                                          # (decoy verdicts) is refused, not reused
 
-# ---- v3.2 modes (modes.py; PLAN_v3.2 §1, "Mode boundaries") --------------------------------------------------
-K_MAX_TOL = 15.0                         # s, largest start tolerance of mode K (inclusive): a known time fixes the
-                                         # site along a track while 2 v tau < QUIET_R = 3000 m; at v = 100 m/s (choice,
-                                         # a fast GA speed) tau = 3000 / (2 x 100) = 15 s. v3.2.1 (PLAN_v3.2-exact):
-                                         # it gates only K's fallback run, when the picker stops short of two fly-overs
+# ---- v3.2 modes (modes.py; PLAN_v3.2 §1, "Mode boundaries"; v3.3 PR-A: mode K is parked, below) ------------
 C_MAX_TOL = 3600.0                       # s, largest start tolerance of mode C (inclusive): v3.2.1, every start up to
                                          # it is C's (exact times too); beyond it mode A is needed (choice, PLAN_v3.2
                                          # §1: C's clock filter keeps about 2 (tau + t_tol + 4 s) / 50,000 s of the
@@ -112,7 +108,7 @@ STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed
 STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
                                          # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed
 
-# ---- v3.2 mode K: seeds, hold-outs and scoring (kt_fits.py, kt_seed.py, kt_score.py; PLAN_v3.2 §1.2, PR-5b) ----
+# ---- v3.2 mode K's fits, shared with mode C's evidence (kt_fits.py; PLAN_v3.2 §1.2, PR-5b) -------------------
 K_MIN_NEFF = 8.0                         # a K fit (seed or hold-out) needs afg's n_eff >= 8 (choice, PLAN_v3.2 PR-5:
                                          # 4 fit parameters + 4 degrees of freedom; sigma is then good to about 35 %)
 K_V_MAX_C = 0.5                          # junk guard: a K fit's speed below 0.5 c (choice, PLAN_v3.2 PR-5b: a tracer
@@ -125,14 +121,6 @@ K_GROUP_GAP = 2 * HOLD_TOL               # s, hold-outs heard closer together th
                                          # +-HOLD_TOL windows overlap): one test, scored as the best of the group, its
                                          # null one shared shift (PLAN_v3.2 §1.2 step 2; PR-5's "grouping window
                                          # 2 x HOLD_TOL = 30 s")
-K_TOP_PLANES = TOP_PAIRS                 # planes per fine-pass batch, per seed and window: step 4's TOP_PAIRS cut,
-                                         # reused as a batch size; the next batch (by coarse rank) runs while the last
-                                         # gave a finalist, so no trace-consistent plane is lost to the cut. The
-                                         # finalists are not cut either (no N_CHECK top-25). A patch spans
-                                         # +-v (tau + t_tol) along the track: afg search_constraints' t_tol =
-                                         # max(3 sigma_t, 4 s), its own window floor, no K setting
-K_TRACK_PAD = 400.0                      # s, afg tracks are written +-400 s around each pass (step 4's inline window)
-
 # ---- v3.2 modes K and C: evidence, wrong-input checks, verdict (kt_evidence.py, kt_verdict.py; PLAN_v3.2
 # §1.2 steps 4-6, §1.3, §1.4, PR-5c) --------------------------------------------------------------------------
 K_SHIFT_RANGE = (120.0, 900.0)           # s, the luck null's wrong times: step 5's existing shift range
@@ -167,8 +155,9 @@ KC_DP_MAX_STATES = 2 ** 16               # ... and, past this many distinct sums
                                          # time) so a run with many hold-outs stays fast (choice: 2^16 keeps every
                                          # n <= 16 exact; the grid is then at most sum(w) / 2^16 nats)
 
-# ---- v3.2 mode K, the picker in K only (kt_measure.py, kt_fits.seed_reasons; PLAN_v3.2 PR-5 "Picker, in K only",
-# PR-5d). Mode A keeps v3.1's picker (pick_events.py) and MERGE_GAP --------------------------------------------
+# ---- the physical join of pieces of one pass (pieces.py; v3.2 PR-5d's rule, written for mode K's own picker,
+# kt_measure.py, now parked; v3.3 PR-A keeps these active for the v3.3 picker, PLAN_v3.3 PR-B). Mode A keeps
+# v3.1's picker (pick_events.py) and MERGE_GAP until PR-B -----------------------------------------------------
 # (the seed guard, kt_fits.seed_reasons, reads afg physics.search_constraints' own windows: nsig 3 and its floors,
 # no setting here; 5d review)
 K_TRACE_STEADY = 20.0                    # s, kt_measure traces with afg trace --steady 20, the picker's own view
@@ -235,3 +224,20 @@ PT_ALPHA = 1.0 / (2 * ((K_SHIFT_RANGE[1] - K_SHIFT_RANGE[0]) // K_SHIFT_STEP) + 
                                          # anything; a test holds it equal to kt_evidence.K_SHIFTS'
 PT_TONE_SLACK_ROWS = 1                   # rows either side read when the faintest kept fly-over's level is measured
                                          # along its trace (the heard map's frequency slack, slack_rows 1; choice)
+
+# ---- parked: mode K (v3.3 PR-A, PARKED_MODE_K.md) ------------------------------------------------------------
+# Mode K is documentation, not practice, until the user says otherwise. modes.py never selects it (a test holds
+# K_ENABLED False and modes.plan free of K), so reviving it is a code change, not a setting or an environment
+# variable. The settings below are read only by the parked code (parked/mode_k/) and by reports of old K folders.
+K_ENABLED = False                        # v3.3 PR-A: mode K is parked
+K_MAX_TOL = 15.0                         # s, largest start tolerance of mode K (inclusive): a known time fixes the
+                                         # site along a track while 2 v tau < QUIET_R = 3000 m; at v = 100 m/s (choice,
+                                         # a fast GA speed) tau = 3000 / (2 x 100) = 15 s. v3.2.1 (PLAN_v3.2-exact):
+                                         # it gates only K's fallback run, when the picker stops short of two fly-overs
+K_TOP_PLANES = TOP_PAIRS                 # planes per fine-pass batch, per seed and window: step 4's TOP_PAIRS cut,
+                                         # reused as a batch size; the next batch (by coarse rank) runs while the last
+                                         # gave a finalist, so no trace-consistent plane is lost to the cut. The
+                                         # finalists are not cut either (no N_CHECK top-25). A patch spans
+                                         # +-v (tau + t_tol) along the track: afg search_constraints' t_tol =
+                                         # max(3 sigma_t, 4 s), its own window floor, no K setting
+K_TRACK_PAD = 400.0                      # s, afg tracks are written +-400 s around each pass (step 4's inline window)

@@ -1,4 +1,7 @@
-"""v3.2 PR-5f, v3.2.1 (no decoys): mode K end to end with KC_PASS_TEST=pass on kt_world's synthetic recording (three
+"""PARKED (v3.3 PR-A, PARKED_MODE_K.md): moved from tests/; not collected unless PARKED_K_TESTS=1, and not
+expected to pass until K's routing is restored.
+
+v3.2 PR-5f, v3.2.1 (no decoys): mode K end to end with KC_PASS_TEST=pass on kt_world's synthetic recording (three
 heard planes, a config.json with one kept event, the other passes detections K admits; kt_world.py): the run and the
 verdict, each a fresh interpreter (tests/kt_e2e.py, INPUTS_MODE=K). At the true start the other planes' passes are
 found and the given time is supported (the scan is not flagged); started 1 h late there is nothing to test and nothing

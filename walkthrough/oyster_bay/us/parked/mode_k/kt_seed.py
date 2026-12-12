@@ -1,4 +1,7 @@
-"""v3.2 mode K, seeds (PLAN_v3.2 §1.2 step 1, PR-5b): where each fly-over, heard at a known time, puts the microphone.
+"""PARKED (v3.3 PR-A, PARKED_MODE_K.md): mode K is documentation, not practice, until the user says otherwise; nothing
+runs this file (modes.py never selects K, and run.sh has no K branch: parked/mode_k/run_k.sh.txt).
+
+v3.2 mode K, seeds (PLAN_v3.2 §1.2 step 1, PR-5b): where each fly-over, heard at a known time, puts the microphone.
 
 A known start (tau <= 15 s) removes the clock, so one fly-over is a search on its own: the picker's "needs two" stop
 does not apply. Every usable fit (kt_fits.load_fits: the picker's kept fits and every other traced, falling
@@ -31,6 +34,11 @@ seed and window, the falling boxes the picker never tried) and patches_k.npz (ev
 cache row, plane time at closest approach, lat/lon, slant, in_region). kt_score.py scores them. Mode K only
 (common.RUN, an inputs.json with tol_s <= 15 s).
 """
+import sys
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))   # v3.3 PR-A, parked: the walkthrough's modules (us/)
+
 import time
 
 import numpy as np

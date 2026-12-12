@@ -1,5 +1,8 @@
 # v3.2 build: hand-off (2026-11-29)
 
+**PARKED (v3.3 PR-A, 2026-12-12): mode K never runs. See [PARKED_MODE_K.md](../PARKED_MODE_K.md); every mode K part of
+this page is kept as the record of what K did, and nothing in it runs.**
+
 The plan is [PLAN_v3.2.md](../PLAN_v3.2.md) on `dev/v3.2-plan` (§5: decisions). Everything below was built on a
 machine with **no ADS-B data, no spectrograms and no ffmpeg**. It was checked only with unit tests (324+), ruff and
 synthetic harnesses. **Nothing has been run on real recordings.**

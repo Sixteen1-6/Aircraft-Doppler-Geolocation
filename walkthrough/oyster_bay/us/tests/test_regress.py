@@ -458,7 +458,7 @@ def _mode(name):
 
 def _tag(env, mode=None):
     """The K/C tag folder name run.sh would use: modes.select_run over INPUTS with WALK_DATA's salt (mode None: the
-    C run; "K": the fallback)."""
+    C run)."""
     return modes_py.select_run(modes_py.load(env["INPUTS"]), mode, salt=modes_py.kc_salt(env["WALK_DATA"]))["tag"]
 
 
@@ -490,11 +490,10 @@ def _fake_run_sh(seen, located=True, at=(40.0, -80.0), clock=0.0, refuse=False, 
         work = regress.Path(env["WALK_DATA"]) / "us" / cmd[2]
         seen["seeded"] = (work / "holdout.json").exists()
         if refuse:
-            stdout.write("===== K-0123456789ab.measure 10:00:00\nINPUTS: start_utc 946700000 (+- 3 s) is not on the "
+            stdout.write("===== C-0123456789ab.pairs 10:00:00\nINPUTS: start_utc 946700000 (+- 3 s) is not on the "
                          "recording's ADS-B day 2000-01-01 (UTC): another date, or an epoch in ms?\n")
             return regress.subprocess.CompletedProcess(cmd, 1)
-        stopped = not (rec / "config.json").exists()                     # v3.2.1: the K fallback runs
-        mode = "K" if stopped and seen["inputs"]["tol_s"] <= modes_py.K_MAX_TOL else "C"
+        mode = "C"                                                       # v3.3 PR-A: no K fallback
         if fail:
             stdout.write(f"===== {_tag(env, mode)}.pairs 10:00:00\nTraceback ...\n")
             return regress.subprocess.CompletedProcess(cmd, 1)
@@ -646,22 +645,19 @@ def test_refused_window_is_not_a_failure(tmp_path, monkeypatch):
 
 
 def test_refused_by_run_sh_is_read_from_its_log(tmp_path, monkeypatch):
-    """A stopped pick has no rec_len to check before run.sh: run.sh's own refusal (common.kc_run) is read back."""
-    monkeypatch.setattr(regress, "rec_len_of", lambda src, c: None)
-    c = {"recording": None, "pick": "R", "audio": "test-suite/clips/TS04.flac", "date": DAY}
+    """run.sh's own refusal (common.kc_run) is read back from its log when regress's own check let the run through.
+    (Until v3.3 this was a stopped pick's K fallback, which had no rec_len to check before run.sh; v3.3 PR-A parks K,
+    so here modes.day_check is stood in to pass.)"""
+    monkeypatch.setattr(regress.modes, "day_check", lambda *a, **k: None)
     seen = {}
-    monkeypatch.setattr(regress.subprocess, "run", _fake_run_sh(seen, refuse=True))
-    man = regress.run_one("TS04", "k3", c, 3, None, "only 1 usable fly-over(s): the search needs two", T0,
-                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, 0.0,
-                          mspec=_mode("k3"))
-    assert seen["cfgs"] == {} and man["status"] == "refused" and "946700000" not in man["refused_detail"]
-
+    man = _kc(tmp_path, monkeypatch, "k3", seen, refuse=True)
+    assert seen["cfgs"] and man["status"] == "refused" and "946700000" not in man["refused_detail"]
 
 
 def test_refused_by_run_sh_plan_check_is_read_from_its_log(tmp_path, monkeypatch):
     """run.sh's own early check (modes.py plan --date, before mode A) is a refusal too, not a failure."""
-    monkeypatch.setattr(regress, "rec_len_of", lambda src, c: None)
-    c = {"recording": None, "pick": "R", "audio": "test-suite/clips/TS04.flac", "date": DAY}
+    monkeypatch.setattr(regress.modes, "day_check", lambda *a, **k: None)
+    src = write_recording(tmp_path / "committed", "R", date=DAY)
 
     def fake_run(cmd, cwd, env, stdout, stderr):
         stdout.write("inputs: start_utc 946700000 is not near the recording's date 2000-01-01 (UTC): another date, "
@@ -669,9 +665,8 @@ def test_refused_by_run_sh_plan_check_is_read_from_its_log(tmp_path, monkeypatch
         return regress.subprocess.CompletedProcess(cmd, 2)
 
     monkeypatch.setattr(regress.subprocess, "run", fake_run)
-    man = regress.run_one("TS04", "k3", c, 3, None, "only 1 usable fly-over(s): the search needs two", T0,
-                          tmp_path / "out", tmp_path / "data", tmp_path / "cache", "py", False, 0.0,
-                          mspec=_mode("k3"))
+    man = regress.run_one("TS04", "k3", _clip(), 3, src, None, T0, tmp_path / "out", tmp_path / "data",
+                          tmp_path / "cache", "py", False, 0.0, mspec=_mode("k3"))
     assert man["status"] == "refused" and "946700000" not in man["refused_detail"]
 
 
@@ -688,21 +683,16 @@ def test_given_flagged_is_rows_2_and_4(tmp_path, monkeypatch, mode, located, fla
     assert "flag" not in regress.summary_pr_kc_lines([m])[0].split()
 
 
-def test_stopped_pick_runs_k_but_not_c(tmp_path, monkeypatch):
-    """v3.2.1: on a stopped pick, k3 and k15 are K runs (run.sh's fallback over tol <= K_MAX_TOL); c60 has no
-    fallback and C needs the picker's two fly-overs."""
+@pytest.mark.parametrize(("mode", "tol", "off"), [("k3", 3, 0.0), ("k15", 15, 10.0), ("c60", 60, -47.4)])
+def test_a_stopped_pick_is_stopped_for_every_kc_mode(tmp_path, monkeypatch, mode, tol, off):
+    """v3.3 PR-A: on a stopped pick every K/C mode is "stopped" and run.sh is never run: C needs the picker's two
+    fly-overs, and mode K, which ran here for tol_s <= 15 s until v3.3, is parked (PARKED_MODE_K.md)."""
     c = {"recording": None, "pick": "R", "audio": "test-suite/clips/TS04.flac", "date": DAY}
     monkeypatch.setattr(regress.subprocess, "run", lambda *a, **k: pytest.fail("must not run"))
-    man = regress.run_one("TS04", "c60", c, 60, None, "only 1 usable fly-over(s)", T0 - 47.4, tmp_path / "out",
-                          tmp_path / "data", tmp_path / "cache", "py", False, -47.4, mspec=_mode("c60"))
-    assert man["status"] == "stopped" and "mode C needs" in man["verdict"] and "no K fallback" in man["verdict"]
-    for mode, tol, off in (("k3", 3, 0.0), ("k15", 15, 10.0)):
-        seen = {}
-        monkeypatch.setattr(regress.subprocess, "run", _fake_run_sh(seen))
-        man = regress.run_one("TS04", mode, c, tol, None, "only 1 usable fly-over(s)", T0 + off, tmp_path / "out",
-                              tmp_path / "data", tmp_path / "cache", "py", False, off, mspec=_mode(mode))
-        assert man["status"] == "done" and seen["cfgs"] == {}             # no config.json: run.sh's picker stops
-        assert man["kind"] == "K" and [k["mode"] for k in man["kc"]] == ["K"]
+    man = regress.run_one("TS04", mode, c, tol, None, "only 1 usable fly-over(s)", T0 + off, tmp_path / "out",
+                          tmp_path / "data", tmp_path / "cache", "py", False, off, mspec=_mode(mode))
+    assert man["status"] == "stopped" and man["kind"] == "C" and man["kc"] == []
+    assert "mode C needs the picker's two fly-overs" in man["verdict"] and "mode K is parked" in man["verdict"]
 
 
 def test_kc_primary_follows_the_folder_that_ran():

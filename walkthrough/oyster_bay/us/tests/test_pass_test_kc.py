@@ -186,7 +186,7 @@ def test_mode_a_never_imports_the_pass_test():
     text = (US / "run.sh").read_text()
     code = "\n".join(ln.split(" # ")[0] for ln in text.splitlines() if not ln.lstrip().startswith("#"))
     assert "pass_test" not in text and code.count("KC_PASS_TEST") == 1        # the frozen override's regex
-    assert code.count('modes.py passtest "$W/$TAG" || exit 1') == 2         # PR-5f: the K/C check (no mode A line)
+    assert code.count('modes.py passtest "$W/$TAG" || exit 1') == 1         # PR-5f: the C check (v3.3: K parked)
 
 
 def test_the_scan_reads_each_pass_at_its_own_specs_clock(flat, monkeypatch):

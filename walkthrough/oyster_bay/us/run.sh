@@ -10,22 +10,23 @@
 #   (QUIET_*, HEARD_*, EVENT_EXEMPT_S, STEP4_PRUNE, KC_PASS_TEST: the names common.frozen_overrides() returns)
 #   v3.2.1 (PLAN_v3.2-exact): INPUTS=/path/inputs.json (what is known about the start: modes.py) adds the run it
 #   selects. Every start whose tolerance is up to an hour, exact times too, is searched by mode C (v3.1's pair search
-#   over the clock windows); mode K is only the fallback, run when the picker stops short of two fly-overs ("the
-#   search needs two" in its log; any other picker failure ends run.sh, exit 1) over the starts with a tolerance up to
-#   15 s: mode A then ends at the picker, K writes its own base config (modes.py kbase), runs step 1, then
-#   kt_measure.py, kt_seed.py and kt_score.py. The K/C run reuses mode A's picker output and step 1 and writes
-#   $WALK_DATA/us/NAME/<mode>-<hash>/ and $WALK_DATA/NAME.<mode>-<hash>.<step>.log, never A's files (<hash>: salted
-#   by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the caller's folder. It then
-#   rates its finalists (kt_evidence.py) and gives its verdict (kt_verdict.py: "VERDICT (K|C): ...",
-#   <mode>-<hash>/result_k.json), on every run (cheap: mode A's result may have appeared since), with mode A's when
-#   mode A ran. There are no decoys. With INPUTS, mode A's steps 2-5 and reports run only with WITH_A=1 (also true or
-#   yes; 0, false, no or empty: not) or when a start's tolerance exceeds an hour (modes.py plan says "A needed"); its
+#   over the clock windows). v3.3 PR-A: mode K is parked (PARKED_MODE_K.md; its run.sh parts, as they stood, are in
+#   parked/mode_k/run_k.sh.txt). Until v3.3 it was the fallback when the picker stopped short of two fly-overs ("the
+#   search needs two" in its log) over the starts with a tolerance up to 15 s. Now, when the picker stops that way on a
+#   run with a C run, run.sh prints that mode K is parked, writes the verdict "not located" (modes.py parked:
+#   <C folder>/result_k.json, no location) and exits 0; any other picker failure, and a stop with no C run (every start
+#   beyond an hour, or no INPUTS), ends run.sh with exit 1 as before. The C run reuses mode A's picker output and
+#   step 1 and writes $WALK_DATA/us/NAME/C-<hash>/ and $WALK_DATA/NAME.C-<hash>.<step>.log, never A's files (<hash>:
+#   salted by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the caller's folder. It
+#   then rates its finalists (kt_evidence.py) and gives its verdict (kt_verdict.py: "VERDICT (C): ...",
+#   C-<hash>/result_k.json), on every run (cheap: mode A's result may have appeared since), with mode A's when mode A
+#   ran. There are no decoys. With INPUTS, mode A's steps 2-5 and reports run only with WITH_A=1 (also true or yes;
+#   0, false, no or empty: not) or when a start's tolerance exceeds an hour (modes.py plan says "A needed"); its
 #   picker and step 1 always run. Without INPUTS this script runs mode A exactly as before (WITH_A is not read).
-#   A K folder made from a stopped pick is refused once config.json exists, and the other way round (delete it).
-#   K's finalists are in $WALK_DATA/us/NAME/K-<hash>/ranked_k.json. PR-5e: after each K/C run's verdict, its reports
-#   (mode A's when mode A has a result, then the K/C section: trace_report.py and slides.py --kc) in
-#   $WALK_DATA/us/NAME/<mode>-<hash>/report/. PR-5f: before each K/C run's first step, `modes.py passtest` refuses
-#   (exit 1) a folder whose evidence_k.json or result_k.json was made under another KC_PASS_TEST than this run's
+#   PR-5e: after each C run's verdict, its reports (mode A's when mode A has a result, then the C section:
+#   trace_report.py and slides.py --kc) in $WALK_DATA/us/NAME/C-<hash>/report/. PR-5f: before each C run's first
+#   step, `modes.py passtest` refuses (exit 1) a folder whose evidence_k.json or result_k.json was made under another
+#   KC_PASS_TEST than this run's
 #   (finished steps are skipped, so it would keep the old evidence and reports); the message names the files to delete.
 #
 # NAME names the run (recordings/NAME/ is created by the picker), AUDIO is the audio file, DATE its UTC date
@@ -47,7 +48,6 @@ KC=${INPUTS:-}; unset INPUTS INPUTS_MODE   # v3.2: mode A never reads inputs.jso
 WALK_DATA=${WALK_DATA:-${FLYOVER_DATA:-}}   # v3.2 PR-3: unset, $FLYOVER_DATA (as common.py)
 : "${WALK_DATA:?set WALK_DATA (or FLYOVER_DATA) to a folder with ~10 GB free}"
 U=$(cd "$(dirname "$0")" && pwd)
-REPO_DIR=$(cd "$U/../../.." && pwd)        # v3.2 mode K: the picker's work/ folder (spectrogram, boxes) is here
 # REC_ROOT (optional): the folder that holds recordings/NAME/, e.g. outside the tree for dev/regress.py's copies
 RECS=${REC_ROOT:-$U/recordings}
 case $RECS in /*|[A-Za-z]:[/\\]*) ;; *) RECS=$PWD/$RECS ;; esac   # absolute, or a Windows drive path
@@ -62,7 +62,7 @@ W=$WALK_DATA/us/$NAME
 L=$WALK_DATA/$NAME
 cd "$U" || exit 9
 A_FULL=1                                    # mode A's steps 2-5 and reports (always without INPUTS)
-KC_RUNS=""; KC_FALLBACK=""                  # set only from INPUTS' plan, never from the caller's environment
+KC_RUNS=""                                  # set only from INPUTS' plan, never from the caller's environment
 if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mode A spends its time
     case $(tr '[:upper:]' '[:lower:]' <<< "${WITH_A:-}") in   # v3.2.1: mode A alongside a K/C run, only when asked
         1|true|yes) A_FULL=1 ;;
@@ -72,8 +72,7 @@ if [ -n "$KC" ]; then                       # v3.2: refuse bad inputs before mod
     esac
     KC_PLAN=$("${PYTHON:-python3}" modes.py plan "$KC" --date "$DATE") || exit 2
     KC_PLAN=$(tr -d '\r' <<< "$KC_PLAN")    # Windows (Git Bash): Python writes CRLF into the pipe
-    KC_RUNS=$(grep '^RUN ' <<< "$KC_PLAN")  # v3.2.1: the C run ...
-    KC_FALLBACK=$(grep '^FALLBACK K ' <<< "$KC_PLAN")   # ... and K, run only if the picker stops short of two
+    KC_RUNS=$(grep '^RUN ' <<< "$KC_PLAN")  # v3.2.1: the C run (v3.3 PR-A: no K fallback, mode K is parked)
     grep -qx "A needed" <<< "$KC_PLAN" && A_FULL=1   # a start beyond an hour: mode A covers it
 fi
 
@@ -83,15 +82,23 @@ run() {
     "${PYTHON:-python3}" -u "$@" > "$L.$step.log" 2>&1 || { tail -8 "$L.$step.log"; exit 1; }
 }
 
-A_STOP=""                                   # v3.2 mode K (PR-5b): set when the picker stops short of two fly-overs:
-if [ ! -f "$RECORDING/config.json" ] && [ -n "${KC_FALLBACK:-}" ]; then   # mode A ends there, K goes on
-    echo "===== pick $(date -u +%H:%M:%S)"
+A_STOP=""                                   # v3.3 PR-A: set when the picker stops short of two fly-overs on a run
+if [ ! -f "$RECORDING/config.json" ] && [ -n "${KC_RUNS:-}" ]; then   # with a C run (mode K went on from here until
+    echo "===== pick $(date -u +%H:%M:%S)"                             # v3.3; it is parked)
     "${PYTHON:-python3}" -u pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
         ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1 || {
         grep -q "the search needs two" "$L.pick.log" || { tail -8 "$L.pick.log"; exit 1; }   # any other failure: as run()
-        tail -3 "$L.pick.log"; A_STOP=1; echo "===== mode A stopped at the picker; mode K runs without it"; }
+        tail -3 "$L.pick.log"; A_STOP=1; }
 fi
-if [ -z "$A_STOP" ]; then                   # v3.2: mode A's steps, exactly as before (not indented, so unchanged)
+if [ -n "$A_STOP" ]; then                   # v3.3 PR-A: the parked verdict, then stop (nothing else can run)
+    KEPT=$(grep -oE "only [0-9]+ usable" "$L.pick.log" | grep -oE "[0-9]+" | tail -1)
+    echo "===== mode K is parked (PARKED_MODE_K.md): not located, the picker kept ${KEPT:-0} fly-over(s)"
+    while read -r _ MODE TAG _; do
+        [ -z "${MODE:-}" ] || echo "===== mode $MODE ($TAG): not run, it needs the picker's two fly-overs"
+    done <<< "$KC_RUNS"
+    "${PYTHON:-python3}" modes.py parked "$KC" --name "$NAME" --date "$DATE" --kept "${KEPT:-0}" || exit 1
+    exit 0
+fi
 [ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
     ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
@@ -126,16 +133,14 @@ echo "trace:  $W/report/trace/index.html"
 else
 echo "===== mode A: steps 2-5 not run (the given start is searched by mode C; WITH_A=1 runs mode A too)"
 fi                                          # v3.2.1: end of mode A's steps 2-5
-fi                                          # v3.2: end of mode A's steps
 [ -n "$KC" ] || exit 0
 
-# ---- v3.2 PR-5e: one K/C run's reports, after its verdict: mode A's report as above (when mode A has a result),
-# followed by the K/C section (--kc), in $W/$TAG/report/{trace,slides}/. They read mode A's files, so they run without
-# INPUTS, except when mode A stopped at the picker (no config.json: common.py then reads K's base config). Without mode
-# A's result (it stopped, or v3.2.1 skipped its steps 2-5) the reports are the K/C part alone
+# ---- v3.2 PR-5e: one C run's reports, after its verdict: mode A's report as above (when mode A has a result),
+# followed by the C section (--kc), in $W/$TAG/report/{trace,slides}/. They read mode A's files, so they run without
+# INPUTS. Without mode A's result (v3.2.1 skipped its steps 2-5) the reports are the C part alone
 kc_reports() {
     local tag=$1
-    ( [ -n "$A_STOP" ] || unset INPUTS INPUTS_MODE
+    ( unset INPUTS INPUTS_MODE
       run "$tag.trace" trace_report.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --kc "$W/$tag" \
           --out "$W/$tag/report/trace"
       run "$tag.slides" slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --kc "$W/$tag" \
@@ -147,53 +152,12 @@ kc_reports() {
 }
 KC_REPORTS_FAILED=""
 
-# ---- v3.2 (PLAN_v3.2 §1, PR-5a): the run inputs.json selects ("RUN C <tag> <windows>" from modes.py); v3.2.1: when the
-# picker stopped short of two fly-overs, the fallback instead ("FALLBACK K <tag> <windows>")
-if [ -n "$A_STOP" ]; then
-    while read -r _ MODE TAG _; do
-        [ -z "${MODE:-}" ] || echo "===== mode $MODE ($TAG): skipped, it needs the picker's two fly-overs"
-    done <<< "${KC_RUNS:-}"
-    KC_RUNS=$KC_FALLBACK
-fi
+# ---- v3.2 (PLAN_v3.2 §1, PR-5a): the run inputs.json selects ("RUN C <tag> <windows>" from modes.py)
 while read -r _ MODE TAG NWIN; do
     [ -n "${MODE:-}" ] || continue
-    if [ "$MODE" = K ]; then                # v3.2 PR-5b: seeds and scoring (kt_seed.py, kt_score.py), no steps 2-5;
-                                            # v3.2.1: only as the fallback, when the picker stopped
-        echo "===== mode K ($TAG, $NWIN clock window(s)): $W/$TAG/"
-        export INPUTS=$KC INPUTS_MODE=K
-        if [ -f "$RECORDING/config.json" ] && [ -f "$W/$TAG/k_base.json" ] ||
-           { [ ! -f "$RECORDING/config.json" ] && [ -f "$W/$TAG/seeds_k.json" ] && [ ! -f "$W/$TAG/k_base.json" ]; }; then
-            echo "run.sh: $W/$TAG/ was made $([ -f "$W/$TAG/k_base.json" ] && echo "when the picker stopped" ||
-                  echo "from a config.json") and the recording has changed since: delete that folder to run mode K" \
-                 "again" >&2
-            exit 1
-        fi
-        "${PYTHON:-python3}" modes.py passtest "$W/$TAG" || exit 1   # v3.2 PR-5f: evidence of another KC_PASS_TEST
-        if [ ! -f "$RECORDING/config.json" ]; then     # the picker stopped: K's base config, and step 1 (A never ran it)
-            [ -f "$W/$TAG/k_base.json" ] || "${PYTHON:-python3}" modes.py kbase "$KC" --name "$NAME" --date "$DATE" \
-                --spec "$REPO_DIR/work/$NAME.spec.npz" --boxes "$REPO_DIR/work/$NAME.boxes.json" --repo "$REPO_DIR" ||
-                exit 1
-            run "$TAG.extract" step1_extract.py
-        fi
-        # v3.2 PR-5d: K's own measurement of the picker's boxes (plain re-trace, physical merge)
-        [ -f "$W/$TAG/measure/measure_k.json" ] || run "$TAG.measure" kt_measure.py
-        grep -E "^kt_measure|^  join|^  merged" "$L.$TAG.measure.log" | cut -c1-200
-        [ -f "$W/$TAG/seeds_k.json" ] || run "$TAG.seed" kt_seed.py
-        grep -E "^mode K|^seed " "$L.$TAG.seed.log" | cut -c1-160
-        [ -f "$W/$TAG/ranked_k.json" ] || run "$TAG.kscore" kt_score.py
-        grep -E "^seed |finalists over" "$L.$TAG.kscore.log" | cut -c1-200
-        [ -f "$W/$TAG/evidence_k.json" ] || run "$TAG.evidence" kt_evidence.py
-        grep -E "^best p_luck|^offset scan" "$L.$TAG.evidence.log" | cut -c1-200
-        run "$TAG.verdict" kt_verdict.py    # v3.2.1: on every run (no decoys), with mode A's result if any
-        grep -E "^VERDICT|^  " "$L.$TAG.verdict.log" | cut -c1-240
-        kc_reports "$TAG"                   # v3.2 PR-5e
-        unset INPUTS INPUTS_MODE
-        echo "===== mode K done $(date -u +%H:%M:%S) (verdict in $W/$TAG/result_k.json)"
-        continue
-    fi
     echo "===== mode $MODE ($TAG, $NWIN clock window(s)): $W/$TAG/"
     export INPUTS=$KC INPUTS_MODE=$MODE
-    "${PYTHON:-python3}" modes.py passtest "$W/$TAG" || exit 1       # v3.2 PR-5f: as in K
+    "${PYTHON:-python3}" modes.py passtest "$W/$TAG" || exit 1       # v3.2 PR-5f: evidence of another KC_PASS_TEST
     [ -f "$W/$TAG/pairs.npz" ] || run "$TAG.pairs" step2_pairs.py
     grep -E "survive|strips" "$L.$TAG.pairs.log"
     [ -f "$W/$TAG/pairs_quiet.npz" ] || run "$TAG.quiet" step3_quiet.py
