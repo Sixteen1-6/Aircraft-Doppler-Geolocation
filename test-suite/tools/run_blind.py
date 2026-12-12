@@ -45,7 +45,7 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
     cores             --cores N               BLIND_CORES               auto
     mem_gb            --mem-gb G              BLIND_MEM_GB              auto
     share             --share F               BLIND_SHARE               1 (0.5: plan with half the detected machine)
-    mem_per_clip_gb   --mem-per-clip-gb G     BLIND_MEM_PER_CLIP_GB     7
+    mem_per_clip_gb   --mem-per-clip-gb G     BLIND_MEM_PER_CLIP_GB     8
     reserve_cores     --reserve-cores N       BLIND_RESERVE_CORES       1 (0 with 4 cores or fewer)
     reserve_mem_gb    --reserve-mem-gb G      BLIND_RESERVE_MEM_GB      10 % of memory, at least 2
     min_threads       --min-threads N         BLIND_MIN_THREADS         2
@@ -83,6 +83,7 @@ FORBIDDEN = ("INPUTS", "INPUTS_MODE", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "A
 FORBIDDEN_PREFIXES = ("QUIET_", "HEARD_")
 WARM_LINE = "cached US positions"      # step1_extract.py's last line: the day's US positions are on disk
 GB = 1024 ** 3
+MEM_PER_CLIP_GB = 8.0     # a clip's peak, whole process tree: 6-10 GB on the first TS11-TS20 batch (M5 Max)
 
 # name: (type, flag dest, environment variable)
 KEYS = {
@@ -331,8 +332,8 @@ def group_rss_gb():
     return {g: kb / 1024 ** 2 for g, kb in tot.items()}
 
 
-def size(n_clips, cores, mem_gb, mem_per_clip_gb=7.0, reserve_cores=None, reserve_mem_gb=None, min_threads=2,
-         jobs=None, threads=None):
+def size(n_clips, cores, mem_gb, mem_per_clip_gb=MEM_PER_CLIP_GB, reserve_cores=None, reserve_mem_gb=None,
+         min_threads=2, jobs=None, threads=None):
     """(jobs, threads, notes): how many clips at once and step 4 threads per clip. Explicit jobs/threads win; the
     other is derived from them. Notes say what limited the choice and warn when an explicit value over-commits."""
     reserve_cores = (1 if cores > 4 else 0) if reserve_cores is None else reserve_cores
@@ -598,7 +599,8 @@ def parse_args(argv=None):
     ap.add_argument("--cores", type=int, help="cores to plan with, instead of the machine's")
     ap.add_argument("--mem-gb", type=float, help="memory to plan with, GB, instead of the machine's")
     ap.add_argument("--share", type=float, help="fraction of the detected cores and memory to plan with (0-1]")
-    ap.add_argument("--mem-per-clip-gb", type=float, help="peak memory of one clip's run, GB (default 7)")
+    ap.add_argument("--mem-per-clip-gb", type=float,
+                    help=f"peak memory of one clip's run, GB (default {MEM_PER_CLIP_GB:g})")
     ap.add_argument("--reserve-cores", type=int, help="cores left free for the rest of the machine")
     ap.add_argument("--reserve-mem-gb", type=float, help="memory left free for the rest of the machine, GB")
     ap.add_argument("--min-threads", type=int, help="fewest step 4 threads per clip when sizing jobs (default 2)")
@@ -638,7 +640,7 @@ def main(argv=None):
     cores_used = s["cores"] or max(1, int(cores * share))       # --cores / --mem-gb are taken as given
     mem_used = s["mem_gb"] if s["mem_gb"] is not None else mem * share
     n_jobs, n_threads, notes = size(len(cids), cores_used, mem_used,
-                                    mem_per_clip_gb=s["mem_per_clip_gb"] or 7.0,
+                                    mem_per_clip_gb=s["mem_per_clip_gb"] or MEM_PER_CLIP_GB,
                                     reserve_cores=s["reserve_cores"], reserve_mem_gb=s["reserve_mem_gb"],
                                     min_threads=s["min_threads"] or 2, jobs=s["jobs"], threads=s["threads"])
     data = Path(s["data"] or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
@@ -651,7 +653,7 @@ def main(argv=None):
     allow = bool(s["allow_known_history"])
     caffeinate = s["caffeinate"] is not False and sys.platform == "darwin" and shutil.which("caffeinate")
     warmup = s["warmup"] is not False
-    mem_per_clip = s["mem_per_clip_gb"] if s["mem_per_clip_gb"] else 7.0
+    mem_per_clip = s["mem_per_clip_gb"] or MEM_PER_CLIP_GB
     mem_wait = s["wait_for_memory"] is not False
 
     machine = {"host": platform.node(), "system": f"{platform.system()} {platform.release()}",

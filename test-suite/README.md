@@ -72,7 +72,7 @@ one more. If two clips in a row end before the day is cached, the batch stops ra
 
 Only speed differs between machines: how many clips run at once (`jobs`) and how many step 4 threads each uses
 (`threads`, passed as `STEP4_WORKERS`, which changes no result). Both are worked out from the cores and memory this
-process may use (CPU affinity and cgroup limits count; 7 GB per clip by default) and can be set per person or
+process may use (CPU affinity and cgroup limits count; 8 GB per clip by default) and can be set per person or
 machine, first to last: a flag (`--jobs 4 --threads 6`), a `BLIND_*` environment variable (`BLIND_JOBS=4`), a config
 file (`--config`, `$BLIND_CONFIG`, the git-ignored `test-suite/blind.local.toml`, or `~/.config/flyover/blind.toml`;
 see [`tools/blind.example.toml`](tools/blind.example.toml)). `--share 0.5` plans with half the detected machine, `--cores` and `--mem-gb` with fixed amounts;

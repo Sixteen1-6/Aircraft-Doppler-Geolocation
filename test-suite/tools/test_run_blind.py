@@ -36,8 +36,8 @@ def test_size_big_machine_is_limited_by_cores():
 
 
 def test_size_memory_limits_jobs():
-    j, t, notes = rb.size(10, cores=16, mem_gb=32)   # 32 - 3.2 reserved = 28.8 GB // 7 = 4 jobs
-    assert (j, t) == (4, 3)
+    j, t, notes = rb.size(10, cores=16, mem_gb=32)   # 32 - 3.2 reserved = 28.8 GB // 8 = 3 jobs
+    assert (j, t) == (3, 5)
     assert any("limited by memory" in n for n in notes)
 
 
@@ -53,7 +53,7 @@ def test_size_small_machine_runs_one_at_a_time():
 def test_size_explicit_jobs_and_threads_win_and_warn():
     j, t, notes = rb.size(10, cores=8, mem_gb=16, jobs=6, threads=4)
     assert (j, t) == (6, 4)
-    assert any(n.startswith("warning:") for n in notes)      # 6 x 7 GB over a 14 GB budget
+    assert any(n.startswith("warning:") for n in notes)      # 6 x 8 GB over a 14 GB budget
     assert any("threads on" in n for n in notes)             # 24 threads on 7 usable cores
 
 
