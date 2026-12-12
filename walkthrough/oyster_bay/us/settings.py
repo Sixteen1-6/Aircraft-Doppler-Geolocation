@@ -9,8 +9,11 @@ environment by common._env; their defaults are QUIET_DEFAULTS below, and the val
 Moving a setting here changes no value: each is the number the step had before, with its comment and source.
 """
 
-PIPELINE_VERSION = "v3.1.1"              # written to WORK/VERSION; a step refuses a WORK made by another version.
-                                         # Bumped by the PR that changes a result: v3.1.1 since PLAN_v3.2 PR-4a
+PIPELINE_VERSION = "v3.3"                # written to WORK/VERSION; a step refuses a WORK made by another version.
+                                         # Bumped by the PR that changes a result: v3.1.1 since PLAN_v3.2 PR-4a; v3.3
+                                         # since PLAN_v3.3 PR-B1 (the picker tries every falling box). Every step,
+                                         # K/C runs too, checks WORK first, so a C folder inside an older WORK is
+                                         # refused with it (KC_VERSION need not change)
 LEGACY_VERSION = "v3.1"                  # what made a WORK that has outputs but no VERSION: VERSION is new in v3.2
                                          # PR-3, so only v3.1 (or an earlier version) can have made it. A label, not
                                          # a setting: it stays "v3.1" when PIPELINE_VERSION is bumped
@@ -37,7 +40,11 @@ V_WINDOW = 1.24                          # afg's narrowest speed window, relativ
                                          # clip (PLAN_v3.2 4b)
 
 # ---- the picker (pick_events.py) ----------------------------------------------------------------------------
-MAX_TRY = 25                             # every falling detection up to this many: faint real passes rank low
+MAX_TRY = 60                             # v3.3 PR-B1: every falling detection, up to this many (was 25, which left
+                                         # 12 of 37 untried on the cabin clip; faint real passes rank low). 60 is a
+                                         # work cap, a choice: measured on a 4-core machine, detect plus every
+                                         # trace and fit took 72 s for TS04's 43 falling boxes and 106 s for the
+                                         # cabin clip's 37, so 60 is about 2 min; no dev clip has more than 43
 PARTNER_GAP = 1200.0                     # s, v2: the second search fly-over is the strongest within this of the first
 MERGE_GAP = 5.0                          # s, v3: touching boxes are also tried as one
 SAME_DT, SAME_DV = 8.0, 0.25             # v3: same pass = heard closest within 8 s, speeds within 25 %

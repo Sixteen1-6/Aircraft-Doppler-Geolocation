@@ -39,9 +39,10 @@ def test_the_picker_and_heard_check_share_the_values():
 
 
 def test_values_are_v31s():
-    """Moving the settings changed no value (v3.1's numbers, written out once more here)."""
+    """Moving the settings changed no value (v3.1's numbers, written out once more here), but MAX_TRY: 25 until
+    v3.3 PR-B1, which tries every falling box up to a work cap of 60."""
     assert (settings.MAX_TRY, settings.PARTNER_GAP, settings.MERGE_GAP, settings.SAME_DT, settings.SAME_DV,
-            settings.MAX_SEARCHES, settings.MIN_FLY_MULTI) == (25, 1200.0, 5.0, 8.0, 0.25, 6, 5)
+            settings.MAX_SEARCHES, settings.MIN_FLY_MULTI) == (60, 1200.0, 5.0, 8.0, 0.25, 6, 5)
     assert settings.D_MAX == settings.HOLD_R == 10000.0 and settings.HOLD_TOL == 15.0
     assert settings.HOLD_V[0] == 15.0 and settings.UNKNOWN_JET_GS == 150.0 * 1.24   # HOLD_V[1]: test_step5_holdv
     assert (settings.KEEP_REL_RMS, settings.V_MIN, settings.D_MIN, settings.MIN_POINTS) == (0.01, 30.0, 150.0, 25)
@@ -52,7 +53,7 @@ def test_values_are_v31s():
     assert (settings.GUARD, settings.HOLD_HALF, settings.DET_PAD, settings.CLOCK_SLACK) == (25.0, 100.0, 30.0, 4.0)
     assert (settings.STEP_MAX, settings.STEP_GATE_VZ, settings.STEP_GATE_V) == (0.25, 1.5, 1.25)
     assert settings.QUIET_R == {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}
-    assert settings.PIPELINE_VERSION == "v3.1.1"           # PLAN_v3.2 PR-4a, 4b change results: v3.1.1
+    assert settings.PIPELINE_VERSION == "v3.3"             # v3.1.1 (PLAN_v3.2 PR-4a, 4b); v3.3 PR-B1
 
 
 def test_dev_tools_read_the_same_values():
@@ -95,26 +96,26 @@ def test_run_sh_falls_back_to_flyover_data(tmp_path):
     assert src.index("WALK_DATA=${WALK_DATA:-") < src.index(': "${WALK_DATA:?')
 
 
-# ---- WORK/VERSION ---------------------------------------------------------------------------------------------
+# ---- WORK/VERSION (the rule, with v3.1.1 named; PIPELINE_VERSION itself is v3.3 since PR-B1) --------------------
 
 def test_version_is_written_on_first_use(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "_git_short", lambda where=None: "abc1234")
-    assert common.check_version(tmp_path) == "v3.1.1"
+    assert common.check_version(tmp_path, version="v3.1.1") == "v3.1.1"
     assert (tmp_path / "VERSION").read_text() == "v3.1.1 abc1234\n"
-    assert common.check_version(tmp_path) == "v3.1.1"                 # reused by the same version
+    assert common.check_version(tmp_path, version="v3.1.1") == "v3.1.1"                 # reused by the same version
     assert (tmp_path / "VERSION").read_text() == "v3.1.1 abc1234\n"
 
 
 def test_version_without_git(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "_git_short", lambda where=None: "")
-    common.check_version(tmp_path)
+    common.check_version(tmp_path, version="v3.1.1")
     assert (tmp_path / "VERSION").read_text() == "v3.1.1\n"
 
 
 def test_another_version_is_refused(tmp_path, monkeypatch):
-    (tmp_path / "VERSION").write_text("v3.1 0000000\n")             # v3.1.1 (the default) meets a v3.1 folder
+    (tmp_path / "VERSION").write_text("v3.1 0000000\n")             # v3.1.1 meets a v3.1 folder
     with pytest.raises(SystemExit, match=r"made by pipeline v3\.1, this is v3\.1\.1"):
-        common.check_version(tmp_path)
+        common.check_version(tmp_path, version="v3.1.1")
     assert (tmp_path / "VERSION").read_text() == "v3.1 0000000\n"
     other = tmp_path / "other"                                    # an earlier version meets a v3.1.1 folder
     other.mkdir()
@@ -136,7 +137,7 @@ def test_a_folder_from_before_version_files_is_reused_and_labelled(tmp_path, mon
     only_tiles = tmp_path / "t"
     (only_tiles / "terrain").mkdir(parents=True)
     (only_tiles / "terrain" / "9_1_2.png").write_bytes(b"tile")
-    common.check_version(only_tiles)
+    common.check_version(only_tiles, version="v3.1.1")
     assert (only_tiles / "VERSION").read_text() == "v3.1.1 abc1234\n"  # tiles alone are not outputs
 
 

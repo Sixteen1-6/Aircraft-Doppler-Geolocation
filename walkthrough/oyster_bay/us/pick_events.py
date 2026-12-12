@@ -6,8 +6,9 @@
    cut one pass at a box edge (TS01's E2 was cut 5 s after closest approach). The union replaces a kept part
    only if it is usable on its own and fits better than that part (on TS01 it fitted worse, and two junk
    boxes merged into a fake fly-over, so the rule is strict).
-3. Each falling candidate (up to MAX_TRY) is traced inside its detect box (afg trace --steady 20 on the
-   default spectrogram) and fitted (afg fit). It is kept when the straight-pass fit is a fly-over:
+3. Each falling candidate (up to MAX_TRY = 60, v3.3 PR-B1: every one; was the 25 strongest) is traced inside its
+   detect box (afg trace --steady 20 on the default spectrogram) and fitted (afg fit). It is kept when the
+   straight-pass fit is a fly-over:
    not flagged implausible, residual <= 1 % of the pitch (doppler-locate: real passes <= 0.5 %, junk
    >= 1.2 %), speed 30-150 m/s, closest distance 150 m-10 km (v3: was 15 km; step 5 only matches planes
    within 10 km, so a farther fly-over can neither be searched nor confirmed), at least 25 traced points.
@@ -292,8 +293,9 @@ def main():
         boxes = sorted(json.load(fh), key=lambda e: -e["score_z"])
     with open(work / f"{a.name}.boxes.diag.json") as fh:
         diag = json.load(fh)
-    print(f"{len(boxes)} detected boxes (status {diag.get('status')}); trying the {MAX_TRY} strongest falling ones")
     desc = [b for b in boxes if b["trend"] == "descending"][:MAX_TRY]
+    print(f"{len(boxes)} detected boxes (status {diag.get('status')}); trying {len(desc)} falling ones, strongest "
+          f"first (at most {MAX_TRY})")
     falling = [dict(b, tag=f"c{i + 1}") for i, b in enumerate(desc)]
     pk = Pick(work, a.name, spec)                      # where the traces go; every box tried (v3.2 PR-2)
     kept = keep_fits(falling, pk)

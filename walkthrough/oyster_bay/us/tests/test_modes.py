@@ -148,7 +148,7 @@ def test_mode_boundaries(tol, mode, k):
 def test_boundaries_are_the_settings():
     assert settings.K_MAX_TOL == 15.0 and settings.C_MAX_TOL == 3600.0 and settings.KC_VERSION == "v3.2.1"
     assert settings.QUIET_R["prop"] / (2 * 100.0) == settings.K_MAX_TOL          # 2 v tau = QUIET_R at 100 m/s
-    assert settings.PIPELINE_VERSION == "v3.1.1"                                 # mode A keeps v3.1.1
+    assert settings.PIPELINE_VERSION == "v3.3"                                   # v3.3 PR-B1: the picker
 
 
 def test_mode_k_is_parked():
@@ -408,7 +408,7 @@ def test_kc_run_makes_its_own_versioned_folder(tmp_path, jan1):
     assert run["tag"] == f"C-{modes.input_hash(run['inputs'], modes.kc_salt(common.DATA))}"
     assert work == common.DATA / "us" / common.NAME / run["tag"] and run["mode"] == "C"
     assert (work / "VERSION").read_text().split()[0] == "v3.2.1"
-    assert (common.WORK_A / "VERSION").read_text().split()[0] == "v3.1.1"           # mode A's stays v3.1.1
+    assert (common.WORK_A / "VERSION").read_text().split()[0] == settings.PIPELINE_VERSION  # mode A's
     assert json.loads((work / "inputs.json").read_text()) == run["inputs"]
     assert common.kc_run({"INPUTS": _write(tmp_path)})[1] == work                   # reused
     shutil.rmtree(work)
@@ -478,7 +478,7 @@ def test_common_with_inputs_reads_and_writes_the_c_folder(tmp_path):
                          "C"]
     assert out["S2"][0] == str(walk / "us" / "kc" / f"C-{h}" / "S2") and out["S2"][1] == str(walk / "us" / "kc" / "S2")
     assert (walk / "us" / "kc" / f"C-{h}" / "VERSION").read_text().split()[0] == "v3.2.1"
-    assert (walk / "us" / "kc" / "VERSION").read_text().startswith("v3.1.1")
+    assert (walk / "us" / "kc" / "VERSION").read_text().startswith(settings.PIPELINE_VERSION)
     env.pop("INPUTS")
     res = subprocess.run([sys.executable, "-c", code], env=dict(env, RECORDING=str(rec)), cwd=US,
                          capture_output=True, text=True, check=True)
