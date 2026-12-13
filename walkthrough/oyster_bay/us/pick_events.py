@@ -7,10 +7,8 @@
    only if it is usable on its own and fits better than that part (on TS01 it fitted worse, and two junk
    boxes merged into a fake fly-over, so the rule is strict).
 3. Each falling candidate (up to MAX_TRY = 60, v3.3 PR-B1: every one; was the 25 strongest) is traced inside its
-   detect box (afg trace --steady 20 on the default spectrogram; v3.3 PR-B2: --plain-corridor, so afg's second,
-   model-guided pass runs on the plain spectrogram and traces the flat approach and departure the steady view
-   removes, which give the fit its asymptotes) and fitted (afg fit). It is kept when the straight-pass fit is a
-   fly-over:
+   detect box (afg trace --steady 20 on the default spectrogram) and fitted (afg fit). It is kept when the
+   straight-pass fit is a fly-over:
    not flagged implausible, residual <= 1 % of the pitch (doppler-locate: real passes <= 0.5 %, junk
    >= 1.2 %), speed 30-150 m/s, closest distance 150 m-10 km (v3: was 15 km; step 5 only matches planes
    within 10 km, so a farther fly-over can neither be searched nor confirmed), at least 25 traced points.
@@ -141,8 +139,8 @@ def measure(b, pk):
     tag = b["tag"]
     csv, js = pk.work / f"{pk.name}.{tag}.csv", pk.work / f"{pk.name}.{tag}.json"
     try:
-        afg("trace", pk.spec, "--steady", 20, "--plain-corridor", "--out", csv, "--t0", b["t0"], "--t1", b["t1"],
-            "--fmin", b["fmin"], "--fmax", b["fmax"])           # v3.3 PR-B2: the corridor pass on the plain view
+        afg("trace", pk.spec, "--steady", 20, "--out", csv, "--t0", b["t0"], "--t1", b["t1"], "--fmin", b["fmin"],
+            "--fmax", b["fmax"])
         afg("fit", csv, "--out", js, "--name", tag)
     except RuntimeError as e:
         print(f"  {tag} {b['core_t0']:.0f}-{b['core_t1']:.0f} s: {str(e).splitlines()[-1][:120]}")

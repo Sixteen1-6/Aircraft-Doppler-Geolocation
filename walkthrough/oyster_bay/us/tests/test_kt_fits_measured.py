@@ -43,7 +43,7 @@ def test_seed_nsig_is_afgs():
     src = inspect.getsource(__import__("afg.audio", fromlist=["x"]))
     assert "max(3.0, 0.03 * float(np.median(sm)))" in src and "max_jump_hz = max(10.0 * hop, 2 * df)" in src
     assert settings.K_MERGE_JUMP_HZ_S == 10.0 and settings.K_TRACE_STEADY == 20.0
-    assert '"--steady", 20, "--plain-corridor",' in inspect.getsource(pick_events.measure)   # v3.3 PR-B2
+    assert '"--steady", 20,' in inspect.getsource(pick_events.measure)
 
 
 # ---- load_fits with kt_measure's list ------------------------------------------------------------------------------
