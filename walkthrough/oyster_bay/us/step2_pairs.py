@@ -252,14 +252,17 @@ def main():
         mlat, mlon = geo.offset(S["lat"][a][ok], S["lon"][a][ok], xm[ok, 0], xm[ok, 1])
         cost = (dgap[ok] / GAP_TOL) ** 2
         wk = None if pwin is None else pwin[ok]
-        if cells is not None and guarded("pairs_diag", cells.add, S["fid"][a][ok], S["fid"][b][ok], mlat, mlon,
-                                         S["t"][a][ok]) is None:
+        # the kept spots' columns, selected once per chunk: the loop below used to re-select each whole column
+        # (S["t"][a][ok][j], ...) for every improvement, which made step 2 grow with spots x kept pairs (same values)
+        fa_k, fb_k, ta_k, tb_k = S["fid"][a][ok], S["fid"][b][ok], S["t"][a][ok], S["t"][b][ok]
+        dA_k, dB_k, dgap_k, half_k, na_k = dA[ok], dB[ok], dgap[ok], half[ok], na_[ok]
+        if cells is not None and guarded("pairs_diag", cells.add, fa_k, fb_k, mlat, mlon, ta_k) is None:
             cells = None                                 # a diagnostics error: no pairs_diag.json, the rest as v3.1
-        for j, (fa, fb) in enumerate(zip(S["fid"][a][ok], S["fid"][b][ok])):
+        for j, (fa, fb) in enumerate(zip(fa_k, fb_k)):
             key = (int(fa), int(fb))
             if key not in best or cost[j] < best[key][0]:
-                best[key] = (cost[j], mlat[j], mlon[j], S["t"][a][ok][j], S["t"][b][ok][j], dA[ok][j], dB[ok][j],
-                             dgap[ok][j], half[ok][j], na_[ok][j, 0], na_[ok][j, 1])
+                best[key] = (cost[j], mlat[j], mlon[j], ta_k[j], tb_k[j], dA_k[j], dB_k[j], dgap_k[j], half_k[j],
+                             na_k[j, 0], na_k[j, 1])
                 if wk is not None:
                     bwin[key] = int(wk[j])
     print(f"{n_near} nearby sample pairs checked, {len(best)} flight pairs survive ({time.time() - t0:.0f} s)")
