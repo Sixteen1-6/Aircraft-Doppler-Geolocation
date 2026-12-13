@@ -139,7 +139,7 @@ from afg.tracks import Flights, Resampled
 from flyloc import geo
 
 from kt_fits import group_holdouts, in_region, load_fits
-from modes import describe
+from modes import PARKED_K, describe
 from modes import pass_test_mode as modes_pass_test_mode
 
 PICK_WORK = REPO / "work"                        # the picker's folder (kt_seed.PICK_WORK)
@@ -1039,26 +1039,6 @@ def windows_by_label(run):
     return {w["label"]: (w["start"], w["tol"]) for w in run["windows"] if w.get("searched", True)}
 
 
-def k_inputs(run):
-    """Mode K's finalists and hold-outs: ranked_k.json's finalists, seeds_k.json's fits and groups; a finalist holds
-    out every group but its seed's. Heard specs: the given clock (its window's start), slip +-tau, quiet time the
-    recording less its seed group's fly-overs."""
-    seeds = read_json(WORK / "seeds_k.json")
-    hyps = read_json(WORK / "ranked_k.json")["finalists"]
-    fits = seeds["fits"]
-    name_ix = {f["name"]: k for k, f in enumerate(fits)}
-    groups = [[name_ix[n] for n in g] for g in seeds["groups"]]
-    fly = [fly_entry(f) for f in fits]
-    wins = windows_by_label(run)
-    held, specs = [], []
-    for r in hyps:
-        held.append([g for g in range(len(groups)) if g != r["group"]])
-        start, tau = wins[r["window"]]
-        specs.append({"lat": r["lat"], "lon": r["lon"], "elev": r["elev"], "rec0": start, "slack_s": tau,
-                      "evs": [fits[j]["constraints"] for j in groups[r["group"]]]})
-    return hyps, fly, groups, held, specs, fits
-
-
 def c_inputs(run):
     """Mode C's finalists (step 5's holdout.json candidates) and hold-outs: every fit kt_fits admits, grouped; a
     finalist holds out every group with no member that is one of its search's fly-overs (the picker's same_pass, or
@@ -1117,8 +1097,10 @@ def main():
     t0 = time.time()
     region = RUN["inputs"].get("region")
     mode = pass_test_mode()                          # v3.2 PR-5f: "heard" (default), "pass" or "off"
-    hyps, fly, groups, held, specs, fits = (k_inputs if RUN["mode"] == "K" else c_inputs)(RUN)
-    keys = [r["group"] for r in hyps] if RUN["mode"] == "K" else None   # K: one sub-answer per seed group
+    if RUN["mode"] == "K":                           # v3.3 PR-A: K's inputs (k_inputs) are in parked/mode_k/
+        raise SystemExit(f"kt_evidence.py: {PARKED_K}")
+    hyps, fly, groups, held, specs, fits = c_inputs(RUN)
+    keys = None                                      # (mode K had one sub-answer per seed group)
     print(f"mode {RUN['mode']}: {len(hyps)} finalists, "
           f"{len(fly)} hold-out fit(s) in {len(groups)} group(s): "
           + "; ".join("+".join(fly[j]["name"] for j in g) for g in groups))

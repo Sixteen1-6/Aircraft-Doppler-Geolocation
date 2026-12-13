@@ -815,8 +815,8 @@ def kc_steps(kc, out, key=None):
     res, ev = kc["result"], kc["evidence"]
 
     # inputs
-    rows = [("mode", f"{M} (τ up to {common.C_MAX_TOL:g} s: C, exact times too; K only when the picker stops short "
-                     f"of two fly-overs, over the starts with τ ≤ {common.K_MAX_TOL:g} s)"),
+    rows = [("mode", f"{M} (τ up to {common.C_MAX_TOL:g} s: C, exact times too; K, parked since v3.3, ran only when "
+                     f"the picker stopped short of two fly-overs, over the starts with τ ≤ {common.K_MAX_TOL:g} s)"),
             ("start time", f"given, ± {tau:g} s (τ)" if tau is not None else "given")]
     rows += [(f"window {kc_label(w['label'])}", f"offset {float(w['offset_s']):+g} s, ± {float(w['tol_s']):g} s"
               + ("" if w.get("searched", True) else ", not searched (off the ADS-B day)")) for w in ws]
@@ -829,12 +829,13 @@ def kc_steps(kc, out, key=None):
                  "starts it may be (alternatives, as offsets from the given one). A given time is a hypothesis to "
                  "test, never a fact: the rest of the recording is held out as evidence, the evidence is scanned "
                  "over nearby starts, and mode A is read alongside when it ran (v3.2.1: with WITH_A=1, or a start "
-                 "beyond an hour). Every start up to an hour is searched by mode C's pair search; mode K is only the "
-                 "fallback when the picker keeps fewer than two fly-overs. The given start itself is not shown in "
-                 "the reports.",
-        "equations": [rf"\tau\le {cmax:g}\ \mathrm s\Rightarrow C;\qquad\text{{picker stops}}\ \wedge\ \tau\le "
-                      rf"{kmax:g}\ \mathrm s\Rightarrow K"
-                      + (r",\qquad 15=\frac{3000\ \mathrm m}{2\cdot 100\ \mathrm{m/s}}" if kmax == 15 else "")],
+                 "beyond an hour). Every start up to an hour is searched by mode C's pair search. Mode K, the "
+                 "fallback until v3.3 when the picker kept fewer than two fly-overs, is parked (PARKED_MODE_K.md); "
+                 "this report still reads a K folder made before v3.3. The given start itself is not shown in the "
+                 "reports.",
+        "equations": [rf"\tau\le {cmax:g}\ \mathrm s\Rightarrow C"
+                      + (rf";\qquad\text{{(before v3.3) picker stops}}\ \wedge\ \tau\le {kmax:g}\ \mathrm s"
+                         r"\Rightarrow K" if M == "K" else "")],
         "numbers": rows, "figures": [],
         "code": [func_src(K / "modes.py", "mode_of"), func_src(K / "modes.py", "windows")],
         "kc": "inputs", "reads": ["inputs.json", "result_k.json (run)"]})
@@ -876,7 +877,7 @@ def kc_steps(kc, out, key=None):
                           + r",\qquad \frac{f_\mathrm{first}-f_\mathrm{last}}{f_\mathrm{first}}\le"
                             r"\frac{2v_\max}{c+v_\max}"],
             "numbers": rows, "figures": [],
-            "code": [func_src(K / "kt_measure.py", "join_check"), func_src(K / "kt_measure.py", "chains")],
+            "code": [func_src(K / "pieces.py", "join_check"), func_src(K / "pieces.py", "chains")],
             "kc": "measure", "reads": [KC_FILES["measure"]]})
 
         # seeds and patches
@@ -914,7 +915,8 @@ def kc_steps(kc, out, key=None):
                           r"d\in\Big[\max\big(\tfrac{v^2}{k_\max},d_\min\big),\ \min\big(\tfrac{v^2}{k_\min},d_\max"
                           r"\big)\Big],\qquad \text{along: }\pm v\,(\tau+t_\mathrm{tol})"],
             "numbers": rows, "figures": [],
-            "code": [func_src(K / "kt_seed.py", "seed_patches")], "kc": "seeds", "reads": [KC_FILES["seeds"]]})
+            "code": [func_src(K / "parked/mode_k/kt_seed.py", "seed_patches")], "kc": "seeds",
+            "reads": [KC_FILES["seeds"]]})
 
         # scoring
         rk = kc["ranked"]
@@ -943,7 +945,8 @@ def kc_steps(kc, out, key=None):
                           + r"}\ \max_\sigma E(\sigma,\delta),\qquad \mathrm{robust\ rms}\le"
                             r"\max(4r_\mathrm{fit},r_\mathrm{fit}+1)"],
             "numbers": rows, "figures": [],
-            "code": [func_src(K / "kt_score.py", "score_seed"), func_src(K / "kt_score.py", "fine_in_batches")],
+            "code": [func_src(K / "parked/mode_k/kt_score.py", "score_seed"),
+                     func_src(K / "parked/mode_k/kt_score.py", "fine_in_batches")],
             "kc": "score", "reads": [KC_FILES["ranked"]]})
     else:
         hd = kc["holdout"]

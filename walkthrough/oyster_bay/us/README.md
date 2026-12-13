@@ -220,12 +220,25 @@ its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clo
 `$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
 run it again.
 
+**Timing (v3.3 PR-E1).** `run.sh` appends every step's seconds to `$WALK_DATA/NAME.timing.tsv` (run id, step,
+seconds, status `ok`, `failed` or `stopped`), beside the logs and outside `$WALK_DATA/us/NAME/`, so `dev/golden.py`
+never hashes it, and prints this run's table at exit: the steps, their total, the total without the ADS-B download,
+and run.sh's wall clock. Step 1 adds its own split (`extract.download`, `extract.extract`, status `part`, left out of
+the totals): the download is network-bound and done once per date, so it is outside mode A's time budget (PLAN_v3.3
+§3); the extract is inside. A step skipped because its output exists has no row.
+
 ### v3.2.1: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1, PLAN_v3.2-exact)
 
 All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](V3.2.md).
 v3.2.1 ([PLAN_v3.2-exact.md](PLAN_v3.2-exact.md), the user's decisions of 2026-11-30 and 2026-12-01) has **no decoy
 runs and no wrong-time self-test**, sends **exact times to mode C** (K only as the fallback when the picker stops) and
 runs mode A alongside **only when asked** (`WITH_A=1`).
+
+**v3.3 PR-A (2026-12-12): mode K is parked** ([PARKED_MODE_K.md](PARKED_MODE_K.md)). It never runs: when the picker
+keeps fewer than two fly-overs and a start up to an hour is given, `run.sh` prints `mode K is parked
+(PARKED_MODE_K.md): not located, the picker kept N fly-over(s)`, writes that verdict to the C run's `result_k.json`
+and exits 0. `modes.py plan` no longer prints a `FALLBACK K` line. Mode A, and mode C when the picker keeps two or
+more fly-overs, are unchanged. The mode K text below is kept as the record of what K did.
 
 v3.2 adds modes that use a given start time. They are reached only through an `inputs.json`, which is never written
 into `config.json`; without one, `run.sh` runs mode A (v3.1.1) exactly as before.
@@ -264,6 +277,10 @@ past midnight) is not searched, with a note. Mode C's step 5 keeps v3.1.1's hold
 **unchecked** (`holdout.json`: `"verdict_checked": false`); each C finalist line names the window it used. The K/C
 verdict is `kt_verdict.py`'s (below). A `config.json` with a v3.1 `clock` cannot be combined with `INPUTS`.
 
+> **PARKED (v3.3 PR-A, 2026-12-12): see [PARKED_MODE_K.md](PARKED_MODE_K.md); nothing in this mode K paragraph runs.**
+> When the picker keeps fewer than two fly-overs and a start up to an hour is given, `run.sh` now writes "not located"
+> (mode K is parked) and exits 0. K's scripts are in `parked/mode_k/`.
+
 **Mode K, the fallback (PR-5b: seeds and scoring).** A known start removes the clock, so one fly-over is a search on
 its own and the picker's "needs two" stop does not apply: when the picker stops ("the search needs two"; any other
 picker failure still ends `run.sh`), mode A ends there, C is skipped (it needs two fly-overs) and K runs over the
@@ -283,6 +300,10 @@ trace-consistent hypothesis is a finalist, written to `$WALK_DATA/us/NAME/K-<has
 `seeds_k.json`, `patches_k.npz`). Detections heard within 30 s of each other form one hold-out group
 (`kt_fits.group_holdouts`; each finalist names its seed's group). One curve is reproduced by many wrong planes, so
 K's finalists are proposals, not a location, until the rest of the recording confirms one.
+
+> **PARKED (v3.3 PR-A, 2026-12-12): see [PARKED_MODE_K.md](PARKED_MODE_K.md); nothing in this mode K paragraph runs.**
+> When the picker keeps fewer than two fly-overs and a start up to an hour is given, `run.sh` now writes "not located"
+> (mode K is parked) and exits 0. K's scripts are in `parked/mode_k/`.
 
 **The picker in K only (PR-5d).** Mode A keeps v3.1's picker. Before seeding, `kt_measure.py` measures the picker's
 boxes again for K (the same MAX_TRY falling boxes and tags, into `K-<hash>/measure/`, never the picker's files):
@@ -437,10 +458,23 @@ DEV_OUT=/outside/the/repo/dev-out WALK_DATA=/path/with/the/adsb/days [DEV_TRUTH=
   `DEV_OUT=/x/det WALK_DATA=... dev/determinism.sh [--clips TS02 --modes none]` checks determinism: the matrix twice,
   with `PYTHONHASHSEED=1` and `=2`, into `/x/det/a` and `/x/det/b` sharing one `DEV_CACHE`, then `compare`. The
   aircraft type table is fetched before the first run if missing, and its SHA-256 printed and recorded.
+- **The picker's metric (v3.3, `dev/pick_metric.py`).** Fixed before the v3.3 picker work is measured (PLAN_v3.3
+  §2.4). From the picker's own files (no step 2-5 run): per clip, the kept fits matched one to one to DEV_TRUTH's
+  heard passes within `HOLD_TOL` = 15 s (recall, false keeps, duplicates), pulls (fit − truth)/σ of the matched fits,
+  and a funnel that says where a heard pass is lost (detected, falling box, tried, fitted, kept). `compare BASE NEW`
+  applies a picker PR's pass/fail rule, stated in the script (no clip loses a kept pass; at most one more false keep
+  per clip and two in all; no new duplicate; with regress's `metrics.json`, no clip loses its located verdict or its
+  true pair's rank) and flags a gain carried by one or two clips. The graded file stays outside the repository; the
+  printed tables hold counts and rates only.
+  `python dev/pick_runs.py --out /outside/pick-main [--truth /outside/truth.json] [--jobs 2]` re-picks every dev clip
+  with this checkout's picker into that folder (and says whether each pick keeps the committed recording's
+  fly-overs), then grades it; run it once per side, each side from its own checkout, then
+  `python dev/pick_metric.py compare /outside/pick-main/graded.json /outside/pick-branch/graded.json`.
 - **v3.2 modes K and C (stage 5e).** Three more modes give the start in an `inputs.json` (`modes.py`'s schema,
   `{start_utc, tol_s, source}`), written to `DEV_OUT/runs/<clip>/<mode>/inputs.json` and passed to `run.sh` as
   `INPUTS`, never into `config.json` (the copy keeps no clock): `k3` (τ = 3 s, the true start) and `k15` (τ = 15 s,
-  10 s late) take v3.2.1's exact route (mode C, or the K fallback when the pick stopped), and `c60` (τ = 60 s,
+  10 s late) take v3.2.1's exact route (mode C; on a stopped pick, "stopped", since the K fallback is parked in
+  v3.3), and `c60` (τ = 60 s,
   floored to the minute) is mode C. The run's kind in `run.json` is the mode that ran. The v3.1 clock modes
   `tau3`/`tau15`/`tau60` stay as they were (`tau3` reproduces the committed known-start records).
   - **Mode A is reused, by copy.** With `INPUTS`, `run.sh` runs mode A's picker and step 1, and its steps 2-5 only

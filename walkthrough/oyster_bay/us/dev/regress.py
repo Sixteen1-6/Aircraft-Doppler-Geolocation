@@ -54,13 +54,14 @@ with "inputs": true gives its start in an inputs.json (modes.py's schema: {start
 DEV_OUT/runs/<clip>/<mode>/inputs.json and named to run.sh by INPUTS, never written into config.json (the copy's
 configs keep no clock at all, as in mode A: common.kc_run refuses a v3.1 clock beside INPUTS). The start follows the
 same given_start() rules as the clock modes:
-    k3    tol 3 s, the true start                          the exact route: C, or K when the pick stopped
-    k15   tol 15 s, the start 10 s late                    the exact route at K_MAX_TOL (15 s, inclusive)
+    k3    tol 3 s, the true start                          the exact route: C
+    k15   tol 15 s, the start 10 s late                    C at what was mode K's largest tolerance (15 s)
     c60   tol 60 s, the start floored to the minute        C   (PLAN_v3.2 §4 condition 4)
-v3.2.1: every start up to an hour is mode C's (modes.plan); mode K is only the fallback run.sh runs when the picker
-stops with "the search needs two" (a clip with no v3.1 pick to copy, re-picked and stopped), over the starts with
-tol <= K_MAX_TOL. So k3 and k15 are C runs, or K runs on a stopped pick; c60 on a stopped pick is "stopped". The
-run's "kind" is the mode that ran (the K/C folder with a result_k.json, C first: kc_primary).
+v3.2.1: every start up to an hour is mode C's (modes.plan). Until v3.3 mode K was the fallback run.sh ran when the
+picker stopped with "the search needs two" (a clip with no v3.1 pick to copy, re-picked and stopped), over the starts
+with tol <= 15 s; v3.3 PR-A parks it (PARKED_MODE_K.md), so every K/C mode on a stopped pick is "stopped". The run's
+"kind" is the mode that ran (the K/C folder with a result_k.json, C first: kc_primary; a K folder only in records made
+before v3.3).
 (the v3.1 clock modes tau3/tau15/tau60 stay as they were: tau3 reproduces the committed known-start records).
 With INPUTS, run.sh runs mode A's picker and step 1, and its steps 2-5 only with WITH_A=1 (which regress never
 passes: STRIP_ENV) or when a start is beyond an hour. When the clip's "none" run is done in the same DEV_OUT, the
@@ -749,19 +750,6 @@ def given_start(true_start, mode):
     return given, round(given - true_start, 3)
 
 
-def rec_len_of(src, c):
-    """The recording's length (s): its config's rec_len, or for a stopped pick (no config.json) the spectrogram's
-    duration, as modes.write_k_base takes it; None when neither is there."""
-    if src is not None and (Path(src) / "config.json").is_file():
-        return float(json.loads((Path(src) / "config.json").read_text())["rec_len"])
-    spec = REPO / "work" / f"{c.get('recording') or c['pick']}.spec.npz"
-    if spec.is_file():
-        import numpy as np
-        with np.load(spec) as z:
-            return round(float(z["duration"]), 1)
-    return None
-
-
 def run_one(clip, mode, c, tol, src, pick_reason, start, dev_out, data, cache, py, force, offset=None, mspec=None,
             no_start=None):
     """One blind run.sh run on a copy; returns its manifest (also written to its run.json). start: the start the
@@ -875,12 +863,11 @@ def refusal_text(msg):
 def run_kc(clip, mode, mspec, c, src, pick_reason, start, dev_out, data, cache, py, force, offset, no_start=None):
     """One blind v3.2 K/C run (module docstring): run.sh on a copy of the recording (no clock in its configs), with
     INPUTS = DEV_OUT/runs/<clip>/<mode>/inputs.json {start_utc, tol_s, source}, the DEV_CACHE salt copied in, and mode
-    A seeded from the none run where it can be (seed_mode_a). The run's kind (v3.2.1): mode C (modes.mode_of), or
-    mode K when the picker stopped short of two fly-overs and tol_s <= K_MAX_TOL (run.sh's fallback); after the run,
-    the mode that has a result (kc_primary). Returns its manifest (run.json): status done (result_k.json), failed,
-    refused (modes.day_check), skipped (no DEV_TRUTH start) or stopped (the picker stopped short of two fly-overs and
-    tol_s is above K_MAX_TOL: no K fallback, and C needs the picker's pairs). no_start: the skip reason when start is
-    None for another reason than a missing DEV_TRUTH."""
+    A seeded from the none run where it can be (seed_mode_a). The run's kind (v3.2.1): mode C (modes.mode_of); after
+    the run, the mode that has a result (kc_primary). Returns its manifest (run.json): status done (result_k.json),
+    failed, refused (modes.day_check), skipped (no DEV_TRUTH start) or stopped (the picker stopped short of two
+    fly-overs: C needs the picker's pairs, and mode K, the fallback until v3.3, is parked). no_start: the skip reason
+    when start is None for another reason than a missing DEV_TRUTH."""
     rd = dev_out / "runs" / clip / mode
     mpath = rd / "run.json"
     if not force and (man := finished(dev_out, clip, mode)):
@@ -890,8 +877,6 @@ def run_kc(clip, mode, mspec, c, src, pick_reason, start, dev_out, data, cache, 
     rd.mkdir(parents=True)
     tol = float(mspec["tol_s"])
     kind = modes.mode_of(tol)
-    if src is None and tol <= modes.K_MAX_TOL:             # v3.2.1: the picker stopped, run.sh's K fallback runs
-        kind = "K"
     name = c.get("recording") or c["pick"]
     date = c["date"]
     man = {"clip": clip, "mode": mode, "tol_s": mspec["tol_s"], "name": name, "dir": str(rd), "date": date,
@@ -901,25 +886,18 @@ def run_kc(clip, mode, mspec, c, src, pick_reason, start, dev_out, data, cache, 
            "kc": []}
     if start is None:
         man.update(status="skipped", verdict=f"skipped: {no_start or 'a K/C mode needs the start time from DEV_TRUTH'}")
-    elif src is None and kind != "K":
+    elif src is None:                                      # v3.3 PR-A: no K fallback (mode K is parked)
         man.update(status="stopped", verdict=f"picker stopped: {pick_reason}; mode {kind} needs the picker's two "
-                                             f"fly-overs (no K fallback above tol_s {modes.K_MAX_TOL:g} s)")
+                                             f"fly-overs (mode K is parked: PARKED_MODE_K.md)")
     if man["status"]:
         mpath.write_text(json.dumps(man, indent=1))
         return man
-    if src is not None:
-        rec = copy_recording(src, rd / "rec" / name)
-        set_clock(rec)                                     # no clock: the start is in inputs.json only
-        cfg = json.loads((rec / "config.json").read_text())
-        man["spec"] = str(REPO / cfg["spec"]) if cfg.get("spec") else None
-        rec_len = float(cfg["rec_len"])
-        subs = [p.parent.name for p in configs(rec)[1:]]
-    else:                                                  # mode K on a stopped pick: run.sh re-picks, K goes on
-        (rd / "rec").mkdir()
-        rec_len = rec_len_of(None, c)
-        spec = REPO / "work" / f"{name}.spec.npz"
-        man["spec"] = str(spec) if spec.is_file() else None
-        subs = []
+    rec = copy_recording(src, rd / "rec" / name)           # (v3.3 PR-A: a stopped pick returned above)
+    set_clock(rec)                                         # no clock: the start is in inputs.json only
+    cfg = json.loads((rec / "config.json").read_text())
+    man["spec"] = str(REPO / cfg["spec"]) if cfg.get("spec") else None
+    rec_len = float(cfg["rec_len"])
+    subs = [p.parent.name for p in configs(rec)[1:]]
     inp = {"start_utc": float(start), "tol_s": tol, "source": f"dev/regress.py mode {mode}"}
     modes.validate(inp)
     (rd / "inputs.json").write_text(json.dumps(inp, indent=1) + "\n")

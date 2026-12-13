@@ -1,4 +1,7 @@
-"""v3.2 mode K, scoring (PLAN_v3.2 §1.2 step 3, PR-5b): afg's own scorer on every patch kt_seed.py laid, one event.
+"""PARKED (v3.3 PR-A, PARKED_MODE_K.md): mode K is documentation, not practice, until the user says otherwise; nothing
+runs this file (modes.py never selects K, and run.sh has no K branch: parked/mode_k/run_k.sh.txt).
+
+v3.2 mode K, scoring (PLAN_v3.2 §1.2 step 3, PR-5b): afg's own scorer on every patch kt_seed.py laid, one event.
 
 Each seed (one fly-over fit) is its own search, scored with that one event and the given clock:
   1. afg's coarse pass (score_point, the spectrogram brightness under the curve the spot would hear from the plane's
@@ -23,6 +26,11 @@ proposal, not a location (PR-5c: kt_evidence.py rates it on the rest of the reco
 Output: WORK (the K folder)/ranked_k.json: the run, per seed and window the counts and seconds, and every finalist
 with its seed, group, window, plane, site, score, start, coarse rank and trace check. Mode K only.
 """
+import sys
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))   # v3.3 PR-A, parked: the walkthrough's modules (us/)
+
 import os
 
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):

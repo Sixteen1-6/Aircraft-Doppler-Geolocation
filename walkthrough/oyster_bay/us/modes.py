@@ -18,11 +18,13 @@ Mode selection (v3.2.1, PLAN_v3.2-exact §3), by each start's own tolerance:
     tau <= C_MAX_TOL (3600 s, inclusive)     C   v3.1's pair search over the union of the clock windows (exact times
                                                  too: at tau = 3 s the clock filter keeps about 1/1,900 of the pairs)
     tau > C_MAX_TOL                          A   (and no window of its own: mode A is needed, run.sh runs it)
-The given start and its alternatives up to an hour form one C run. Mode K (kt_seed.py, kt_score.py) is only the
-fallback: run.sh runs it when the picker stops with "the search needs two" (so there are no pairs for C to search),
-over the windows with tau <= K_MAX_TOL (15 s, inclusive: one fly-over fixes the site along a track only while
-2 v tau < 3 km). Mode A's steps 2-5 run alongside only when asked (run.sh's WITH_A=1) or when a start's tolerance
-exceeds an hour ("A needed"); the K/C verdict (kt_verdict.py) reads mode A's holdout.json when there is one. There are
+The given start and its alternatives up to an hour form one C run. Mode K is parked (v3.3 PR-A, PARKED_MODE_K.md:
+documentation, not practice, until the user says otherwise): plan() never selects it, select_run refuses it, and
+when the picker stops short of two fly-overs run.sh writes the parked verdict (`modes.py parked`, write_parked)
+instead of running it. Until v3.3 K was the fallback over the starts with tau <= K_MAX_TOL (15 s); its base config
+(k_base, write_k_base) is in parked/mode_k/modes_k.py. Mode A's steps 2-5 run alongside only when asked (run.sh's
+WITH_A=1) or when a start's tolerance exceeds an hour ("A needed"); the C verdict (kt_verdict.py) reads mode A's
+holdout.json when there is one. There are
 no decoys (PLAN_v3.2-exact §5.4): a given start is checked by the luck model and the offset scan only.
 
 K/C outputs go to WALK_DATA/us/NAME/<mode>-<hash>/ (work_dir), with their own VERSION (KC_VERSION, "v3.2.1"), so they
@@ -53,10 +55,12 @@ from pathlib import Path
 from settings import (
     C_MAX_TOL,
     CLOCK_SLACK,
-    K_MAX_TOL,
+    K_ENABLED,
     KC_VERSION,
     C,
 )
+
+PARKED_K = "mode K is parked (PARKED_MODE_K.md)"   # v3.3 PR-A: the refusal and the stop verdict name it
 
 TOP_KEYS = {"start_utc", "tol_s", "alternatives", "region", "source"}
 ALT_KEYS = {"offset_s", "why", "tol_s"}
@@ -195,7 +199,7 @@ def input_hash(inp, salt):
 
 def mode_of(tol):
     """The mode one start's tolerance selects (v3.2.1, PLAN_v3.2-exact §3): C up to C_MAX_TOL inclusive (exact times
-    too), A beyond. K is never selected by a tolerance: it is the fallback run (plan) when the picker stops."""
+    too), A beyond. K is never selected (v3.3 PR-A: parked, PARKED_MODE_K.md)."""
     if tol <= C_MAX_TOL:
         return "C"
     return "A"
@@ -216,10 +220,10 @@ def windows(inp):
 def plan(inp, *, salt):
     """What the inputs select (v3.2.1, PLAN_v3.2-exact §3): {"primary": the given start's mode ("C", or "A" beyond
     C_MAX_TOL), "hash", "runs": [the C run {"mode", "tag", "windows"}] (empty when every start is beyond C_MAX_TOL),
-    "fallback": the K run over the windows with tol <= K_MAX_TOL (None without one: run.sh runs it only when the
-    picker stops short of two fly-overs), "a_needed": a start's tolerance exceeds C_MAX_TOL (mode A covers it, so
-    run.sh runs mode A's steps 2-5 even without WITH_A), "notes": [...]}. Windows whose tolerance selects A are left to
-    mode A, with a note. salt: kc_salt's, for the tag."""
+    "a_needed": a start's tolerance exceeds C_MAX_TOL (mode A covers it, so run.sh runs mode A's steps 2-5 even without
+    WITH_A), "notes": [...]}. Windows whose tolerance selects A are left to mode A, with a note. salt: kc_salt's, for
+    the tag. v3.3 PR-A: no "fallback" (mode K is parked; until v3.3 it was the K run over the windows with
+    tol <= K_MAX_TOL, run when the picker stopped short of two fly-overs)."""
     h = input_hash(inp, salt)
     ws = windows(inp)
     notes = []
@@ -230,30 +234,25 @@ def plan(inp, *, salt):
         if w["mode"] == "A":
             notes.append(f"alternative {w['label']}: tol {w['tol']:g} s > {C_MAX_TOL:g} s, left to mode A")
     c = [w for w in ws if w["mode"] == "C"]
-    k = [dict(w, mode="K") for w in ws if w["tol"] <= K_MAX_TOL]
     runs = [{"mode": "C", "tag": f"C-{h}", "windows": c}] if c else []
-    fallback = {"mode": "K", "tag": f"K-{h}", "windows": k} if k else None
-    return {"primary": ws[0]["mode"], "hash": h, "runs": runs, "fallback": fallback,
+    return {"primary": ws[0]["mode"], "hash": h, "runs": runs,
             "a_needed": any(w["mode"] == "A" for w in ws), "notes": notes}
 
 
 def select_run(inp, mode=None, *, salt):
-    """The one run a step serves: the C run when mode is None or "C", the K fallback when mode is "K" (common.kc_run
-    and k_base ask for K when the picker wrote no config.json). InputsError when the inputs have no such run."""
+    """The one run a step serves: the C run when mode is None or "C". InputsError when the inputs have no such run, and
+    for mode "K" (v3.3 PR-A: parked, PARKED_K; until v3.3 the fallback when the picker wrote no config.json)."""
     p = plan(inp, salt=salt)
     m = (mode or "C").upper()
     if m == "K":
-        run = p["fallback"]
-        if run is None:
-            raise InputsError(f"no K run in these inputs: mode K is the fallback over the starts with tol_s <= "
-                              f"{K_MAX_TOL:g} s, and there are none")
-    elif m == "C":
-        if not p["runs"]:
-            raise InputsError(f"no C run in these inputs (every start's tol_s is above {C_MAX_TOL:g} s: mode A "
-                              f"covers them)")
-        run = p["runs"][0]
-    else:
-        raise InputsError(f"INPUTS_MODE={mode!r}: use K or C")
+        raise InputsError(f"INPUTS_MODE=K: {PARKED_K}" + ("" if not K_ENABLED else " (K_ENABLED is set, but this "
+                                                                                    "module has no K run)"))
+    if m != "C":
+        raise InputsError(f"INPUTS_MODE={mode!r}: use C (mode K is parked)")
+    if not p["runs"]:
+        raise InputsError(f"no C run in these inputs (every start's tol_s is above {C_MAX_TOL:g} s: mode A "
+                          f"covers them)")
+    run = p["runs"][0]
     return dict(run, hash=p["hash"], inputs=inp, version=KC_VERSION)
 
 
@@ -454,63 +453,11 @@ def check_inputs_file(work, inp):
         p.write_text(json.dumps(inp, indent=1, sort_keys=True) + "\n")
 
 
-K_BASE = "k_base.json"                   # in the K folder: mode K's stand-in for a config.json the picker never wrote
-
-
-def k_base(rec, data, environ=None):
-    """v3.2 mode K (PR-5b), when the recording has no config.json (the picker stopped: fewer than two usable
-    fly-overs; PLAN_v3.2 §1.2: "the picker's 'needs two' stop doesn't apply in K"): the base config `modes.py kbase`
-    wrote into the K run's folder (name, date, rec_len, spec, detections; no events or hold-outs: kt_seed.py reads the
-    fits from the picker's candidates.json). Only mode K reaches it (common.py, with INPUTS set): without INPUTS_MODE
-    it is the K fallback (v3.2.1: no config.json means the picker stopped); mode C searches pairs, which need the
-    picker's config. SystemExit when there is none."""
-    env = os.environ if environ is None else environ
-    try:
-        run = select_run(load(env["INPUTS"]), env.get("INPUTS_MODE", "").strip() or "K", salt=kc_salt(data))
-    except (InputsError, OSError) as e:
-        raise SystemExit(f"INPUTS: {e}") from None
-    if run["mode"] != "K":
-        raise SystemExit(f"{Path(rec) / 'config.json'} is missing: mode {run['mode']} searches pairs of the picker's "
-                         f"fly-overs and needs it (only mode K runs without it)")
-    p = work_dir(data, Path(rec).name, run["tag"]) / K_BASE
-    if not p.exists():
-        raise SystemExit(f"{Path(rec) / 'config.json'} is missing and there is no mode K base {p}: run modes.py "
-                         f"kbase (run.sh does)")
-    return json.loads(p.read_text())
-
-
-def write_k_base(path, name, date, spec, boxes=None, repo=None):
-    """The mode K base (k_base's file): the recording's name and date, rec_len from the spectrogram's duration and the
-    detection boxes as the picker writes them into config.json (rounded to 0.1 s), spec relative to the repository
-    as the picker writes it. events and holdouts are empty: the picker kept fewer than two fly-overs."""
-    import numpy as np
-    spec = Path(spec)
-    with np.load(spec) as z:
-        dur = float(z["duration"])
-    dets = []
-    if boxes is not None and Path(boxes).exists():
-        dets = [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in json.loads(Path(boxes).read_text())]
-    try:
-        rel = os.path.relpath(spec, repo) if repo else str(spec)
-    except ValueError:                               # another drive (Windows)
-        rel = str(spec)
-    base = {"name": name, "date": date, "rec_len": round(dur, 1), "spec": rel, "events": [], "holdouts": [],
-            "holdout_s": [], "detections": dets,
-            "note": "mode K base (v3.2 PR-5b, modes.py kbase): the picker wrote no config.json (fewer than two usable "
-                    "fly-overs); kt_seed.py reads the fits from its candidates.json"}
-    folder = Path(path).parent
-    folder.mkdir(parents=True, exist_ok=True)
-    if not (folder / "VERSION").exists():            # as common.check_version stamps a new folder: the K run's own
-        (folder / "VERSION").write_text(f"{KC_VERSION} (modes.py kbase)\n")   # version, before its first output
-    Path(path).write_text(json.dumps(base, indent=1) + "\n")
-    return base
-
-
 def not_in_k(run, step):
-    """Steps 2-5 are modes A and C: mode K runs kt_seed.py and kt_score.py instead (SystemExit)."""
+    """Steps 2-5 are modes A and C (SystemExit for a K run: v3.3 PR-A, mode K is parked and select_run never makes one;
+    the guard stays so a K run, should one be made by hand, cannot reach steps 2-5)."""
     if run is not None and run["mode"] == "K":
-        raise SystemExit(f"{step} is mode A/C's: mode K (the fallback when the picker stops) runs kt_seed.py and "
-                         f"kt_score.py")
+        raise SystemExit(f"{step} is mode A/C's: {PARKED_K}")
 
 
 def pr5c_hook(run, hyps):
@@ -548,6 +495,32 @@ def describe(run):
            "windows": [{"label": w["label"], "offset_s": w["offset_s"], "tol_s": w["tol"],
                         "searched": w.get("searched", True)} for w in run["windows"]]}
     return out
+
+
+def write_parked(inp, name, date, kept, data=None, salt=None):
+    """v3.3 PR-A: the verdict when the picker stops short of two fly-overs and a start is given (run.sh): mode K, which
+    ran then until v3.3, is parked, and mode C needs two fly-overs. Writes result_k.json into the C run's folder
+    (work_dir, stamped with KC_VERSION and the inputs as common.kc_run stamps it), with no location, and returns
+    (path, verdict). None when the inputs have no C run (every start beyond an hour: mode A's stop, as before)."""
+    data = Path(data) if data is not None else data_dir()
+    p = plan(inp, salt=salt if salt is not None else kc_salt(data))
+    if not p["runs"]:
+        return None
+    run = dict(p["runs"][0], hash=p["hash"], inputs=inp, version=KC_VERSION)
+    work = work_dir(data, name, run["tag"])
+    work.mkdir(parents=True, exist_ok=True)
+    v = work / "VERSION"
+    if not v.exists():
+        v.write_text(f"{KC_VERSION} (modes.py parked)\n")
+    elif (v.read_text().split() or [""])[0] != KC_VERSION:
+        raise SystemExit(f"{v} names another version than {KC_VERSION}: use another WALK_DATA or remove the folder")
+    check_inputs_file(work, inp)
+    verdict = (f"not located ({PARKED_K}: the picker kept {kept} fly-over(s), and mode C needs two)")
+    res = {"mode": "C", "pipeline_version": KC_VERSION, "verdict": verdict, "kc_verdict": verdict,
+           "kc_answer": None, "located": None, "parked": "K", "kept": int(kept), "date": date,
+           "run": describe(run)}
+    (work / "result_k.json").write_text(json.dumps(res, indent=1) + "\n")
+    return work / "result_k.json", verdict
 
 
 # ---- v3.2 PR-5f: the heard/pass evidence a K/C folder was made with (run.sh's refusal) ------------------------------
@@ -630,12 +603,13 @@ def check_pass_test(work, mode=None, environ=None):
 def main(argv=None):
     """python modes.py plan INPUTS [--date YYYY-MM-DD]   prints (v3.2.1) 'A needed' or 'A optional' (a start beyond
         C_MAX_TOL needs mode A's steps 2-5; else they run only with run.sh's WITH_A=1), then 'RUN C <tag> <n windows>'
-        for the C run and 'FALLBACK K <tag> <n windows>' for the K run the picker's stop selects; notes on stderr (exit
-        2: invalid; with --date, also a given start more than a day off that UTC date: common.kc_run checks each
-        window against the day exactly). The tag's salt is WALK_DATA's (kc_salt)
+        for the C run (v3.3 PR-A: no 'FALLBACK K' line, mode K is parked); notes on stderr (exit 2: invalid; with
+        --date, also a given start more than a day off that UTC date: common.kc_run checks each window against the day
+        exactly). The tag's salt is WALK_DATA's (kc_salt)
     python modes.py hours [--pst] [--no-dst] [--no-local] [--stamp-minus-length L]   prints the alternatives (JSON)
-    python modes.py kbase INPUTS --name NAME --date DATE --spec SPEC [--boxes BOXES] [--repo REPO]   v3.2 mode K: writes
-        the K run's base config (k_base) into WALK_DATA/us/NAME/K-<hash>/ when the picker wrote no config.json
+    python modes.py parked INPUTS --name NAME --date DATE --kept N   v3.3 PR-A: the picker kept N < 2 fly-overs; writes
+        the parked verdict (write_parked) into the C run's folder and prints 'VERDICT (C): ...' (exit 0), or prints
+        nothing and exits 3 when the inputs have no C run (every start beyond an hour: mode A's stop)
     python modes.py passtest FOLDER   v3.2 PR-5f: run.sh's check before each K/C run (check_pass_test): silent
         (exit 0) when FOLDER's heard/pass evidence was made with KC_PASS_TEST or it has none, else the refusal (stderr,
         exit 1)"""
@@ -651,28 +625,28 @@ def main(argv=None):
     p2.add_argument("--no-dst", action="store_true")
     p2.add_argument("--no-local", action="store_true")
     p2.add_argument("--stamp-minus-length", type=float)
-    p3 = sub.add_parser("kbase")
+    p3 = sub.add_parser("parked")
     p3.add_argument("inputs")
     p3.add_argument("--name", required=True)
     p3.add_argument("--date", required=True)
-    p3.add_argument("--spec", required=True)
-    p3.add_argument("--boxes")
-    p3.add_argument("--repo")
+    p3.add_argument("--kept", type=int, required=True)
     p4 = sub.add_parser("passtest")
     p4.add_argument("folder")
     a = ap.parse_args(argv)
     if a.cmd == "passtest":
         check_pass_test(a.folder)                    # SystemExit (stderr, exit 1) on a refusal
         return 0
-    if a.cmd == "kbase":
+    if a.cmd == "parked":
         try:
-            run = select_run(load(a.inputs), "K", salt=kc_salt(data_dir()))
-            path = work_dir(data_dir(), a.name, run["tag"]) / K_BASE
-            write_k_base(path, a.name, a.date, a.spec, a.boxes, a.repo)
-        except (InputsError, OSError, KeyError, ValueError) as e:
-            print(f"kbase: {e}", file=sys.stderr)
+            out = write_parked(load(a.inputs), a.name, a.date, a.kept)
+        except (InputsError, OSError, ValueError) as e:
+            print(f"parked: {e}", file=sys.stderr)
             return 2
-        print(f"wrote {path}")
+        if out is None:
+            return 3
+        path, verdict = out
+        print(f"VERDICT (C): {verdict}")
+        print(f"  wrote {path}")
         return 0
     if a.cmd == "hours":
         sets = [hour_set(dst=not a.no_dst, local_as_utc=not a.no_local, pst=a.pst)]
@@ -693,16 +667,12 @@ def main(argv=None):
         return 2
     print(f"inputs: the given start selects mode {p['primary']}; mode A's steps 2-5 are "
           + ("needed (a start's tolerance is above an hour)" if p["a_needed"] else "optional (WITH_A=1 runs them)")
-          + (f"; mode K is the fallback over {len(p['fallback']['windows'])} start(s) if the picker stops short of "
-             f"two fly-overs" if p["fallback"] else ""), file=sys.stderr)
+, file=sys.stderr)
     for n in p["notes"]:
         print(f"inputs: {n}", file=sys.stderr)
     print("A needed" if p["a_needed"] else "A optional")
     for r in p["runs"]:
         print(f"RUN {r['mode']} {r['tag']} {len(r['windows'])}")
-    if p["fallback"]:
-        f = p["fallback"]
-        print(f"FALLBACK {f['mode']} {f['tag']} {len(f['windows'])}")
     return 0
 
 

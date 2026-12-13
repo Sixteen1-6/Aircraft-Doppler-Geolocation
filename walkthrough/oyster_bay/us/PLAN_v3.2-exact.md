@@ -1,5 +1,8 @@
 # v3.2 amendment: no decoys, no wrong-time self-test, and a fast route for exact start times
 
+**PARKED (v3.3 PR-A, 2026-12-12): mode K never runs. See [PARKED_MODE_K.md](PARKED_MODE_K.md); every mode K part of this
+page is kept as the record of what K did, and nothing in it runs.**
+
 Status: **plan, decided; to be built on `dev/v32-h` (from `dev/v32-g`, the stack tip), as one draft PR on top of
 #34.** Asked for by the user on 2026-11-30, after a v3.2 run took about 10 h on one recording; amended 2026-12-01.
 A first attempt (`dev/v32-fg`, local only, never pushed) was built on the older `dev/v32-d` and is superseded: it is a

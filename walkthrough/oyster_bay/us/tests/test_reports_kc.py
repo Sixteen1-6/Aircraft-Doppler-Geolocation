@@ -32,7 +32,6 @@ from conftest import US
 import by_hand
 import trace_report as tr
 
-import modes
 import settings
 
 REPO = US.parents[2]
@@ -428,30 +427,6 @@ def test_a_c_run_and_a_k_run_that_stopped_partway_still_build(world, tmp_path):
         assert "not written (kt_verdict.py did not run or did not finish)" in t
         assert "no verdict (result_k.json missing)" in t
     shutil.rmtree(part)
-
-
-def test_mode_a_stopped_at_the_picker_gives_the_kc_part_alone(world, tmp_path):
-    """No config.json (the picker stopped): run.sh runs the K reports with INPUTS, so common.py reads K's base
-    config and its folder; the reports are mode A's verdict and the K/C section."""
-    root = tmp_path / "stop"
-    walk, rec = root / "walk", root / "rec" / world["name"]
-    rec.mkdir(parents=True)
-    inp = root / "inputs.json"
-    inp.write_text(json.dumps({"start_utc": REC0, "tol_s": 3.0}))
-    tag = modes.select_run(modes.load(inp), "K", salt=modes.kc_salt(walk))["tag"]   # v3.2.1: K is the fallback
-    k = walk / "us" / world["name"] / tag
-    shutil.copytree(world["k"], k)
-    (k / "inputs.json").write_text(json.dumps(modes.load(inp), indent=1, sort_keys=True) + "\n")
-    (k / "k_base.json").write_text(json.dumps({"name": world["name"], "date": "2024-01-01", "rec_len": 2400.0,
-                                               "spec": "x", "events": [], "holdouts": [], "holdout_s": [],
-                                               "detections": []}))
-    (walk / f"{world['name']}.pick.log").write_text("only 1 usable fly-over(s): the search needs two\n")
-    w = dict(world, walk=walk, rec=rec)
-    for which in ("trace_report", "slides"):
-        t = report(w, which, tmp_path / which, ["--kc", str(k)], env_extra={"INPUTS": str(inp)})
-        assert "mode A stopped at the picker (the search needs two fly-overs)" in t
-        assert "Mode K: offset scan" in t and "Score against the audio" not in t and "decoy" not in t.lower()
-        _no_given_start(t)
 
 
 def test_mode_a_without_holdout_json_gives_its_verdict_then_the_kc_part(world, tmp_path):

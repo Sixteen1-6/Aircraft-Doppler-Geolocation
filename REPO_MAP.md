@@ -122,6 +122,7 @@ Rules:
 | Kind | Path |
 | --- | --- |
 | Current pipeline (US-wide walkthrough) | `walkthrough/oyster_bay/us/` (protocol: `BLIND.md`) |
+| Parked code (never runs) | `walkthrough/oyster_bay/us/parked/` (mode K since v3.3: `walkthrough/oyster_bay/us/PARKED_MODE_K.md`) |
 | Other pipelines | `audio-flyover-geolocation/`, `flyover-locate/` |
 | Oyster Bay step-by-step and truth check | `walkthrough/oyster_bay/` |
 | Dev recordings and their runs | `walkthrough/oyster_bay/us/recordings/<name>/` (Oyster Bay, blind test 1) |
