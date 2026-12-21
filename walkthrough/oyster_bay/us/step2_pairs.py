@@ -29,10 +29,10 @@ one window, unchanged) is applied over the union of the given start's and its al
 planes). pairs.npz then also holds "win", the index (into common.WINDOWS) of the window the pair's kept spot fits,
 so step 4 scores it on that window's clock. Mode A has no windows, no "win", and runs as before.
 """
+import os
 import time
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 from common import (
     ALIGN_TOL,
@@ -58,6 +58,8 @@ from common import (
 
 from flyloc import geo
 
+import fastpairs
+import limit
 from diagnostics import CrossingCells, clean, far_crossings, guarded
 from modes import heard_in_windows, not_in_k, pair_window
 
@@ -192,6 +194,18 @@ def abeam_spots(S, X, hagl, a, b, e1, e2, gap):
     return a, b, na_, xm, half, ok, dA, dB, dgap
 
 
+def neighbours(S, X, hagl, ia, ib, PA, PB, radius, e1, e2, gap):
+    """The pairs of samples close enough in place and heard time to be the two fly-overs (fastpairs.py): the
+    compiled search, or the KD-tree with STEP2_MODE=reference or without numba. Both lead to the same pairs.npz."""
+    if fastpairs.mode_of() == "reference":
+        return fastpairs.KdNear(PA, PB, radius)
+    east, north, _ = geo.enu_basis(S["lat"][ia], S["lon"][ia])
+    A, B = ({"X": X[i], "gs": S["gs"][i], "h": hagl[i], "t": S["t"][i], "trk": S["trk"][i]} for i in (ia, ib))
+    return fastpairs.Near(PA, PB, radius, dict(A, e=east, n=north), B, e1, e2, gap,
+                          {"R_MAX": R_MAX, "ALIGN_TOL": ALIGN_TOL, "GAP_TOL": GAP_TOL, "MIN_CROSS_DEG": MIN_CROSS_DEG,
+                           "C": C}, int(os.environ.get("STEP4_WORKERS", "4") or 4))
+
+
 def main():
     not_in_k(RUN, "step2_pairs.py")                 # v3.2: mode K runs kt_seed.py instead
     (e1, e2), _, _ = events()
@@ -221,19 +235,17 @@ def main():
           f"{len(ib)} ({np.unique(S['fid'][ib]).size}) for E2")
     slack = GAP_TOL + (e1["d_max"] + e2["d_max"]) / C
     tscale = 2 * R_MAX / slack
-    tree = cKDTree(np.column_stack([X[ib], hb * tscale]))
-    PA = np.column_stack([X[ia], (ha + gap) * tscale])
-    rad = np.hypot(2 * R_MAX, 2 * R_MAX)
-    best, n_near, t0 = {}, 0, time.time()
+    t0 = time.time()
+    near = neighbours(S, X, hagl, ia, ib, np.column_stack([X[ia], (ha + gap) * tscale]),
+                      np.column_stack([X[ib], hb * tscale]), np.hypot(2 * R_MAX, 2 * R_MAX), e1, e2, gap)
+    n_near = near.count()                            # known before the search: what the run limit is set on
+    print(f"{n_near} nearby sample pairs to check (counted in {time.time() - t0:.1f} s)")
+    if not limit.fits("pairs", n_near):              # v3.3: this search would take the run past its limit
+        return
+    best, t0 = {}, time.time()
     bwin = {}                                        # v3.2 mode C: the window of each pair's kept spot
     cells = guarded("pairs_diag", CrossingCells)     # v3.2 PR-2 diagnostics: the valid crossings, binned per pair
-    for s in range(0, len(ia), 20000):
-        nb = tree.query_ball_point(PA[s:s + 20000], rad)
-        a_loc = np.repeat(np.arange(s, min(s + 20000, len(ia))), [len(x) for x in nb])
-        if a_loc.size == 0:
-            continue
-        b_loc = np.concatenate([np.asarray(x, np.int64) for x in nb if len(x)])
-        n_near += a_loc.size
+    for a_loc, b_loc in near.chunks(20000):
         a, b = ia[a_loc], ib[b_loc]
         spots = abeam_spots(S, X, hagl, a, b, e1, e2, gap)
         if spots is None:

@@ -443,7 +443,9 @@ def finalists():
     for si, s in enumerate(searches):
         path = WORK / s["dir"] / "ranked.json" if s["dir"] else WORK / "ranked.json"
         if not path.exists():
-            print(f"  search {si + 1} ({' + '.join(s['events'])}): no ranked.json, skipped")
+            out = s["dir"] and (WORK / s["dir"] / "skipped.json").exists()
+            print(f"  search {si + 1} ({' + '.join(s['events'])}): "
+                  + ("not made (the run limit)" if out else "no ranked.json, skipped"))
             continue
         ranked = [r for r in read_json(path) if r["trace_check"]["consistent"] is not False]
         if CLOCK:                                      # v3.1: the start time is given
@@ -666,7 +668,8 @@ def main():
     prim_hold = [names.index((h.get("fit") or "").rsplit(".", 1)[0]) if (h.get("fit") or "").rsplit(".", 1)[0]
                  in names else -1 for h in HOLDOUTS]
     write_json(WORK / "holdout.json",
-               {**kc, "verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+               {**kc, "verdict": verdict, "searches_planned": len(CFG.get("searches") or [0]),
+                "margin": margin, "expected_chance_others": others, "finalists": fin,
                 "best_p_luck": p_star, "suspect_flyovers": sorted(suspect),
                 "flyovers": [{"name": f["name"], "t": f["t"], "fit": f["fit"]} for f in FLY],
                 "luck": {"shifts": len(SHIFTS), "per_holdout": [float(q[j]) for j in prim_hold if j >= 0],

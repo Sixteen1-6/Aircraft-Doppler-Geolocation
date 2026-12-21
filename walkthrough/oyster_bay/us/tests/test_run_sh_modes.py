@@ -192,7 +192,7 @@ def test_run_sh_mode_a_lines_are_unchanged():
     body = src[src.index("while read -r _ MODE TAG NWIN"):]
     assert body.count('kc_reports "$TAG"') == 1                       # v3.3 PR-A: C's alone (K's branch is parked)
     assert body.index('run "$TAG.verdict" kt_verdict.py') < body.index('kc_reports "$TAG"')
-    assert src.index("unset INPUTS INPUTS_MODE") < src.index('run pick pick_events.py')
+    assert src.index("unset INPUTS INPUTS_MODE") < src.index('-u pick_events.py "$AUDIO"')
     assert src.index("\nA_FULL=1 ") < src.index('if [ -n "$KC" ]; then                       # v3.2: refuse bad')
     assert src.index("run extract step1_extract.py") < src.index('if [ -n "$A_FULL" ]; then') < \
         src.index('[ -f "$W/pairs.npz" ] || run pairs step2_pairs.py')
@@ -220,16 +220,62 @@ def test_a_stopped_pick_with_a_start_writes_the_parked_verdict(tmp_path, setup):
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_a_stopped_pick_without_a_c_run_still_ends_with_exit_1(tmp_path, setup):
-    """No INPUTS, or every start beyond an hour (no C run): a stopped pick ends run.sh with exit 1, as in v3.1.1, and
-    no parked verdict is written."""
+def test_a_stopped_pick_without_a_c_run_ends_with_a_verdict(tmp_path, setup):
+    """v3.3: with no INPUTS, or every start beyond an hour (no C run), a stopped pick ends run.sh with exit 0 and the
+    verdict limit.py writes (until v3.3: exit 1 and no verdict)."""
     py, rec, inputs = setup
     (rec / "config.json").unlink()
     for extra in ({}, {"INPUTS": str(inputs), "FAKE_PLAN": "A needed"}):
         r, calls = _run(tmp_path, py, {"FAKE_PICK_FAIL": "1", **extra})
-        assert r.returncode == 1 and _step(calls[-1]) == "pick_events.py", r.stdout
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert [_step(c) for c in calls][-2:] == ["pick_events.py", "limit.py"]
+        assert calls[-1][3] == "limit.py stop R 2024-01-01 --kept 1"
         assert "the search needs two" in r.stdout and "parked" not in r.stdout
         (tmp_path / "calls.log").unlink()
+
+
+LIMIT_FAKE = """#!/bin/bash
+# stands in for python: records each step; step $FAKE_AT of search $FAKE_SEARCH writes the run limit's marker
+S=$(basename "$RECORDING"); [ "$S" = R ] && S=
+D=$WALK_DATA/us/R/${INPUTS:+C-abc/}$S; mkdir -p "$D"
+echo "${S:--} $2 ${INPUTS:+C}" >> "$FAKE_LOG"
+[ "$1" = modes.py ] && [ "$2" = plan ] && printf '%s\\n' "$FAKE_PLAN"
+[ "$1" = "-c" ] && echo "said"
+if [ "$2" = "$FAKE_AT" ] && [ "$S" = "$FAKE_SEARCH" ]; then
+    F=skipped; [ -z "$S" ] && F=stopped
+    echo '{"verdict": "not located: too many"}' > "$D/$F.json"
+fi
+exit 0
+"""
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize("given", [False, True])
+@pytest.mark.parametrize("at", ["step2_pairs.py", "step3_quiet.py", "step4_score.py"])
+@pytest.mark.parametrize("search", ["", "S2"])
+def test_the_run_limit_ends_the_run_or_leaves_searches_out(tmp_path, setup, given, at, search):
+    """v3.3: a first search past the limit ends the run there, with no step 5 and no reports; a later one is left out
+    with every one after it, and step 5 runs on the rest."""
+    py, rec, inputs = setup
+    py.write_text(LIMIT_FAKE)
+    (rec / "S3").mkdir()
+    (rec / "S3" / "config.json").write_text(json.dumps({"name": "R/S3", "events": []}))
+    env = {"FAKE_AT": at, "FAKE_SEARCH": search}
+    if given:
+        env.update(INPUTS=str(inputs), FAKE_PLAN="RUN C C-abc 1")
+    r, _ = _run(tmp_path, py, env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    calls = [ln.split(" ") for ln in (tmp_path / "calls.log").read_text().splitlines()]
+    steps = [(c[0], c[1]) for c in calls if c[1].startswith("step") and c[1] != "step1_extract.py"]
+    every = ["step2_pairs.py", "step3_quiet.py", "step4_score.py"]
+    upto = every[:every.index(at) + 1]
+    if search == "":
+        assert steps == [("-", s) for s in upto]
+        assert "ends here" in r.stdout and not any(c[1] in ("trace_report.py", "slides.py") for c in calls)
+    else:
+        assert steps == [("-", s) for s in every] + [("S2", s) for s in upto] + [("-", "step5_holdout.py")]
+        assert "search S2 and any after it: left out" in r.stdout
+        assert [c[1] for c in calls if c[1] in ("trace_report.py", "slides.py")] == ["trace_report.py", "slides.py"]
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")

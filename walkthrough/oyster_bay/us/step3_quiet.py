@@ -58,6 +58,7 @@ from common import (
 from afg.audio import remove_steady
 from flyloc import adsb, geo
 
+import limit
 from modes import not_in_k
 
 BALL_MARGIN = 100.0        # m beyond the radius in the sample search: a pass can dip inside between two 4 s samples
@@ -80,6 +81,9 @@ def main():
     if frozen_overrides() and os.environ.get("FROZEN") == "1":   # every override, the K/C-only ones too
         raise SystemExit("FROZEN=1: a frozen run takes no quiet-check setting from the environment; "
                          f"unset {' '.join(frozen_overrides())}")
+    with np.load(WORK / "pairs.npz") as P:
+        if not limit.fits("quiet", len(P["lat"])):     # v3.3: this search would take the run past its limit
+            return
     if QUIET_MODE == "heard":
         main_heard()
     elif QUIET_MODE == "v2":

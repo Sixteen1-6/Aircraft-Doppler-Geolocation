@@ -73,6 +73,7 @@ from afg.scoring import (
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
+import limit
 from modes import not_in_k, scorer_clocks, window_spans
 
 PRUNE = int(os.environ.get("STEP4_PRUNE", "0") or 0)    # 0: every spot of every pair (the default); see above
@@ -84,6 +85,13 @@ def fine_groups(top, clocks=None, pair_clock=None):
     if clocks is None:
         return [(g, None) for g in scorer.groups(top)]
     return [(g, ck) for k, ck in enumerate(clocks) for g in scorer.groups(top[pair_clock[top] == k])]
+
+
+def spot_count(strip):
+    """How many spots prepare() lays for these pairs: the full grid for a crossing, five rows along a strip. Known
+    before any work (v3.3, limit.py); an upper bound, as a pair without afg tracks around both passes gets none."""
+    along = np.floor((2 * (strip + NODE_STEP) + 1e-6) / NODE_STEP) + 1
+    return int(np.where(strip > 0, 5 * along, (2 * NODE_HALF + 1) ** 2).sum())
 
 
 def prepare():
@@ -171,6 +179,7 @@ def main():
     not_in_k(RUN, "step4_score.py")                  # v3.2: mode K runs kt_score.py instead
     with np.load(WORK / "pairs_quiet.npz") as Q:
         n0 = len(Q["lat"])
+        spots = spot_count(Q["strip"] if "strip" in Q else np.zeros(n0))
     if n0 == 0:                                      # v3.2.1: no pair left (common in a clock-filtered search S<k>):
         print(f"0 pairs to score against {SPEC.name}: nothing to score")   # an empty ranking, not a crash in
         e = np.zeros(0)                                                     # afg_tracks (no window to read)
@@ -178,6 +187,8 @@ def main():
                  pair=np.zeros(0, np.int64))
         write_json(WORK / "ranked.json", [], indent=1)
         print("\n0 of 0 hypotheses reproduce the traced curves; best 10:")
+        return
+    if not limit.fits("score", spots):               # v3.3: this search would take the run past its limit
         return
     S = prepare()
     evs, traces, fits, n, icao, fl, R, ter, pi, cand, spec, cfgs, cwin, clocks, pair_clock = (

@@ -63,12 +63,12 @@ python test-suite/tools/run_blind.py TS11 TS14-TS16 --dry-run           # the ma
 
 It refuses an environment that holds a start time, an answer key or a frozen setting, and a machine without uv,
 aria2c or bash; runs the guard; checks every clip's SHA-256; then runs each clip once as
-`./locate CLIP DATE --name CLIP_v321` (mode A, `FROZEN=1`). One clip runs alone until the day's ADS-B positions are
+`./locate CLIP DATE --name CLIP_v33` (mode A, `FROZEN=1`). One clip runs alone until the day's ADS-B positions are
 cached (all clips share the day); then the rest run, several at once, each started only when the free memory holds
 one more. If two clips in a row end before the day is cached, the batch stops rather than fail every clip. Logs,
 `summary.json` (exit codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json`
-(grade.py's format) go to `<data>/blind_v321/`. To change how many clips run at once mid-run, write the number to
-`<data>/blind_v321/jobs`. Running it again resumes. It never grades.
+(grade.py's format) go to `<data>/blind_v33/`. To change how many clips run at once mid-run, write the number to
+`<data>/blind_v33/jobs`. Running it again resumes. It never grades.
 
 Only speed differs between machines: how many clips run at once (`jobs`) and how many step 4 threads each uses
 (`threads`, passed as `STEP4_WORKERS`, which changes no result). Both are worked out from the cores and memory this

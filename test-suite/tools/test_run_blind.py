@@ -157,7 +157,7 @@ def test_lfs_pointer_is_reported(tmp_path, monkeypatch):
 
 
 def test_pipeline_tag():
-    assert rb.pipeline_tag() == "v321"
+    assert rb.pipeline_tag() == "v33"
 
 
 # ----------------------------------------------------------------------------------------------------- answers
@@ -346,4 +346,13 @@ def test_dry_run_prints_plan(capsys, monkeypatch):
     assert rb.main(["TS11-TS12", "--cores", "8", "--mem-gb", "32", "--dry-run", "--data", "/tmp/fd"]) == 0
     out = capsys.readouterr().out
     assert "2 clip(s) TS11, TS12; 2 at once, STEP4_WORKERS=3 each" in out
-    assert "--name TS11_v321 --data /tmp/fd" in out
+    assert "--name TS11_v33 --data /tmp/fd" in out
+
+
+def test_a_run_past_the_limit_has_a_verdict_and_no_location(tmp_path):
+    """v3.3 (limit.py): a run that ended before step 5 has no answer, whatever its finished steps left."""
+    w = tmp_path / "us" / "TS11_v33"
+    w.mkdir(parents=True)
+    (w / "stopped.json").write_text(json.dumps({"verdict": "not located: too many flights to search (x)"}))
+    (w / "ranked.json").write_text(json.dumps([{"lat": 1.0, "lon": 2.0, "rec_start_utc": 0}]))
+    assert rb.answer(tmp_path, "TS11_v33") == (None, None, None, "not located: too many flights to search (x)", None)

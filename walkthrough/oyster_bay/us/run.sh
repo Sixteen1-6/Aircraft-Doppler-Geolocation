@@ -12,10 +12,14 @@
 #   selects. Every start whose tolerance is up to an hour, exact times too, is searched by mode C (v3.1's pair search
 #   over the clock windows). v3.3 PR-A: mode K is parked (PARKED_MODE_K.md; its run.sh parts, as they stood, are in
 #   parked/mode_k/run_k.sh.txt). Until v3.3 it was the fallback when the picker stopped short of two fly-overs ("the
-#   search needs two" in its log) over the starts with a tolerance up to 15 s. Now, when the picker stops that way on a
-#   run with a C run, run.sh prints that mode K is parked, writes the verdict "not located" (modes.py parked:
-#   <C folder>/result_k.json, no location) and exits 0; any other picker failure, and a stop with no C run (every start
-#   beyond an hour, or no INPUTS), ends run.sh with exit 1 as before. The C run reuses mode A's picker output and
+#   search needs two" in its log) over the starts with a tolerance up to 15 s. Now a picker that stops that way ends
+#   run.sh with exit 0 and the verdict "not located": with a C run in its folder (modes.py parked:
+#   <C folder>/result_k.json, no location), else in $WALK_DATA/us/NAME/stopped.json (limit.py stop). Any other picker
+#   failure ends run.sh with exit 1.
+#   v3.3, the run limit (limit.py): steps 2-4 count their work before doing it. A first search that would pass the
+#   limit writes stopped.json (the verdict) and mode A, or the C run, ends there; a later one (S<k>) writes
+#   S<k>/skipped.json, it and any after it are left out, and step 5 judges the searches made. outcome.py turns any
+#   ending into one line. The C run reuses mode A's picker output and
 #   step 1 and writes $WALK_DATA/us/NAME/C-<hash>/ and $WALK_DATA/NAME.C-<hash>.<step>.log, never A's files (<hash>:
 #   salted by $WALK_DATA/.kc_salt, which must not be shared). A relative INPUTS is read from the caller's folder. It
 #   then rates its finalists (kt_evidence.py) and gives its verdict (kt_verdict.py: "VERDICT (C): ...",
@@ -103,9 +107,11 @@ run() {
     timing "$step" $((SECONDS - t0)) ok
 }
 
-A_STOP=""                                   # v3.3 PR-A: set when the picker stops short of two fly-overs on a run
-if [ ! -f "$RECORDING/config.json" ] && [ -n "${KC_RUNS:-}" ]; then   # with a C run (mode K went on from here until
-    echo "===== pick $(date -u +%H:%M:%S)"                             # v3.3; it is parked)
+left_out() { [ -f "$1/stopped.json" ] || [ -f "$1/skipped.json" ]; }   # v3.3 (limit.py): past the run limit
+
+A_STOP=""                                   # set when the picker keeps fewer than two fly-overs: nothing to search
+if [ ! -f "$RECORDING/config.json" ]; then
+    echo "===== pick $(date -u +%H:%M:%S)"
     T0=$SECONDS
     if "${PYTHON:-python3}" -u pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
         ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"} > "$L.pick.log" 2>&1; then
@@ -116,26 +122,31 @@ if [ ! -f "$RECORDING/config.json" ] && [ -n "${KC_RUNS:-}" ]; then   # with a C
         timing pick $((SECONDS - T0)) failed; tail -8 "$L.pick.log"; exit 1   # any other failure: as run()
     fi
 fi
-if [ -n "$A_STOP" ]; then                   # v3.3 PR-A: the parked verdict, then stop (nothing else can run)
-    KEPT=$(grep -oE "only [0-9]+ usable" "$L.pick.log" | grep -oE "[0-9]+" | tail -1)
-    echo "===== mode K is parked (PARKED_MODE_K.md): not located, the picker kept ${KEPT:-0} fly-over(s)"
-    while read -r _ MODE TAG _; do
-        [ -z "${MODE:-}" ] || echo "===== mode $MODE ($TAG): not run, it needs the picker's two fly-overs"
-    done <<< "$KC_RUNS"
-    "${PYTHON:-python3}" modes.py parked "$KC" --name "$NAME" --date "$DATE" --kept "${KEPT:-0}" || exit 1
+if [ -n "$A_STOP" ]; then                   # v3.3: "not located" is an answer, so this ends with exit 0 (until v3.3
+    KEPT=$(grep -oE "only [0-9]+ usable" "$L.pick.log" | grep -oE "[0-9]+" | tail -1)    # exit 1 without a start)
+    if [ -n "${KC_RUNS:-}" ]; then          # a start is given: mode C's folder gets the verdict (modes.py parked)
+        echo "===== mode K is parked (PARKED_MODE_K.md): not located, the picker kept ${KEPT:-0} fly-over(s)"
+        while read -r _ MODE TAG _; do
+            [ -z "${MODE:-}" ] || echo "===== mode $MODE ($TAG): not run, it needs the picker's two fly-overs"
+        done <<< "$KC_RUNS"
+        "${PYTHON:-python3}" modes.py parked "$KC" --name "$NAME" --date "$DATE" --kept "${KEPT:-0}" || exit 1
+    else
+        "${PYTHON:-python3}" limit.py stop "$NAME" "$DATE" --kept "${KEPT:-0}" || exit 1
+    fi
     exit 0
 fi
-[ -f "$RECORDING/config.json" ] || run pick pick_events.py "$AUDIO" --name "$NAME" --date "$DATE" \
-    ${START_UTC:+--start-utc "$START_UTC"} ${CLOCK_TOL:+--clock-tol "$CLOCK_TOL"}
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
 run extract step1_extract.py
 if [ -n "$A_FULL" ]; then                   # v3.2.1: with INPUTS, only with WITH_A=1 or "A needed" (not indented)
 [ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
 grep -E "survive|strips" "$L.pairs.log"
-[ -f "$W/pairs_quiet.npz" ] || run quiet step3_quiet.py
-grep -E "pairs pass" "$L.quiet.log"
-[ -f "$W/ranked.json" ] || run score step4_score.py
-grep -A3 "reproduce the traced" "$L.score.log" | cut -c1-160
+left_out "$W" || [ -f "$W/pairs_quiet.npz" ] || run quiet step3_quiet.py
+left_out "$W" || grep -E "pairs pass" "$L.quiet.log"
+left_out "$W" || [ -f "$W/ranked.json" ] || run score step4_score.py
+left_out "$W" || grep -A3 "reproduce the traced" "$L.score.log" | cut -c1-160
+if left_out "$W"; then                      # v3.3: the first search is past the run limit: that is the answer
+echo "===== mode A ends here: $("${PYTHON:-python3}" -c "import json,sys; print(json.load(open(sys.argv[1]))['verdict'])" "$W/stopped.json")"
+else
 # v3: the other searches (pairs of fly-overs; recordings/NAME/S<k>/config.json), each holding out the rest
 for SUB in "$RECORDING"/S*/; do
     [ -f "$SUB/config.json" ] || continue
@@ -143,11 +154,12 @@ for SUB in "$RECORDING"/S*/; do
     echo "----- search $k: $("${PYTHON:-python3}" -c "import json,sys; print(' + '.join(json.load(open(sys.argv[1]))['events']))" "$SUB/config.json")"
     [ -f "$W/$k/pairs.npz" ] || run "$k.pairs" step2_pairs.py
     grep -E "survive" "$L.$k.pairs.log"
-    [ -f "$W/$k/pairs_quiet.npz" ] || run "$k.quiet" step3_quiet.py
-    grep -E "pairs pass" "$L.$k.quiet.log"
-    [ -f "$W/$k/ranked.json" ] || run "$k.score" step4_score.py
-    grep -A1 "reproduce the traced" "$L.$k.score.log" | cut -c1-160
+    left_out "$W/$k" || [ -f "$W/$k/pairs_quiet.npz" ] || run "$k.quiet" step3_quiet.py
+    left_out "$W/$k" || grep -E "pairs pass" "$L.$k.quiet.log"
+    left_out "$W/$k" || [ -f "$W/$k/ranked.json" ] || run "$k.score" step4_score.py
+    left_out "$W/$k" || grep -A1 "reproduce the traced" "$L.$k.score.log" | cut -c1-160
     export RECORDING=$MAIN_REC
+    left_out "$W/$k" && { echo "----- search $k and any after it: left out (the run limit)"; break; }
 done
 [ -f "$W/holdout.json" ] || run holdout step5_holdout.py
 grep -E "^VERDICT|^  finalist" "$L.holdout.log"
@@ -156,6 +168,7 @@ run slides slides.py --logs "$L" ${ANSWER_KEY:+--key "$ANSWER_KEY"} --out "$W/re
 echo "===== done $(date -u +%H:%M:%S)"
 echo "slides: $W/report/slides/index.html"
 echo "trace:  $W/report/trace/index.html"
+fi                                          # v3.3: end of a first search within the limit
 else
 echo "===== mode A: steps 2-5 not run (the given start is searched by mode C; WITH_A=1 runs mode A too)"
 fi                                          # v3.2.1: end of mode A's steps 2-5
@@ -186,18 +199,24 @@ while read -r _ MODE TAG NWIN; do
     "${PYTHON:-python3}" modes.py passtest "$W/$TAG" || exit 1       # v3.2 PR-5f: evidence of another KC_PASS_TEST
     [ -f "$W/$TAG/pairs.npz" ] || run "$TAG.pairs" step2_pairs.py
     grep -E "survive|strips" "$L.$TAG.pairs.log"
-    [ -f "$W/$TAG/pairs_quiet.npz" ] || run "$TAG.quiet" step3_quiet.py
-    grep -E "pairs pass" "$L.$TAG.quiet.log"
-    [ -f "$W/$TAG/ranked.json" ] || run "$TAG.score" step4_score.py
-    grep -A3 "reproduce the traced" "$L.$TAG.score.log" | cut -c1-160
+    left_out "$W/$TAG" || [ -f "$W/$TAG/pairs_quiet.npz" ] || run "$TAG.quiet" step3_quiet.py
+    left_out "$W/$TAG" || grep -E "pairs pass" "$L.$TAG.quiet.log"
+    left_out "$W/$TAG" || [ -f "$W/$TAG/ranked.json" ] || run "$TAG.score" step4_score.py
+    left_out "$W/$TAG" || grep -A3 "reproduce the traced" "$L.$TAG.score.log" | cut -c1-160
+    if left_out "$W/$TAG"; then             # v3.3: the first search is past the run limit: that is the answer
+        echo "===== mode $MODE ends here (verdict in $W/$TAG/stopped.json)"
+        unset INPUTS INPUTS_MODE
+        continue
+    fi
     for SUB in "$RECORDING"/S*/; do
         [ -f "$SUB/config.json" ] || continue
         k=$(basename "$SUB"); MAIN_REC=$RECORDING; export RECORDING=${SUB%/}
         echo "----- $TAG search $k"
         [ -f "$W/$TAG/$k/pairs.npz" ] || run "$TAG.$k.pairs" step2_pairs.py
-        [ -f "$W/$TAG/$k/pairs_quiet.npz" ] || run "$TAG.$k.quiet" step3_quiet.py
-        [ -f "$W/$TAG/$k/ranked.json" ] || run "$TAG.$k.score" step4_score.py
+        left_out "$W/$TAG/$k" || [ -f "$W/$TAG/$k/pairs_quiet.npz" ] || run "$TAG.$k.quiet" step3_quiet.py
+        left_out "$W/$TAG/$k" || [ -f "$W/$TAG/$k/ranked.json" ] || run "$TAG.$k.score" step4_score.py
         export RECORDING=$MAIN_REC
+        left_out "$W/$TAG/$k" && { echo "----- search $k and any after it: left out (the run limit)"; break; }
     done
     [ -f "$W/$TAG/holdout.json" ] || run "$TAG.holdout" step5_holdout.py
     grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log" | sed "s/^/[mode $MODE, v3.1.1's rule, unchecked] /"

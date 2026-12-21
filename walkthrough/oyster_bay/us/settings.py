@@ -9,15 +9,14 @@ environment by common._env; their defaults are QUIET_DEFAULTS below, and the val
 Moving a setting here changes no value: each is the number the step had before, with its comment and source.
 """
 
-PIPELINE_VERSION = "v3.1.1"              # written to WORK/VERSION; a step refuses a WORK made by another version.
-                                         # Bumped by the PR that changes a result: v3.1.1 since PLAN_v3.2 PR-4a
+PIPELINE_VERSION = "v3.3"                # written to WORK/VERSION; a step refuses a WORK made by another version. A
+                                         # change that can change a result bumps it. v3.3: the run limit (limit.py)
+                                         # may leave searches out; v3.1.1 until then
 LEGACY_VERSION = "v3.1"                  # what made a WORK that has outputs but no VERSION: VERSION is new in v3.2
                                          # PR-3, so only v3.1 (or an earlier version) can have made it. A label, not
                                          # a setting: it stays "v3.1" when PIPELINE_VERSION is bumped
-KC_VERSION = "v3.2.1"                    # v3.2 PR-5: the version of mode K/C outputs (WORK/<mode>-<hash>/VERSION,
-                                         # holdout.json). Mode A (no inputs.json) keeps PIPELINE_VERSION. A label.
-                                         # v3.2.1 (PLAN_v3.2-exact): no decoys, exact times by C, so a v3.2 K/C folder
-                                         # (decoy verdicts) is refused, not reused
+KC_VERSION = "v3.3"                      # the version of a given start's outputs (WORK/C-<hash>/VERSION,
+                                         # holdout.json, result_k.json). PIPELINE_VERSION's since v3.3 (v3.2.1 before)
 
 # ---- v3.2 modes (modes.py; PLAN_v3.2 §1, "Mode boundaries"; v3.3 PR-A: mode K is parked, below) ------------
 C_MAX_TOL = 3600.0                       # s, largest start tolerance of mode C (inclusive): v3.2.1, every start up to
@@ -49,6 +48,19 @@ KEEP_REL_RMS = 0.01                      # a kept fit's residual is at most 1 % 
 V_MIN = 30.0                             # m/s, slowest kept fly-over (choice, as in v1-v3.1; the fastest is V_MAX)
 D_MIN = 150.0                            # m, nearest kept fly-over (choice, as in v1-v3.1)
 MIN_POINTS = 25                          # traced points a kept fit needs (choice, as in v1-v3.1)
+
+# ---- the run limit (limit.py, v3.3) ------------------------------------------------------------------------------
+MIN_FLYOVERS = 2                         # a search needs two fly-overs
+RUN_LIMIT_S = 1200.0                     # predicted s (the user's "20 to 30 minutes"): planned for 20 on an ordinary
+                                         # 4-core computer, so a prediction half as much again too low still ends by 30
+RUN_COST_S = {                           # what the prediction is made of: s, or s per unit, on such a computer
+    "fixed": 480.0,                      # reading the day's flights (step 1), the hold-out check, the reports
+    "audio_s": 0.05,                     # per second of recording: spectrograms, detection and tracing (the picker)
+    "search": 100.0,                     # per search: loading the flights in steps 2 to 4, and the 100-pair fine pass
+    "pairs": 4e-8,                       # step 2, per pair of flight samples within reach
+    "quiet": 0.004,                      # step 3, per pair of flights
+    "score": 1 / 9000,                   # step 4, per spot (coarse pass)
+}
 
 # ---- step 2: pairs of flights -------------------------------------------------------------------------------
 PAIR_CLASSES = ("prop", "unknown")       # the two fly-overs are propeller tones
