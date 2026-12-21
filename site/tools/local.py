@@ -129,9 +129,9 @@ def picture(spec, out):
     n = s.shape[1] // 9 * 9
     s = s[:, :n].reshape(len(s), -1, 9).mean(2)                    # 1.8 s a column
     s = s[: len(s) // 2 * 2].reshape(-1, 2, s.shape[1]).mean(1)[::-1]
-    lo, hi = 0.6, np.percentile(s, 99.85)
-    img = (np.clip((s - lo) / (hi - lo), 0, 1) ** 0.8 * 255).astype(np.uint8)
-    rgba = np.zeros((*img.shape, 4), np.uint8)
+    lo, hi = 1.0, np.percentile(s, 99.5)
+    img = (np.clip((s - lo) / (hi - lo), 0, 1) ** 0.6 * 255).astype(np.uint8)
+    rgba = np.full((*img.shape, 4), 255, np.uint8)
     rgba[..., 3] = img
     Image.fromarray(rgba).save(out, quality=70, alpha_quality=70, method=6)
     print(out, img.shape, out.stat().st_size)

@@ -62,7 +62,7 @@ def tracks(cache, out, lat_col, lon_col):
         total += len(p)
     v = np.log1p(hits.reshape(H * ZOOM, W * ZOOM))
     v = np.clip(v / np.percentile(v[v > 0], 99.5), 0, 1)
-    rgba = np.zeros((*v.shape, 4), np.uint8)
+    rgba = np.full((*v.shape, 4), 255, np.uint8)
     rgba[..., 3] = (v * 255).astype(np.uint8)
     Image.fromarray(rgba).save(out, quality=60, alpha_quality=60, method=6)
     print(out, out.stat().st_size, total, "positions")
