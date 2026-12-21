@@ -1,7 +1,7 @@
 # Evaluation: 1337isnot1337/DOPPLERGEIST on the Oyster Bay recording
 
-- Project: `1337isnot1337/DOPPLERGEIST` v0.1.3 (Python + 4 optional C extensions), `git clone --depth 1` at commit `a033f83574a450cb1837bf7c5acfa8b6550634cc` (2026-11-22), in `C:\Users\shubh\flyover-data\repos\dopplergeist` (tracked files not modified).
-- Work dir: `C:\Users\shubh\flyover-data\work\dopplergeist\` (scripts, logs, result tarballs under `results\`). Runtime state (venv, the tool's flight index, job directories) is on the WSL Ubuntu ext4 disk at `/home/shub/dg/` (see section 2).
+- Project: `1337isnot1337/DOPPLERGEIST` v0.1.3 (Python + 4 optional C extensions), `git clone --depth 1` at commit `a033f83574a450cb1837bf7c5acfa8b6550634cc` (2026-11-22), in `~/flyover-data/repos/dopplergeist` (tracked files not modified).
+- Work dir: `~/flyover-data/work/dopplergeist/` (scripts, logs, result tarballs under `results\`). Runtime state (venv, the tool's flight index, job directories) is on the WSL Ubuntu ext4 disk at `/home/shub/dg/` (see section 2).
 - Clip: `audio\oyster_bay.webm`, SHA-256 `6884324b…6692d` (verified in WSL; the tool records the same hash as `source_sha256`).
 - ADS-B: the local adsb.lol release `v2026.09.08-planes-readsb-prod-0` (`.tar.aa` + `.tar.ab`), read by the tool's own archive reader. The tool verified both parts against the SHA-256 digests in the GitHub release metadata.
 - Prior given to the tool: only the date 2026-09-08. Start window = the whole UTC day 00:00:00–23:59:59. No box for the primary test.
@@ -216,4 +216,4 @@ These are ideas only. The PolyForm Noncommercial licence forbids reusing the cod
 6. **WSL environment gaps.** `python3 -m venv` failed with `ensurepip is not available ... apt install python3.12-venv` (sudo needs a password), and there is no ffmpeg in WSL. Worked around with `--without-pip --system-site-packages` and the Windows ffmpeg shim.
 7. **Terrain needs a big download.** The built-in terrain provider downloads Copernicus GLO-90 tiles for every searched cell, which is several GB for CONUS and not allowed under the brief. I replaced it with `terrain.constant_m = 0`.
 
-**Files.** Scripts are in `C:\Users\shubh\flyover-data\work\dopplergeist\scripts\`, logs in `...\logs\`, and the job artifacts (minus decoded audio and media) in `...\results\job-conus-auto.tgz`, `job-conus-assisted.tgz` and `job-box-assisted.tgz`. The flight index and full job dirs are in WSL at `/home/shub/dg/`.
+**Files.** Scripts are in `~/flyover-data/work/dopplergeist/scripts/`, logs in `...\logs\`, and the job artifacts (minus decoded audio and media) in `...\results\job-conus-auto.tgz`, `job-conus-assisted.tgz` and `job-box-assisted.tgz`. The flight index and full job dirs are in WSL at `/home/shub/dg/`.

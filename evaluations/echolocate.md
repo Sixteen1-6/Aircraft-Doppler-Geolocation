@@ -1,6 +1,6 @@
 # echolocate on the Oyster Bay clip (whole-US, date-only test)
 
-Repo: https://github.com/codyps/echolocate, commit `6f73d98dc466614e4e444043afebb36e9970255d` (2026-11-03), cloned with `--depth 1` to `C:\Users\shubh\flyover-data\repos\echolocate`. Work dir: `C:\Users\shubh\flyover-data\work\echolocate\`. Licence: MIT (code). Running and evaluating it is allowed. The data shipped with the repo keeps its own licences (adsb.lol is ODbL).
+Repo: https://github.com/codyps/echolocate, commit `6f73d98dc466614e4e444043afebb36e9970255d` (2026-11-03), cloned with `--depth 1` to `~/flyover-data/repos/echolocate`. Work dir: `~/flyover-data/work/echolocate/`. Licence: MIT (code). Running and evaluating it is allowed. The data shipped with the repo keeps its own licences (adsb.lol is ODbL).
 
 **Bottom line:** echolocate could not search the continental US from the date alone, and it could not search the shared regional box either. Its hard package and search limits and its per-cell cost block both. In 70 minutes, with 3 workers on seeded-random 1°×1° tiles, it fully covered **0.14 %** of the CONUS box (2 of 1,534 tiles, one of them without any aircraft) and covered another 0.009 % partly. Its only candidates were single-event matches **1,109 km** from the truth. The tile containing the truth is number 1,387 of 1,534 in the fixed order, so it was never reached. The true pair (N22NY + N93CQ) was not ranked. Location error, start-time error and rank are therefore "not obtained".
 

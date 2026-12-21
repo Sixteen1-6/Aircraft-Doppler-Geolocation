@@ -77,7 +77,7 @@ left to the picker PR that uses them).
 collects them, but they are not expected to pass until K's routing is restored: they call `INPUTS_MODE=K`,
 `modes.py kbase` and `run.sh`'s K branch, and their helpers' paths still point at `us/tests/`. The join and chain
 tests moved to `tests/test_pieces.py`, and the `kt_fits` tests to `tests/test_kt_fits_measured.py`; both stay active.
-The scripts in `handoff/harness/` that call `tests/kt_e2e.py` or `tests/kt_runsh.py` are records of past checks, run
+The scripts in `docs/history/handoff/harness/` that call `tests/kt_e2e.py` or `tests/kt_runsh.py` are records of past checks, run
 against the commits they name.
 
 ## Un-parking

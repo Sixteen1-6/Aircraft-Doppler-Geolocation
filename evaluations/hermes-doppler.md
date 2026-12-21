@@ -2,8 +2,8 @@
 
 Tool: **hermes-aircraft-doppler-geolocation** v0.3.1, https://github.com/mojomast/hermes-aircraft-doppler-geolocation,
 commit `14b4b0c841de0a77c0eb405a311acc540d3a1b58` (2026-11-03), cloned `--depth 1` to
-`C:\Users\shubh\flyover-data\repos\hermes-doppler`. Licence: **MIT** (Kyle Durepos, 2026). It allows running and evaluating it.
-Work dir: `C:\Users\shubh\flyover-data\work\hermes-doppler\`. Evaluated 2026-11-28.
+`~/flyover-data/repos/hermes-doppler`. Licence: **MIT** (Kyle Durepos, 2026). It allows running and evaluating it.
+Work dir: `~/flyover-data/work/hermes-doppler/`. Evaluated 2026-11-28.
 
 Before measuring I had seen only the shared brief (which has the answer key, used here only for grading). The repo's
 eval set does **not** include Oyster Bay: `docs/evaluation.md` lists all clips (CRQ, DAB, VNY, LGB, ADS, OSH, livestreams,
@@ -50,7 +50,7 @@ whole-country mode.
 ## 2. Inputs and exactly what I ran
 
 Inputs: the real clip `audio\oyster_bay.webm` (SHA-256 verified 6884324b...692d), the date 2026-09-08 (no time, no area),
-and the US-wide readsb traces `C:\Users\shubh\flyover-data\adsb_conus\traces` (48,496 aircraft). No event windows, bands or
+and the US-wide readsb traces `~/flyover-data/adsb_conus/traces` (48,496 aircraft). No event windows, bands or
 other hand input. DEM and weather were **not** downloaded: all locate runs used `--offline`, so the tool used flat terrain
 (0 m + 1.5 m mic) and c = 343 m/s (its documented offline fallback). The only download was the 110 KB aircraft-type table.
 
@@ -95,15 +95,15 @@ events. Wall time 580 s tonal, 924 s with broadband; peak RSS 1.45 GB / 1.41 GB.
 
 ### Whole-US search (primary)
 
-PENDING_US
+Not recorded: the run was stopped before it finished.
 
 ### Shared regional box (secondary, not the test)
 
-PENDING_REG
+Not recorded: the run was stopped before it finished.
 
 ## 4. Time breakdown
 
-PENDING_TIME
+Not recorded: the run was stopped before it finished.
 
 ## 5. Strengths, weaknesses, failure modes, manual input
 
@@ -122,7 +122,7 @@ Weaknesses / failure modes seen here
   the NYC/Long Island disc (1,158 aircraft, 3,807 segments) needed ~2 h for the 1 km level alone.
 - **Detection recall on this clip is poor**: 1 of the 2 key flyovers found, and that one is 4.75 s long with -15 % speed and
   -29 % distance; 3 spurious or non-key events were accepted. It needs >= 2 consistent events for `confidence: ok`.
-- **The confidence flag is not trustworthy at country scale**: PENDING_OKFRAC of scored tiles away from the truth came back
+- **The confidence flag is not trustworthy at country scale**: some scored tiles away from the truth came back (the share was not recorded)
   `confidence: ok` with tight 95 % areas, because with 4 loose events and a whole day of traffic some aircraft pair always fits.
   The README itself warns that `ok` is not a guarantee (its one held-out `ok` was 13.2 km off).
 - Date-only mode silently asks for the **next UTC day's** ADS-B too (t0 window end + clip duration lands on 00:00 of 09-09), i.e.
@@ -169,5 +169,5 @@ crop of the day into memory (with a CONUS cache that is tens of GB of Python obj
 - Date-only mode also requests the next UTC day. Offline with no 09-09 crop it fails (observed, exit code 2):
   `"offline: no cached ADS-B crop for 2026-09-09 covering lat 32.3874..33.6126, lon -97.7305..-96.2695"` (worked around with
   an empty 09-09 crop; online it would download the 09-09 release). Both error strings above were reproduced with the CLI.
-- Whole-US tiling is infeasible in our time budget: PENDING_PROJ
+- Whole-US tiling is infeasible in our time budget: no projection was recorded before the run was stopped
 - Heavy-job slot waits: ~3 h waiting for a slot before the ADS-B conversion could run (not counted in the time table).

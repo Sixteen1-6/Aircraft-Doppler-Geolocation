@@ -1,6 +1,6 @@
 # v3.2 amendment: no decoys, no wrong-time self-test, and a fast route for exact start times
 
-**PARKED (v3.3 PR-A, 2026-12-12): mode K never runs. See [PARKED_MODE_K.md](PARKED_MODE_K.md); every mode K part of this
+**PARKED (v3.3 PR-A, 2026-12-12): mode K never runs. See [PARKED_MODE_K.md](../../walkthrough/oyster_bay/us/PARKED_MODE_K.md); every mode K part of this
 page is kept as the record of what K did, and nothing in it runs.**
 
 Status: **plan, decided; to be built on `dev/v32-h` (from `dev/v32-g`, the stack tip), as one draft PR on top of

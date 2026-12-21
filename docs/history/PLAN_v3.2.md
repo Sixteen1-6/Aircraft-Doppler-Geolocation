@@ -2,8 +2,8 @@
 
 Status: **plan, agreed in a brainstorming session on 2026-11-29; the decisions in §5 were made the same day.**
 Base: `main` at `5bdc8e7` (TS11-TS20 added). Inputs to the plan:
-- the TS02-TS06 known-start dev runs ([summary](../../../test-suite/runs/TS02-TS06_pipeline-v3.1-known-start_SUMMARY.md));
-- [BLIND.md](BLIND.md);
+- the TS02-TS06 known-start dev runs ([summary](../../test-suite/runs/TS02-TS06_pipeline-v3.1-known-start_SUMMARY.md));
+- [BLIND.md](../../walkthrough/oyster_bay/us/BLIND.md);
 - a code reading of v3.1;
 - the opt-in heard quiet check on `dev/quiet-check-heard-aircraft` (PR-1b).
 

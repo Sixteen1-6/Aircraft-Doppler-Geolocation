@@ -229,8 +229,8 @@ the totals): the download is network-bound and done once per date, so it is outs
 
 ### v3.2.1: what is known about the start (`INPUTS=inputs.json`, PLAN_v3.2 §1, PLAN_v3.2-exact)
 
-All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](V3.2.md).
-v3.2.1 ([PLAN_v3.2-exact.md](PLAN_v3.2-exact.md), the user's decisions of 2026-11-30 and 2026-12-01) has **no decoy
+All of v3.2 on one page (modes, every setting with its source, open judgement calls, the real-data checks owed): [V3.2.md](../../../docs/history/V3.2.md).
+v3.2.1 ([PLAN_v3.2-exact.md](../../../docs/history/PLAN_v3.2-exact.md), the user's decisions of 2026-11-30 and 2026-12-01) has **no decoy
 runs and no wrong-time self-test**, sends **exact times to mode C** (K only as the fallback when the picker stops) and
 runs mode A alongside **only when asked** (`WITH_A=1`).
 
@@ -382,7 +382,7 @@ joins a detection that near. Within 3 km and not found, it is **unheard** when a
 faintest fly-over the picker kept would have been found, else **masked**; unheard only turns "located" into
 "ambiguous", checked at the answer's representative (the heard test checks any member). The offset scan reads the same rule at every offset. Its luck can be
 checked on a real recording without the key: `dev/selftest_pass.py` (random wrong spots and clocks, the share of
-q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](V3.2.md) (§1.6, §2.1, §3 f1-f9).
+q_rank ≤ x against x + 3σ). The settings and the open calls are in [V3.2.md](../../../docs/history/V3.2.md) (§1.6, §2.1, §3 f1-f9).
 
 ```bash
 KC_PASS_TEST=pass INPUTS=/path/inputs.json WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
