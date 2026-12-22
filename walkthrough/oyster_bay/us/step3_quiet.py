@@ -108,6 +108,14 @@ def main_v2():
     np.savez(WORK / "pairs_quiet.npz", **{k: v[keep] for k, v in P.items()})
 
 
+def near(tree, spots, r, block=2000):
+    """(i, the samples within r of spots[i]) for every spot, a block at a time: near a busy airport a spot has
+    thousands, and the lists of all 100,000 spots of a loose pair of fly-overs came to more than 14 GB."""
+    for i0 in range(0, len(spots), block):
+        for i, idx in enumerate(tree.query_ball_point(spots[i0:i0 + block], r), i0):
+            yield i, np.asarray(idx, dtype=np.int64)
+
+
 def v2_violations(P, evs, quiet, t0, say=print):
     """The v2 rule for every pair: how many non-jet aircraft were inside the radius while `quiet` (recording s)
     says nothing was heard, and the closest one. Heard mode calls it too, so it never passes a pair v2 rejects."""
@@ -130,10 +138,9 @@ def v2_violations(P, evs, quiet, t0, say=print):
     thr = np.array([QUIET_R[c] for c in rcls])
     viol = np.zeros(n, int)
     first = [""] * n
-    for i, idx in enumerate(tree.query_ball_point(mic, max(QUIET_R.values()))):
-        if not idx:
+    for i, idx in near(tree, mic, max(QUIET_R.values())):
+        if idx.size == 0:
             continue
-        idx = np.asarray(idx)
         src = S["src"][S["fid"][idx]]
         idx = idx[(src != P["row_a"][i]) & (src != P["row_b"][i])]     # the event planes themselves
         if idx.size == 0:

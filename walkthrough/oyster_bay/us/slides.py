@@ -643,7 +643,7 @@ def main():
         [("quiet stretches (s)", qs.group(1) if qs else "-"), ("pairs passing", f"{len(Q['lat']):,}")],
         reads=[D(WORK / "pairs.npz"), adsb_cache], writes=[D(WORK / "pairs_quiet.npz")],
         code=[tr.func_src(US / "common.py", "quiet_intervals"),
-              tr.block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+              tr.block_src(US / "step3_quiet.py", r"for i, idx in near\(tree, mic",
                            r"keep = viol == 0")],
         note='<img class="strip" src="fig/quiet.png" alt="timeline of the quiet stretches">'))
     deck.append(quiet_by_hand(cross, ans, evs))

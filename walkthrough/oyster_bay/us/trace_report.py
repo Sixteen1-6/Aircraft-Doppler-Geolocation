@@ -547,7 +547,7 @@ def main():
                     ("pairs passing", f"{len(Q['lat']):,} of {len(P['lat']):,}")],
         "figures": [("quiet.png", "Which parts of the recording count as quiet.")],
         "code": [func_src(US / "common.py", "quiet_intervals"),
-                 block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+                 block_src(US / "step3_quiet.py", r"for i, idx in near\(tree, mic",
                            r"keep = viol == 0")]})
 
     # 6 scoring
