@@ -32,8 +32,8 @@ const load = async f => {
 };
 
 // ---- the hour: labels and minutes
-$('notes').innerHTML = [[1408, 'A third plane', '23:28, faint'], [2155.7, 'Plane 1', 'closest at 35:56'],
-  [3078.6, 'Plane 2', 'closest at 51:19']]
+$('notes').innerHTML = [[1408, 'A third plane', 'at 23:28, faint'], [2155.7, 'Plane 1', 'at 35:56'],
+  [3078.6, 'Plane 2', 'at 51:19']]
   .map(([t, a, b]) => `<div class="note" style="left:${t / 36}%"><b>${a}</b>${b}</div>`).join('');
 $('ticks').innerHTML = [0, 10, 20, 30, 40, 50, 60].map(m => `<span style="left:${m / .6}%">${m} min</span>`).join('');
 
@@ -184,7 +184,7 @@ const lab = d => {
     g.font = `${small ? 11 : 13}px B612, Verdana, sans-serif`;
     g.fillStyle = ink; g.globalAlpha = .75;
     g.textAlign = 'center';
-    g.fillText('Connecticut', X(-9500), Y(18200)); g.fillText('Long Island Sound', X(small ? 14900 : 16500), Y(small ? 11400 : 9000)); g.fillText('Long Island', X(-3000), Y(-15500));
+    g.fillText('Connecticut', X(-9500), Y(18200)); if (w > 300) g.fillText('Long Island Sound', X(small ? 14900 : 16500), Y(small ? 11400 : 9000)); g.fillText('Long Island', X(-3000), Y(-15500));
     g.globalAlpha = 1;
     planes.forEach((p, n) => {
       g.strokeStyle = plot; g.lineWidth = 2;
@@ -305,7 +305,10 @@ const lab = d => {
   });
 
   let audio, playing;
+  const iphone = navigator.maxTouchPoints > 0 && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   planes.forEach((p, n) => $(`hear${n}`).addEventListener('click', () => {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';     // media, so an iPhone on silent plays it too
+    $('mute').hidden = !iphone;                              // older ones still stay silent
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
     playing?.stop();
@@ -323,6 +326,7 @@ const lab = d => {
     osc.connect(low).connect(vol).connect(audio.destination);
     osc.start(at);
     osc.stop(at + secs + .05);
+    osc.onended = () => { if (playing === osc) audio.suspend(); };     // gives the phone's sound back to other apps
     playing = osc;
   }));
   new ResizeObserver(later).observe($('land'));

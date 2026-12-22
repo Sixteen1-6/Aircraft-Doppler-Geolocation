@@ -138,7 +138,7 @@ footer ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap
   .lab { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px }   /* the curves right under the map, to see them while dragging */
   .lab > div { display: contents }
   .lab > div > * { grid-column: 1 / -1; margin: 0 }
-  .lab .land, .lab .verdict, .lab figure { order: -1 }
+  .lab .land, .lab .verdict, .lab figure, #mute { order: -1 }
   .lab figure { grid-column: auto }
   .lab .verdict { min-height: 1.2em }
   #why:empty { display: none }
