@@ -21,7 +21,7 @@ Verdict (fixed on the dev recordings before blind test 2):
   boat-like trace that any distant plane can match is worth little, a real sweep or turn is worth a lot.
   A finalist's evidence is the sum over its confirmed hold-outs.
   located      exactly one finalist (of the top N_CHECK distinct pairs by audio that reproduce the traced
-               curves) has the most evidence, and fewer than 0.5 of the other finalists are expected to
+               curves) has the most evidence, and fewer than E_OTHERS_MAX of the other finalists are expected to
                reach it by luck (every subset of hold-outs, exactly)
   ambiguous    several finalists tie, or luck could reach the best evidence
   not located  no finalist confirms a hold-out (or, with no hold-outs, the audio's #1 leads #2 by less
@@ -121,6 +121,7 @@ from common import (
     CFG,
     CLOCK,
     CLOCK_SLACK,
+    E_OTHERS_MAX,
     F_REL,
     GEOID_N,
     HOLD_R,
@@ -138,12 +139,13 @@ from common import (
     WORK,
     C,
     afg_tracks,
+    day_samples,
     dist_m,
+    ecef_day,
     grade,
     load_cache,
     read_json,
     read_trace,
-    resample,
     truth,
     write_json,
 )
@@ -443,7 +445,9 @@ def finalists():
     for si, s in enumerate(searches):
         path = WORK / s["dir"] / "ranked.json" if s["dir"] else WORK / "ranked.json"
         if not path.exists():
-            print(f"  search {si + 1} ({' + '.join(s['events'])}): no ranked.json, skipped")
+            out = s["dir"] and (WORK / s["dir"] / "skipped.json").exists()
+            print(f"  search {si + 1} ({' + '.join(s['events'])}): "
+                  + ("not made (the run limit)" if out else "no ranked.json, skipped"))
             continue
         ranked = [r for r in read_json(path) if r["trace_check"]["consistent"] is not False]
         if CLOCK:                                      # v3.1: the start time is given
@@ -495,8 +499,8 @@ def main():
             print(f"  luck shifts for {f['name']}: {len(SHIFTS) - len(ok)} of {len(SHIFTS)} skipped (land on another "
                   f"fly-over)")
     z, cls = load_cache()
-    S = resample(z, cls, tuple(QUIET_R))
-    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    S = day_samples(z, cls, tuple(QUIET_R))
+    X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
     tree = cKDTree(X)
 
     timing, null, minima = pass1(hyps, FLY, OKS, S, X, tree)
@@ -639,7 +643,7 @@ def main():
         fin = [prim[0]] if margin >= 0.10 and prim else []
     elif not confirmed_g:
         verdict = "not located: no candidate confirms a hold-out"
-    elif len(fin) == 1 and others < 0.5:
+    elif len(fin) == 1 and others < E_OTHERS_MAX:
         verdict = "located"
     elif len(fin) == 1:
         verdict = f"ambiguous: the evidence could be luck ({others:.2f} other finalists expected to reach it)"
@@ -666,7 +670,8 @@ def main():
     prim_hold = [names.index((h.get("fit") or "").rsplit(".", 1)[0]) if (h.get("fit") or "").rsplit(".", 1)[0]
                  in names else -1 for h in HOLDOUTS]
     write_json(WORK / "holdout.json",
-               {**kc, "verdict": verdict, "margin": margin, "expected_chance_others": others, "finalists": fin,
+               {**kc, "verdict": verdict, "searches_planned": len(CFG.get("searches") or [0]),
+                "margin": margin, "expected_chance_others": others, "finalists": fin,
                 "best_p_luck": p_star, "suspect_flyovers": sorted(suspect),
                 "flyovers": [{"name": f["name"], "t": f["t"], "fit": f["fit"]} for f in FLY],
                 "luck": {"shifts": len(SHIFTS), "per_holdout": [float(q[j]) for j in prim_hold if j >= 0],

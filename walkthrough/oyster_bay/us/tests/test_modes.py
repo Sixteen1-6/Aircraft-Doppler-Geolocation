@@ -146,9 +146,9 @@ def test_mode_boundaries(tol, mode, k):
 
 
 def test_boundaries_are_the_settings():
-    assert settings.K_MAX_TOL == 15.0 and settings.C_MAX_TOL == 3600.0 and settings.KC_VERSION == "v3.2.1"
+    assert settings.K_MAX_TOL == 15.0 and settings.C_MAX_TOL == 3600.0 and settings.KC_VERSION == "v3.3"
     assert settings.QUIET_R["prop"] / (2 * 100.0) == settings.K_MAX_TOL          # 2 v tau = QUIET_R at 100 m/s
-    assert settings.PIPELINE_VERSION == "v3.1.1"                                 # mode A keeps v3.1.1
+    assert settings.PIPELINE_VERSION == settings.KC_VERSION                      # v3.3: one version for both
 
 
 def test_mode_k_is_parked():
@@ -339,7 +339,7 @@ def test_window_of_a_finalist():
     assert modes.window_of(T0 + 3600 - 30, run) == 1
     assert modes.describe(run)["windows"][1] == {"label": "+3600 s (DST)", "offset_s": 3600.0, "tol_s": 60.0,
                                                  "searched": True}
-    assert modes.describe(run)["pipeline_version"] == "v3.2.1" and "decoy" not in modes.describe(run)
+    assert modes.describe(run)["pipeline_version"] == settings.KC_VERSION and "decoy" not in modes.describe(run)
     assert "inputs_hash" not in modes.describe(run) and run["hash"] not in json.dumps(modes.describe(run))
 
 
@@ -407,8 +407,8 @@ def test_kc_run_makes_its_own_versioned_folder(tmp_path, jan1):
     run, work = common.kc_run({"INPUTS": _write(tmp_path)})
     assert run["tag"] == f"C-{modes.input_hash(run['inputs'], modes.kc_salt(common.DATA))}"
     assert work == common.DATA / "us" / common.NAME / run["tag"] and run["mode"] == "C"
-    assert (work / "VERSION").read_text().split()[0] == "v3.2.1"
-    assert (common.WORK_A / "VERSION").read_text().split()[0] == "v3.1.1"           # mode A's stays v3.1.1
+    assert (work / "VERSION").read_text().split()[0] == settings.KC_VERSION
+    assert (common.WORK_A / "VERSION").read_text().split()[0] == settings.PIPELINE_VERSION
     assert json.loads((work / "inputs.json").read_text()) == run["inputs"]
     assert common.kc_run({"INPUTS": _write(tmp_path)})[1] == work                   # reused
     shutil.rmtree(work)
@@ -419,7 +419,7 @@ def test_kc_run_gives_c_for_an_exact_time_and_refuses_k(tmp_path, jan1):
     gave the K fallback's folder), and no folder is made for it."""
     run, work = common.kc_run({"INPUTS": _write(tmp_path, tol_s=15)})
     assert run["mode"] == "C" and run["tag"].startswith("C-")
-    assert (work / "VERSION").read_text().split()[0] == "v3.2.1" and "decoys" not in run
+    assert (work / "VERSION").read_text().split()[0] == settings.KC_VERSION and "decoys" not in run
     shutil.rmtree(work)
     for tol in (3, 15, 16):
         with pytest.raises(SystemExit, match="mode K is parked"):
@@ -477,8 +477,8 @@ def test_common_with_inputs_reads_and_writes_the_c_folder(tmp_path):
     assert out["kc"] == [str(walk / "us" / "kc" / f"C-{h}"), str(walk / "us" / "kc"), [[T0, 60.0], [T0 + 3600, 60.0]],
                          "C"]
     assert out["S2"][0] == str(walk / "us" / "kc" / f"C-{h}" / "S2") and out["S2"][1] == str(walk / "us" / "kc" / "S2")
-    assert (walk / "us" / "kc" / f"C-{h}" / "VERSION").read_text().split()[0] == "v3.2.1"
-    assert (walk / "us" / "kc" / "VERSION").read_text().startswith("v3.1.1")
+    assert (walk / "us" / "kc" / f"C-{h}" / "VERSION").read_text().split()[0] == settings.KC_VERSION
+    assert (walk / "us" / "kc" / "VERSION").read_text().startswith(settings.PIPELINE_VERSION)
     env.pop("INPUTS")
     res = subprocess.run([sys.executable, "-c", code], env=dict(env, RECORDING=str(rec)), cwd=US,
                          capture_output=True, text=True, check=True)

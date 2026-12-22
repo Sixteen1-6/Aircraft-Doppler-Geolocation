@@ -67,9 +67,9 @@ the chance that luck gives it a p_luck at most the best one's (answer_reach). PL
 patch group that confirms anything": that sum conditions on the competitors' outcomes (it left a luck-only run
 "located" most of the time), so it is only reported, as e_others_confirming. With a region (inputs.json), the best
 answer is taken among the answers inside it, and the best one outside is reported (PLAN_v3.2 §1).
-  located      one best answer (in the region), E[others] < KC_E_OTHERS_MAX (0.5, v3.1's bar), no unheard airframe
-  ambiguous    best answers tied on p_luck, E[others] >= 0.5, or an unheard airframe at the best answer (at any
-               member with the heard test, at its representative with the pass test)
+  located      one best answer (in the region), E[others] < KC_E_OTHERS_MAX (step 5's bar), no unheard airframe
+  ambiguous    best answers tied on p_luck, E[others] at the bar or more, or an unheard airframe at the best answer (at
+               any member with the heard test, at its representative with the pass test)
   not located  no answer confirms anything
 Logged only, never in the verdict (PLAN_v3.2 PR-5, §1.2 step 6): the audio margin (audio_margin: v3.1's (#1 - #2) /
 #1 per search and at the best answer; kt_verdict.py reports it), graded hold-out p-values (per
@@ -119,19 +119,20 @@ from common import (
     KC_SCAN_TOP,
     KC_VERSION,
     NAME,
+    PICK_WORK,
     QUIET_R,
     QUIET_WORKERS,
     REC,
     REC_LEN,
-    REPO,
     RUN,
     SPEC,
     WORK,
     afg_tracks,
+    day_samples,
+    ecef_day,
     load_cache,
     read_json,
     read_trace,
-    resample,
     write_json,
 )
 
@@ -142,7 +143,6 @@ from kt_fits import group_holdouts, in_region, load_fits
 from modes import PARKED_K, describe
 from modes import pass_test_mode as modes_pass_test_mode
 
-PICK_WORK = REPO / "work"                        # the picker's folder (kt_seed.PICK_WORK)
 BALL_MARGIN = 100.0                              # m, step3_quiet.BALL_MARGIN: a pass can dip inside between samples
 G = {}                                           # read-only state the heard workers inherit when they fork
 
@@ -676,8 +676,8 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
     z = cls = None
     if nf and any(held):
         z, cls = load_cache() if cache is None else cache
-        S = resample(z, cls, tuple(QUIET_R))
-        X = geo.ecef(S["lat"], S["lon"], S["h"])
+        S = day_samples(z, cls, tuple(QUIET_R))
+        X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
         tree = cKDTree(X)
         timing, null, _ = s5.pass1(hyps, fly, oks, S, X, tree, shifts=shifts)
     conf, null_conf, null_rms = curve_pass(z, cls, timing, null, hyps, fly, shifts,
@@ -935,8 +935,8 @@ def scan_day(cache=None):
     kt_evidence run and shared by every scanned answer (v3.2.1: they were rebuilt in each scan, about half its
     time)."""
     z, cls = load_cache() if cache is None else cache
-    S = resample(z, cls, tuple(QUIET_R))
-    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    S = day_samples(z, cls, tuple(QUIET_R))
+    X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
     return z, cls, S, X, cKDTree(X)
 
 

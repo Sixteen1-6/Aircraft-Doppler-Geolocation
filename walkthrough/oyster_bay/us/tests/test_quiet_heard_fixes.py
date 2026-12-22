@@ -464,7 +464,7 @@ def test_v2_rule_counts_pieces_in_range_in_quiet_time(monkeypatch):
             return np.zeros(len(lat))
 
     monkeypatch.setattr(step3_quiet, "load_cache", lambda: (z, cls))
-    monkeypatch.setattr(step3_quiet, "resample", lambda z_, cls_, classes: {k: v.copy() for k, v in S.items()})
+    monkeypatch.setattr(step3_quiet, "day_samples", lambda z_, cls_, classes: {k: v.copy() for k, v in S.items()})
     monkeypatch.setattr(step3_quiet, "Terrain", FlatGround)
     P = {"lat": np.array([lat0, lat0 + 1.0]), "lon": np.array([lon0, lon0]), "t_a": np.full(2, rec0 + 600.0),
          "d_a": np.zeros(2), "row_a": np.array([0, 0]), "row_b": np.array([1, 1])}

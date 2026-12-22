@@ -50,10 +50,11 @@ TILES = {"light": (ESRI.format("Canvas/World_Light_Gray_Base"),
          "sat": (ESRI.format("World_Imagery"),
                  "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS user community")}
 RM = 6378137.0
+BAR = f"{common.E_OTHERS_MAX:g}"                            # how many other answers luck may give for "located"
 CONUS_BOX = (24.0, 50.0, -125.0, -66.0)                  # lat0, lat1, lon0, lon1
 CLASSES = ("jet", "prop", "rotor", "unknown")
 D = lambda p: "$WALK_DATA/" + os.path.relpath(p, common.DATA)
-Rp = lambda p: os.path.relpath(p, REPO)
+Rp = lambda p: D(p) if Path(p).is_relative_to(common.DATA) else os.path.relpath(p, REPO)
 
 
 # ---------------------------------------------------------------- maps on web tiles
@@ -63,19 +64,33 @@ def merc(lat, lon):
     return RM * np.radians(np.asarray(lon, float)), RM * np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
 
 
+NO_MAP = set()                                           # map styles whose server can't be reached
+
+
 def tile(style, z, x, y):
+    """One 256 x 256 map tile. A map server that can't be reached leaves the slides on plain grey: the background is
+    only there to look at, and a finished search must not end in an error over it."""
     p = common.DATA / "tiles" / style / f"{z}_{x}_{y}"
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
         from flyloc import net
-        net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
+        try:
+            if style not in NO_MAP:
+                net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
+        except OSError as e:
+            NO_MAP.update(TILES)                         # they share one server: don't wait for it again
+            print(f"map background ({style}) not available, drawn without it: {str(e)[:120]}")
+        if style in NO_MAP:
+            return np.full((256, 256, 3), 0.93)
     return np.asarray(Image.open(io.BytesIO(p.read_bytes())).convert("RGB"), float) / 255.0
 
 
 def prefetch_tiles(style, z, xys):
     """The box's missing tiles in one aria2c run. Only a speed-up: if the batch fails, tile() fetches each tile on
-    its own and raises for one that cannot be had."""
+    its own."""
     from flyloc import net
+    if style in NO_MAP:
+        return
     try:
         net.download_many([(TILES[style][0].format(z=z, x=x, y=y), common.DATA / "tiles" / style / f"{z}_{x}_{y}")
                            for x, y in xys], connections=8)
@@ -362,7 +377,7 @@ def main():
     evs, _, _ = common.events()
     ev_full = [tr.load_event(p) for p in CFG["events"]]
     hol_full = [tr.load_event(h["fit"]) for h in CFG.get("holdouts", []) if h.get("fit")]
-    boxes_path = REPO / "work" / f"{CFG['name']}.boxes.json"
+    boxes_path = common.PICK_WORK / f"{CFG['name']}.boxes.json"
     boxes = common.read_json(boxes_path)
     picks = re.findall(r"\s+c\d+ box (\d+)-(\d+) s.*?heard closest ([\d.]+) s, (\d+) m/s, (\d+) m, f0 ([\d.]+) Hz, "
                        r"residual ([\d.]+) Hz -> (.*)", L["pick"])
@@ -390,7 +405,7 @@ def main():
         ans_short = "primary search's best finalist"
         ans_name = (f"{ans_short} (the verdict's {ans_v_name} came from search "
                     f"{'+'.join(ans_v['search_events'])})")
-    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
+    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0, fids=[r[k] for r in finals for k in ("fid1", "fid2")])
     score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
     utc = lambda s: str(np.datetime64(int(round(s)), "s")).replace("T", " ") + " UTC"
@@ -628,7 +643,7 @@ def main():
         [("quiet stretches (s)", qs.group(1) if qs else "-"), ("pairs passing", f"{len(Q['lat']):,}")],
         reads=[D(WORK / "pairs.npz"), adsb_cache], writes=[D(WORK / "pairs_quiet.npz")],
         code=[tr.func_src(US / "common.py", "quiet_intervals"),
-              tr.block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+              tr.block_src(US / "step3_quiet.py", r"for i, idx in near\(tree, mic",
                            r"keep = viol == 0")],
         note='<img class="strip" src="fig/quiet.png" alt="timeline of the quiet stretches">'))
     deck.append(quiet_by_hand(cross, ans, evs))
@@ -700,9 +715,9 @@ def main():
         "ln(1/luck rate): a flat trace any distant plane can match counts little, a sharp sweep a lot."],
         [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
-         (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt 0.5"
+         (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt " + BAR
           if "best_p_luck" in H else r"\mathbb E[\text{other finalists reaching it by luck}]"
-          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5")],
+          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt " + BAR)],
         ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
           for n, qq in qf.items()] if qf else
          [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
@@ -762,9 +777,9 @@ def main():
         + (f"; found by search {'+'.join(ans_v['search_events'])}, explains {', '.join(ans_v.get('explains', []))}."
            if ans_v.get("search_events") else "."),
         f"Audio lead of #1 over #2: {H['margin'] * 100:.1f} %. Other finalists expected to match the best hold-out "
-        f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
+        f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than {BAR}).",
         ("Rule (v3.1): located only if one answer has the smallest p_luck (the chance of its hold-out evidence by "
-         "luck), alone, and fewer than 0.5 other answers are expected to do as well by luck."
+         f"luck), alone, and fewer than {BAR} other answers are expected to do as well by luck."
          if "best_p_luck" in H else
          "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "
          "another finalist less than half the time.")], reads=[D(WORK / "holdout.json")]))

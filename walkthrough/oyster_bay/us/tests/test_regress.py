@@ -13,6 +13,8 @@ import common
 import modes as modes_py  # v3.2 modes.py (regress.load_clips() returns clips.json's modes)
 
 IDS = list(regress.load_clips()[0])
+needs_dev_picks = pytest.mark.skipif(not (regress.US / "recordings" / "TS02_v31ks").exists(),
+                                     reason="the public copy has no test-clip picks")
 
 
 def test_constants_match_the_pipeline():
@@ -20,6 +22,7 @@ def test_constants_match_the_pipeline():
     assert regress.CONUS == golden.CONUS == common.CONUS
 
 
+@needs_dev_picks
 def test_clips_json_is_the_dev_set_and_truth_free():
     clips, modes = regress.load_clips()
     assert set(clips) == {"oyster_bay", "oyster_bay_auto", "TS01", "TS02", "TS03", "TS04", "TS05", "TS06"}
@@ -379,6 +382,7 @@ def test_force_repicks(tmp_path, monkeypatch):
     assert len(calls) == 1 and not (rec / "stale.txt").exists()
 
 
+@needs_dev_picks
 def test_main_end_to_end_with_run_sh_stood_in(tmp_path, monkeypatch):
     """The whole harness on the committed TS02 pick: prepare and run.sh stood in, grading from a made-up truth."""
     real_run = regress.subprocess.run
@@ -417,6 +421,7 @@ def test_main_end_to_end_with_run_sh_stood_in(tmp_path, monkeypatch):
     assert "TS02" in s and "a1" not in s and "-80" not in s
 
 
+@needs_dev_picks
 def test_without_truth_a_finished_clip_is_not_prepared_again(tmp_path, monkeypatch):
     """Clock modes stay skipped without DEV_TRUTH: they count as finished, so prepare.py does not run again."""
     real_run = regress.subprocess.run
@@ -775,6 +780,7 @@ def test_default_modes_are_every_mode(tmp_path, monkeypatch, capsys):
     assert [ln.split()[1] for ln in capsys.readouterr().out.splitlines()] == ["none", "k3"]
 
 
+@needs_dev_picks
 def test_main_end_to_end_with_a_k_run(tmp_path, monkeypatch):
     """none, then k3 seeded from it, then k15, with run.sh stood in; graded, summarised, hashed. v3.2.1: both are
     the exact route, C runs."""

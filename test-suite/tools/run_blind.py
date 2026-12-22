@@ -50,7 +50,7 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
     reserve_mem_gb    --reserve-mem-gb G      BLIND_RESERVE_MEM_GB      10 % of memory, at least 2
     min_threads       --min-threads N         BLIND_MIN_THREADS         2
     data              --data DIR              BLIND_DATA                $WALK_DATA, $FLYOVER_DATA, ~/flyover-data
-    tag               --tag TAG               BLIND_TAG                 pipeline version without dots (v321)
+    tag               --tag TAG               BLIND_TAG                 pipeline version without dots (v33)
     allow_known_history --allow-known-history BLIND_ALLOW_KNOWN_HISTORY false
     caffeinate        --no-caffeinate         BLIND_CAFFEINATE          true (macOS: keeps the machine awake)
     warmup            --no-warmup             BLIND_WARMUP              true
@@ -365,7 +365,7 @@ def size(n_clips, cores, mem_gb, mem_per_clip_gb=MEM_PER_CLIP_GB, reserve_cores=
 # -------------------------------------------------------------------------------------------------- pipeline
 
 def pipeline_tag():
-    """'v321' from settings.py's KC_VERSION ('v3.2.1'), read as text (no imports)."""
+    """'v33' from settings.py's KC_VERSION ('v3.3'), read as text (no imports)."""
     m = re.search(r'^KC_VERSION\s*=\s*"([^"]+)"', _read(SETTINGS_PY) or "", re.M)
     return re.sub(r"[^A-Za-z0-9_-]", "", m.group(1)) if m else "blind"
 
@@ -406,8 +406,12 @@ def locate_cmd(uv, clip, name, data):
 
 def answer(data, name):
     """(lat, lon, start_utc, verdict, source) of a finished run: step 5's first finalist; with no finalist, the
-    primary search's best candidate; with no holdout.json, step 4's best (as the TS03/TS05 run records did)."""
+    primary search's best candidate; with no holdout.json, step 4's best (as the TS03/TS05 run records did). A run
+    that ended before step 5 (too few fly-overs, or past the run limit: limit.py's stopped.json) has a verdict and no
+    location: what its finished steps left behind is partial work, not an answer."""
     w = data / "us" / name
+    if (w / "stopped.json").is_file():
+        return None, None, None, json.loads((w / "stopped.json").read_text())["verdict"], None
     verdict = None
     log = data / f"{name}.holdout.log"
     if log.is_file():
@@ -605,7 +609,7 @@ def parse_args(argv=None):
     ap.add_argument("--reserve-mem-gb", type=float, help="memory left free for the rest of the machine, GB")
     ap.add_argument("--min-threads", type=int, help="fewest step 4 threads per clip when sizing jobs (default 2)")
     ap.add_argument("--data", help="data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)")
-    ap.add_argument("--tag", help="run names are CLIP_TAG (default: the pipeline version, e.g. v321)")
+    ap.add_argument("--tag", help="run names are CLIP_TAG (default: the pipeline version, e.g. v33)")
     ap.add_argument("--allow-known-history", action="store_const", const=True, default=None,
                     help="pass --allow-known-history to blind_check.sh (record it in each RUN.md)")
     ap.add_argument("--no-caffeinate", dest="caffeinate", action="store_const", const=False, default=None,

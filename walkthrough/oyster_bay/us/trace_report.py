@@ -392,7 +392,7 @@ def main():
     evs, _, _ = common.events()
     ev_full = [load_event(p) for p in CFG["events"]]
     hol_full = [load_event(h["fit"]) for h in CFG.get("holdouts", []) if h.get("fit")]
-    boxes = common.read_json(REPO / "work" / f"{CFG['name']}.boxes.json")
+    boxes = common.read_json(common.PICK_WORK / f"{CFG['name']}.boxes.json")
     verdicts = {}
     for ln in L["pick"].splitlines():
         m = re.match(r"\s+c\d+ box (\d+)-(\d+) s.*-> (.*)$", ln)
@@ -406,7 +406,7 @@ def main():
     fin_idx = H.get("finalists", [])
     answer = finals[fin_idx[0]] if fin_idx else None
     best = finals[0]
-    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
+    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0, fids=[r[k] for r in finals for k in ("fid1", "fid2")])
     steps = []
     A = lambda name: AFG / "afg" / name
 
@@ -547,7 +547,7 @@ def main():
                     ("pairs passing", f"{len(Q['lat']):,} of {len(P['lat']):,}")],
         "figures": [("quiet.png", "Which parts of the recording count as quiet.")],
         "code": [func_src(US / "common.py", "quiet_intervals"),
-                 block_src(US / "step3_quiet.py", r"for i, idx in enumerate\(tree.query_ball_point",
+                 block_src(US / "step3_quiet.py", r"for i, idx in near\(tree, mic",
                            r"keep = viol == 0")]})
 
     # 6 scoring
@@ -625,10 +625,11 @@ def main():
                       r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}",
                       (r"p_{\mathrm{luck},g}=\sum_{S\subseteq J_g:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E_g}"
                        r"\ \prod_{j\in S}q_j\prod_{j\in J_g\setminus S}(1-q_j),\qquad"
-                       r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\ \lt\ 0.5"
+                       r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\ \lt\ "
+                       + f"{common.E_OTHERS_MAX:g}"
                        if "best_p_luck" in H else               # only v3.1 writes it; older records: the v2 rule
                        r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}"
-                       r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5")],
+                       r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ " + f"{common.E_OTHERS_MAX:g}")],
         "numbers": rows, "figures": figs,
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
                  block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# finalists of different searches", 40),
@@ -1069,6 +1070,11 @@ def kc_steps(kc, out, key=None):
                   f"{kc_label(ka.get('window'))}, p_luck {ka['p_luck']:.4g}"),
                  ("mode A", ma.get("verdict", "-") + ("" if not ma.get("answer") else
                                                      f": {ma['answer']['lat']:.5f}, {ma['answer']['lon']:.5f}"))]
+        d = res.get("whole_day")
+        if d:
+            rows.append(("against the whole day (sound)",
+                         f"{d['better']} of the day's {d['pairs_day']} pairs of flights sound as good; {d['pairs']} "
+                         f"pairs at the given time: {d['expected']:.2g} expected by luck"))
         cf = res.get("conflict")
         if cf:
             rows.append(("K/C vs A", f"{cf['distance_m'] / 1000:.2f} km apart, starts {cf['start_diff_s']:+.0f} s "
@@ -1085,14 +1091,16 @@ def kc_steps(kc, out, key=None):
             rows.append(("graded (answer key)", f"mode {M}'s best answer is {g_km:.2f} km from the truth"))
     steps.append({"title": f"Mode {M}: verdict, with mode A alongside",
         "plain": "The K/C answer is reported only if its own verdict is located (one best answer, E[others] below "
-                 f"{common.KC_E_OTHERS_MAX:g}, no unheard airframe at it: mode A's bar), the offset scan agrees, and "
+                 f"{common.KC_E_OTHERS_MAX:g}, no unheard airframe at it: mode A's bar) or its sound fits better than "
+                 "luck would at the given time (compared with the whole day's pairs), the offset scan agrees, and "
                  f"mode A, when it ran, did not locate somewhere else (more than {common.KC_CONFLICT_KM:g} km away, "
                  f"or a start further than τ + {slack:g} s off). "
                  "Otherwise mode A's verdict stands when it ran, else the K/C run's own, with the K/C result noted. "
                  "A rejected time is never combined with other evidence.",
-        "equations": [r"\text{located (given time)}\iff\text{own verdict located}\ \wedge\ "
+        "equations": [r"\text{located (given time)}\iff(\text{own verdict located}\ \vee\ \text{by sound})\ \wedge\ "
                       r"\neg\text{scan flagged}\ \wedge\ \neg\text{conflict with A}"],
-        "numbers": rows, "figures": [], "code": [func_src(K / "kt_verdict.py", "decide")], "kc": "verdict",
+        "numbers": rows, "figures": [], "code": [func_src(K / "kt_verdict.py", "decide"),
+                                                func_src(K / "whole_day.py", "compare")], "kc": "verdict",
         "reads": [KC_FILES["result"]]})
     return steps
 

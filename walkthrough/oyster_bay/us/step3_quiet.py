@@ -48,16 +48,18 @@ from common import (
     C,
     Terrain,
     check_env,
+    day_samples,
+    ecef_day,
     events,
     frozen_overrides,
     load_cache,
     quiet_intervals,
-    resample,
 )
 
 from afg.audio import remove_steady
 from flyloc import adsb, geo
 
+import limit
 from modes import not_in_k
 
 BALL_MARGIN = 100.0        # m beyond the radius in the sample search: a pass can dip inside between two 4 s samples
@@ -80,6 +82,9 @@ def main():
     if frozen_overrides() and os.environ.get("FROZEN") == "1":   # every override, the K/C-only ones too
         raise SystemExit("FROZEN=1: a frozen run takes no quiet-check setting from the environment; "
                          f"unset {' '.join(frozen_overrides())}")
+    with np.load(WORK / "pairs.npz") as P:
+        if not limit.fits("quiet", len(P["lat"])):     # v3.3: this search would take the run past its limit
+            return
     if QUIET_MODE == "heard":
         main_heard()
     elif QUIET_MODE == "v2":
@@ -103,16 +108,25 @@ def main_v2():
     np.savez(WORK / "pairs_quiet.npz", **{k: v[keep] for k, v in P.items()})
 
 
+def near(tree, spots, r, block=2000):
+    """(i, the samples within r of spots[i]) for every spot, a block at a time: near a busy airport a spot has
+    thousands, and the lists of all 100,000 spots of a loose pair of fly-overs came to more than 14 GB."""
+    for i0 in range(0, len(spots), block):
+        for i, idx in enumerate(tree.query_ball_point(spots[i0:i0 + block], r), i0):
+            yield i, np.asarray(idx, dtype=np.int64)
+
+
 def v2_violations(P, evs, quiet, t0, say=print):
     """The v2 rule for every pair: how many non-jet aircraft were inside the radius while `quiet` (recording s)
     says nothing was heard, and the closest one. Heard mode calls it too, so it never passes a pair v2 rejects."""
     n = len(P["lat"])
     z, cls = load_cache()
-    S = resample(z, cls, tuple(QUIET_R))
+    S = day_samples(z, cls, tuple(QUIET_R))
+    S.pop("trk", None)                         # not used here, and a day of it is a quarter of a GB
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
     for k in ("t", "lat", "lon", "h", "gs", "fid"):
         S[k] = S[k][low]
-    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
     tree = cKDTree(X)
     rcls = cls[S["src"]]
     say(f"{len(S['src'])} non-jet pieces, {len(X)} samples below 7 km ({time.time() - t0:.0f} s)")
@@ -124,10 +138,9 @@ def v2_violations(P, evs, quiet, t0, say=print):
     thr = np.array([QUIET_R[c] for c in rcls])
     viol = np.zeros(n, int)
     first = [""] * n
-    for i, idx in enumerate(tree.query_ball_point(mic, max(QUIET_R.values()))):
-        if not idx:
+    for i, idx in near(tree, mic, max(QUIET_R.values())):
+        if idx.size == 0:
             continue
-        idx = np.asarray(idx)
         src = S["src"][S["fid"][idx]]
         idx = idx[(src != P["row_a"][i]) & (src != P["row_b"][i])]     # the event planes themselves
         if idx.size == 0:
@@ -166,7 +179,7 @@ def load_tracks():
     gs[unk] = qh.median_speeds(z["start"], z["length"], z["pts"], unk) * geo.KT       # knots -> m/s, whole day
     fast = qh.fast_unknown(cls, gs, UNKNOWN_JET_GS)
     cls = np.where(fast, "fast-unknown", cls)
-    S = resample(z, cls, tuple(QUIET_R))
+    S = day_samples(z, cls, tuple(QUIET_R))
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
     for k in ("t", "lat", "lon", "h", "gs", "trk", "fid"):
         S[k] = S[k][low]

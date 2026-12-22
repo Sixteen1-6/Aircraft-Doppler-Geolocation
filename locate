@@ -28,15 +28,24 @@ Needs only uv (https://docs.astral.sh/uv/) and aria2 (`apt install aria2`, `brew
 download (the day's ADS-B archive, terrain and map tiles) goes through aria2c. On Windows run it as
 `uv run --script locate ...` from a shell that has bash (Git Bash).
 
-It runs walkthrough/oyster_bay/us/run.sh (v3.2.1). With the audio and the date only: mode A. With a start time whose
-tolerance is up to an hour (exact times too): mode C, the pair search at that time. If the picker keeps fewer than
-two fly-overs, a run with a start time ends "not located" (exit 0): mode K, the fallback for that case until v3.3, is
-parked (walkthrough/oyster_bay/us/PARKED_MODE_K.md). Mode A's search then runs too only with
---with-a, or when a tolerance exceeds an hour (mode A covers that start); the picker and the day's extract always
-run. There are no decoy runs. Results, logs and the downloads go
+The last line it prints is the answer: "RESULT: located: ...", "RESULT: ambiguous: ..." or "RESULT: not located: ...",
+with the reason.
+
+What a start time changes:
+- none: the whole day is searched ("mode A" in the logs).
+- off by up to an hour (--tol, default 15 s; an exact time is just a small --tol): only flights that fit that start are
+  searched ("mode C"), and the start itself is checked against other times. --with-a makes the whole-day search too.
+- off by more than an hour: the search is the one made with no start, over that stretch of the day only.
+
+A run is planned to take 25 minutes at most on an ordinary 4-core computer, after the day's flight data is downloaded
+(2 to 4 GB, once per date). There is no timer: each step counts its work first, and a search that would go past the
+limit is not made (walkthrough/oyster_bay/us/limit.py). If the first search doesn't fit, the result is "not located:
+too many flights to search". A recording needs at least two usable fly-overs; with fewer the result is "not located"
+too.
+
+It runs walkthrough/oyster_bay/us/run.sh. Results, logs and the downloads go
 to the data folder (--data, else $WALK_DATA, else $FLYOVER_DATA, else ~/flyover-data), the picker's fits and
-configs included (<data>/recordings/NAME/). Only the picker's spectrograms go into the checkout's work/ folder,
-which git ignores. The run's name is the audio file's name, its date and a short hash of the audio, so a run is
+configs (<data>/recordings/NAME/) and spectrograms (<data>/work/) included. The run's name is the audio file's name, its date and a short hash of the audio, so a run is
 reused (finished steps skipped) only for the same audio and date.
 
 Settings that change no result pass through to run.sh from the environment: STEP4_WORKERS (scoring threads per step,
@@ -56,6 +65,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
 US = REPO / "walkthrough" / "oyster_bay" / "us"
+sys.path.insert(0, str(US))
+import modes
+import outcome
+from settings import C_MAX_TOL
+
 START_KEYS = ("start_utc", "tol_s", "alternatives", "region", "source")       # modes.py's input file
 FILE_KEYS = ("audio", "date", "name") + START_KEYS
 DEFAULT_TOL_S = 15.0           # a start given without a tolerance (choice): kept at 15 s, what was mode K's largest
@@ -156,6 +170,27 @@ def tools(data):
         os.environ["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
 
 
+def iso(start):
+    """A start as ISO UTC text: as given, or from epoch seconds."""
+    if isinstance(start, str):
+        return start
+    return dt.datetime.fromtimestamp(start, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")
+
+
+def result(w, known, with_a, t0):
+    """The last line of every run: located, ambiguous or not located, and why (outcome.py). With a start time it is
+    that run's; --with-a adds the one found without it."""
+    runs = [("", w)]
+    if known:
+        tag = modes.plan(modes.validate(known), salt=modes.kc_salt(w.parents[1]))["runs"]
+        runs = [("", w / tag[0]["tag"])] if tag else runs
+        if with_a and tag:
+            runs.append(("without the start time, ", w))
+    print()
+    for label, folder in runs:
+        print(f"RESULT: {label}{outcome.line(outcome.write(folder))}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("audio", help="the audio file, or INPUT.json")
@@ -178,9 +213,15 @@ def main():
         fail(f"the run's name may hold only letters, digits, - and _, not {name!r}")
     env = {k: v for k, v in os.environ.items() if k not in UNSET and not k.startswith(UNSET_PREFIXES)}
     env.update(WALK_DATA=str(data), FLYLOC_DATA=str(data), PYTHON=sys.executable, PYTHONUNBUFFERED="1",
-               REC_ROOT=str(data / "recordings"))      # the picker's fits and configs go to the data folder too
+               REC_ROOT=str(data / "recordings"), PICK_WORK=str(data / "work"))   # the picker's files go there too
     known = {k: spec[k] for k in START_KEYS if spec.get(k) is not None}
-    if known:                                          # what is known about the start: modes.py's input file,
+    wide = "start_utc" in known and known["tol_s"] > C_MAX_TOL and not known.get("alternatives")
+    if wide:                                           # a rough start (off by up to more than an hour): the search
+        # made with no start, over that stretch of the day only. The picker writes the start into the recording's
+        # files, so each start gets a run of its own
+        name += "_w" + modes.input_hash(modes.validate(known), modes.kc_salt(data))[:8]
+        env.update(START_UTC=iso(known["start_utc"]), CLOCK_TOL=f"{known['tol_s']:g}")
+    elif known:                                        # what is known about the start: modes.py's input file,
         d = data / "inputs"                            # kept in the data folder (it holds the start time)
         d.mkdir(exist_ok=True)
         inp = d / f"{name}.inputs.json"
@@ -188,12 +229,13 @@ def main():
         env["INPUTS"] = str(inp)
         if a.with_a:
             env["WITH_A"] = "1"                        # run.sh: mode A's steps 2-5 alongside the K/C run
-    elif a.with_a:
-        print("locate: --with-a: no start time is given, so mode A is the run anyway", flush=True)
+    if a.with_a and (wide or not known):
+        print("locate: --with-a: mode A is this run anyway (no start time, or one that may be off by over an hour)",
+              flush=True)
     print(f"locate: {name}: {Path(spec['audio']).name}, {spec['date']}"
           + (f", start given (tolerance {known['tol_s']:g} s)" if "start_utc" in known else
              ", what is known about the start: " + ", ".join(known) if known else ", audio and date only")
-          + (" with mode A too" if known and a.with_a else "") + f"; data in {data}", flush=True)
+          + (" with mode A too" if known and a.with_a and not wide else "") + f"; data in {data}", flush=True)
     t0 = dt.datetime.now().timestamp()
     r = subprocess.run(["bash", str(US / "run.sh"), name, spec["audio"], spec["date"]], env=env, cwd=US)
     w = data / "us" / name
@@ -203,6 +245,7 @@ def main():
     for p in reps:                                     # this run's reports only (not an earlier run's or inputs')
         if p.exists() and p.stat().st_mtime >= t0 - 1:
             print(f"  {p}")
+    result(w, known if not wide else {}, a.with_a, t0)
     sys.exit(r.returncode)
 
 

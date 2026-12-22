@@ -193,7 +193,7 @@ def test_main_samples_terrain_only_for_prefiltered_samples(monkeypatch, tmp_path
     S["src"] = np.arange(S["h"].size)
     g = Ground(0.0)
     monkeypatch.setattr(s2, "load_cache", lambda: (None, None))
-    monkeypatch.setattr(s2, "resample", lambda z, cls, classes: S)
+    monkeypatch.setattr(s2, "day_samples", lambda z, cls, classes: S)
     monkeypatch.setattr(s2, "Terrain", lambda: g)
     monkeypatch.setattr(s2, "WORK", tmp_path)
     monkeypatch.setattr(s2, "CLOCK", None)

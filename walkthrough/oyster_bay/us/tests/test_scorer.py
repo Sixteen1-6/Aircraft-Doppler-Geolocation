@@ -11,6 +11,7 @@ import types
 
 import numpy as np
 import pytest
+import step4_score as s4
 from conftest import US
 
 import scorer
@@ -286,3 +287,26 @@ def test_golden_close_covers_the_kc_folders(tmp_path):
     (tmp_path / "B" / "runs" / "X" / "k3" / "walk" / "us" / "rec1" / "K-0123456789ab" / "result_k.json").write_text(
         json.dumps({"p_luck": 0.001}))
     assert golden.close_dev_outs(tmp_path / "A", tmp_path / "B", 1e-5, 1e-9)[0] == []
+
+
+def test_only_the_pieces_in_use_are_resampled(world):
+    """step4_score.resampled (v3.3): the pieces asked for, block by block, with the very values and slices of afg's
+    Resampled over everything."""
+    fl = _fl()
+    n = fl.fid.size
+    three = types.SimpleNamespace(**{k: np.concatenate([getattr(fl, k)] * 3) for k in s4.RAW})
+    three.fid = np.concatenate([fl.fid, fl.fid + 2, fl.fid + 4])
+    three.t = three.t + np.repeat([0.0, 5000.0, 9000.3], n)
+    whole = Resampled(three, dt=1.0)
+    for block in (1, 2, 2000):
+        some = s4.resampled(three, [5, 1, 2, 1], block=block)
+        assert sorted(some._first) == [1, 2, 5]
+        assert some.n == sum(whole._last[f] - whole._first[f] + 1 for f in (1, 2, 5))
+        for f in (1, 2, 5):
+            t0 = whole.t[whole._first[f]]
+            for span in ((None, None), (t0 + 100.4, t0 + 200.0), (t0 - 50.0, t0 + 1e6)):
+                (a, b), (c, d) = some.flight_slice(f, *span), whole.flight_slice(f, *span)
+                assert b - a == d - c > 0
+                for k in ("t", "ecef", "vel", "ve", "vn"):
+                    np.testing.assert_array_equal(getattr(some, k)[a:b], getattr(whole, k)[c:d])
+        assert some.flight_slice(0) == (0, 0)

@@ -1,7 +1,7 @@
 # Proposal: use silence twice
 
 This page proposes two additions to the pipeline. Neither is built. It follows from the work on the quiet check
-in [QUIET.md](QUIET.md), where the measurements and limits behind the claims below are written up.
+in [QUIET.md](../../walkthrough/oyster_bay/us/QUIET.md), where the measurements and limits behind the claims below are written up.
 
 **In one line:** keep a cautious silence screen where it is now (step 3), add a full plane-by-plane audit of the
 finalists after their spots have been refined (new step 4b), and let the verdict count what that audit finds

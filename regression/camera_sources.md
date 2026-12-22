@@ -3,7 +3,7 @@
 Survey date: 2026-11-28 02:30–03:05 UTC (evening of 2026-11-27 in North America).
 Question: can we get real audio, with a known location and a trustworthy UTC clock, from public fixed-location live cameras? We would use it as regression input for the propeller-aircraft Doppler geolocation pipelines in this repo.
 
-Everything here was observed with `ffprobe`/`ffmpeg` 8.1.1 and `yt-dlp` 2026.11.23. Anything not checked is marked as such. No audio was synthesized. Audio files live only under `C:\Users\shubh\flyover-data\cam_audio\` and are not in git.
+Everything here was observed with `ffprobe`/`ffmpeg` 8.1.1 and `yt-dlp` 2026.11.23. Anything not checked is marked as such. No audio was synthesized. Audio files live only under `~/flyover-data/cam_audio/` and are not in git.
 
 ## TL;DR
 
@@ -17,7 +17,7 @@ Everything here was observed with `ffprobe`/`ffmpeg` 8.1.1 and `yt-dlp` 2026.11.
 
 ## 1. Camera index from God's Eye View (gods-eye-view, MIT)
 
-Cloned with `--depth 1` to `C:\Users\shubh\flyover-data\repos\gods-eye-view` (commit `6e9aad0e`, 2026-11-27). Read `DATA_SOURCES.md` and `server/providers/cctv/{constants,sources,taiwan,quebec}.js`. The app was not run. "GEV uses" is the feed type the app registers; "Catalog also has" lists video links the agency publishes that GEV ignores.
+Cloned with `--depth 1` to `~/flyover-data/repos/gods-eye-view` (commit `6e9aad0e`, 2026-11-27). Read `DATA_SOURCES.md` and `server/providers/cctv/{constants,sources,taiwan,quebec}.js`. The app was not run. "GEV uses" is the feed type the app registers; "Catalog also has" lists video links the agency publishes that GEV ignores.
 
 | # | Source | Region | Camera-list endpoint | lat/lon | Stream type (GEV uses → catalog also has) | Key | Terms (as recorded by GEV) | Audio checked? |
 |---|---|---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ Conclusion: transport-agency cameras are silent by design, so this route can't s
 
 ## 3. Second pool: public live streams meant to be heard
 
-Candidates were found with YouTube's live filter via `yt-dlp` (venv at `C:\Users\shubh\flyover-data\tools\ytdlp-venv`, not the global Python). The steps per stream:
+Candidates were found with YouTube's live filter via `yt-dlp` (venv at `~/flyover-data/tools/ytdlp-venv`, not the global Python). The steps per stream:
 
 1. `yt-dlp -g -f 233/234/bestaudio` to get the audio-only HLS rendition.
 2. `ffprobe` to confirm the track.
@@ -111,7 +111,7 @@ Big-airport plane-spotting streams (LAX, LGA, SFO, Heathrow, etc.) were delibera
 
 ## 4. Sample clips (60 s each)
 
-Recorder: `C:\Users\shubh\flyover-data\tools\hls_audio_record.py`. It starts at the live edge of the audio-only HLS rendition (itag 233, AAC 44.1 kHz stereo, 5 s segments) and logs for every segment:
+Recorder: `~/flyover-data/tools/hls_audio_record.py`. It starts at the live edge of the audio-only HLS rendition (itag 233, AAC 44.1 kHz stereo, 5 s segments) and logs for every segment:
 - media sequence number
 - `EXT-X-PROGRAM-DATE-TIME`, carried forward by `EXTINF`
 - discontinuity flag and discontinuity sequence
@@ -151,7 +151,7 @@ One JSON object per clip (JSON Lines file, e.g. `regression/camera_clips.jsonl`;
 ```json
 {
   "clip_id": "duluth-canal-20261128T024927Z",
-  "audio_path": "C:/Users/shubh/flyover-data/cam_audio/HPS48TMmNag.m4a",
+  "audio_path": "~/flyover-data/cam_audio/HPS48TMmNag.m4a",
   "sha256": "829345d3400049519c32891da7b076c5b65ab2ee5c5a8184e5fab83439fbc7df",
   "codec": "aac 44100 Hz stereo (YouTube itag 233), stream copy",
   "source": {

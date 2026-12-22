@@ -60,7 +60,8 @@ jobs:
         run: python -m flyloc --help && python -m flyloc selftest --help
       - name: walkthrough unit tests (synthetic data, no network)
         run: python -m pytest walkthrough/oyster_bay/us/tests -q
-      - name: test-suite batch runner (run_blind.py; stand-in runs, no audio)
+      - name: test-suite batch runner (run_blind.py; stand-in runs, no audio; not in the public copy)
+        if: hashFiles('test-suite/tools/test_run_blind.py') != ''
         run: python -m pytest test-suite/tools -q
       # PLAN_v3.2.md PR-1: an end-to-end run on afg simulate output, report-only. The walkthrough's picker picks
       # afg's synthetic recording blind; the step prints its recall and precision against the simulated passes and
@@ -78,5 +79,6 @@ jobs:
           fetch-depth: 1
       # The guard runs on a shallow clone: history beyond the one commit is not checked (it warns so), but the
       # working-tree paths, the answer-file contents and the ANSWER_KEY_FILE / DEV_TRUTH variables are.
-      - name: blind_check.sh --allow-known-history
+      - name: blind_check.sh --allow-known-history (not in the public copy)
+        if: hashFiles('test-suite/tools/blind_check.sh') != ''
         run: test-suite/tools/blind_check.sh --allow-known-history

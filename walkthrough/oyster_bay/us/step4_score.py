@@ -35,6 +35,7 @@ import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")         # before numpy loads: one BLAS thread, the scoring threads do the work
 
+import copy
 import time
 
 import numpy as np
@@ -73,8 +74,10 @@ from afg.scoring import (
 from afg.search import CAND_DTYPE
 from afg.tracks import Flights, Resampled
 
+import limit
 from modes import not_in_k, scorer_clocks, window_spans
 
+RAW = ("fid", "t", "lat", "lon", "h", "gs", "trk", "vr")     # Flights' columns, one value per position
 PRUNE = int(os.environ.get("STEP4_PRUNE", "0") or 0)    # 0: every spot of every pair (the default); see above
 
 
@@ -84,6 +87,45 @@ def fine_groups(top, clocks=None, pair_clock=None):
     if clocks is None:
         return [(g, None) for g in scorer.groups(top)]
     return [(g, ck) for k, ck in enumerate(clocks) for g in scorer.groups(top[pair_clock[top] == k])]
+
+
+def spot_count(strip):
+    """How many spots prepare() lays for these pairs: the full grid for a crossing, five rows along a strip. Known
+    before any work (v3.3, limit.py); an upper bound, as a pair without afg tracks around both passes gets none."""
+    along = np.floor((2 * (strip + NODE_STEP) + 1e-6) / NODE_STEP) + 1
+    return int(np.where(strip > 0, 5 * along, (2 * NODE_HALF + 1) ** 2).sum())
+
+
+def resampled(fl, fids, block=2000):
+    """afg's Resampled at 1 s, of the track pieces `fids` only and with only the columns the scorer reads, put together
+    a block of pieces at a time (v3.3). The values are Resampled's own, piece by piece. All pieces and columns of a
+    loose pair of fly-overs took 9.4 GB: its aircraft fly past all day, in 150,000 pieces."""
+    if not np.all(np.diff(fl.fid) >= 0):
+        return Resampled(fl, dt=1.0)
+    fids = np.unique(fids)
+    parts = {k: [] for k in ("t", "ecef", "vel", "ve", "vn")}
+    R = Resampled.__new__(Resampled)
+    R.dt, R.n, R._first, R._last = 1.0, 0, {}, {}
+    for i in range(0, len(fids), block):
+        some = fids[i:i + block]
+        a, b = np.searchsorted(fl.fid, some[0]), np.searchsorted(fl.fid, some[-1], "right")
+        part = copy.copy(fl)
+        for k in RAW:
+            setattr(part, k, getattr(fl, k)[a:b])
+        try:
+            r = Resampled(part, dt=1.0, fids=some)
+        except RuntimeError:                         # none of these pieces has three positions
+            continue
+        for k, v in parts.items():
+            v.append(getattr(r, k))
+        R._first.update({f: j + R.n for f, j in r._first.items()})
+        R._last.update({f: j + R.n for f, j in r._last.items()})
+        R.n += r.n
+    if not R.n:
+        raise RuntimeError("no flight samples after resampling")
+    for k in list(parts):
+        setattr(R, k, np.concatenate(parts.pop(k)))
+    return R
 
 
 def prepare():
@@ -104,10 +146,6 @@ def prepare():
     owner = afg_tracks(z, cls, win, WORK / "tracks_pairs.npz")
     icao = z["icao"]
     del z, cls                    # the whole day's positions (GBs) are not needed again
-    fl = Flights(WORK / "tracks_pairs.npz")
-    R = Resampled(fl, dt=1.0)
-    print(f"{len(win)} aircraft, {len(owner)} afg track pieces, {R.n} samples at 1 s ({time.time() - t0:.0f} s)")
-
     by_row = {}
     for f, (r, a, b) in owner.items():
         by_row.setdefault(r, []).append((f, a, b))
@@ -116,6 +154,14 @@ def prepare():
     fid_b = np.array([next((f for f, a, b in by_row.get(int(r), []) if a - 5 <= t <= b + 5), -1)
                       for r, t in zip(P["row_b"], P["t_b"])])
     ok = (fid_a >= 0) & (fid_b >= 0)
+    if not ok.any():
+        return None
+    fl = Flights(WORK / "tracks_pairs.npz")
+    R = resampled(fl, np.concatenate([fid_a[ok], fid_b[ok]]))
+    for k in RAW:                                    # only the labels are read from here on
+        delattr(fl, k)
+    print(f"{len(win)} aircraft, {len(owner)} afg track pieces, {R.n} samples at 1 s around the passes "
+          f"({time.time() - t0:.0f} s)")
     print(f"{ok.sum()} of {n} pairs have afg tracks around both passes")
 
     # spots on the ground: a 9 x 9 grid around every crossing point; for a near-parallel pair (v2), a band
@@ -167,19 +213,30 @@ def prepare():
                 clocks=clocks, pair_clock=pair_clock)
 
 
+def nothing():
+    """The files of a search with nothing to score."""
+    e = np.zeros(0)
+    np.savez(WORK / "coarse.npz", pair_score=e, order=np.zeros(0, np.int64), lat=e, lon=e, score=e,
+             pair=np.zeros(0, np.int64))
+    write_json(WORK / "ranked.json", [], indent=1)
+    print("\n0 of 0 hypotheses reproduce the traced curves; best 10:")
+
+
 def main():
     not_in_k(RUN, "step4_score.py")                  # v3.2: mode K runs kt_score.py instead
     with np.load(WORK / "pairs_quiet.npz") as Q:
         n0 = len(Q["lat"])
+        spots = spot_count(Q["strip"] if "strip" in Q else np.zeros(n0))
     if n0 == 0:                                      # v3.2.1: no pair left (common in a clock-filtered search S<k>):
         print(f"0 pairs to score against {SPEC.name}: nothing to score")   # an empty ranking, not a crash in
-        e = np.zeros(0)                                                     # afg_tracks (no window to read)
-        np.savez(WORK / "coarse.npz", pair_score=e, order=np.zeros(0, np.int64), lat=e, lon=e, score=e,
-                 pair=np.zeros(0, np.int64))
-        write_json(WORK / "ranked.json", [], indent=1)
-        print("\n0 of 0 hypotheses reproduce the traced curves; best 10:")
+        nothing()                                                           # afg_tracks (no window to read)
+        return
+    if not limit.fits("score", spots):               # v3.3: this search would take the run past its limit
         return
     S = prepare()
+    if S is None:                                    # v3.3: no pair's flights have enough positions around both passes
+        nothing()
+        return
     evs, traces, fits, n, icao, fl, R, ter, pi, cand, spec, cfgs, cwin, clocks, pair_clock = (
         S[k] for k in ("evs", "traces", "fits", "n", "icao", "fl", "R", "ter", "pi", "cand", "spec", "cfgs",
                        "cwin", "clocks", "pair_clock"))

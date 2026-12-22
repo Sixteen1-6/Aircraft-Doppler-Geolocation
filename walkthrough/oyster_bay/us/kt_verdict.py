@@ -4,7 +4,9 @@ Read after the run's evidence (kt_evidence.py: WORK/evidence_k.json), with mode 
 alongside when mode A ran (run.sh runs its steps 2-5 only with WITH_A=1, or when a start's tolerance exceeds an hour;
 its holdout.json may also be there from an earlier run). There are no decoys (PLAN_v3.2-exact §5.4): "located" in K/C
 is the same bar as mode A's, one best answer with E[others] < KC_E_OTHERS_MAX and no unheard airframe at it
-(kt_evidence.py's own verdict), plus two checks on the given time:
+(kt_evidence.py's own verdict). v3.3: an answer the other fly-overs leave open is located too when its sound fits so
+well that luck would match it at the given start less often than that bar (whole_day.py). Then two checks on the
+given time:
 
   1. The offset scan (§1.4 check 2, kt_evidence.offset_scan; fair since v3.2.1): at each of the best answers (up
      to KC_SCAN_TOP), the given start's window ranked against same-width windows of other starts, flagged when it
@@ -22,7 +24,7 @@ The table (PLAN_v3.2-exact §3), in order:
                                                     supported; best offset X" (X: the scan's best offset)  (row 4)
   K/C located, A ran and located elsewhere       -> "conflict: given time suspect", both answers listed, nothing
                                                     located                                                 (row 2)
-  K/C located                                    -> "located (given time)", A noted if it ran              (row 1)
+  K/C located (or by its sound: whole_day.py)    -> "located (given time)", A noted if it ran              (row 1)
   K/C not located or ambiguous                   -> A's verdict if A ran, else K/C's                       (row 3)
 A rejected time is never combined with other evidence, and nothing is refused: the report warns and falls back.
 Logged only (PLAN_v3.2 §1.2 step 6): the audio margin at the best answer and the offset scan's margin (best outside -
@@ -35,6 +37,7 @@ read), so run.sh's check before a K/C run (modes.check_pass_test) refuses a fini
 """
 
 import numpy as np
+import whole_day
 
 from common import (
     CLOCK_SLACK,
@@ -78,12 +81,15 @@ def conflicts(kc, a, tau):
     return d > KC_CONFLICT_KM * 1000.0 or abs(kc["rec_start_utc"] - a["rec_start_utc"]) > tau + CLOCK_SLACK, d
 
 
-def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
+def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN, day=None):
     """The K/C verdict (the docstring's table). ev: the run's evidence; hold_a: mode A's holdout.json (None: none);
     tau: the given start's tolerance; a_result: mode A's verdict when it ran but wrote no holdout.json (mode A ran);
-    a_not_run: the text for a mode A that did not run (A_NOT_RUN, or A_STOPPED: mode_a_state). Returns the result
-    dict (result_k.json), its "verdict" the text after "VERDICT (<mode>): "."""
-    best = ev["answers"][ev["best"]] if ev.get("best") is not None else None
+    a_not_run: the text for a mode A that did not run (A_NOT_RUN, or A_STOPPED: mode_a_state); day: whole_day.compare's
+    result (None: not made, or nothing to say). Returns the result dict (result_k.json), its "verdict" the text after
+    "VERDICT (<mode>): "."""
+    by_day = bool(day and day["located"])            # v3.3: the sound alone decides, at an answer with no flag
+    i = day["answer"] if by_day else ev.get("best")
+    best = ev["answers"][i] if i is not None else None
     kc_ans = None if best is None else {"lat": best["lat"], "lon": best["lon"], "rec_start_utc": best["rec_start_utc"],
                                         "window": best["window"], "p_luck": best["p_luck"],
                                         "evidence": best["evidence"], "members": len(best["members"])}
@@ -91,10 +97,10 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
     scans = ev.get("scans") or ([scan] if scan else [])
     best_flag = scan is not None and bool(scan["flagged"])
     all_flag = bool(scans) and all(s["flagged"] for s in scans)
-    scan_ok = not (best_flag if ev["verdict"] == "located" else all_flag)
+    scan_ok = by_day or not (best_flag if ev["verdict"] == "located" else all_flag)
     a_ran = hold_a is not None or a_result is not None
     a_verdict, a_ans = mode_a_answer(hold_a, a_result, a_not_run)
-    k_loc = ev["verdict"] == "located"
+    k_loc = ev["verdict"] == "located" or by_day
     out = {"mode": mode, "pipeline_version": KC_VERSION, "kc_verdict": ev["verdict"], "kc_answer": kc_ans,
            "best_p_luck": ev["best_p_luck"], "e_others": ev["e_others"],
            "scan": None if scan is None else {k: scan.get(k) for k in ("best_offset", "best_in", "best_out",
@@ -103,10 +109,11 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
            "scans": [{k: s.get(k) for k in ("answer", "lat", "lon", "p_luck", "best_offset", "p", "rank", "n_windows",
                                             "flagged")} for s in scans],
            "audio_margin": {"given": (ev.get("audio_margin") or {}).get("top")},
+           "whole_day": day,
            "mode_a": {"ran": a_ran, "verdict": a_verdict, "answer": a_ans}, "conflict": None, "located": None,
            "best_outside_region": ev.get("best_outside_region")}
     a_says = f"{a_verdict} (mode A's verdict)"
-    if ev["best_p_luck"] >= 1.0:                     # nothing to test: no answer confirms anything at the given time
+    if ev["best_p_luck"] >= 1.0 and not by_day:      # nothing to test: no answer confirms anything at the given time
         nothing = "nothing to test at the given time: no answer confirms anything"
         out.update(row=3, verdict=(f"{a_says}; mode {mode}: {ev['verdict']} ({nothing})" if a_ran
                                    else f"not located ({nothing}); mode {mode}: {ev['verdict']}; {a_verdict}"))
@@ -128,8 +135,10 @@ def decide(mode, ev, hold_a, tau, a_result=None, a_not_run=A_NOT_RUN):
                                       f"{kc_ans['rec_start_utc'] - a_ans['rec_start_utc']:+.0f} s apart)")
             return out
     if k_loc:
+        why = "" if not by_day else (f" by its sound: {day['expected']:.2g} wrong pairs of flights expected to fit as "
+                                     f"well at the given time ({day['better']} of the day's {day['pairs_day']} do)")
         out.update(row=1, located=kc_ans,
-                   verdict="located (given time); " + (f"mode A: {a_verdict}" if a_ran else a_verdict))
+                   verdict=f"located (given time){why}; " + (f"mode A: {a_verdict}" if a_ran else a_verdict))
         return out
     out.update(row=3, verdict=(f"{a_says}; mode {mode}: {ev['verdict']}" if a_ran
                                else f"{ev['verdict']} (mode {mode}'s verdict); {a_verdict}"))
@@ -193,7 +202,7 @@ def main(argv=None):                                # argv: unused (v3.2.1: no o
     same_pass_test(WORK, ev)
     hold_a, a_result, a_not_run = mode_a_state()
     tau = given_tau(RUN)
-    res = decide(RUN["mode"], ev, hold_a, tau, a_result, a_not_run)
+    res = decide(RUN["mode"], ev, hold_a, tau, a_result, a_not_run, whole_day.compare(WORK, WORK_A, ev))
     res["run"] = describe(RUN)
     res["pass_test"] = ev.get("pass_test", "heard")   # v3.2 PR-5f: the evidence's mode (same_pass_test: KC_PASS_TEST)
     write_json(WORK / "result_k.json", res, indent=1, default=float)
@@ -210,6 +219,10 @@ def main(argv=None):                                # argv: unused (v3.2.1: no o
         print(f"  offset scan at answer {s.get('answer')}{at}: "
               + (f"rank {s['rank']} of {s['n_windows']}, p = {s['p']:.2f}" if s.get("p") is not None else "")
               + (", FLAGGED" if s["flagged"] else ", supported") + f", best {s['best_offset']:+.0f} s")
+    d = res["whole_day"]
+    print("  against the whole day: " + ("not compared" if d is None else
+          f"{d['better']} of {d['pairs_day']} pairs of flights sound as good, {d['pairs']} are at the given time: "
+          f"{d['expected']:.2g} expected by luck"))
     am = res["audio_margin"]
     print("  audio margin (reported only): " + ("none" if am["given"] is None else f"{am['given'] * 100:.1f} %"))
     ma = res["mode_a"]

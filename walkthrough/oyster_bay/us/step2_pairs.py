@@ -29,10 +29,10 @@ one window, unchanged) is applied over the union of the given start's and its al
 planes). pairs.npz then also holds "win", the index (into common.WINDOWS) of the window the pair's kept spot fits,
 so step 4 scores it on that window's clock. Mode A has no windows, no "win", and runs as before.
 """
+import os
 import time
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 from common import (
     ALIGN_TOL,
@@ -50,14 +50,17 @@ from common import (
     WORK,
     C,
     Terrain,
+    day_samples,
+    ecef_day,
     events,
     load_cache,
-    resample,
     write_json,
 )
 
 from flyloc import geo
 
+import fastpairs
+import limit
 from diagnostics import CrossingCells, clean, far_crossings, guarded
 from modes import heard_in_windows, not_in_k, pair_window
 
@@ -192,6 +195,37 @@ def abeam_spots(S, X, hagl, a, b, e1, e2, gap):
     return a, b, na_, xm, half, ok, dA, dB, dgap
 
 
+class GroundPoints:
+    """The point on the ground under each sample (ECEF, m), worked out when it is asked for."""
+
+    def __init__(self, S):
+        self.lat, self.lon = S["lat"], S["lon"]
+
+    def __getitem__(self, i):
+        lat = self.lat[i]
+        return ecef_day(lat, self.lon[i], np.zeros_like(lat))
+
+
+def neighbours(S, X, hagl, ia, ib, ta, tb, e1, e2, gap):
+    """The pairs of samples close enough in place and heard time to be the two fly-overs (fastpairs.py): the
+    compiled search, or the KD-tree with STEP2_MODE=reference or without numba. Both lead to the same pairs.npz.
+    ta, tb: when samples ia and ib would be heard, plane A's moved by the gap."""
+    tscale = 2 * R_MAX / (GAP_TOL + (e1["d_max"] + e2["d_max"]) / C)
+    radius = np.hypot(2 * R_MAX, 2 * R_MAX)
+    lim = {"R_MAX": R_MAX, "ALIGN_TOL": ALIGN_TOL, "GAP_TOL": GAP_TOL, "MIN_CROSS_DEG": MIN_CROSS_DEG, "C": C}
+
+    def points(a, b):
+        return np.column_stack([X[ia[a]], ta[a] * tscale]), np.column_stack([X[ib[b]], tb[b] * tscale])
+
+    def sides(a, b):
+        return [dict({k: S[k][i] for k in ("lat", "lon", "gs", "t", "trk")}, X=X[i], h=hagl[i]) for i in (ia[a], ib[b])]
+
+    if fastpairs.mode_of() == "reference":
+        return fastpairs.KdNear(*points(slice(None), slice(None)), radius)
+    return fastpairs.ByHour(ta, tb, radius / tscale, lambda a, b: fastpairs.Near(
+        *points(a, b), radius, lambda: sides(a, b), e1, e2, gap, lim, int(os.environ.get("STEP4_WORKERS", "4") or 4)))
+
+
 def main():
     not_in_k(RUN, "step2_pairs.py")                 # v3.2: mode K runs kt_seed.py instead
     (e1, e2), _, _ = events()
@@ -208,32 +242,39 @@ def main():
               f"{', '.join(f'{tol:g}' for _, tol in WINDOWS)} s")
     t0 = time.time()
     z, cls = load_cache()
-    S = resample(z, cls, PAIR_CLASSES)
+    S = day_samples(z, cls, PAIR_CLASSES)
+    del z
     print(f"{len(S['src'])} propeller/unknown flight pieces over the US, {len(S['t'])} samples at 4 s "
           f"({time.time() - t0:.0f} s)")
-    X = geo.ecef(S["lat"], S["lon"], np.zeros_like(S["h"]))      # ground point under the plane
-    pre1, pre2 = prefilter(S, e1), prefilter(S, e2)
-    hagl, n_ter, n_tiles, dt = heights_above_ground(S, needs_terrain(S, pre1, pre2))   # v3.1.1 (4c): above ground
-    print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
-    ia, ha = pick(S, e1, hagl, pre1)
-    ib, hb = pick(S, e2, hagl, pre2)
-    print(f"fast enough: {len(ia)} samples ({np.unique(S['fid'][ia]).size} pieces) for E1, "
-          f"{len(ib)} ({np.unique(S['fid'][ib]).size}) for E2")
-    slack = GAP_TOL + (e1["d_max"] + e2["d_max"]) / C
-    tscale = 2 * R_MAX / slack
-    tree = cKDTree(np.column_stack([X[ib], hb * tscale]))
-    PA = np.column_stack([X[ia], (ha + gap) * tscale])
-    rad = np.hypot(2 * R_MAX, 2 * R_MAX)
-    best, n_near, t0 = {}, 0, time.time()
+    S = dict(S)
+    hagl = S.pop("hagl", None)
+    if hagl is None:                                 # not from the day's files: v3.1.1 (4c), above ground
+        hagl, n_ter, n_tiles, dt = heights_above_ground(S, needs_terrain(S, prefilter(S, e1), prefilter(S, e2)))
+        print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
+    ia, ha = pick(S, e1, hagl, prefilter(S, e1))
+    ib, hb = pick(S, e2, hagl, prefilter(S, e2))
+    used = np.zeros(hagl.size, np.int8)              # v3.3: only these samples are looked at again. The rest of the
+    used[ia] |= 1                                    # day (over 1.5 GB) is let go here, a column at a time
+    used[ib] |= 2
+    keep = np.flatnonzero(used)
+    used = used[keep]
+    for k in set(S) - {"src"}:
+        S[k] = S[k][keep]
+    hagl, ia, ib = hagl[keep], np.flatnonzero(used & 1), np.flatnonzero(used & 2)
+    del keep, used
+    X = GroundPoints(S)
+    n_a, n_b = (np.count_nonzero(np.bincount(S["fid"][i])) for i in (ia, ib))
+    print(f"fast enough: {len(ia)} samples ({n_a} pieces) for E1, {len(ib)} ({n_b}) for E2")
+    t0 = time.time()
+    near = neighbours(S, X, hagl, ia, ib, ha + gap, hb, e1, e2, gap)
+    n_near = near.count(limit.most("pairs"))         # what the run limit is set on, known before the slow part
+    print(f"{n_near} nearby sample pairs to check (counted in {time.time() - t0:.1f} s)")
+    if not limit.fits("pairs", n_near):              # v3.3: this search would take the run past its limit
+        return
+    best, t0 = {}, time.time()
     bwin = {}                                        # v3.2 mode C: the window of each pair's kept spot
     cells = guarded("pairs_diag", CrossingCells)     # v3.2 PR-2 diagnostics: the valid crossings, binned per pair
-    for s in range(0, len(ia), 20000):
-        nb = tree.query_ball_point(PA[s:s + 20000], rad)
-        a_loc = np.repeat(np.arange(s, min(s + 20000, len(ia))), [len(x) for x in nb])
-        if a_loc.size == 0:
-            continue
-        b_loc = np.concatenate([np.asarray(x, np.int64) for x in nb if len(x)])
-        n_near += a_loc.size
+    for a_loc, b_loc in near.chunks(20000):
         a, b = ia[a_loc], ib[b_loc]
         spots = abeam_spots(S, X, hagl, a, b, e1, e2, gap)
         if spots is None:

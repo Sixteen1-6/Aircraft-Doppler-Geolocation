@@ -9,15 +9,14 @@ environment by common._env; their defaults are QUIET_DEFAULTS below, and the val
 Moving a setting here changes no value: each is the number the step had before, with its comment and source.
 """
 
-PIPELINE_VERSION = "v3.1.1"              # written to WORK/VERSION; a step refuses a WORK made by another version.
-                                         # Bumped by the PR that changes a result: v3.1.1 since PLAN_v3.2 PR-4a
+PIPELINE_VERSION = "v3.3"                # written to WORK/VERSION; a step refuses a WORK made by another version. A
+                                         # change that can change a result bumps it. v3.3: the run limit (limit.py)
+                                         # may leave searches out; v3.1.1 until then
 LEGACY_VERSION = "v3.1"                  # what made a WORK that has outputs but no VERSION: VERSION is new in v3.2
                                          # PR-3, so only v3.1 (or an earlier version) can have made it. A label, not
                                          # a setting: it stays "v3.1" when PIPELINE_VERSION is bumped
-KC_VERSION = "v3.2.1"                    # v3.2 PR-5: the version of mode K/C outputs (WORK/<mode>-<hash>/VERSION,
-                                         # holdout.json). Mode A (no inputs.json) keeps PIPELINE_VERSION. A label.
-                                         # v3.2.1 (PLAN_v3.2-exact): no decoys, exact times by C, so a v3.2 K/C folder
-                                         # (decoy verdicts) is refused, not reused
+KC_VERSION = "v3.3"                      # the version of a given start's outputs (WORK/C-<hash>/VERSION,
+                                         # holdout.json, result_k.json). PIPELINE_VERSION's since v3.3 (v3.2.1 before)
 
 # ---- v3.2 modes (modes.py; PLAN_v3.2 §1, "Mode boundaries"; v3.3 PR-A: mode K is parked, below) ------------
 C_MAX_TOL = 3600.0                       # s, largest start tolerance of mode C (inclusive): v3.2.1, every start up to
@@ -49,6 +48,22 @@ KEEP_REL_RMS = 0.01                      # a kept fit's residual is at most 1 % 
 V_MIN = 30.0                             # m/s, slowest kept fly-over (choice, as in v1-v3.1; the fastest is V_MAX)
 D_MIN = 150.0                            # m, nearest kept fly-over (choice, as in v1-v3.1)
 MIN_POINTS = 25                          # traced points a kept fit needs (choice, as in v1-v3.1)
+
+# ---- the run limit (limit.py, v3.3) ------------------------------------------------------------------------------
+MIN_FLYOVERS = 2                         # a search needs two fly-overs
+RUN_LIMIT_S = 1500.0                     # predicted s (the user's "20 to 30 minutes"): the middle of it, so a computer
+                                         # a fifth slower than the one measured still ends by 30
+RUN_COST_S = {                           # what the prediction is made of: s, or s per unit. Measured 2026-12-22 on 4
+                                         # cores: Oyster Bay's six searches and two test clips
+    "fixed": 360.0,                      # reading the day's flights (steps 1 and 2), the hold-out check, the reports
+    "given": 260.0,                      # more with a given start: the evidence at it and at other times (kt_evidence)
+    "audio_s": 0.05,                     # per second of recording: spectrograms, detection and tracing (the picker)
+    "search": 30.0,                      # per search: loading the flights in steps 2 to 4
+    "pairs": 1e-7,                       # step 2, per pair of flight samples within reach
+    "quiet": 0.001,                      # step 3, per pair of flights
+    "score": 1 / 5000,                   # step 4, per spot (coarse pass): 1/4300 to 1/6750 measured
+    "fine": 0.55,                        # step 4, per pair of flights refined (at most TOP_PAIRS)
+}
 
 # ---- step 2: pairs of flights -------------------------------------------------------------------------------
 PAIR_CLASSES = ("prop", "unknown")       # the two fly-overs are propeller tones
@@ -107,6 +122,11 @@ CLOCK_SLACK = 4.0                        # s, ADS-B samples are 4 s apart (step 
 STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed at closest approach (power change)
 STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
                                          # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed
+E_OTHERS_MAX = 0.05                      # "located" needs fewer than this many other answers expected to reach the best
+                                         # one's p_luck by luck. v3.1 to v3.2.1 took 0.5: on made-up recordings where
+                                         # every answer is wrong, 0.5 still calls about 1 in 5 "located" and 0.05 about
+                                         # 1 in 60 (tests/test_kt_evidence.py). Changed (v3.3) after 0.5 "located"
+                                         # Oyster Bay's automatic run 53 km from the answer, with 0.27 expected
 
 # ---- v3.2 mode K's fits, shared with mode C's evidence (kt_fits.py; PLAN_v3.2 §1.2, PR-5b) -------------------
 K_MIN_NEFF = 8.0                         # a K fit (seed or hold-out) needs afg's n_eff >= 8 (choice, PLAN_v3.2 PR-5:
@@ -128,8 +148,7 @@ K_SHIFT_RANGE = (120.0, 900.0)           # s, the luck null's wrong times: step 
 K_SHIFT_STEP = 2 * HOLD_TOL              # s, 30 s grid: shifted +-HOLD_TOL windows never overlap (PLAN_v3.2 PR-5:
                                          # "52 shifts = 2 x (900 - 120) / 30"); the centres 135, 165, .., 885 s either
                                          # way tile 120..900 s exactly (kt_evidence.K_SHIFTS, shift_grid)
-KC_E_OTHERS_MAX = 0.5                    # "located" needs fewer than this many other answers expected to reach the
-                                         # best one's p_luck by luck: v3.1's bar (step5_holdout's 0.5), reused
+KC_E_OTHERS_MAX = E_OTHERS_MAX           # the same bar as step 5's
 # The offset scan (kt_evidence.offset_scan; v3.2.1, after the Oyster Bay run at tau 15 s, where the old scan, best
 # inside +-(tau + 4 s) against best outside over +-(tau + 60 s), flagged the true start at the true site: 112 outside
 # offsets against 39 inside give the outside more chances to win by luck). Now fair: the given start's window, every

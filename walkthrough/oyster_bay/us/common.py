@@ -13,9 +13,11 @@ outputs of two versions (check_version).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 from itertools import pairwise
@@ -37,6 +39,7 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     D_MAX,
     D_MIN,
     DET_PAD,
+    E_OTHERS_MAX,
     F_REL,
     FIT_BOUND_REL,
     FIT_D_BOUNDS,
@@ -82,6 +85,7 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     MERGE_GAP,
     MIN_CROSS_DEG,
     MIN_FLY_MULTI,
+    MIN_FLYOVERS,
     MIN_POINTS,
     N_CHECK,
     NODE_HALF,
@@ -107,6 +111,8 @@ from settings import (  # noqa: F401 (re-exported: every frozen setting is impor
     QUIET_DEFAULTS,
     QUIET_R,
     R_MAX,
+    RUN_COST_S,
+    RUN_LIMIT_S,
     SAME_DT,
     SAME_DV,
     STEP_GATE_V,
@@ -134,6 +140,8 @@ def data_dir(environ=None):
 
 DATA = data_dir()
 os.environ.setdefault("FLYLOC_DATA", str(DATA))
+PICK_WORK = Path(os.environ.get("PICK_WORK") or REPO / "work")   # the picker's spectrograms, traces and fits (v3.3:
+                                        # ./locate keeps them in the data folder, so a new copy of the code finds them)
 REC = Path(os.environ.get("RECORDING", HERE / "recordings" / "oyster_bay")).resolve()
 
 
@@ -424,11 +432,20 @@ def row_points(z, row):
 
 def load_cache():
     from flyloc import adsb
-    with np.load(adsb.cache_path(DATE, CONUS), allow_pickle=False) as f:
-        z = {k: f[k] for k in f.files}           # read each array once (NpzFile decompresses on every access)
+    z = adsb.read_cache(adsb.cache_path(DATE, CONUS))      # v3.3: the points stay on disk, read as they are used
     table = adsb.type_table()
     cls = np.array([adsb.classify(str(t), str(c), table) for t, c in zip(z["type"], z["cat"])])
     return z, cls
+
+
+def ecef_day(lat, lon, h, chunk=1 << 20):
+    """geo.ecef for a whole day's samples, a piece at a time: the same numbers without its GBs of in-between arrays."""
+    from flyloc import geo
+    X = np.empty((len(lat), 3))
+    for i in range(0, len(lat), chunk):
+        s = slice(i, i + chunk)
+        X[s] = geo.ecef(lat[s], lon[s], h[s])
+    return X
 
 
 def resample(z, cls, classes, dt=4.0):
@@ -436,7 +453,16 @@ def resample(z, cls, classes, dt=4.0):
     piece id, time, lat, lon, ellipsoidal height, ground speed, heading. 'src' maps piece -> cache row."""
     from flyloc import geo
     cols = {k: [] for k in ("fid", "t", "lat", "lon", "h", "gs", "trk")}
-    src = []
+    packed, src, n = {k: [] for k in cols}, [], 0
+
+    def pack():
+        """The pieces so far as one array per column: a hundred thousand small arrays left lying would keep twice
+        the memory (v3.3)."""
+        for k, v in cols.items():
+            if v:
+                packed[k].append(np.concatenate(v))
+                v.clear()
+
     for k in np.flatnonzero(np.isin(cls, classes)):
         p = row_points(z, k)
         h = heights(p)
@@ -460,9 +486,83 @@ def resample(z, cls, classes, dt=4.0):
             cols["gs"].append(np.interp(tq, t, p[seg, 5]) * geo.KT)
             cols["trk"].append(np.arctan2(np.interp(tq, t, np.sin(trk)), np.interp(tq, t, np.cos(trk))))
             src.append(k)
-    S = {k: np.concatenate(v) for k, v in cols.items()}
-    S["src"] = np.array(src)
+            n += len(tq)
+            if n > 1_000_000:
+                pack()
+                n = 0
+    pack()
+    none = {k: np.empty(0, np.int32 if k == "fid" else float) for k in cols}            # no flight of these classes
+    S = {k: np.concatenate(packed.pop(k) or [none[k]]) for k in cols}      # a column at a time: a day is over 1.5 GB
+    S["src"] = np.array(src, np.int64)
     return S
+
+
+def day_samples(z, cls, classes):
+    """resample() of the day's flights, worked out once per day and kept next to the day's extract: every search needs
+    it two or three times, and it takes 15 s and 2 GB. The arrays are read-only maps of the files, so memory holds
+    only what is being read. The pieces of PAIR_CLASSES come first and are all a step gets that asks for those; they
+    also have "hagl", the height above the ground under the plane (step 2 needs it; NaN below 30 m above sea level).
+    Another set of classes, or a full disk, gives resample() itself."""
+    from flyloc import adsb
+    every = tuple(QUIET_R)
+    if classes not in (PAIR_CLASSES, every) or not set(PAIR_CLASSES) < set(every):
+        return resample(z, cls, classes)
+    used = np.where(np.isin(cls, every), cls, "").astype("U8")        # which flights count, and as what
+    made = adsb.cache_path(DATE, CONUS)
+    folder = made.with_name(f"{made.stem}_4s_{hashlib.sha256(used.tobytes()).hexdigest()[:10]}")
+    pair = classes == PAIR_CLASSES
+    try:
+        if not folder.exists():
+            _write_samples(z, cls, every, folder)
+        n = json.loads((folder / "counts.json").read_text())
+        if pair and not (folder / "hagl.npy").exists():
+            _write_heights(folder, n["samples"])
+    except OSError as e:
+        print(f"  the day's samples are not kept on disk ({e})")
+        return resample(z, cls, classes)
+    S = {k: np.load(folder / f"{k}.npy", mmap_mode="r") for k in (*SAMPLE_COLUMNS, "src", *["hagl"] * pair)}
+    return {k: v[:n["pieces"] if k == "src" else n["samples"]] for k, v in S.items()} if pair else S
+
+
+SAMPLE_COLUMNS = ("fid", "t", "lat", "lon", "h", "gs", "trk")
+
+
+def _write_samples(z, cls, every, folder):
+    """day_samples' files, in a folder that appears only when it is complete."""
+    rest = tuple(c for c in every if c not in PAIR_CLASSES)
+    tmp = folder.with_name(f"{folder.name}.{os.getpid()}.tmp")
+    tmp.mkdir(parents=True)
+    try:
+        S = resample(z, cls, PAIR_CLASSES)
+        n = {"samples": len(S["t"]), "pieces": len(S["src"])}
+        more = resample(z, cls, rest)
+        more["fid"] += n["pieces"]
+        for k in (*SAMPLE_COLUMNS, "src"):
+            with open(tmp / f"{k}.npy", "wb") as f:                  # plain writes: a full disk is an OSError
+                np.lib.format.write_array_header_1_0(f, {"descr": np.lib.format.dtype_to_descr(S[k].dtype),
+                                                         "fortran_order": False, "shape": (len(S[k]) + len(more[k]),)})
+                S[k].tofile(f)
+                more[k].astype(S[k].dtype).tofile(f)
+            del S[k]
+        (tmp / "counts.json").write_text(json.dumps(n))
+        if not folder.exists():
+            tmp.rename(folder)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _write_heights(folder, n):
+    """day_samples' "hagl": the height above the ground of the first n samples (step2_pairs.heights_above_ground)."""
+    lat, lon, h = (np.load(folder / f"{k}.npy", mmap_mode="r")[:n] for k in ("lat", "lon", "h"))
+    up = np.flatnonzero(h - GEOID_N > 30)
+    ter = Terrain()
+    ter.prefetch(lat[up], lon[up], keep=False)
+    hagl = np.full(n, np.nan)
+    hagl[up] = h[up] - (ter.sample(lat[up], lon[up], keep=False) + GEOID_N)
+    tmp = folder / f"hagl.{os.getpid()}.tmp"
+    with open(tmp, "wb") as f:
+        np.save(f, hagl)
+    tmp.replace(folder / "hagl.npy")
 
 
 def afg_tracks(z, cls, windows, path):
@@ -570,12 +670,25 @@ class Terrain:
             self.cache[key] = t
         return t
 
+    def _pixels(self, lat, lon, chunk=1 << 21):
+        """Each point's tile, as x << 16 | y, and its pixel in it, as row << 8 | column: 6 bytes a point, worked out a
+        piece at a time, because step 2 asks for a day of traffic at once."""
+        lat, lon = np.ravel(lat), np.ravel(lon)
+        tile, pixel = np.empty(lat.size, np.int32), np.empty(lat.size, np.uint16)
+        for i in range(0, lat.size, chunk):
+            s = slice(i, i + chunk)
+            x, y = self._xy(lat[s], lon[s])
+            tx, ty = np.floor(x), np.floor(y)
+            tile[s] = tx.astype(np.int32) << 16 | ty.astype(np.int32)
+            px, py = (np.clip(((a - b) * 256).astype(int), 0, 255) for a, b in ((x, tx), (y, ty)))
+            pixel[s] = py << 8 | px
+        return tile, pixel
+
     def prefetch(self, lat, lon, keep=True):
         """Download the missing tiles in parallel; keep=True also reads them into memory (keep=False: on disk only).
         Returns the number of tiles under the points."""
         from flyloc import net
-        x, y = self._xy(lat, lon)
-        keys = sorted({(int(a), int(b)) for a, b in zip(np.floor(np.ravel(x)), np.floor(np.ravel(y)))})
+        keys = [(int(k) >> 16, int(k) & 0xffff) for k in np.unique(self._pixels(lat, lon)[0])]
         missing = [(self.URL.format(z=self.ZOOM, x=k[0], y=k[1]), self.path(k)) for k in keys
                    if not self.path(k).exists()]
         if missing:
@@ -586,20 +699,16 @@ class Terrain:
         return len(keys)
 
     def sample(self, lat, lon, keep=True):
-        x, y = self._xy(lat, lon)
-        tx, ty = np.floor(x).astype(int), np.floor(y).astype(int)
-        px = np.clip(((x - tx) * 256).astype(int), 0, 255)
-        py = np.clip(((y - ty) * 256).astype(int), 0, 255)
-        tx, ty, px, py = np.ravel(tx), np.ravel(ty), np.ravel(px), np.ravel(py)
-        out = np.empty(tx.size)
-        if tx.size:                                  # the points of each tile together, the tiles in sorted order
-            order = np.lexsort((ty, tx))
-            sx, sy = tx[order], ty[order]
-            ends = np.flatnonzero(np.r_[True, (sx[1:] != sx[:-1]) | (sy[1:] != sy[:-1]), True])
+        tile, pixel = self._pixels(lat, lon)
+        out = np.empty(tile.size)
+        if tile.size:                                # the points of each tile together, the tiles in sorted order
+            order = np.argsort(tile, kind="stable")
+            tile = tile[order]
+            ends = np.flatnonzero(np.r_[True, tile[1:] != tile[:-1], True])
             for i0, i1 in pairwise(ends):
-                i = order[i0:i1]
-                out[i] = self._tile((int(sx[i0]), int(sy[i0])), keep)[py[i], px[i]]
-        return np.maximum(out, 0.0).reshape(np.shape(x))     # water -> sea level
+                i, k = order[i0:i1], int(tile[i0])
+                out[i] = self._tile((k >> 16, k & 0xffff), keep).ravel()[pixel[i]]
+        return np.maximum(out, 0.0, out=out).reshape(np.shape(lat))     # water -> sea level
 
 
 def dist_m(lat1, lon1, lat2, lon2):

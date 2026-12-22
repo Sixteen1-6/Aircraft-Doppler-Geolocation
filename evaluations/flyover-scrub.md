@@ -1,8 +1,8 @@
 # flyover-scrub on Oyster Bay (whole continental US, date only)
 
-Evaluator: flyover-scrub agent, batch 2. Work dir: `C:\Users\shubh\flyover-data\work\flyover-scrub\`.
+Evaluator: flyover-scrub agent, batch 2. Work dir: `~/flyover-data/work/flyover-scrub/`.
 Repo: https://github.com/lizTheDeveloper/flyover-scrub, commit `ebeda9fa19d04035a90e20981cc40b1305e60cec` (2026-11-10),
-cloned with `--depth 1` to `C:\Users\shubh\flyover-data\repos\flyover-scrub`. Licence: **MIT**, so running and evaluating it is allowed.
+cloned with `--depth 1` to `~/flyover-data/repos/flyover-scrub`. Licence: **MIT**, so running and evaluating it is allowed.
 
 **Bottom line.**
 - **Attack:** the tool has no locator, so I wrapped its trace-fit scorer in a three-stage whole-CONUS search. The one complete

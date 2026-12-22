@@ -386,12 +386,11 @@ def _luck_start(rng, n_fin=12, n_groups=4, shifts=52):
     return ev
 
 
-def test_without_decoys_a_wrong_start_is_located_as_often_as_its_own_verdict_says():
+def test_a_wrong_start_is_seldom_located():
     """PLAN_v3.2-exact §4, the known cost of removing the decoys: when the given time is wrong (a luck-only run, every
-    finalist wrong), the verdict is the run's own (row 1 exactly when kt_evidence says "located", mode A not run), so
-    on this adversarial generator (heterogeneous luck rates the luck model's q often gets wrong) about 20 % of wrong
-    starts are "located" (the plan: 60 of 300); 19 decoys kept that under 1 in 20. Not a prediction for real clips;
-    it matters only when the given time is wrong."""
+    finalist wrong), the verdict is the run's own (row 1 exactly when kt_evidence says "located", mode A not run). On
+    this adversarial generator (heterogeneous luck rates the luck model's q often gets wrong) v3.1's bar of 0.5
+    called about 1 wrong start in 5 "located"; v3.3's E_OTHERS_MAX = 0.05 calls under 1 in 20 so."""
     rng = np.random.default_rng(2026)
     n_rec, located, own = 300, 0, 0
     for _ in range(n_rec):
@@ -399,7 +398,7 @@ def test_without_decoys_a_wrong_start_is_located_as_often_as_its_own_verdict_say
         located += kv.decide("K", ev, None, 3.0)["row"] == 1
         own += ev["verdict"] == "located"
     assert located == own
-    assert 0.1 <= located / n_rec <= 0.3, located
+    assert located / n_rec <= 0.05, located
 
 
 # ---- the offset scan, fair since v3.2.1 --------------------------------------------------------------------------

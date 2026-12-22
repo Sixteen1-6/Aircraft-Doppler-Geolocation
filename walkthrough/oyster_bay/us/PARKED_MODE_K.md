@@ -8,7 +8,7 @@ results as before. Mode C gives the same results whenever the picker keeps two o
 
 | Case | Until v3.3 | From v3.3 (PR-A) |
 |---|---|---|
-| No start time given (mode A) | mode A | mode A, unchanged (a stopped picker still ends `run.sh` with exit 1) |
+| No start time given (mode A) | mode A | mode A, unchanged (a stopped picker ends with "not located" and exit 0 since the run limit was added) |
 | A start up to an hour, the picker keeps two or more fly-overs | mode C | mode C, unchanged |
 | A start up to 15 s, the picker keeps fewer than two | mode K ran (the "fallback") | **not located**: `run.sh` prints `mode K is parked (PARKED_MODE_K.md): not located, the picker kept N fly-over(s)`, writes that verdict to the C run's `result_k.json` (`modes.py parked`) and exits 0 |
 | A start from 15 s to an hour, the picker keeps fewer than two | `run.sh` exit 1 (C needs two) | the same parked verdict as the row above, exit 0 |
@@ -24,7 +24,8 @@ results as before. Mode C gives the same results whenever the picker keeps two o
 - The reports (`trace_report.py`, `slides.py`) still read a K folder made before v3.3. They show K's code from
   `parked/mode_k/`.
 
-**Version.** `KC_VERSION` stays `v3.2.1`. Only the stop case changed, and that case wrote no C folder before, so no
+**Version.** (Parking K alone changed no version. The run limit later made both versions `v3.3`.) `KC_VERSION` stays
+`v3.2.1`. Only the stop case changed, and that case wrote no C folder before, so no
 existing C folder changes. Bumping it would make every C folder already on disk refused (`common.check_version`), so
 each one would have to be run again. The plan proposed `v3.2.2`; the critique recommends keeping `v3.2.1`; that
 choice is the user's.
@@ -77,7 +78,7 @@ left to the picker PR that uses them).
 collects them, but they are not expected to pass until K's routing is restored: they call `INPUTS_MODE=K`,
 `modes.py kbase` and `run.sh`'s K branch, and their helpers' paths still point at `us/tests/`. The join and chain
 tests moved to `tests/test_pieces.py`, and the `kt_fits` tests to `tests/test_kt_fits_measured.py`; both stay active.
-The scripts in `handoff/harness/` that call `tests/kt_e2e.py` or `tests/kt_runsh.py` are records of past checks, run
+The scripts in `docs/history/handoff/harness/` that call `tests/kt_e2e.py` or `tests/kt_runsh.py` are records of past checks, run
 against the commits they name.
 
 ## Un-parking

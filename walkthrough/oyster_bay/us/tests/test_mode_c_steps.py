@@ -155,7 +155,7 @@ def _step4(monkeypatch, tmp_path, run, wins, win=None):
     for k, v in {"WORK": tmp_path, "RUN": run, "WINDOWS": wins, "TOP_PAIRS": 10,
                  "load_cache": lambda: ({"icao": np.array([f"i{k}" for k in range(6)])}, None),
                  "afg_tracks": lambda z, cls, win_, path: owner, "Flights": Fl,
-                 "Resampled": lambda fl, dt: SimpleNamespace(n=0), "Terrain": lambda: ter,
+                 "RAW": (), "resampled": lambda fl, fids: SimpleNamespace(n=0), "Terrain": lambda: ter,
                  "audio": SimpleNamespace(load_spec=lambda p: None, steady_view=lambda s, x: s),
                  "effective_delta_max": lambda evs_, x: 4.0, "CurveModel": lambda R, c: None,
                  "score_candidates": score_candidates,

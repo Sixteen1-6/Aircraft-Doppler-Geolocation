@@ -1,8 +1,8 @@
 # Evaluation: Oyster Bay walkthrough (`walkthrough/oyster_bay/`)
 
 Branch `origin/claude/sleepy-noether-kb0kzg` (commit `c485107`), exported with `git archive` to
-`C:\Users\shubh\flyover-data\work\walkthrough\tree` (the user's working tree was not touched).
-All evaluation work, logs and outputs: `C:\Users\shubh\flyover-data\work\walkthrough\`.
+`~/flyover-data/work/walkthrough/tree` (the user's working tree was not touched).
+All evaluation work, logs and outputs: `~/flyover-data/work/walkthrough/`.
 Evaluated 2026-11-27/28 on the real clip (`oyster_bay_48k_mono.wav`, 3600.18 s) and the real adsb.lol archive
 `v2026.09.08-planes-readsb-prod-0`.
 
@@ -38,7 +38,7 @@ Answer-key use: `TRUTH` and the hard-coded ICAOs `a1dfeb`/`ace391` appear only i
 ## 2. What I ran
 
 Environment: Windows 11, Git Bash, Python 3.13.5 (anaconda), 16 GB RAM, shared with three other evaluation agents
-(free RAM was often under 1–2 GB). `FLYLOC_DATA=C:\Users\shubh\flyover-data`.
+(free RAM was often under 1–2 GB). `FLYLOC_DATA=~/flyover-data`.
 
 Wrappers (in `work/walkthrough/runs/`, no project file was edited):
 - `runstep.py WORKDIR STEP [HOOK]` runs a step unchanged via `runpy`. It redirects `common.WORK` to a per-variant
@@ -218,4 +218,4 @@ tracing. The only manual step was the ev2 anchor re-trace; its anchors follow th
 
 Key files: `work/walkthrough/published/{step*.log,ranked.json,checked.json}`,
 `work/walkthrough/realaudio/{PREREGISTRATION.md,ev*.trace.csv,ev*.trace.png,ev*.fit.json,v1_ev2.*,A/,B/}`,
-`work/walkthrough/realaudio_v1/A/`, `work/walkthrough/runs/*.py` (all under `C:\Users\shubh\flyover-data\`).
+`work/walkthrough/realaudio_v1/A/`, `work/walkthrough/runs/*.py` (all under `~/flyover-data/`).

@@ -3,7 +3,7 @@
 Evaluator: automated agent, blind run (answer key used only for grading at the end).
 Project: `audio-flyover-geolocation/` (AlanBacker, MIT). The English and zh-CN skill copies hold the same scripts; the English one was used:
 `skills/en/audio-flyover-geolocation/scripts/afg_cli.py` + package `afg/`.
-Work dir: `C:\Users\shubh\flyover-data\work\afg\` (no repo files were modified; no pipeline code was patched).
+Work dir: `~/flyover-data/work/afg/` (no repo files were modified; no pipeline code was patched).
 
 ## 1. What the project is and how it works
 
@@ -26,7 +26,7 @@ Claims from the project's own docs, quoted and **not** verified here: synthetic 
 
 ## 2. What I ran
 
-All commands used `S=.../skills/en/audio-flyover-geolocation/scripts` and cwd `C:\Users\shubh\flyover-data\work\afg`, with Python 3.13.
+All commands used `S=.../skills/en/audio-flyover-geolocation/scripts` and cwd `~/flyover-data/work/afg`, with Python 3.13.
 
 1. `python $S/afg_cli.py spectrogram oyster_bay_48k_mono.wav --out rec`: defaults (win 1 s, hop 0.2 s, 20–600 Hz). 3600.2 s, df 0.244 Hz, 17,996 frames. **2 min 30 s.**
 2. `python $S/afg_cli.py detect rec.spec.npz --out boxes.json`: defaults. **1 min 32 s.**
@@ -211,7 +211,7 @@ The answer key (lat 40.876466, lon −73.524951, start 2026-09-08 20:17:30 UTC, 
 
 ## Files
 
-- Work dir `C:\Users\shubh\flyover-data\work\afg\`:
+- Work dir `~/flyover-data/work/afg/`:
   - spectrogram, detection, traces and fits: `rec.spec.npz`, `rec.png`, `boxes.json`, `boxes.diag.json`, `eA.*`, `eB.*`, `eB2.*`, `zoom*.png`;
   - ADS-B: `adsb_traces/`, `tracks.npz`;
   - search: `tiles/` (per-tile `.npy`, `.stats.json`, `.log`), `cands_tiled.npy`;
