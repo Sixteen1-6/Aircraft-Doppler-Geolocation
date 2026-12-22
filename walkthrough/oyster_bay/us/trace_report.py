@@ -406,7 +406,7 @@ def main():
     fin_idx = H.get("finalists", [])
     answer = finals[fin_idx[0]] if fin_idx else None
     best = finals[0]
-    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
+    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0, fids=[r[k] for r in finals for k in ("fid1", "fid2")])
     steps = []
     A = lambda name: AFG / "afg" / name
 

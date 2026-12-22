@@ -405,7 +405,7 @@ def main():
         ans_short = "primary search's best finalist"
         ans_name = (f"{ans_short} (the verdict's {ans_v_name} came from search "
                     f"{'+'.join(ans_v['search_events'])})")
-    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0)
+    R = Resampled(Flights(WORK / "tracks_pairs.npz"), dt=1.0, fids=[r[k] for r in finals for k in ("fid1", "fid2")])
     score_spec = audio.steady_view(spec, float(CFG.get("score_steady", 0.0)))     # what step 4 scored on
     rec_files = [Rp(REC / "config.json")] + [Rp(REC / p) for p in CFG["events"]]
     utc = lambda s: str(np.datetime64(int(round(s)), "s")).replace("T", " ") + " UTC"
