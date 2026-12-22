@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Make the public copy of this repository: the current files, without its history and without what isn't ours to publish.
+"""Make the public copy of this repository: the current files, without its history or what isn't ours to publish.
 
     python scripts/make_public.py DEST        DEST: a new or empty folder, or a git checkout whose files are replaced
 
 Left out: other people's recordings, everything made from the volunteers' test clips (their microphones stood at their
-homes), the blind tests and internal notes. A Markdown line that ends in the marker below is dropped, and a link to a
-page that is left out becomes plain text. The copy is then
-checked: no audio, no Git LFS pointer, no test clip's run, no personal path or address, no dead link between its pages.
-Any problem stops with exit 1 and a list. It never commits or pushes.
+homes), the blind tests and internal notes. In a Markdown page, a line that ends in <!-- private --> is dropped, and so
+is everything from a line <!-- private: start --> to a line <!-- private: end -->; a link to a page that is left out
+becomes plain text. The copy is then checked: no audio, no Git LFS pointer, no test clip's run, no personal path or
+address, no dead link between its pages. Any problem stops with exit 1 and a list. It never commits or pushes.
 """
 import re
 import shutil
@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-PRIVATE_LINE = "<!-- private -->"
+PRIVATE = re.compile(r"^<!-- private: start -->\n.*?^<!-- private: end -->\n|^[^\n]*<!-- private -->[ \t]*\n",
+                     re.M | re.S)
 OUT = (
     r"audio/.*\.(webm|wav)$",                                    # colsto's recording, a private recording
     r"test-suite/",                                              # the volunteers' clips and the blind tests on them
@@ -25,7 +26,8 @@ OUT = (
     r"REPO_MAP\.md$",                                            # how the private repository keeps its answers
     r"scripts/make_public\.py$",
 )
-TEXT = {".md", ".py", ".sh", ".json", ".toml", ".yml", ".txt", ".html", ".css", ".js", ".csv", ".tsv", ".log", ".cfg", ""}
+TEXT = {".md", ".py", ".sh", ".json", ".toml", ".yml", ".txt", ".html", ".css", ".js", ".csv", ".tsv", ".log",
+        ".cfg", ""}
 FORBIDDEN = {
     "a personal path": re.compile(r"C:\\+Users\\+(?!<|you|name)|/Users/(?!<|you|name)\w|/home/(?!user/|<|you|name)\w"),
     "an email address": re.compile(r"[\w.+-]+@(gmail|umich|outlook|yahoo|icloud)\.\w+"),
@@ -52,7 +54,7 @@ def public_text(page, text, kept):
         to = local(page, m.group(2))
         gone = to is not None and to.exists() and to not in kept and not any(to in k.parents for k in kept)
         return m.group(1) if gone else m.group(0)
-    return LINK.sub(link, "".join(x for x in text.splitlines(True) if not x.rstrip().endswith(PRIVATE_LINE)))
+    return LINK.sub(link, PRIVATE.sub("", text))
 
 
 def problems(dest, names):

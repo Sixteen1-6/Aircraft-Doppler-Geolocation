@@ -1,7 +1,8 @@
 # Tools for changing the pipeline
 
 None of this is needed to locate a recording. It runs the development clips before and after a change and says what
-moved.
+moved. The development clips TS01-TS06 are volunteers' recordings and are only in the private copy of this repository;
+in the public one, use `--clips oyster_bay,oyster_bay_auto`.
 
 `dev/regress.py` runs the dev clips of [`dev/clips.json`](clips.json) (Oyster Bay hand-picked and automatic,
 TS01-TS06) with no start time and with the start given to τ = 3, 15 and 60 s, then grades them:

@@ -1,7 +1,9 @@
 # Blind test protocol
 
-The pipeline in this folder is frozen at the commit that adds this file. The first blind recording runs
-through it unchanged; any later fix is a new version and needs a new blind recording.
+A blind test is a recording whose answer nobody running the pipeline has seen. The rule: the pipeline is frozen before
+the test, the verdict is saved before anyone looks at the answer, and any later fix is a new version that needs new
+recordings. This page was written for the first one, in November 2026. The largest test so far is ten recordings on
+version 3.2.1; version 3.3 has not had one.
 
 ## Who knows what
 
@@ -11,6 +13,7 @@ through it unchanged; any later fix is a new version and needs a new blind recor
 - The person running the pipeline is given only the audio, its UTC date and its length.
 - The sealed key is opened after the verdict below is committed.
 
+<!-- private: start -->
 ## Before anything runs (added 2026-11-29; a protocol step, not a pipeline change)
 
 Start from a fresh clone, then run the guard from the repository root and stop if it fails:
@@ -23,6 +26,7 @@ them. The answers are not in the tree and only the grader keeps a copy; see
 [test-suite/README.md](../../../test-suite/README.md). A clone of `main` still reaches the TS01-TS10 answers in
 history (they are not encrypted): a run that accepts this uses `--allow-known-history` and records
 that in its write-up. Oyster Bay's own `answer_key.json` files are public and do not trip the guard.
+<!-- private: end -->
 
 ## What runs
 

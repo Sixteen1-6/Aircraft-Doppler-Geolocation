@@ -108,7 +108,7 @@ python -m pytest walkthrough/oyster_bay/us/tests              # no downloads nee
 ruff check .
 ```
 
-Audio files are stored with [Git LFS](https://git-lfs.com/): run `git lfs install` once before cloning if you want them.
+Audio files are stored with [Git LFS](https://git-lfs.com/): run `git lfs install` once before cloning if you want them. <!-- private -->
 
 ## Please use it well
 

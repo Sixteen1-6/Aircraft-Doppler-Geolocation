@@ -13,6 +13,6 @@ until December 2026.
 | [`PLAN_v3.2.md`](PLAN_v3.2.md) | The plan for using a known start time (modes C and K) |
 | [`PLAN_v3.2-exact.md`](PLAN_v3.2-exact.md) | The follow-up: exact start times use mode C, no decoy runs |
 | [`QUIET_PROPOSAL.md`](QUIET_PROPOSAL.md) | lukeM2405's proposal for the "heard" quiet check, later built as `quiet_heard.py` |
-| [`handoff/`](handoff/) | Hand-off notes and the text of each pull request for v3.1.1 and v3.2 |
-| [`handoff/harness/`](handoff/harness/) | One-off scripts that checked each change; their paths are hard-coded and they no longer run |
-| [`REPO_MAP_2026-11.md`](REPO_MAP_2026-11.md) | The repository map of November 2026: every branch and what became of it |
+| [`handoff/`](handoff/) | Hand-off notes and the text of each pull request for v3.1.1 and v3.2 | <!-- private -->
+| [`handoff/harness/`](handoff/harness/) | One-off scripts that checked each change; their paths are hard-coded and they no longer run | <!-- private -->
+| [`REPO_MAP_2026-11.md`](REPO_MAP_2026-11.md) | The repository map of November 2026: every branch and what became of it | <!-- private -->
