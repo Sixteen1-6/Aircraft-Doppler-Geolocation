@@ -34,7 +34,7 @@ recording is kept out of the search and used to check the answer.
 
 | Verdict | Meaning |
 | --- | --- |
-| **located** | One place stands alone, and fewer than 0.5 other places would be expected to do as well by luck. |
+| **located** | One place stands alone, and fewer than 0.05 other places would be expected to do as well by luck (1 chance in 20). |
 | **ambiguous** | Several places explain the recording equally well, or the best one could be luck. The candidates are listed. |
 | **not located** | Nothing fits, there are fewer than two usable fly-overs, or the search would be too large. |
 

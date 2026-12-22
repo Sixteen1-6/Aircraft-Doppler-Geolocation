@@ -270,7 +270,7 @@ def minima_per_piece(pieces, is_min, edge, in_window, speed_ok):
 def gate_label(why):
     """One word for power_gate_why's result: 'short' (too few ADS-B samples each side), 'vz', 'speed', 'vz+speed' or
     'closed'; None when no track piece was checked."""
-    if not why:
+    if not why or "samples_ok" not in why:          # no piece, or none whose curve could be compared
         return None
     if not why["samples_ok"]:
         return "short"

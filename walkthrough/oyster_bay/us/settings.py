@@ -119,6 +119,11 @@ CLOCK_SLACK = 4.0                        # s, ADS-B samples are 4 s apart (step 
 STEP_MAX = 0.25                          # v3: largest engine-pitch step allowed at closest approach (power change)
 STEP_GATE_VZ, STEP_GATE_V = 1.5, 1.25    # v3: ...allowed only if ADS-B climb rate changes >= 1.5 m/s across the
                                          # pass, or the fly-over's fitted speed is >= 1.25 x the plane's speed
+E_OTHERS_MAX = 0.05                      # "located" needs fewer than this many other answers expected to reach the best
+                                         # one's p_luck by luck. v3.1 to v3.2.1 took 0.5: on made-up recordings where
+                                         # every answer is wrong, 0.5 still calls about 1 in 5 "located" and 0.05 about
+                                         # 1 in 60 (tests/test_kt_evidence.py). Changed (v3.3) after 0.5 "located"
+                                         # Oyster Bay's automatic run 53 km from the answer, with 0.27 expected
 
 # ---- v3.2 mode K's fits, shared with mode C's evidence (kt_fits.py; PLAN_v3.2 §1.2, PR-5b) -------------------
 K_MIN_NEFF = 8.0                         # a K fit (seed or hold-out) needs afg's n_eff >= 8 (choice, PLAN_v3.2 PR-5:
@@ -140,8 +145,7 @@ K_SHIFT_RANGE = (120.0, 900.0)           # s, the luck null's wrong times: step 
 K_SHIFT_STEP = 2 * HOLD_TOL              # s, 30 s grid: shifted +-HOLD_TOL windows never overlap (PLAN_v3.2 PR-5:
                                          # "52 shifts = 2 x (900 - 120) / 30"); the centres 135, 165, .., 885 s either
                                          # way tile 120..900 s exactly (kt_evidence.K_SHIFTS, shift_grid)
-KC_E_OTHERS_MAX = 0.5                    # "located" needs fewer than this many other answers expected to reach the
-                                         # best one's p_luck by luck: v3.1's bar (step5_holdout's 0.5), reused
+KC_E_OTHERS_MAX = E_OTHERS_MAX           # the same bar as step 5's
 # The offset scan (kt_evidence.offset_scan; v3.2.1, after the Oyster Bay run at tau 15 s, where the old scan, best
 # inside +-(tau + 4 s) against best outside over +-(tau + 60 s), flagged the true start at the true site: 112 outside
 # offsets against 39 inside give the outside more chances to win by luck). Now fair: the given start's window, every

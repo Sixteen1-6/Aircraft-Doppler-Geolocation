@@ -73,3 +73,26 @@ def test_searches_left_out_are_mentioned(tmp_path):
     put(tmp_path, "limit.json", {"searches": {"": {}, "S2": {}}})
     put(tmp_path, "S3/skipped.json", {})
     assert outcome.line(outcome.read(tmp_path)).endswith("[4 of the searches left out to stay within the run limit]")
+
+
+def test_slides_are_drawn_without_a_map_server(monkeypatch, tmp_path, capsys):
+    """A background tile that can't be had is grey, asked for once, and never an error: the answer is already known."""
+    import numpy as np
+    import slides
+
+    import common
+
+    from flyloc import net
+    calls = []
+
+    def down(url, *a, **k):
+        calls.append(url)
+        raise OSError("no route")
+    monkeypatch.setattr(net, "download", down)
+    monkeypatch.setattr(net, "download_many", down)
+    monkeypatch.setattr(common, "DATA", tmp_path)
+    monkeypatch.setattr(slides, "NO_MAP", set())
+    slides.prefetch_tiles("light", 5, [(1, 2)])
+    a, b = slides.tile("light", 5, 1, 2), slides.tile("light", 5, 1, 3)
+    assert a.shape == (256, 256, 3) and np.array_equal(a, b) and len(calls) == 2
+    assert "drawn without it" in capsys.readouterr().out

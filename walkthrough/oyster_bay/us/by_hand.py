@@ -242,8 +242,9 @@ def luck(H, finals):
     if len(terms) > len(shown):
         rest = sum(t[2] for t in terms) - sum(t[2] for t in shown)
         rows.append((f"{len(terms) - len(shown)} more subsets", f"adding {rest:.5f}"))
-    verdict = r"\ \lt\ 0.5\ \Rightarrow\ \text{located}" if (len(finals) - 1) * p_null < 0.5 else \
-        r"\ \ge\ 0.5\ \Rightarrow\ \text{not located}"
+    bar = f"{common.E_OTHERS_MAX:g}"
+    verdict = rf"\ \lt\ {bar}\ \Rightarrow\ \text{{located}}" if (len(finals) - 1) * p_null < common.E_OTHERS_MAX else \
+        rf"\ \ge\ {bar}\ \Rightarrow\ \text{{not located}}"
     eqs = [T(r"P_\mathrm{luck}=\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ «b»}\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)"
              r"=«p»", b=f"{best:.2f}", p=f"{p_null:.5f}"),
            T(r"\mathbb E[\text{others}]=(N-1)\,P_\mathrm{luck}=«n»\cdot«p»=«e»" + verdict,
@@ -293,7 +294,7 @@ def luck_v3(H, finals):
               f"hold-outs {'+'.join(js)}: chance luck gives p_luck ≤ {p_star:.4f} = {p:.5f}") for g, i, js, p in shown]
     if len(terms) > len(shown):
         rows.append((f"{len(terms) - len(shown)} more answers", f"adding {others - sum(t[3] for t in shown):.5f}"))
-    verdict = r"\ \lt\ 0.5" if others < 0.5 else r"\ \ge\ 0.5"
+    verdict = (r"\ \lt\ " if others < common.E_OTHERS_MAX else r"\ \ge\ ") + f"{common.E_OTHERS_MAX:g}"
     eqs = [T(r"p_\mathrm{luck}(E;H)=\sum_{S\subseteq H:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E}\ "
              r"\prod_{j\in S}q_j\prod_{j\in H\setminus S}(1-q_j),\qquad p^*=«p»", p=f"{p_star:.4f}"),
            T(r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P\big(p_\mathrm{luck,g}\le p^*\big)=«e»" + verdict,

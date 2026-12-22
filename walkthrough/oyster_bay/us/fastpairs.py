@@ -7,14 +7,19 @@ widened by a hair (EPS_*), so a pair this drops is one abeam_spots would drop, a
 abeam_spots then makes the real decision on the few that are left. pairs.npz is the same, byte for byte
 (tests/test_fastpairs.py compares the two).
 
-    Near(...).count()           how many pairs are within reach: the number the run limit is set on (limit.py),
-                                known before any of the work is done
-    Near(...).chunks(size)      (a, b) index arrays, chunk by chunk, in the order the KD-tree search gave them
+    Near(...)                   the search over one stretch of the day
+    ByHour(...).count(most)     how many pairs are within reach: the number the run limit is set on (limit.py). The
+                                tests are made along the way, up to `most` pairs
+    ByHour(...).chunks(size)    (a, b) index arrays, chunk by chunk, in the order the KD-tree search gave them
+
+Two samples can only be a pair when they are heard the measured gap apart, give or take a minute or two, so the day is
+searched an hour at a time. A loose fly-over fits 25 million samples, and preparing all of them at once took 6 GB.
 
 Without numba, or with STEP2_MODE=reference, the KD-tree does both and nothing is dropped early (KdNear).
 """
 from __future__ import annotations
 
+import itertools
 import math
 import os
 
@@ -23,6 +28,7 @@ import numpy as np
 EPS_M = 0.01                 # m, added to every distance limit: far above float rounding at these sizes (1e-9 m)
 EPS_S = 1e-3                 # s, added to the gap limit
 EPS_REL = 1e-9               # relative, on the steepness limits and on the crossing angle's sine
+NO_LIMITS = (0.0,) * 13      # the limits' place in _scan when it only counts
 
 try:
     import numba as nb
@@ -46,7 +52,7 @@ class KdNear:
         self.PA, self.tree, self.radius = PA, cKDTree(PB), radius
         self.empty = not len(PA) or not len(PB)
 
-    def count(self):
+    def count(self, most=None):
         from scipy.spatial import cKDTree
         return 0 if self.empty else int(cKDTree(self.PA).count_neighbors(self.tree, self.radius))
 
@@ -162,10 +168,20 @@ if nb is not None:
         return n
 
     @nb.njit(cache=True, parallel=True)
-    def _counts(lo, hi, PA, cellA, PB, keys, first, r, shape, test, XA, XB, EA, NA, QA, QB, p, C):
+    def _reachable(lo, hi, PA, cellA, PB, keys, first, r, shape):
+        """How many pairs of samples lo to hi are within reach."""
+        none, few = np.empty((0, 3)), np.empty(0, np.int64)
         n = np.zeros(hi - lo, np.int64)
         for i in nb.prange(lo, hi):
-            n[i - lo] = _scan(i, PA, cellA, PB, keys, first, r, shape, test, XA, XB, EA, NA, QA, QB, p, C,
+            n[i - lo] = _scan(i, PA, cellA, PB, keys, first, r, shape, False, none, none, none, none, none, none,
+                              NO_LIMITS, 0.0, few)
+        return n.sum()
+
+    @nb.njit(cache=True, parallel=True)
+    def _counts(lo, hi, PA, cellA, PB, keys, first, r, shape, XA, XB, EA, NA, QA, QB, p, C):
+        n = np.zeros(hi - lo, np.int64)
+        for i in nb.prange(lo, hi):
+            n[i - lo] = _scan(i, PA, cellA, PB, keys, first, r, shape, True, XA, XB, EA, NA, QA, QB, p, C,
                               np.empty(0, np.int64))
         return n
 
@@ -180,12 +196,12 @@ if nb is not None:
 
 
 class Near:
-    """The compiled search. PA, PB, radius: as KdNear. A, B: each fly-over's samples as dicts of arrays (X ground
-    point, lat, lon, gs, h height above ground, t, trk), emptied as they are used: a busy day has tens of millions of
-    samples, and each array is needed only in its new order. e1, e2: the fly-overs' windows. gap: seconds between
-    them. lim: R_MAX, ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, C from settings.py."""
+    """The compiled search over some samples. PA, PB, radius: as KdNear. sides(): both fly-overs' samples as dicts of
+    arrays (X ground point, lat, lon, gs, h height above ground, t, trk), asked for only when a pair has to be looked
+    at. e1, e2: the fly-overs' windows. gap: seconds between them. lim: R_MAX, ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, C from
+    settings.py."""
 
-    def __init__(self, PA, PB, radius, A, B, e1, e2, gap, lim, workers=4):
+    def __init__(self, PA, PB, radius, sides, e1, e2, gap, lim, workers=4):
         nb.set_num_threads(max(1, min(int(workers), nb.config.NUMBA_NUM_THREADS)))
         self.empty = not len(PA) or not len(PB)
         if self.empty:
@@ -196,40 +212,81 @@ class Near:
                         for P in (PA, PB))                           # cells as wide as the radius: 27 hold every
         shape = np.maximum(cellA.max(0), cellB.max(0)).astype(np.int64) + 1      # neighbour
         key = (cellB[:, 0] * shape[1] + cellB[:, 1]) * shape[2] + cellB[:, 2]
-        del cellB
         self.order = np.lexsort((PB[:, 3], key))                     # by cell, then by heard time
         keys, first = np.unique(key[self.order], return_index=True)
-        del key
-
-        def q(S, order=slice(None)):
-            trk = S.pop("trk")[order]
-            out = np.empty((len(trk), 5))
-            out[:, 3], out[:, 4] = np.sin(trk), np.cos(trk)
-            for i, k in enumerate(("gs", "h", "t")):
-                out[:, i] = S.pop(k)[order]
-            return out
-
-        p = (lim["R_MAX"], lim["ALIGN_TOL"], lim["GAP_TOL"], gap, e1["k_min"], e1["k_max"], e1["d_min"], e1["d_max"],
-             e2["k_min"], e2["k_max"], e2["d_min"], e2["d_max"], np.sin(np.radians(lim["MIN_CROSS_DEG"])))
-        self.n = len(PA)
+        self.n, self.sides, self.C = len(PA), sides, float(lim["C"])
         self.near = (PA, cellA, PB[self.order], keys.astype(np.int64), np.append(first, len(PB)).astype(np.int64),
                      float(radius), tuple(int(x) for x in shape))
+        p = (lim["R_MAX"], lim["ALIGN_TOL"], lim["GAP_TOL"], gap, e1["k_min"], e1["k_max"], e1["d_min"], e1["d_max"],
+             e2["k_min"], e2["k_max"], e2["d_min"], e2["d_max"], np.sin(np.radians(lim["MIN_CROSS_DEG"])))
+        self.p = tuple(float(x) for x in p)
+
+    def geometry(self):
+        """What _pair_ok reads: ground points, plane A's local east and north, and each sample's (gs, h, t, sin and
+        cos of the heading), plane B's in the search's order."""
         from flyloc import geo
-        east, north, _ = geo.enu_basis(A.pop("lat"), A.pop("lon"))
-        self.geom = (np.ascontiguousarray(A.pop("X"), np.float64), np.ascontiguousarray(B.pop("X")[self.order]), east,
-                     north, q(A), q(B, self.order), tuple(float(x) for x in p), float(lim["C"]))
+
+        def q(S, order=slice(None)):
+            return np.column_stack([S["gs"][order], S["h"][order], S["t"][order], np.sin(S["trk"][order]),
+                                    np.cos(S["trk"][order])])
+        A, B = self.sides()
+        east, north, _ = geo.enu_basis(A["lat"], A["lon"])
+        return (np.ascontiguousarray(A["X"], np.float64), np.ascontiguousarray(B["X"][self.order]), east, north, q(A),
+                q(B, self.order), self.p, self.C)
 
     def count(self):
-        return 0 if self.empty else int(_counts(0, self.n, *self.near, False, *self.geom).sum())
+        return 0 if self.empty else int(_reachable(0, self.n, *self.near))
 
     def chunks(self, size):
+        geom = None if self.empty else self.geometry()
         for s in range(0, 0 if self.empty else self.n, size):
             e = min(s + size, self.n)
-            n = _counts(s, e, *self.near, True, *self.geom)
+            n = _counts(s, e, *self.near, *geom)
             at = np.append(0, np.cumsum(n))
             if at[-1] == 0:
                 continue
             a = np.repeat(np.arange(s, e), n)
-            b = self.order[_fill(s, e, at, *self.near, *self.geom)]
+            b = self.order[_fill(s, e, at, *self.near, *geom)]
             k = np.lexsort((b, a))                                   # the KD-tree's order: by a, then by b's index
             yield a[k], b[k]
+
+
+class ByHour:
+    """The search over the whole day, an hour of plane A at a time. ta, tb: when each sample is heard (s), plane A's
+    moved by the gap, so a pair's two times are at most `reach` s apart. near(a, b): the search among samples a and
+    b."""
+
+    def __init__(self, ta, tb, reach, near, hour=3600.0):
+        self.ta, self.tb, self.reach, self.near, self.hour = ta, tb, reach + 1.0, near, hour
+
+    def hours(self):
+        for h in np.unique(self.ta // self.hour):
+            t0, t1 = h * self.hour, (h + 1) * self.hour
+            yield (np.flatnonzero(self.ta // self.hour == h),
+                   np.flatnonzero((self.tb >= t0 - self.reach) & (self.tb <= t1 + self.reach)))
+
+    def count(self, most=math.inf):
+        """The pairs within reach. The ones that pass the tests are kept for chunks(), as long as the count is no more
+        than `most`: past the run limit nothing asks for them."""
+        n, self.found = 0, []
+        for a, b in self.hours():
+            near = self.near(a, b)
+            n += near.count()
+            if n > most:
+                self.found = None
+            elif self.found is not None:
+                self.found += [(a[i], b[j]) for i, j in near.chunks(1 << 20)]
+        return n
+
+    def chunks(self, size):
+        """The same chunks a search over the whole day gives: `size` samples of plane A each, by a, then by b. Call
+        count() first."""
+        if not self.found:
+            return
+        a, b = (np.concatenate(x) for x in zip(*self.found))
+        k = np.lexsort((b, a))
+        a, b = a[k], b[k]
+        at = np.searchsorted(a, np.arange(0, a[-1] + size + 1, size))
+        for s, e in itertools.pairwise(at):
+            if e > s:
+                yield a[s:e], b[s:e]

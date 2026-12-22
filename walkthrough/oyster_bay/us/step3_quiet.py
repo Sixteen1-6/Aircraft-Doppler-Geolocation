@@ -48,12 +48,12 @@ from common import (
     C,
     Terrain,
     check_env,
+    day_samples,
     ecef_day,
     events,
     frozen_overrides,
     load_cache,
     quiet_intervals,
-    resample,
 )
 
 from afg.audio import remove_steady
@@ -113,7 +113,7 @@ def v2_violations(P, evs, quiet, t0, say=print):
     says nothing was heard, and the closest one. Heard mode calls it too, so it never passes a pair v2 rejects."""
     n = len(P["lat"])
     z, cls = load_cache()
-    S = resample(z, cls, tuple(QUIET_R))
+    S = day_samples(z, cls, tuple(QUIET_R))
     S.pop("trk", None)                         # not used here, and a day of it is a quarter of a GB
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
     for k in ("t", "lat", "lon", "h", "gs", "fid"):
@@ -172,7 +172,7 @@ def load_tracks():
     gs[unk] = qh.median_speeds(z["start"], z["length"], z["pts"], unk) * geo.KT       # knots -> m/s, whole day
     fast = qh.fast_unknown(cls, gs, UNKNOWN_JET_GS)
     cls = np.where(fast, "fast-unknown", cls)
-    S = resample(z, cls, tuple(QUIET_R))
+    S = day_samples(z, cls, tuple(QUIET_R))
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
     for k in ("t", "lat", "lon", "h", "gs", "trk", "fid"):
         S[k] = S[k][low]

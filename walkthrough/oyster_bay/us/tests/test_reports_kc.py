@@ -347,7 +347,8 @@ def test_without_kc_the_reports_are_byte_identical_to_the_code_before(world, tmp
         before = report(world, which, out, old=old)
         shutil.rmtree(out)
         after = report(world, which, out)
-        assert before == after, which
+        bar = lambda s: s.replace("0.05", "0.5")       # v3.3's bar for "located", written where v3.1's 0.5 was
+        assert bar(before) == bar(after), which
         assert "K/C" not in after and "Mode K" not in after and "mode K" not in after
 
 

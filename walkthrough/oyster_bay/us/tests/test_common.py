@@ -148,3 +148,51 @@ def test_resample_drops_duplicate_times_and_unsorted_input():
     t = np.array([8.0, 0.0, 4.0, 4.01, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0])
     S = common.resample(_cache([(t, np.full(t.size, 90.0))]), np.array(["prop"]), ("prop",))
     np.testing.assert_array_equal(S["t"], np.arange(0.0, 40.0, 4.0))
+
+
+# ---- day_samples (v3.3) -----------------------------------------------------------------------------------------
+def test_day_samples_are_resamples_own_numbers_kept_on_disk(monkeypatch, tmp_path):
+    """The pieces of PAIR_CLASSES first, as resample() gives them, then the others; made once; the heights above the
+    ground are step 2's own; a full disk gives resample() itself."""
+    import step2_pairs as s2
+
+    from flyloc import adsb
+    rng = np.random.default_rng(5)
+    kinds = ["prop", "rotor", "jet", "unknown", "prop", "rotor"]
+    rows = []
+    for k in range(len(kinds)):
+        t = 1000.0 * k + np.arange(0.0, 400.0, 5.0)
+        n = t.size
+        rows.append(np.column_stack([t, 40 + 1e-3 * np.arange(n), -90 + k + 1e-3 * np.arange(n), np.full(n, np.nan),
+                                     rng.uniform(-200, 3000, n), np.full(n, 100.0), np.full(n, 45.0), np.zeros(n),
+                                     np.zeros(n)]))
+    ln = np.array([len(r) for r in rows])
+    z = {"pts": np.concatenate(rows), "start": np.cumsum(ln) - ln, "length": ln}
+    cls = np.array(kinds)
+    monkeypatch.setattr(adsb, "cache_path", lambda *a: tmp_path / "region_x.npz")
+    monkeypatch.setattr(common.Terrain, "prefetch", lambda self, *a, **k: 0)
+    monkeypatch.setattr(common.Terrain, "sample", lambda self, lat, lon, keep=True: np.full(len(lat), 250.0))
+    pair, every = common.PAIR_CLASSES, tuple(common.QUIET_R)
+    want = common.resample(z, cls, pair)
+    got = common.day_samples(z, cls, pair)
+    hagl = got.pop("hagl")
+    assert set(got) == set(want) and all(np.array_equal(got[k], want[k]) for k in want)
+    own = s2.heights_above_ground(want, want["h"] - common.GEOID_N > 30, common.Terrain())[0]
+    assert np.array_equal(hagl, own, equal_nan=True) and np.isnan(hagl).any() and np.isfinite(hagl).any()
+    more = common.day_samples(z, cls, every)
+    assert len(more["src"]) == 5 and list(more["src"]) == [0, 3, 4, 1, 5]        # the rotorcraft last, no jet
+    assert (np.diff(more["fid"]) >= 0).all() and more["fid"][-1] == 4 and "hagl" not in more
+    alone = common.resample(z, cls, every)
+    for i, r in enumerate(more["src"]):                                          # each flight's samples as resample's
+        a, b = more["fid"] == i, alone["fid"] == list(alone["src"]).index(r)
+        assert all(np.array_equal(more[k][a], alone[k][b]) for k in ("t", "lat", "lon", "h", "gs", "trk"))
+    monkeypatch.setattr(common, "resample", lambda *a: pytest.fail("made twice"))
+    common.day_samples(z, cls, pair)
+    assert [p.name for p in tmp_path.iterdir()] == [p.name for p in tmp_path.glob("region_x_4s_*")] and \
+        len(list(tmp_path.iterdir())) == 1                                       # no half-made folder left
+
+    def full(*a):
+        raise OSError("no space left")
+    monkeypatch.setattr(common, "resample", lambda *a: "in memory")
+    monkeypatch.setattr(common, "_write_samples", full)
+    assert common.day_samples(z, np.where(cls == "jet", "prop", cls), pair) == "in memory"

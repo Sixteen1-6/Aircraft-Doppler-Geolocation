@@ -64,7 +64,7 @@ class Flat:
 def run(monkeypatch, tmp_path):
     S = _day()
     monkeypatch.setattr(s2, "load_cache", lambda: (None, None))
-    monkeypatch.setattr(s2, "resample", lambda z, cls, classes: S)
+    monkeypatch.setattr(s2, "day_samples", lambda z, cls, classes: S)
     monkeypatch.setattr(s2, "Terrain", Flat)
     monkeypatch.setattr(s2, "events", lambda: (EVS, None, None))
 

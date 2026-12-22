@@ -33,7 +33,7 @@ def run(monkeypatch, tmp_path, capsys):
         work = tmp_path / mode
         work.mkdir(exist_ok=True)
         monkeypatch.setenv("STEP2_MODE", mode)
-        monkeypatch.setattr(s2, "resample", lambda z, cls, classes: S)
+        monkeypatch.setattr(s2, "day_samples", lambda z, cls, classes: S)
         monkeypatch.setattr(s2, "WORK", work)
         monkeypatch.setattr(s2, "CLOCK", clock)
         monkeypatch.setattr(s2, "WINDOWS", windows)

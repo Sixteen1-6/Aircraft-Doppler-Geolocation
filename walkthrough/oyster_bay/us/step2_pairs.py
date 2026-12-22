@@ -50,10 +50,10 @@ from common import (
     WORK,
     C,
     Terrain,
+    day_samples,
     ecef_day,
     events,
     load_cache,
-    resample,
     write_json,
 )
 
@@ -195,15 +195,35 @@ def abeam_spots(S, X, hagl, a, b, e1, e2, gap):
     return a, b, na_, xm, half, ok, dA, dB, dgap
 
 
-def neighbours(S, X, hagl, ia, ib, PA, PB, radius, e1, e2, gap):
+class GroundPoints:
+    """The point on the ground under each sample (ECEF, m), worked out when it is asked for."""
+
+    def __init__(self, S):
+        self.lat, self.lon = S["lat"], S["lon"]
+
+    def __getitem__(self, i):
+        lat = self.lat[i]
+        return ecef_day(lat, self.lon[i], np.zeros_like(lat))
+
+
+def neighbours(S, X, hagl, ia, ib, ta, tb, e1, e2, gap):
     """The pairs of samples close enough in place and heard time to be the two fly-overs (fastpairs.py): the
-    compiled search, or the KD-tree with STEP2_MODE=reference or without numba. Both lead to the same pairs.npz."""
+    compiled search, or the KD-tree with STEP2_MODE=reference or without numba. Both lead to the same pairs.npz.
+    ta, tb: when samples ia and ib would be heard, plane A's moved by the gap."""
+    tscale = 2 * R_MAX / (GAP_TOL + (e1["d_max"] + e2["d_max"]) / C)
+    radius = np.hypot(2 * R_MAX, 2 * R_MAX)
+    lim = {"R_MAX": R_MAX, "ALIGN_TOL": ALIGN_TOL, "GAP_TOL": GAP_TOL, "MIN_CROSS_DEG": MIN_CROSS_DEG, "C": C}
+
+    def points(a, b):
+        return np.column_stack([X[ia[a]], ta[a] * tscale]), np.column_stack([X[ib[b]], tb[b] * tscale])
+
+    def sides(a, b):
+        return [dict({k: S[k][i] for k in ("lat", "lon", "gs", "t", "trk")}, X=X[i], h=hagl[i]) for i in (ia[a], ib[b])]
+
     if fastpairs.mode_of() == "reference":
-        return fastpairs.KdNear(PA, PB, radius)
-    A, B = (dict({k: S[k][i] for k in ("lat", "lon", "gs", "t", "trk")}, X=X[i], h=hagl[i]) for i in (ia, ib))
-    return fastpairs.Near(PA, PB, radius, A, B, e1, e2, gap,
-                          {"R_MAX": R_MAX, "ALIGN_TOL": ALIGN_TOL, "GAP_TOL": GAP_TOL, "MIN_CROSS_DEG": MIN_CROSS_DEG,
-                           "C": C}, int(os.environ.get("STEP4_WORKERS", "4") or 4))
+        return fastpairs.KdNear(*points(slice(None), slice(None)), radius)
+    return fastpairs.ByHour(ta, tb, radius / tscale, lambda a, b: fastpairs.Near(
+        *points(a, b), radius, lambda: sides(a, b), e1, e2, gap, lim, int(os.environ.get("STEP4_WORKERS", "4") or 4)))
 
 
 def main():
@@ -222,27 +242,32 @@ def main():
               f"{', '.join(f'{tol:g}' for _, tol in WINDOWS)} s")
     t0 = time.time()
     z, cls = load_cache()
-    S = resample(z, cls, PAIR_CLASSES)
+    S = day_samples(z, cls, PAIR_CLASSES)
+    del z
     print(f"{len(S['src'])} propeller/unknown flight pieces over the US, {len(S['t'])} samples at 4 s "
           f"({time.time() - t0:.0f} s)")
-    pre1, pre2 = prefilter(S, e1), prefilter(S, e2)
-    hagl, n_ter, n_tiles, dt = heights_above_ground(S, needs_terrain(S, pre1, pre2))   # v3.1.1 (4c): above ground
-    print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
-    ia, ha = pick(S, e1, hagl, pre1)
-    ib, hb = pick(S, e2, hagl, pre2)
-    del pre1, pre2
-    keep = np.union1d(ia, ib)                        # v3.3: only these samples are looked at again. The rest of the
-    S = {k: v if k == "src" else v[keep] for k, v in S.items()}      # day (over 1.5 GB) is let go here
-    hagl, ia, ib = hagl[keep], np.searchsorted(keep, ia), np.searchsorted(keep, ib)
-    X = ecef_day(S["lat"], S["lon"], np.zeros_like(S["h"]))      # ground point under the plane
-    print(f"fast enough: {len(ia)} samples ({np.unique(S['fid'][ia]).size} pieces) for E1, "
-          f"{len(ib)} ({np.unique(S['fid'][ib]).size}) for E2")
-    slack = GAP_TOL + (e1["d_max"] + e2["d_max"]) / C
-    tscale = 2 * R_MAX / slack
+    S = dict(S)
+    hagl = S.pop("hagl", None)
+    if hagl is None:                                 # not from the day's files: v3.1.1 (4c), above ground
+        hagl, n_ter, n_tiles, dt = heights_above_ground(S, needs_terrain(S, prefilter(S, e1), prefilter(S, e2)))
+        print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
+    ia, ha = pick(S, e1, hagl, prefilter(S, e1))
+    ib, hb = pick(S, e2, hagl, prefilter(S, e2))
+    used = np.zeros(hagl.size, np.int8)              # v3.3: only these samples are looked at again. The rest of the
+    used[ia] |= 1                                    # day (over 1.5 GB) is let go here, a column at a time
+    used[ib] |= 2
+    keep = np.flatnonzero(used)
+    used = used[keep]
+    for k in set(S) - {"src"}:
+        S[k] = S[k][keep]
+    hagl, ia, ib = hagl[keep], np.flatnonzero(used & 1), np.flatnonzero(used & 2)
+    del keep, used
+    X = GroundPoints(S)
+    n_a, n_b = (np.count_nonzero(np.bincount(S["fid"][i])) for i in (ia, ib))
+    print(f"fast enough: {len(ia)} samples ({n_a} pieces) for E1, {len(ib)} ({n_b}) for E2")
     t0 = time.time()
-    near = neighbours(S, X, hagl, ia, ib, np.column_stack([X[ia], (ha + gap) * tscale]),
-                      np.column_stack([X[ib], hb * tscale]), np.hypot(2 * R_MAX, 2 * R_MAX), e1, e2, gap)
-    n_near = near.count()                            # known before the search: what the run limit is set on
+    near = neighbours(S, X, hagl, ia, ib, ha + gap, hb, e1, e2, gap)
+    n_near = near.count(limit.most("pairs"))         # what the run limit is set on, known before the slow part
     print(f"{n_near} nearby sample pairs to check (counted in {time.time() - t0:.1f} s)")
     if not limit.fits("pairs", n_near):              # v3.3: this search would take the run past its limit
         return

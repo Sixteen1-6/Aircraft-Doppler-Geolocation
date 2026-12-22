@@ -625,10 +625,11 @@ def main():
                       r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac{1}{q_j}",
                       (r"p_{\mathrm{luck},g}=\sum_{S\subseteq J_g:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E_g}"
                        r"\ \prod_{j\in S}q_j\prod_{j\in J_g\setminus S}(1-q_j),\qquad"
-                       r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\ \lt\ 0.5"
+                       r"\mathbb E[\text{others}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\ \lt\ "
+                       + f"{common.E_OTHERS_MAX:g}"
                        if "best_p_luck" in H else               # only v3.1 writes it; older records: the v2 rule
                        r"\mathbb E[\text{others reaching it}]=(N-1)\sum_{S:\ \sum_{j\in S}\ln(1/q_j)\ \ge\ E^*}"
-                       r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ 0.5")],
+                       r"\ \prod_{j\in S}q_j\prod_{j\notin S}(1-q_j)\ \lt\ " + f"{common.E_OTHERS_MAX:g}")],
         "numbers": rows, "figures": figs,
         "code": [func_src(US / "step5_holdout.py", "curve_fits"),
                  block_src(US / "step5_holdout.py", r"# luck per hold-out", r"# finalists of different searches", 40),

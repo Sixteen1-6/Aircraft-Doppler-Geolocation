@@ -9,6 +9,7 @@ the same recording always gets the same answer, on a slow computer or a fast one
 - A later search doesn't fit: that one and the ones after it are left out, and step 5 judges the searches made.
 
     fits(step, n)                          called by steps 2, 3 and 4 before their work
+    most(step)                             the largest n that could ever fit
     limit.py stop NAME DATE --kept N       called by run.sh when the picker kept fewer than two fly-overs
 
 Files, in the run's folder ($WALK_DATA/us/NAME/, or its C-<hash>/ for a given start): limit.json (every count and its
@@ -92,14 +93,26 @@ def stop(root, reason, detail, **more):
     return verdict
 
 
-def fits(step, n):
-    """check() for the search this process runs (common.py's recording and run)."""
+def place():
+    """The folder and the search of the run this process belongs to (common.py's recording and run)."""
     import common
 
     import modes
     top, *rest = Path(common.NAME).parts
     root = common.DATA / "us" / top if common.RUN is None else modes.work_dir(common.DATA, top, common.RUN["tag"])
-    return check(root, "/".join(rest), step, int(n), common.REC_LEN)
+    return root, "/".join(rest)
+
+
+def fits(step, n):
+    """check() for the search this process runs."""
+    import common
+    return check(*place(), step, int(n), common.REC_LEN)
+
+
+def most(step):
+    """No count above this fits, whatever the other searches took: step 2 needn't look closer at more pairs."""
+    import common
+    return max(0.0, RUN_LIMIT_S - fixed_s(common.REC_LEN) - RUN_COST_S["search"]) / RUN_COST_S[step]
 
 
 def main(argv=None):

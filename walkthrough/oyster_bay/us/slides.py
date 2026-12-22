@@ -50,6 +50,7 @@ TILES = {"light": (ESRI.format("Canvas/World_Light_Gray_Base"),
          "sat": (ESRI.format("World_Imagery"),
                  "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS user community")}
 RM = 6378137.0
+BAR = f"{common.E_OTHERS_MAX:g}"                            # how many other answers luck may give for "located"
 CONUS_BOX = (24.0, 50.0, -125.0, -66.0)                  # lat0, lat1, lon0, lon1
 CLASSES = ("jet", "prop", "rotor", "unknown")
 D = lambda p: "$WALK_DATA/" + os.path.relpath(p, common.DATA)
@@ -63,19 +64,33 @@ def merc(lat, lon):
     return RM * np.radians(np.asarray(lon, float)), RM * np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
 
 
+NO_MAP = set()                                           # map styles whose server can't be reached
+
+
 def tile(style, z, x, y):
+    """One 256 x 256 map tile. A map server that can't be reached leaves the slides on plain grey: the background is
+    only there to look at, and a finished search must not end in an error over it."""
     p = common.DATA / "tiles" / style / f"{z}_{x}_{y}"
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
         from flyloc import net
-        net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
+        try:
+            if style not in NO_MAP:
+                net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
+        except OSError as e:
+            NO_MAP.add(style)
+            print(f"map background ({style}) not available, drawn without it: {str(e)[:120]}")
+        if style in NO_MAP:
+            return np.full((256, 256, 3), 0.93)
     return np.asarray(Image.open(io.BytesIO(p.read_bytes())).convert("RGB"), float) / 255.0
 
 
 def prefetch_tiles(style, z, xys):
     """The box's missing tiles in one aria2c run. Only a speed-up: if the batch fails, tile() fetches each tile on
-    its own and raises for one that cannot be had."""
+    its own."""
     from flyloc import net
+    if style in NO_MAP:
+        return
     try:
         net.download_many([(TILES[style][0].format(z=z, x=x, y=y), common.DATA / "tiles" / style / f"{z}_{x}_{y}")
                            for x, y in xys], connections=8)
@@ -700,9 +715,9 @@ def main():
         "ln(1/luck rate): a flat trace any distant plane can match counts little, a sharp sweep a lot."],
         [r"q_j=\frac{\text{matches at wrong times}+1}{\text{tries}+1},"
          r"\qquad \mathrm{evidence}_i=\sum_{j\ \mathrm{confirmed}}\ln\frac1{q_j}",
-         (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt 0.5"
+         (r"\mathbb E[\text{other answers as unlikely by luck}]=\sum_{g\ne g^*}P(p_{\mathrm{luck},g}\le p^*)\lt " + BAR
           if "best_p_luck" in H else r"\mathbb E[\text{other finalists reaching it by luck}]"
-          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt 0.5")],
+          r"=(N-1)\,P\big(\textstyle\sum\ln\tfrac1{q_j}\ge E^*\big)\lt " + BAR)],
         ([(f"{n} at {tt_fly.get(n, 0):.0f} s", f"luck rate {qq:.4f}, worth {math.log(1 / qq):.1f}")
           for n, qq in qf.items()] if qf else
          [(f"H{j + 1} at {t:.0f} s", f"luck rate {q[j]:.4f}, worth {math.log(1 / q[j]):.1f}")
@@ -762,9 +777,9 @@ def main():
         + (f"; found by search {'+'.join(ans_v['search_events'])}, explains {', '.join(ans_v.get('explains', []))}."
            if ans_v.get("search_events") else "."),
         f"Audio lead of #1 over #2: {H['margin'] * 100:.1f} %. Other finalists expected to match the best hold-out "
-        f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than 0.5).",
+        f"evidence by luck: {H.get('expected_chance_others', 0):.2f} (located needs less than {BAR}).",
         ("Rule (v3.1): located only if one answer has the smallest p_luck (the chance of its hold-out evidence by "
-         "luck), alone, and fewer than 0.5 other answers are expected to do as well by luck."
+         f"luck), alone, and fewer than {BAR} other answers are expected to do as well by luck."
          if "best_p_luck" in H else
          "Rule: located only if one finalist has the most hold-out evidence, alone, and luck would give that much to "
          "another finalist less than half the time.")], reads=[D(WORK / "holdout.json")]))
