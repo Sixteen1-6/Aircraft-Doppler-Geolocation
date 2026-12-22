@@ -40,8 +40,8 @@ $('ticks').innerHTML = [0, 10, 20, 30, 40, 50, 60].map(m => `<span style="left:$
 { const box = $('ticks').closest('.scroll'); box.scrollLeft = box.scrollWidth * .6 - box.clientWidth / 2; }     // plane 1, on a phone
 
 // ---- ten blind runs
-$('blind').innerHTML = [...Array(10)].map((_, i) => `<i class="${i < 4 ? 'on' : i < 7 ? 'half' : ''}"></i>`).join('') +
-  [[4, '4 located'], [3, '3 ambiguous'], [3, '3 not located']].map(([n, t]) => `<span style="grid-column:span ${n}">${t}</span>`).join('');
+$('blind').innerHTML = [...Array(10)].map((_, i) => `<i class="${['on', 'off'][i] ?? (i < 6 ? 'half' : '')}"></i>`).join('') +
+  [[2, '2 located: 1 right, 1 wrong'], [4, '4 ambiguous, none right'], [4, '4 not located']].map(([n, t]) => `<span style="grid-column:span ${n}">${t}</span>`).join('');
 
 // ---- copy buttons
 for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {

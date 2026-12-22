@@ -42,7 +42,8 @@ RESULT: ambiguous: 2 places fit equally well: ...
 RESULT: not located: too many flights to search (...)
 ```
 
-- **Located:** one place stands alone, and luck would do as well less than 1 time in 20.
+- **Located:** one place stands alone, and luck should do as well less than 1 time in 20. When the reason says "by sound
+  alone", no third fly-over could check it and there is no such estimate: treat it as a guess.
 - **Ambiguous:** several places explain the sound equally well, or the best one could be luck. You get its best guess.
 - **Not located:** nothing fits, the recording has fewer than two usable fly-overs, or the search would take too long.
 
@@ -66,6 +67,18 @@ Plan for 8 GB of free memory and 12 GB of free disk for each date.
 
 ## How well it works
 
+**In a blind test it found the right place for 1 recording out of 10.** The ten were 40 minutes each, from volunteers of
+Eclipse Soundscapes. It got the sound and the date. The answers were kept out of the work on the program until every run
+was saved.
+
+| Result, ten blind recordings | How many | Checked against the true place |
+| --- | --- | --- |
+| Located | 2 | 1 right, about 400 m off; 1 wrong, about 70 km off (a match by sound alone) |
+| Ambiguous | 4 | none of the places offered was right |
+| Not located | 4 | one of them because the search would take too long |
+
+These recordings were used while building it, so they are examples and not tests:
+
 | Recording | It was given | Result |
 | --- | --- | --- |
 | Oyster Bay, colsto's hour of sound | date, start time to 15 s | **located, 130 m from the microphone** |
@@ -74,12 +87,10 @@ Plan for 8 GB of free memory and 12 GB of free disk for each date.
 | Oyster Bay, fly-overs traced by hand | date only | ambiguous: two places, one of them right (110 m) |
 | Five 40-minute recordings used while building it | date, start time to 15 s | 1 located, and right; 3 ambiguous, with the right best guess for 2; 1 not located |
 | The same five | date only | 2 ambiguous, one with the right place among its four; 3 not located, one of them because the search would take too long |
-| Ten 40-minute recordings it had never seen | date only | 4 located, 3 ambiguous, 3 not located; being checked against the answers |
 
-A start time helps a lot. Without one, expect a list of leads more often than an answer. All rows but the last are examples
-and not tests, because settings were chosen after seeing those answers. The rule that makes Oyster Bay "located" is one
-of them. The ten unseen recordings were run on version 3.2.1, which was quicker to say "located" than this one. Whatever
-it says, a result is a lead and not proof.
+An exact start time helped in these examples, but hasn't been tested blind. The rule that makes Oyster Bay "located" was
+made after seeing its answer. With only the date, expect no answer, or a wrong one, far more often than a right one.
+Whatever it says, even "located", a result is a lead and not proof.
 
 ## How it works
 
