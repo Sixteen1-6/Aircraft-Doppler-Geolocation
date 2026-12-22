@@ -78,7 +78,7 @@ def tile(style, z, x, y):
             if style not in NO_MAP:
                 net.download(TILES[style][0].format(z=z, x=x, y=y), p, connections=1)
         except OSError as e:
-            NO_MAP.add(style)
+            NO_MAP.update(TILES)                         # they share one server: don't wait for it again
             print(f"map background ({style}) not available, drawn without it: {str(e)[:120]}")
         if style in NO_MAP:
             return np.full((256, 256, 3), 0.93)

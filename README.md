@@ -37,13 +37,13 @@ out); a rough time is fine:
 The last line is the answer, always one of three:
 
 ```
-RESULT: located: 40.87557, -73.52449, recording started 2026-09-08 20:17:30 UTC (the flights match every check)
+RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (the flights at the given start time match the sound, which luck would do about 1 time in 145)
 RESULT: ambiguous: 2 places fit equally well: ...
 RESULT: not located: too many flights to search (...)
 ```
 
-- **Located:** one place stands alone.
-- **Ambiguous:** several places explain the sound equally well. They are listed.
+- **Located:** one place stands alone, and luck would do as well less than 1 time in 20.
+- **Ambiguous:** several places explain the sound equally well, or the best one could be luck. You get its best guess.
 - **Not located:** nothing fits, the recording has fewer than two usable fly-overs, or the search would take too long.
 
 The run also makes a slide deck that goes from every flight in the country to the answer. Its path is printed at the
@@ -66,14 +66,17 @@ Plan for 8 GB of free memory and 12 GB of free disk for each date.
 
 ## How well it works
 
-| Recording | Result |
-| --- | --- |
-| Oyster Bay, colsto's recording, fly-overs traced by hand | located, 110 m from the microphone |
-| Oyster Bay, fully automatic | ambiguous: two places, one of them right (120 m) |
-| Ten 40-minute recordings it had never seen, sound and date only | 4 located, 3 ambiguous, 3 not located; being checked against the answers |
+| Recording | It was given | Result |
+| --- | --- | --- |
+| Oyster Bay, colsto's hour of sound | date, start time to 15 s | **located, 130 m from the microphone** |
+| Oyster Bay | date only | ambiguous; its best guess is wrong, 53 km away |
+| Oyster Bay, fly-overs traced by hand | date only | ambiguous: two places, one of them right (110 m) |
+| Five 40-minute recordings used while building it | date, start time to 15 s | 1 located, and right; 3 ambiguous, with the right best guess for 2; 1 not located |
+| Ten 40-minute recordings it had never seen | date only | 4 located, 3 ambiguous, 3 not located; being checked against the answers |
 
-Some settings were chosen after seeing the Oyster Bay answer, so that recording is an example and not a test. A result
-is a lead with an error bar, not proof.
+A start time helps a lot. Without one, expect a list of leads more often than an answer. The first four rows are examples
+and not tests, because settings were chosen after seeing those answers. The ten unseen recordings were run on version
+3.2.1, which was quicker to say "located" than this one. Whatever it says, a result is a lead and not proof.
 
 ## How it works
 
