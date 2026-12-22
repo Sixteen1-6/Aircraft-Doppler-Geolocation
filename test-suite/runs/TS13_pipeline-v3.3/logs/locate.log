@@ -1,0 +1,49 @@
+
+# run_blind 2026-12-22T04:31:02: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS13.flac 2024-04-06 --name TS13_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS13_v33: TS13.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 04:31:02
+  c3 box 2055-2132 s, z 110: heard closest 2102.3 s, 92 m/s, 2710 m, f0 115.1 Hz, residual 0.71 Hz -> KEEP
+  c5 box 1004-1100 s, z 54: heard closest 1062.7 s, 54 m/s, 2409 m, f0 159.2 Hz, residual 1.02 Hz -> KEEP
+  c10 box 610-629 s, z 37: heard closest 625.5 s, 46 m/s, 173 m, f0 106.8 Hz, residual 0.91 Hz -> KEEP
+search events: [1062.7, 2102.3] s; hold-outs: [625.5] s
+===== extract 04:32:25
+===== pairs 04:32:25
+301807399 nearby sample pairs checked, 24017 flight pairs survive (1 s)
+  of which 7471 near-parallel pairs searched as strips
+===== quiet 04:32:48
+quiet check: 14357 of 24017 pairs pass (19 s)
+===== score 04:33:08
+116 of 116 hypotheses reproduce the traced curves; best 10:
+   1. score  19.33  34.9288, -120.4099  abf18e/GLST/N869PC#64267 + ab33a8/C210/N8203M#62603  start 20:28:34 UTC  pitch x[1.0, 1.0]
+   2. score  19.14  37.4800, -91.5883  a9c07f/PA24/N7274P#23975 + a34ffd/RV7/N312TW#65192  start 15:03:32 UTC  pitch x[1.0066666666666666, 1.0]
+   3. score  19.09  42.5610, -88.5268  a997c8/RV7/N717TS#26751 + a6a0e1/RV7/N526T#26182  start 13:19:39 UTC  pitch x[0.9933333333333333, 1.0]
+===== holdout 04:40:03
+VERDICT: ambiguous: 2 candidates have the same hold-out evidence
+  finalist (#11, search E1+E2, audio #11): 33.60900, -117.39888, recording start 2024-04-06T18:20:17 UTC, acac5f/?/N91551#17246 + a1ff0a/S22T/N228DF#61825; explains E1, E2, H1; p_luck 0.0778
+  finalist (#13, search E1+E2, audio #13): 33.87988, -117.29622, recording start 2024-04-06T18:19:51 UTC, ad73f1/SR20/N966RK#13416 + acb408/BE36/N9177Q#60970; explains E1, E2, H1; p_luck 0.0778
+===== trace 04:40:13
+===== slides 04:40:42
+===== done 04:41:56
+slides: /root/flyover-data/us/TS13_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS13_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS13_v33.timing.tsv)
+  pick                                    83  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  0  ok
+  pairs                                   23  ok
+  quiet                                   20  ok
+  score                                  415  ok
+  holdout                                 10  ok
+  trace                                   29  ok
+  slides                                  74  ok
+  steps                                  654
+  steps without the ADS-B download       654
+  run.sh wall clock                      654
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS13_v33.*.log
+  /root/flyover-data/us/TS13_v33/report/slides/index.html
+  /root/flyover-data/us/TS13_v33/report/trace/index.html
+
+RESULT: ambiguous: 2 places fit equally well (33.60900, -117.39888; 33.87988, -117.29622)

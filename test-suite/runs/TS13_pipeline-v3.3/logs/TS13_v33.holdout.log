@@ -1,0 +1,37 @@
+  search 1 (E1 + E2): 25 finalists
+fly-overs H1 625.5 s, E1 1062.7 s, E2 2102.3 s; a match needs a plane heard within +-15 s, within 10 km, whose curve fits (v3: a pitch step up to 25 % at closest approach when ADS-B shows a power change):
+luck check: each hold-out repeated at up to 20 wrong times at every finalist that held it out; chance a random plane confirms it: H1 0.0778 (500 tries)
+    1. [E1+E2 #1] abf18e/GLST/N869PC#64267 + ab33a8/C210/N8203M#62603  score 19.33: 0/1 confirmed, evidence 0.0
+    2. [E1+E2 #2] a9c07f/PA24/N7274P#23975 + a34ffd/RV7/N312TW#65192  score 19.14: 0/1 confirmed, evidence 0.0
+    3. [E1+E2 #3] a997c8/RV7/N717TS#26751 + a6a0e1/RV7/N526T#26182  score 19.09: 0/1 confirmed, evidence 0.0
+    4. [E1+E2 #4] a4ad70/C177/N400JG#18749 + a54ac1/BE58/N440BL#11009  score 19.06: 0/1 confirmed, evidence 0.0
+    5. [E1+E2 #5] a8347f/C82S/N628FN#23807 + a1f036/BE36/N224DP#11265  score 18.99: 0/1 confirmed, evidence 0.0
+    6. [E1+E2 #6] a5cfc2/C180/N4738U#2138 + a1bcb7/BE36/N2106L#67312  score 18.98: 0/1 confirmed, evidence 0.0
+    7. [E1+E2 #7] ac7125/T206/N900WE#6247 + ab15a0/BE36/N813MM#16685  score 18.97: 0/1 confirmed, evidence 0.0
+    8. [E1+E2 #8] ad2bda/DA40/N948L#32725 + a944eb/SR22/N697CB#65341  score 18.96: 0/1 confirmed, evidence 0.0
+    9. [E1+E2 #9] a92353/C182/N6880M#63377 + acb408/BE36/N9177Q#60969  score 18.94: 0/1 confirmed, evidence 0.0
+   10. [E1+E2 #10] adf2b8/C182/N9980E#18652 + a9928d/SR22/N716CD#18269  score 18.94: 0/1 confirmed, evidence 0.0
+   11. [E1+E2 #11] acac5f/?/N91551#17246 + a1ff0a/S22T/N228DF#61825  score 18.93: 1/1 confirmed, evidence 2.6 (H1 N208ZZ C208 4.4 km 2.94 Hz, pitch step +5 %)
+   12. [E1+E2 #12] a51e69/VELO/N429PX#17502 + aabc49/M20P/N791FR#50160  score 18.85: 0/1 confirmed, evidence 0.0
+   13. [E1+E2 #13] ad73f1/SR20/N966RK#13416 + acb408/BE36/N9177Q#60970  score 18.83: 1/1 confirmed, evidence 2.6 (H1 N6700C BE76 7.7 km 2.45 Hz, pitch step -13 %)
+   14. [E1+E2 #14] a39c08/P32T/N3311G#60792 + ab1423/SR22/N8127M#72654  score 18.82: 0/1 confirmed, evidence 0.0
+   15. [E1+E2 #15] a2f292/P28A/N28958#6978 + ac1e57/C208/N880FE#9423  score 18.78: 0/1 confirmed, evidence 0.0
+   16. [E1+E2 #16] acce88/RV10/N924RL#926 + a32ce9/BE35/N30301#458  score 18.77: 0/1 confirmed, evidence 0.0
+   17. [E1+E2 #17] a559ed/C172/N444ER#51780 + adee36/BE99/N997SB#11164  score 18.75: 0/1 confirmed, evidence 0.0
+   18. [E1+E2 #18] a1b237/P32R/N2081A#12383 + a4a886/BE36/N4GA#7170  score 18.74: 0/1 confirmed, evidence 0.0
+   19. [E1+E2 #19] ab29be/P28R/N8182M#47626 + ac2176/PA24/N8809P#20935  score 18.72: 0/1 confirmed, evidence 0.0
+   20. [E1+E2 #20] a5d749/BE23/N4759J#49949 + ad0dda/BE20/N940HC#32708  score 18.71: 0/1 confirmed, evidence 0.0
+   21. [E1+E2 #21] a74d9b/RV6/N57RV#36543 + a3459f/SR22/N31MV#42645  score 18.71: 0/1 confirmed, evidence 0.0
+   22. [E1+E2 #22] aa0c99/C172/N747AP#60778 + a9afc6/BE55/N723MB#22969  score 18.68: 0/1 confirmed, evidence 0.0
+   23. [E1+E2 #23] a3f345/C182/N3537F#60339 + a1fe1b/SR22/N2275T#24400  score 18.67: 0/1 confirmed, evidence 0.0
+   24. [E1+E2 #24] a1d72e/P28B/N2179Z#39604 + a25b75/SR22/N251CP#9588  score 18.66: 0/1 confirmed, evidence 0.0
+   25. [E1+E2 #25] aa385f/GLST/N758GH#17210 + a9a215/C208/N72KA#13715  score 18.65: 0/1 confirmed, evidence 0.0
+suspect fly-overs (confirmed only with a pitch step): H1; 0 finalists of searches built on them left out
+
+25 finalists from 1 searches (25 kept) form 25 distinct answers; 2 confirm at least one hold-out
+audio margin #1 over #2 (primary search): 1.0 %; best answer: evidence 2.6, chance of luck p 0.0778; other answers expected to do as well by luck: 1.868
+VERDICT: ambiguous: 2 candidates have the same hold-out evidence
+  finalist (#11, search E1+E2, audio #11): 33.60900, -117.39888, recording start 2024-04-06T18:20:17 UTC, acac5f/?/N91551#17246 + a1ff0a/S22T/N228DF#61825; explains E1, E2, H1; p_luck 0.0778
+  finalist (#13, search E1+E2, audio #13): 33.87988, -117.29622, recording start 2024-04-06T18:19:51 UTC, ad73f1/SR20/N966RK#13416 + acb408/BE36/N9177Q#60970; explains E1, E2, H1; p_luck 0.0778
+
+no answer key (blind): not graded

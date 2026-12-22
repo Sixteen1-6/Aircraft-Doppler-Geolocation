@@ -1,0 +1,24 @@
+{
+ "clip": "TS17",
+ "pipeline_version": "v3.3",
+ "commit": "25905e47887796b049e289ed5ffeca00de318a26",
+ "mode": "A (audio and UTC date only)",
+ "outcome": {
+  "outcome": "not located",
+  "reason": "only two fly-overs to go by, and no pair of flights clearly fits best",
+  "places": [],
+  "verdict": "not located: no hold-out and audio margin < 10 %",
+  "left_out": 0,
+  "line": "not located: only two fly-overs to go by, and no pair of flights clearly fits best"
+ },
+ "answer": {
+  "lat": 44.80374039103413,
+  "lon": -93.41236845401761,
+  "start_utc": "2024-04-06T23:11:49Z",
+  "verdict": "not located: no hold-out and audio margin < 10 %",
+  "answer_from": "step 5 best candidate (no finalist)"
+ },
+ "exit": 0,
+ "wall_s": 421,
+ "peak_tree_gb": 2.4
+}

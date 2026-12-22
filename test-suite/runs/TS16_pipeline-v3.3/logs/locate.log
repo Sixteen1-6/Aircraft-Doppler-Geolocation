@@ -1,0 +1,50 @@
+
+# run_blind 2026-12-22T04:51:44: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS16.flac 2024-04-06 --name TS16_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS16_v33: TS16.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 04:51:44
+  c1 box 2058-2168 s, z 220: heard closest 2119.4 s, 56 m/s, 1450 m, f0 260.0 Hz, residual 1.07 Hz -> KEEP
+  c2 box 1449-1539 s, z 137: heard closest 1497.1 s, 69 m/s, 2153 m, f0 238.3 Hz, residual 0.87 Hz -> KEEP
+  c3 box 1950-1986 s, z 31: heard closest 1964.6 s, 38 m/s, 620 m, f0 369.5 Hz, residual 2.87 Hz -> KEEP
+  c5 box 910-1040 s, z 20: heard closest 983.5 s, 65 m/s, 534 m, f0 254.8 Hz, residual 2.50 Hz -> KEEP
+search events: [1497.1, 2119.4] s; hold-outs: [1964.6, 983.5] s
+===== extract 04:53:08
+===== pairs 04:53:08
+368429120 nearby sample pairs checked, 36553 flight pairs survive (1 s)
+  of which 12393 near-parallel pairs searched as strips
+===== quiet 04:53:38
+quiet check: 36553 of 36553 pairs pass (32 s)
+===== score 04:54:11
+99 of 168 hypotheses reproduce the traced curves; best 10:
+   1. score  27.20  28.6809, -81.7149  ac6224/PA24/N8973P#33587 + a936dd/P28A/N693LH#91502  start 20:41:07 UTC  pitch x[1.0, 1.0]
+   2. score  27.02  35.5512, -82.6370  c013bf/C182/C-FHMK#89427 + a1aa2a/T206/N206VB#38325  start 17:05:25 UTC  pitch x[1.0, 1.0]
+   3. score  26.74  33.3275, -117.5175  a6698f/RV9/N512HC#11349 + a7d4ea/C172/N6031L#66860  start 21:13:40 UTC  pitch x[1.0133333333333334, 0.9933333333333333]
+===== holdout 04:59:07
+VERDICT: ambiguous: 2 candidates have the same hold-out evidence
+  finalist (#1, search E1+E2, audio #1): 28.68094, -81.71490, recording start 2024-04-06T20:41:07 UTC, ac6224/PA24/N8973P#33587 + a936dd/P28A/N693LH#91502; explains E1, E2, H2; p_luck 0.0998
+  finalist (#6, search E1+E2, audio #6): 35.00313, -120.47329, recording start 2024-04-06T18:01:40 UTC, a683b8/RV9/N519JT#27846 + a9dbc1/C172/N734UZ#16274; explains E1, E2, H2; p_luck 0.0998
+===== trace 04:59:17
+===== slides 04:59:45
+===== done 05:00:57
+slides: /root/flyover-data/us/TS16_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS16_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS16_v33.timing.tsv)
+  pick                                    84  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  0  ok
+  pairs                                   30  ok
+  quiet                                   33  ok
+  score                                  296  ok
+  holdout                                 10  ok
+  trace                                   28  ok
+  slides                                  72  ok
+  steps                                  553
+  steps without the ADS-B download       553
+  run.sh wall clock                      553
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS16_v33.*.log
+  /root/flyover-data/us/TS16_v33/report/slides/index.html
+  /root/flyover-data/us/TS16_v33/report/trace/index.html
+
+RESULT: ambiguous: 2 places fit equally well (28.68094, -81.71490; 35.00313, -120.47329)

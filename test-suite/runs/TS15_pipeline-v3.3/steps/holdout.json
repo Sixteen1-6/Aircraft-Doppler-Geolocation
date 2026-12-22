@@ -1,0 +1,117 @@
+{
+ "verdict": "located (audio only)",
+ "searches_planned": 1,
+ "margin": 1.0,
+ "expected_chance_others": 0.0,
+ "finalists": [
+  0
+ ],
+ "best_p_luck": 1.0,
+ "suspect_flyovers": [],
+ "flyovers": [
+  {
+   "name": "E1",
+   "t": 1337.0,
+   "fit": "E1.json"
+  },
+  {
+   "name": "E2",
+   "t": 2125.6,
+   "fit": "E2.json"
+  }
+ ],
+ "luck": {
+  "shifts": 20,
+  "per_holdout": [],
+  "evidence_weight": [],
+  "per_flyover": {},
+  "tries_per_flyover": {},
+  "weight_per_flyover": {}
+ },
+ "candidates": [
+  {
+   "total": 9.859577928594394,
+   "events": [
+    2.119198781517392,
+    7.740379147077002
+   ],
+   "delta": 1.25,
+   "scales": [
+    1.0066666666666666,
+    1.02
+   ],
+   "rec_start_utc": 1712407863.3297367,
+   "d_cpa": [
+    2714.7674418472598,
+    741.7506675064483
+   ],
+   "t_cpa_rx": [
+    1712409199.0372417,
+    1712409987.5742168
+   ],
+   "lat": 32.96588724243865,
+   "lon": -97.23366824403115,
+   "elev": 211.0,
+   "fid1": 20868,
+   "fid2": 12342,
+   "t1_cpa": 1712409192.0,
+   "t2_cpa": 1712409988.0,
+   "coarse": 10.809728995088705,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 4.123768839859451,
+      "ref_hz": 1.1325074944411426,
+      "ratio": 3.6412728923214797,
+      "n": 129,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5223181227096764,
+      "ref_hz": 0.5058374247102988,
+      "ratio": 1.0325810175251788,
+      "n": 432,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "acaa5b/BE30/N915MK#20868",
+   "flight2": "a43324/C182/N37TJ#12342",
+   "hex1": "acaa5b",
+   "hex2": "a43324",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [],
+   "audio_rank": 1,
+   "holdout_chance_each": 0.1,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [],
+   "left_out": "",
+   "answer_group": 0,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  }
+ ]
+}

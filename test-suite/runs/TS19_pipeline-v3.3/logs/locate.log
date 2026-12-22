@@ -1,0 +1,46 @@
+
+# run_blind 2026-12-22T05:02:20: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS19.flac 2024-04-06 --name TS19_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS19_v33: TS19.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 05:02:20
+  c1 box 2136-2201 s, z 156: heard closest 2160.3 s, 68 m/s, 1407 m, f0 161.7 Hz, residual 0.75 Hz -> KEEP
+  c2 box 1278-1384 s, z 120: heard closest 1308.8 s, 96 m/s, 7822 m, f0 171.2 Hz, residual 1.20 Hz -> KEEP
+search events: [1308.8, 2160.3] s; hold-outs: [] s
+===== extract 05:03:44
+===== pairs 05:03:44
+544671736 nearby sample pairs checked, 29217 flight pairs survive (1 s)
+  of which 8412 near-parallel pairs searched as strips
+===== quiet 05:04:17
+quiet check: 23996 of 29217 pairs pass (20 s)
+===== score 05:04:38
+170 of 171 hypotheses reproduce the traced curves; best 10:
+   1. score  20.99  33.4081, -112.8023  a64172/SR20/N502AV#35607 + a31b2b/RV6/N3FP#38398  start 21:15:48 UTC  pitch x[0.9866666666666667, 0.98]
+   2. score  20.89  27.5685, -81.9729  a719a3/BE58/N557CE#62527 + a60cb7/PA32/N4892S#79789  start 18:15:59 UTC  pitch x[1.0, 1.0]
+   3. score  20.72  40.0084, -104.6398  a62085/PC12/N494SA#55565 + a6cf11/SW4/N538KL#13356  start 01:06:44 UTC  pitch x[1.0, 1.0066666666666666]
+===== holdout 05:16:18
+VERDICT: not located: no hold-out and audio margin < 10 %
+===== trace 05:16:25
+===== slides 05:16:52
+===== done 05:18:03
+slides: /root/flyover-data/us/TS19_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS19_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS19_v33.timing.tsv)
+  pick                                    84  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  0  ok
+  pairs                                   33  ok
+  quiet                                   21  ok
+  score                                  700  ok
+  holdout                                  7  ok
+  trace                                   27  ok
+  slides                                  71  ok
+  steps                                  943
+  steps without the ADS-B download       943
+  run.sh wall clock                      943
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS19_v33.*.log
+  /root/flyover-data/us/TS19_v33/report/slides/index.html
+  /root/flyover-data/us/TS19_v33/report/trace/index.html
+
+RESULT: not located: only two fly-overs to go by, and no pair of flights clearly fits best

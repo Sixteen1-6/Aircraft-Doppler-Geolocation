@@ -1,0 +1,16 @@
+15 detected boxes (status limited); trying the 25 strongest falling ones
+  c1 box 2058-2168 s, z 220: heard closest 2119.4 s, 56 m/s, 1450 m, f0 260.0 Hz, residual 1.07 Hz -> KEEP
+  c2 box 1449-1539 s, z 137: heard closest 1497.1 s, 69 m/s, 2153 m, f0 238.3 Hz, residual 0.87 Hz -> KEEP
+  c3 box 1950-1986 s, z 31: heard closest 1964.6 s, 38 m/s, 620 m, f0 369.5 Hz, residual 2.87 Hz -> KEEP
+  c4 box 1233-1281 s, z 22: heard closest 1273.2 s, 16 m/s, 53 m, f0 247.5 Hz, residual 2.45 Hz -> drop (implausible, speed 16 m/s, distance 53 m)
+  c5 box 910-1040 s, z 20: heard closest 983.5 s, 65 m/s, 534 m, f0 254.8 Hz, residual 2.50 Hz -> KEEP
+  c6 box 309-332 s, z 17: heard closest 325.6 s, 4 m/s, 5 m, f0 306.8 Hz, residual 0.32 Hz -> drop (implausible, speed 4 m/s, distance 5 m)
+  c7 box 477-494 s, z 12: heard closest 483.1 s, 66 m/s, 330 m, f0 91.9 Hz, residual 1.19 Hz -> drop (residual 1.3 %)
+  c8 box 504-526 s, z 12: heard closest 512.1 s, 7 m/s, 5 m, f0 71.7 Hz, residual 0.62 Hz -> drop (implausible, speed 7 m/s, distance 5 m)
+  c9 box 690-780 s, z 12: heard closest 743.8 s, 5 m/s, 5 m, f0 314.9 Hz, residual 1.15 Hz -> drop (implausible, speed 5 m/s, distance 5 m)
+  c10 box 426-453 s, z 12: heard closest 454.5 s, 2 m/s, 5 m, f0 246.6 Hz, residual 0.46 Hz -> drop (implausible, speed 2 m/s, distance 5 m)
+  c11 box 204-220 s, z 10: heard closest 218.3 s, 14 m/s, 193 m, f0 361.1 Hz, residual 1.46 Hz -> drop (speed 14 m/s)
+  c12 box 820-880 s, z 8: heard closest 862.1 s, 61 m/s, 520 m, f0 92.0 Hz, residual 1.41 Hz -> drop (residual 1.5 %)
+4 fly-overs (< 5): primary search only
+search events: [1497.1, 2119.4] s; hold-outs: [1964.6, 983.5] s
+wrote /root/flyover-data/recordings/TS16_v33/config.json

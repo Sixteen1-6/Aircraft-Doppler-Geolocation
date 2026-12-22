@@ -1,0 +1,113 @@
+
+# run_blind 2026-12-22T04:16:46: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS11.flac 2024-04-06 --name TS11_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Downloading llvmlite (56.9MiB)
+Downloading numba (3.7MiB)
+Downloading scipy (33.7MiB)
+Downloading fonttools (6.4MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading imageio-ffmpeg (64.8MiB)
+Downloading pillow (6.8MiB)
+Downloading numpy (15.0MiB)
+Downloading matplotlib (9.4MiB)
+ Downloaded imageio-ffmpeg
+ Downloaded llvmlite
+ Downloaded numba
+ Downloaded kiwisolver
+ Downloaded pillow
+ Downloaded numpy
+ Downloaded matplotlib
+ Downloaded fonttools
+ Downloaded scipy
+Installed 15 packages in 16ms
+locate: TS11_v33: TS11.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 04:16:50
+  c1 box 408-502 s, z 153: heard closest 467.4 s, 69 m/s, 1965 m, f0 237.6 Hz, residual 1.12 Hz -> KEEP
+  c2 box 1121-1219 s, z 106: heard closest 1173.0 s, 92 m/s, 1123 m, f0 257.8 Hz, residual 1.83 Hz -> KEEP
+  c4 box 2094-2139 s, z 98: heard closest 2112.5 s, 102 m/s, 1581 m, f0 115.4 Hz, residual 1.15 Hz -> KEEP
+  c8 box 298-344 s, z 73: heard closest 334.5 s, 86 m/s, 2096 m, f0 236.3 Hz, residual 1.22 Hz -> KEEP
+  c15 box 2352-2368 s, z 45: heard closest 2358.4 s, 56 m/s, 819 m, f0 67.0 Hz, residual 0.41 Hz -> KEEP
+  c22 box 1407-1440 s, z 28: heard closest 1423.5 s, 50 m/s, 1282 m, f0 114.8 Hz, residual 0.80 Hz -> KEEP
+search events: [467.4, 1173.0] s; hold-outs: [2112.5, 334.5, 2358.4, 1423.5] s
+===== extract 04:18:16
+===== pairs 04:19:02
+134066677 nearby sample pairs checked, 4750 flight pairs survive (0 s)
+  of which 1634 near-parallel pairs searched as strips
+===== quiet 04:19:42
+quiet check: 2228 of 4750 pairs pass (9 s)
+===== score 04:19:52
+61 of 259 hypotheses reproduce the traced curves; best 10:
+   1. score  16.09  32.5540, -97.0890  aa843e/BE36/N777NK#6736 + a61589/DA42/N491TS#2007  start 17:21:24 UTC  pitch x[1.0133333333333334, 1.0]
+   2. score  15.25  28.6883, -81.6728  a7d32d/SR20/N603JA#2251 + a2afdb/RV14/N272VX#7403  start 15:28:48 UTC  pitch x[1.0, 0.96]
+   3. score  15.19  38.0847, -84.8132  a0e630/PA44/N157WM#7686 + ab5747/PA31/N83PA#10031  start 23:15:50 UTC  pitch x[1.0, 1.0]
+----- search S2: ../E1.json + ../H1.json
+===== S2.pairs 04:20:51
+137506770 nearby sample pairs checked, 6017 flight pairs survive (0 s)
+===== S2.quiet 04:21:08
+quiet check: 2385 of 6017 pairs pass (9 s)
+===== S2.score 04:21:18
+102 of 200 hypotheses reproduce the traced curves; best 10:
+   1. score  17.28  38.9086, -77.7267  ab4ece/BE30/N828CJ#9479 + ad87a9/S22T/N971DB#11095  start 13:38:56 UTC  pitch x[1.0133333333333334, 1.0]
+----- search S3: ../H2.json + ../E1.json
+===== S3.pairs 04:22:31
+277175478 nearby sample pairs checked, 15555 flight pairs survive (0 s)
+===== S3.quiet 04:22:49
+quiet check: 15555 of 15555 pairs pass (13 s)
+===== S3.score 04:23:04
+72 of 164 hypotheses reproduce the traced curves; best 10:
+   1. score  15.19  28.6956, -80.8728  a8aef1/SR22/N659J#11331 + a5d1eb/PA34/N474WA#57040  start 17:38:19 UTC  pitch x[1.0066666666666666, 1.0]
+----- search S4: ../E2.json + ../H1.json
+===== S4.pairs 04:26:10
+33007182 nearby sample pairs checked, 949 flight pairs survive (0 s)
+===== S4.quiet 04:26:19
+quiet check: 674 of 949 pairs pass (7 s)
+===== S4.score 04:26:27
+111 of 231 hypotheses reproduce the traced curves; best 10:
+   1. score  12.59  32.5538, -97.0890  a61589/DA42/N491TS#549 + ab1288/SR22/N812TW#78  start 17:21:24 UTC  pitch x[1.0, 0.98]
+----- search S5: ../E1.json + ../H3.json
+===== S5.pairs 04:27:14
+1091373631 nearby sample pairs checked, 43381 flight pairs survive (1 s)
+===== S5.quiet 04:28:07
+quiet check: 10986 of 43381 pairs pass (47 s)
+===== S5.score 04:28:55
+----- search S5 and any after it: left out (the run limit)
+===== holdout 04:28:56
+VERDICT: located
+  finalist (#1, search E1+E2, audio #1): 32.55397, -97.08899, recording start 2024-04-06T17:21:25 UTC, aa843e/BE36/N777NK#6736 + a61589/DA42/N491TS#2007; explains E1, E2, H1, H2; p_luck 0.0000
+===== trace 04:29:18
+===== slides 04:29:47
+===== done 04:31:01
+slides: /root/flyover-data/us/TS11_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS11_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS11_v33.timing.tsv)
+  pick                                    86  ok
+  extract.download                        11  part
+  extract.extract                         34  part
+  extract                                 46  ok
+  pairs                                   40  ok
+  quiet                                   10  ok
+  score                                   59  ok
+  S2.pairs                                17  ok
+  S2.quiet                                10  ok
+  S2.score                                73  ok
+  S3.pairs                                18  ok
+  S3.quiet                                15  ok
+  S3.score                               186  ok
+  S4.pairs                                 9  ok
+  S4.quiet                                 8  ok
+  S4.score                                47  ok
+  S5.pairs                                53  ok
+  S5.quiet                                48  ok
+  S5.score                                 1  ok
+  holdout                                 22  ok
+  trace                                   29  ok
+  slides                                  74  ok
+  steps                                  851
+  steps without the ADS-B download       840
+  run.sh wall clock                      851
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS11_v33.*.log
+  /root/flyover-data/us/TS11_v33/report/slides/index.html
+  /root/flyover-data/us/TS11_v33/report/trace/index.html
+
+RESULT: located: 32.55397, -97.08899, recording started 2024-04-06 17:21:25 UTC (the flights match the sound, and another fly-over confirms the place) [2 of the searches left out to stay within the run limit]

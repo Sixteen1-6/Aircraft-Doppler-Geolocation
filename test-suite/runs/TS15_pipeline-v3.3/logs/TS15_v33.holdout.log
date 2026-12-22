@@ -1,0 +1,12 @@
+  search 1 (E1 + E2): 1 finalists
+  luck shifts for E2: 1 of 20 skipped (land on another fly-over)
+fly-overs E1 1337.0 s, E2 2125.6 s; a match needs a plane heard within +-15 s, within 10 km, whose curve fits (v3: a pitch step up to 25 % at closest approach when ADS-B shows a power change):
+luck check: each hold-out repeated at up to 20 wrong times at every finalist that held it out; chance a random plane confirms it: 
+    1. [E1+E2 #1] acaa5b/BE30/N915MK#20868 + a43324/C182/N37TJ#12342  score 9.86: 0/0 confirmed, evidence 0.0
+
+1 finalists from 1 searches (1 kept) form 1 distinct answers; 0 confirm at least one hold-out
+audio margin #1 over #2 (primary search): 100.0 %; best answer: evidence 0.0, chance of luck p 1.0000; other answers expected to do as well by luck: 0.000
+VERDICT: located (audio only)
+  finalist (#1, search E1+E2, audio #1): 32.96589, -97.23367, recording start 2024-04-06T12:51:03 UTC, acaa5b/BE30/N915MK#20868 + a43324/C182/N37TJ#12342; explains E1, E2; p_luck 1.0000
+
+no answer key (blind): not graded

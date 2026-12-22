@@ -1,0 +1,10 @@
+H1: heard closest at 714.4 s, speed 60-98 m/s, k 3.20-6.49, slant 556-3008 m
+E2: heard closest at 2138.5 s, speed 30-62 m/s, k 1.24-2.52, slant 357-3090 m
+gap 1424.1 s (+-12)
+101749 propeller/unknown flight pieces over the US, 16545173 samples at 4 s (0 s)
+fast enough: 5071227 samples (46480 pieces) for E1, 9037978 (79760) for E2
+160705455 nearby sample pairs to check (counted in 13.8 s)
+run limit: 160705455 pairs of flight samples within reach, 21.0 of 25 predicted minutes used
+160705455 nearby sample pairs checked, 11103 flight pairs survive (0 s)
+  of which 4156 near-parallel pairs searched as strips
+wrote /root/flyover-data/us/TS14_v33/S2/pairs.npz

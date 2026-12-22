@@ -1,0 +1,30 @@
+{
+ "clip": "TS11",
+ "pipeline_version": "v3.3",
+ "commit": "25905e47887796b049e289ed5ffeca00de318a26",
+ "mode": "A (audio and UTC date only)",
+ "outcome": {
+  "outcome": "located",
+  "reason": "the flights match the sound, and another fly-over confirms the place",
+  "places": [
+   {
+    "lat": 32.55397,
+    "lon": -97.08899,
+    "start_utc": "2024-04-06 17:21:25"
+   }
+  ],
+  "verdict": "located",
+  "left_out": 2,
+  "line": "located: 32.55397, -97.08899, recording started 2024-04-06 17:21:25 UTC (the flights match the sound, and another fly-over confirms the place) [2 of the searches left out to stay within the run limit]"
+ },
+ "answer": {
+  "lat": 32.55396755708573,
+  "lon": -97.08899049047564,
+  "start_utc": "2024-04-06T17:21:25Z",
+  "verdict": "located",
+  "answer_from": "step 5 finalist"
+ },
+ "exit": 0,
+ "wall_s": 856,
+ "peak_tree_gb": 3.35
+}

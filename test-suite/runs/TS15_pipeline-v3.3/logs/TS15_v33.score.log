@@ -1,0 +1,26 @@
+run limit: 345211 spots to compare with the sound, 12.2 of 25 predicted minutes used
+6163 pairs to score against TS15_v33.spec.npz
+5813 aircraft, 38924 afg track pieces, 6132820 samples at 1 s around the passes (11 s)
+5598 of 6163 pairs have afg tracks around both passes
+314604 spots (2174 pairs are strips)
+scoring on TS15_v33.spec.npz
+scorer: fast, 4 threads
+coarse pass: 314604 spots in 111 s
+[afg] scoring: time shift widened to +-16 s to cover event 1's CPA-time tolerance (15.3 s)
+[afg] scoring: time shift widened to +-16 s to cover event 1's CPA-time tolerance (15.3 s)
+[afg] scoring: 1705 unique candidates (coarse pass)
+[afg][afg] scoring: 1654 unique candidates (coarse pass)
+ scoring: time shift widened to +-16 s to cover event 1's CPA-time tolerance (15.3 s)
+[afg] scoring: 1959 unique candidates (coarse pass)
+[afg] scoring: time shift widened to +-16 s to cover event 1's CPA-time tolerance (15.3 s)
+[afg] scoring: 1720 unique candidates (coarse pass)
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+[afg] scoring: fine pass on 100 nodes from 25 flight pairs
+fine pass: 249 hypotheses from 100 pairs in 188 s
+
+1 of 249 hypotheses reproduce the traced curves; best 10:
+   1. score   9.86  32.9659, -97.2337  acaa5b/BE30/N915MK#20868 + a43324/C182/N37TJ#12342  start 12:51:03 UTC  pitch x[1.0066666666666666, 1.02]
+
+no answer key (blind): not graded
