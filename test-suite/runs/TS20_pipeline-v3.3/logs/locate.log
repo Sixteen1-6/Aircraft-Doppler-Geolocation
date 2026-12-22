@@ -1,0 +1,32 @@
+
+# run_blind 2026-12-22T05:07:00: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS20.flac 2024-04-06 --name TS20_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS20_v33: TS20.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 05:07:00
+  c2 box 2076-2190 s, z 135: heard closest 2125.4 s, 84 m/s, 2081 m, f0 172.4 Hz, residual 1.39 Hz -> KEEP
+  c4 box 1081-1148 s, z 69: heard closest 1104.6 s, 82 m/s, 4580 m, f0 102.3 Hz, residual 0.48 Hz -> KEEP
+  c7 box 2196-2215 s, z 58: heard closest 2205.9 s, 70 m/s, 364 m, f0 113.2 Hz, residual 0.72 Hz -> KEEP
+search events: [1104.6, 2125.4] s; hold-outs: [2205.9] s
+===== extract 05:08:33
+===== pairs 05:08:33
+3447946173 nearby sample pairs checked, 112174 flight pairs survive (4 s)
+  of which 43633 near-parallel pairs searched as strips
+===== quiet 05:10:53
+quiet check: 44704 of 112174 pairs pass (108 s)
+===== score 05:12:42
+===== mode A ends here: not located: too many flights to search (2,795,501 spots to compare with the sound, a predicted 26 minutes; the limit is 25)
+===== timing (s; this run's rows in /root/flyover-data/TS20_v33.timing.tsv)
+  pick                                    92  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  1  ok
+  pairs                                  140  ok
+  quiet                                  109  ok
+  score                                    1  ok
+  steps                                  343
+  steps without the ADS-B download       343
+  run.sh wall clock                      343
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS20_v33.*.log
+
+RESULT: not located: too many flights to search (2,795,501 spots to compare with the sound, a predicted 26 minutes; the limit is 25)

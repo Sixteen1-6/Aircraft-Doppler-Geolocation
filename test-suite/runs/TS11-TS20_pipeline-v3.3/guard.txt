@@ -1,0 +1,5 @@
+WARN  27 of 119 listed answer blobs are reachable from this clone's refs (allowed: --allow-known-history)
+WARN  5 commit(s) on this clone's refs touch answer paths (allowed: --allow-known-history)
+WARN  shallow clone: history beyond the shallow boundary was not checked (it can still be fetched)
+blind_check: 0 failure(s), 3 warning(s)
+blind_check: ok

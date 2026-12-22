@@ -1,0 +1,72 @@
+
+# run_blind 2026-12-22T04:20:36: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS12.flac 2024-04-06 --name TS12_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS12_v33: TS12.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 04:20:37
+  c1 box 2164-2284 s, z 142: heard closest 2209.9 s, 63 m/s, 2077 m, f0 130.7 Hz, residual 0.90 Hz -> KEEP
+  c2 box 1-60 s, z 115: heard closest 27.3 s, 54 m/s, 1386 m, f0 270.8 Hz, residual 1.53 Hz -> KEEP
+  c4 box 1544-1611 s, z 112: heard closest 1579.1 s, 35 m/s, 281 m, f0 140.4 Hz, residual 1.23 Hz -> KEEP
+  c5 box 1936-1996 s, z 107: heard closest 1965.8 s, 54 m/s, 1592 m, f0 256.1 Hz, residual 1.27 Hz -> KEEP
+  c7 box 321-388 s, z 81: heard closest 347.9 s, 31 m/s, 822 m, f0 247.9 Hz, residual 1.07 Hz -> KEEP
+  c10 box 98-146 s, z 42: heard closest 137.3 s, 55 m/s, 832 m, f0 136.1 Hz, residual 1.15 Hz -> KEEP
+search events: [1579.1, 2209.9] s; hold-outs: [27.3, 1965.8, 347.9, 137.3] s
+===== extract 04:21:57
+===== pairs 04:21:57
+298971540 nearby sample pairs checked, 28969 flight pairs survive (1 s)
+  of which 14445 near-parallel pairs searched as strips
+===== quiet 04:22:20
+quiet check: 9308 of 28969 pairs pass (42 s)
+===== score 04:23:03
+149 of 166 hypotheses reproduce the traced curves; best 10:
+   1. score  20.92  37.6516, -121.4275  a975f4/C182/N70892#43125 + a51d91/C72R/N429FF#34389  start 17:02:00 UTC  pitch x[0.9866666666666667, 1.0]
+   2. score  20.87  37.7691, -121.7788  a3e846/C72R/N3508J#40454 + acae21/BE35/N916N#54021  start 21:56:47 UTC  pitch x[1.0, 0.9933333333333333]
+   3. score  20.76  32.7729, -96.5209  ac605d/C172/N897LP#28097 + abcd62/COL4/N86KC#28482  start 16:48:40 UTC  pitch x[0.9533333333333334, 1.0]
+----- search S2: ../H1.json + ../E2.json
+===== S2.pairs 04:25:19
+793459112 nearby sample pairs checked, 60440 flight pairs survive (2 s)
+===== S2.quiet 04:26:07
+quiet check: 14346 of 60440 pairs pass (57 s)
+===== S2.score 04:27:06
+151 of 158 hypotheses reproduce the traced curves; best 10:
+   1. score  18.18  38.0826, -84.7254  c06e34/PA31/C-GPTB#50808 + a97caa/NG5/N710GG#80725  start 13:53:14 UTC  pitch x[0.9866666666666667, 1.0066666666666666]
+----- search S3: ../H2.json + ../E2.json
+===== S3.pairs 04:30:14
+748267498 nearby sample pairs checked, 64291 flight pairs survive (2 s)
+===== S3.quiet 04:30:45
+quiet check: 64291 of 64291 pairs pass (56 s)
+===== S3.score 04:31:42
+----- search S3 and any after it: left out (the run limit)
+===== holdout 04:31:43
+VERDICT: ambiguous: the evidence could be luck (0.09 other finalists expected to reach it)
+  finalist (#13, search E1+E2, audio #13): 29.04099, -80.99432, recording start 2024-04-06T22:57:46 UTC, a368b2/C172/N319EP#6940 + a8383b/P28A/N629FT#48463; explains E1, E2, H1, H3, H4; p_luck 0.0038
+===== trace 04:31:59
+===== slides 04:32:28
+===== done 04:33:41
+slides: /root/flyover-data/us/TS12_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS12_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS12_v33.timing.tsv)
+  pick                                    80  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  0  ok
+  pairs                                   23  ok
+  quiet                                   43  ok
+  score                                  135  ok
+  S2.pairs                                48  ok
+  S2.quiet                                59  ok
+  S2.score                               188  ok
+  S3.pairs                                31  ok
+  S3.quiet                                57  ok
+  S3.score                                 1  ok
+  holdout                                 16  ok
+  trace                                   29  ok
+  slides                                  73  ok
+  steps                                  783
+  steps without the ADS-B download       783
+  run.sh wall clock                      784
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS12_v33.*.log
+  /root/flyover-data/us/TS12_v33/report/slides/index.html
+  /root/flyover-data/us/TS12_v33/report/trace/index.html
+
+RESULT: ambiguous: one place fits best, but the match could be luck (best guess 29.04099, -80.99432) [4 of the searches left out to stay within the run limit]

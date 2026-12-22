@@ -1,0 +1,4 @@
+run limit: 11103 pairs of flights to check, 22.1 of 25 predicted minutes used
+quiet stretches (recording s): [(943, 998), (1248, 1250), (1327, 1353), (1910, 1922)]
+111196 non-jet pieces, 17013078 samples below 7 km (7 s)
+quiet check: 4915 of 11103 pairs pass (15 s)

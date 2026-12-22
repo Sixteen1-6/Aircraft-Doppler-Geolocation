@@ -1,0 +1,69 @@
+  search 1 (E1 + E2): 25 finalists
+  search 2 (H1 + E2): 25 finalists
+  search 3 (H2 + E2): not made (the run limit)
+  search 4 (H3 + E2): no ranked.json, skipped
+  search 5 (H2 + H1): no ranked.json, skipped
+  search 6 (H1 + E1): no ranked.json, skipped
+  luck shifts for H2: 1 of 20 skipped (land on another fly-over)
+  luck shifts for H1: 1 of 20 skipped (land on another fly-over)
+  luck shifts for H3: 2 of 20 skipped (land on another fly-over)
+fly-overs H2 212.6 s, H1 714.6 s, H3 1123.0 s, E1 1556.5 s, E2 2139.3 s; a match needs a plane heard within +-15 s, within 10 km, whose curve fits (v3: a pitch step up to 25 % at closest approach when ADS-B shows a power change):
+luck check: each hold-out repeated at up to 20 wrong times at every finalist that held it out; chance a random plane confirms it: H2 0.0852 (950 tries), H1 0.1303 (475 tries), H3 0.0844 (900 tries), E1 0.1118 (500 tries)
+    1. [E1+E2 #1] a3ede6/BE36/N352TB#118466 + a08dd7/C150/N135AU#117297  score 18.51: 0/3 confirmed, evidence 0.0
+    2. [E1+E2 #2] ac1e49/C172/N880ER#82680 + ad6b76/C172/N964ER#35594  score 18.41: 0/3 confirmed, evidence 0.0
+    3. [E1+E2 #3] ac6e76/C172/N90SU#35563 + a5f6ef/C172/N4836G#98030  score 18.25: 0/3 confirmed, evidence 0.0
+    4. [E1+E2 #4] a217ce/C172/N234EP#94720 + a8134e/C172/N61951#17007  score 18.22: 0/3 confirmed, evidence 0.0
+    5. [E1+E2 #5] a4c331/C82T/N406CV#63365 + a603a2/PIAT/N487LP#84480  score 18.19: 0/3 confirmed, evidence 0.0 (H1 N1027T M20P curve off 9.0 Hz)
+    6. [E1+E2 #6] aa3764/C182/N7577N#47513 + a36f68/C172/N320ME#30203  score 18.13: 1/3 confirmed, evidence 2.5 (H2 N424PA P28A 8.8 km 3.54 Hz, pitch step -11 %; H3 N125AR BT36 curve off 5.5 Hz)
+    7. [E1+E2 #7] a833c1/M20P/N6278U#18171 + a51bfb/C172/N4282F#74921  score 18.13: 0/3 confirmed, evidence 0.0 (H2 N723ML R22 curve off 5.3 Hz)
+    8. [E1+E2 #8] acd3c7/P28A/N9255C#57587 + a6adda/C172/N5298N#54492  score 18.10: 1/3 confirmed, evidence 2.0 (H2 N410TJ RV10 curve off 20.2 Hz; H1 N234EP C172 8.5 km 2.30 Hz, pitch step -4 %)
+    9. [E1+E2 #9] a65487/P28A/N507G#66434 + ad6e9e/P28A/N9649J#27381  score 18.06: 0/3 confirmed, evidence 0.0
+   10. [E1+E2 #10] a4b7da/SR20/N403AV#54673 + ada3f2/C172/N97811#8755  score 18.06: 0/3 confirmed, evidence 0.0
+   11. [E1+E2 #11] a6de16/C172/N54102#94110 + a0334a/C172/N1117U#72208  score 18.00: 0/3 confirmed, evidence 0.0
+   12. [E1+E2 #12] a4db7a/PA32/N4119R#62105 + a17697/C150/N19364#12625  score 18.00: 0/3 confirmed, evidence 0.0
+   13. [E1+E2 #13] add1b7/RV7/N99QQ#110147 + a11ca3/C172/N1708F#85978  score 17.94: 0/3 confirmed, evidence 0.0
+   14. [E1+E2 #14] a40d59/PA44/N360LU#7210 + adf5fb/EV97/N999VP#74605  score 17.92: 0/3 confirmed, evidence 0.0
+   15. [E1+E2 #15] a5e1e6/C182/N4785N#118315 + a20ca9/C172/N231EP#110445  score 17.90: 1/3 confirmed, evidence 2.5 (H2 N222WG BE23 no track; H1 N222WG BE23 curve off 20.1 Hz; H3 N112PZ C172 8.7 km 1.51 Hz, pitch step +3 %)
+   16. [E1+E2 #16] a78018/PA44/N5823A#113542 + a47184/C150/N3859V#118094  score 17.89: 0/3 confirmed, evidence 0.0
+   17. [E1+E2 #17] a9d756/C172/N733MU#107483 + a95143/PA38/N7QJ#5211  score 17.83: 1/3 confirmed, evidence 2.5 (H2 N632HB AP32 2.1 km 1.44 Hz; H3 N788JA P28A curve off 6.7 Hz)
+   18. [E1+E2 #18] aa45b9/C210/N761EX#2772 + a6c27d/C172/N5346K#35738  score 17.83: 1/3 confirmed, evidence 2.5 (H3 N9868V C172 7.9 km 1.97 Hz, pitch step -19 %)
+   19. [E1+E2 #19] ac0cc9/DA40/N876BR#58467 + abf67f/DA40/N870BR#40009  score 17.76: 0/3 confirmed, evidence 0.0 (H2 N689SP C172 curve off 4.7 Hz)
+   20. [E1+E2 #20] a2995a/SR20/N267DS#111624 + ad559e/P28A/N9586W#27502  score 17.73: 0/3 confirmed, evidence 0.0
+   21. [E1+E2 #21] a95ed4/PA30/N7023Y#7598 + ad2784/CRUZ/N947DR#117675  score 17.69: 0/3 confirmed, evidence 0.0
+   22. [E1+E2 #22] a33d7e/DA42/N308ER#33825 + acc9c3/C172/N923ER#35011  score 17.69: 0/3 confirmed, evidence 0.0
+   23. [E1+E2 #23] a6a7a3/BE95/N528LC#85904 + adc541/C72R/N987BC#106195  score 17.66: 1/3 confirmed, evidence 2.5 (H1 N1418T P28A curve off 5.9 Hz (power gate open); H3 N20JP LGEZ 9.3 km 1.81 Hz, pitch step -16 %)
+   24. [E1+E2 #24] a50e72/C172/N425CP#48199 + a662b7/TAMP/N510PC#109863  score 17.65: 1/3 confirmed, evidence 2.0 (H1 N7071Q C172 2.1 km 1.68 Hz, pitch step -23 %; H3 N525ND C172 no track)
+   25. [E1+E2 #25] a1d01e/DA40/N216DG#22069 + a56c16/HUSK/N449AK#94038  score 17.64: 2/3 confirmed, evidence 4.5 (H2 N204RM SR20 7.7 km 2.08 Hz, pitch step +10 %; H1 N4971L P28A 0.6 km 1.97 Hz)
+   26. [H1+E2 #1] a168ac/BE9T/N190FD#2471 + abcd62/COL4/N86KC#16145  score 26.11: 1/3 confirmed, evidence 2.5 (H3 N535MR GLST 5.3 km 0.51 Hz)
+   27. [H1+E2 #2] c065ab/RV6/C-GMNA#24563 + a8d160/C150/N66756#19937  score 24.82: 0/3 confirmed, evidence 0.0
+   28. [H1+E2 #3] ac6368/P32R/N898DS#8459 + a136eb/C72R/N178AF#30084  score 24.78: 0/3 confirmed, evidence 0.0
+   29. [H1+E2 #4] a12f27/BE36/N17571#30384 + a676af/C172/N5152Q#9400  score 24.17: 0/3 confirmed, evidence 0.0
+   30. [H1+E2 #5] ab1fd0/BE20/N816BS#6641 + a0609a/P28A/N123UA#14487  score 24.12: 0/3 confirmed, evidence 0.0
+   31. [H1+E2 #6] a3206a/M20P/N300ME#14204 + a0c5e5/C72R/N149UD#4397  score 24.06: 0/3 confirmed, evidence 0.0
+   32. [H1+E2 #7] a24696/SR22/N246DB#31786 + ad7ea1/C172/N969LT#14542  score 23.94: 0/3 confirmed, evidence 0.0
+   33. [H1+E2 #8] a00c07/VO10/N1019J#19633 + a4c331/C82T/N406CV#17842  score 23.70: 0/3 confirmed, evidence 0.0
+   34. [H1+E2 #9] a74151/BE36/N567EB#28698 + acff48/C172/N9367H#5808  score 23.25: 0/3 confirmed, evidence 0.0
+   35. [H1+E2 #10] a50bc2/SR22/N424PB#1239 + a1186d/C172/N17SJ#17249  score 23.24: 0/3 confirmed, evidence 0.0
+   36. [H1+E2 #11] a7f40a/RV7/N611SE#28694 + a17c14/CRUZ/N195PS#30398  score 23.01: 0/3 confirmed, evidence 0.0 (E1 N777VP P28A no track)
+   37. [H1+E2 #12] a6af13/BE36/N53LE#12685 + a7f4ff/C152/N6111Q#21133  score 22.97: 2/3 confirmed, evidence 4.7 (H2 N5383D C172 8.9 km 2.40 Hz, pitch step -8 %; E1 N2491L C172 1.4 km 1.65 Hz, pitch step -4 %)
+   38. [H1+E2 #13] a12e36/BE35/N17505#5160 + ab33dc/P28A/N82044#18620  score 22.94: 0/3 confirmed, evidence 0.0 (H2 N173C PC12 curve off 4.3 Hz)
+   39. [H1+E2 #14] a9beb8/DA40/N727MZ#8711 + a4ddf0/P28A/N4120K#20335  score 22.87: 0/3 confirmed, evidence 0.0
+   40. [H1+E2 #15] ac7041/RV8/N900MB#29745 + ad6f2d/C172/N965ER#7567  score 22.84: 2/3 confirmed, evidence 4.9 (H2 D-EXTT E300 4.7 km 1.13 Hz, pitch step -6 %; H3 N95RK RV7 5.8 km 1.94 Hz; E1 N24HV DHC6 curve off 20.7 Hz (power gate open))
+   41. [H1+E2 #16] a06b1a/PA44/N126ML#11868 + a661f4/P28A/N510FH#24595  score 22.84: 0/3 confirmed, evidence 0.0 (H2 N5470K C172 curve off 7.0 Hz)
+   42. [H1+E2 #17] a6c798/BE36/N536K#11739 + a963f1/C150/N704FK#6039  score 22.83: 0/3 confirmed, evidence 0.0
+   43. [H1+E2 #18] a1b396/RV10/N209BL#31699 + ab1837/SR20/N814#5695  score 22.78: 0/3 confirmed, evidence 0.0
+   44. [H1+E2 #19] ad2247/BE35/N9451S#29290 + a5fc34/PIAT/N485LP#20646  score 22.72: 0/3 confirmed, evidence 0.0
+   45. [H1+E2 #20] a9cf81/P210/N731HR#7404 + a676af/C172/N5152Q#9402  score 22.70: 0/3 confirmed, evidence 0.0
+   46. [H1+E2 #21] a9ba28/S22T/N726DG#21775 + a662b7/TAMP/N510PC#30698  score 22.57: 1/3 confirmed, evidence 2.2 (H2 N1019J VO10 curve off 4.1 Hz; E1 N4217S BE35 9.9 km 3.66 Hz)
+   47. [H1+E2 #22] ada4f8/C82R/N9789H#23628 + ad6a89/C172/N9636V#6279  score 22.55: 0/3 confirmed, evidence 0.0
+   48. [H1+E2 #23] a13e71/BE33/N18BE#19079 + aa3781/C172/N7578G#7383  score 22.49: 0/3 confirmed, evidence 0.0
+   49. [H1+E2 #24] a69a76/PA24/N5242P#10201 + a6de16/C172/N54102#26510  score 22.49: 0/3 confirmed, evidence 0.0 (H2 N804SG SR20 no track)
+   50. [H1+E2 #25] ab45f7/PA24/N8251P#424 + acf870/C150/N935CB#8866  score 22.41: 0/3 confirmed, evidence 0.0 (H2 N32274 P28A curve off 5.8 Hz; H3 N5150D C172 curve off 5.1 Hz)
+suspect fly-overs (confirmed only with a pitch step): H3; 0 finalists of searches built on them left out
+
+50 finalists from 2 searches (50 kept) form 50 distinct answers; 12 confirm at least one hold-out
+audio margin #1 over #2 (primary search): 0.5 %; best answer: evidence 4.9, chance of luck p 0.0072; other answers expected to do as well by luck: 0.352
+VERDICT: ambiguous: the evidence could be luck (0.35 other finalists expected to reach it)
+  finalist (#40, search H1+E2, audio #15): 29.08013, -81.34980, recording start 2024-04-06T17:46:17 UTC, ac7041/RV8/N900MB#29745 + ad6f2d/C172/N965ER#7567; explains E2, H1, H2, H3; p_luck 0.0072
+
+no answer key (blind): not graded

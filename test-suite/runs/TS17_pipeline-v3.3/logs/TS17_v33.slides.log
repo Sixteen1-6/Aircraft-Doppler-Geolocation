@@ -1,0 +1,3 @@
+map tiles (light, zoom 5): batch download failed (aria2c could not download 28 of 28 files, first https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_); fetching one by one
+map background (light) not available, drawn without it: aria2c could not download https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/ti
+/root/flyover-data/us/TS17_v33/report/slides/index.html (28 slides)

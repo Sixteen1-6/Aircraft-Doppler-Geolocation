@@ -1,0 +1,72 @@
+{
+ "name": "E1",
+ "trace_csv": "E1.csv",
+ "fit": {
+  "f0": 102.2780133537821,
+  "v": 81.51908010518305,
+  "d": 4580.39529220303,
+  "t_cpa_rx": 1104.5831490878675,
+  "sigma": {
+   "f0": 0.9586749434738434,
+   "v": 9.166109147002512,
+   "d": 1029.811225130074,
+   "t_cpa_rx": 2.4544207416935326
+  },
+  "rms_hz": 0.4767758179944405,
+  "rms_left_hz": 0.6201229605323606,
+  "rms_right_hz": 0.3973580587465936,
+  "n_points": 385,
+  "n_inliers": 382,
+  "resid_corr_time": 10.031009822280119,
+  "sigma_inflation": 3.1671769483690233,
+  "n_eff": 38.08190867798081,
+  "corr_v_d": 0.9948236870550685,
+  "f_hi_asym": 134.16412407627698,
+  "f_lo_asym": 82.63788419511123,
+  "cpa_slope_hz_s": -0.4326171625931591,
+  "c": 343.0
+ },
+ "fit_split": {
+  "f0": 102.78973076603393,
+  "v": 83.01955741268218,
+  "v_in": 82.1539975147716,
+  "v_out": 83.88511731059275,
+  "d": 4727.551756082515,
+  "t_cpa_rx": 1103.5145122178617,
+  "v_span": [
+   82.1539975147716,
+   83.88511731059275
+  ],
+  "sigma": {
+   "f0": 4.6948953922140495,
+   "v": 17.22699766179187,
+   "v_in": 17.947041177517864,
+   "v_out": 27.36220560879408,
+   "d": 2320.50224638995,
+   "t_cpa_rx": 10.265426467412006
+  },
+  "rms_hz": 0.4954643554139272,
+  "n_inliers": 385,
+  "c": 343.0
+ },
+ "constraints": {
+  "v_min": 28.017782130799276,
+  "v_max": 138.02133269456507,
+  "k_min": 0.9622069090466963,
+  "k_max": 1.9535716032160195,
+  "d_min": 30.0,
+  "d_max": 19798.120445484477,
+  "t_rec": 1103.5145122178617,
+  "t_tol": 30.796279402235996,
+  "d_fit_min": 1490.9616168128082,
+  "d_fit_max": 7669.828967593252,
+  "f0": 102.2780133537821,
+  "f0_rel_tol": 0.028119678278001856
+ },
+ "half_span_s": 57.91685091213253,
+ "notes": [
+  "residuals stay correlated over 10 points (a turn, a speed or power change, or a trace along a smooth wrong path): sigmas are widened x1.4 beyond the frame-overlap factor",
+  "search distance window 30-19798 m follows from the speed and k windows, not from the distance fit (1491-7670 m at 3 sigma), so the funnel restricts distance only loosely; if the aircraft flew steadily, a smaller --v-margin narrows it"
+ ],
+ "implausible": []
+}

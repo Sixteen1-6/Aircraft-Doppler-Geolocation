@@ -1,0 +1,24 @@
+{
+ "clip": "TS18",
+ "pipeline_version": "v3.3",
+ "commit": "25905e47887796b049e289ed5ffeca00de318a26",
+ "mode": "A (audio and UTC date only)",
+ "outcome": {
+  "outcome": "not located",
+  "reason": "too few usable fly-overs (the sound holds 0, and the search needs 2)",
+  "places": [],
+  "verdict": "not located: too few usable fly-overs (the sound holds 0, and the search needs 2)",
+  "left_out": 0,
+  "line": "not located: too few usable fly-overs (the sound holds 0, and the search needs 2)"
+ },
+ "answer": {
+  "lat": null,
+  "lon": null,
+  "start_utc": null,
+  "verdict": "not located: too few usable fly-overs (the sound holds 0, and the search needs 2)",
+  "answer_from": null
+ },
+ "exit": 0,
+ "wall_s": 80,
+ "peak_tree_gb": 1.11
+}

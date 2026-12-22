@@ -1,0 +1,7 @@
+H2: heard closest at 215.9 s, speed 18-87 m/s, k 1.21-2.48, slant 30-6221 m
+E2: heard closest at 2138.5 s, speed 30-62 m/s, k 1.24-2.52, slant 357-3090 m
+gap 1922.6 s (+-12)
+101749 propeller/unknown flight pieces over the US, 16545173 samples at 4 s (0 s)
+fast enough: 13413619 samples (94952 pieces) for E1, 9037978 (79760) for E2
+966268514 nearby sample pairs to check (counted in 51.8 s)
+run limit: search S3 left out, and any after it (966,268,514 pairs of flight samples within reach, a predicted 25 minutes; the limit is 25)

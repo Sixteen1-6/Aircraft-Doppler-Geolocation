@@ -1,0 +1,30 @@
+22 detected boxes (status limited); trying the 25 strongest falling ones
+  c1 box 2164-2284 s, z 142: heard closest 2209.9 s, 63 m/s, 2077 m, f0 130.7 Hz, residual 0.90 Hz -> KEEP
+  c2 box 1-60 s, z 115: heard closest 27.3 s, 54 m/s, 1386 m, f0 270.8 Hz, residual 1.53 Hz -> KEEP
+  c3 box 2055-2117 s, z 115: heard closest 2110.0 s, 171 m/s, 6751 m, f0 86.6 Hz, residual 0.36 Hz -> drop (implausible, speed 171 m/s)
+  c4 box 1544-1611 s, z 112: heard closest 1579.1 s, 35 m/s, 281 m, f0 140.4 Hz, residual 1.23 Hz -> KEEP
+  c5 box 1936-1996 s, z 107: heard closest 1965.8 s, 54 m/s, 1592 m, f0 256.1 Hz, residual 1.27 Hz -> KEEP
+  c6 box 2011-2043 s, z 106: heard closest 2014.9 s, 292 m/s, 11535 m, f0 174.0 Hz, residual 0.89 Hz -> drop (implausible, speed 292 m/s, distance 11535 m)
+  c7 box 321-388 s, z 81: heard closest 347.9 s, 31 m/s, 822 m, f0 247.9 Hz, residual 1.07 Hz -> KEEP
+  c8 box 873-932 s, z 57: heard closest 915.8 s, 54 m/s, 523 m, f0 70.4 Hz, residual 1.00 Hz -> drop (residual 1.4 %)
+  c9 box 205-250 s, z 44: heard closest 293.2 s, 228 m/s, 12620 m, f0 60.0 Hz, residual 0.61 Hz -> drop (implausible, residual 1.0 %, speed 228 m/s, distance 12620 m)
+  c10 box 98-146 s, z 42: heard closest 137.3 s, 55 m/s, 832 m, f0 136.1 Hz, residual 1.15 Hz -> KEEP
+  c11 box 1348-1370 s, z 34: heard closest 1358.7 s, 6 m/s, 5 m, f0 71.6 Hz, residual 0.30 Hz -> drop (implausible, speed 6 m/s, distance 5 m)
+  c12 box 1399-1416 s, z 34: heard closest 1411.8 s, 18 m/s, 28 m, f0 72.4 Hz, residual 0.45 Hz -> drop (implausible, speed 18 m/s, distance 28 m)
+  c13 box 2330-2379 s, z 28: heard closest 2340.1 s, 96 m/s, 314 m, f0 56.6 Hz, residual 1.42 Hz -> drop (residual 2.5 %)
+  c14 box 820-839 s, z 28: heard closest 837.6 s, 16 m/s, 18 m, f0 42.4 Hz, residual 1.14 Hz -> drop (implausible, residual 2.7 %, speed 16 m/s, distance 18 m)
+  c15 box 1009-1034 s, z 23: heard closest 1009.0 s, 10 m/s, 5 m, f0 101.3 Hz, residual 1.04 Hz -> drop (implausible, residual 1.0 %, speed 10 m/s, distance 5 m)
+  c16 box 1125-1156 s, z 22: heard closest 1131.3 s, 292 m/s, 3292 m, f0 70.8 Hz, residual 1.17 Hz -> drop (implausible, residual 1.6 %, speed 292 m/s)
+  c17 1252-1270 s: afg fit failed: ValueError: traced curve does not decrease in frequency - not a single fly-by (check the box/anchors, or
+  c18 box 648-670 s, z 14: heard closest 670.5 s, 19 m/s, 17 m, f0 71.4 Hz, residual 0.56 Hz -> drop (speed 19 m/s, distance 17 m)
+  c19 box 691-721 s, z 14: heard closest 137.0 s, 1 m/s, 60000 m, f0 60.7 Hz, residual 1.13 Hz -> drop (implausible, residual 1.9 %, speed 1 m/s, distance 60000 m)
+  c20 box 503-518 s, z 12: heard closest 520.5 s, 192 m/s, 1372 m, f0 55.3 Hz, residual 0.85 Hz -> drop (implausible, residual 1.5 %, speed 192 m/s)
+  c21 box 538-554 s, z 12: heard closest 540.6 s, 4 m/s, 5 m, f0 257.8 Hz, residual 0.71 Hz -> drop (implausible, speed 4 m/s, distance 5 m)
+  c22 454-471 s: afg fit failed: ValueError: traced curve does not decrease in frequency - not a single fly-by (check the box/anchors, or
+search events: [1579.1, 2209.9] s; hold-outs: [27.3, 1965.8, 347.9, 137.3] s
+search S2: H1 + E2
+search S3: H2 + E2
+search S4: H1 + E1
+search S5: H1 + H2
+search S6: H3 + E2
+wrote /root/flyover-data/recordings/TS12_v33/config.json
