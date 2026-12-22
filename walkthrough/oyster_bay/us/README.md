@@ -46,7 +46,7 @@ recording is kept out of the search and used to check the answer.
 | Start given | What is searched |
 | --- | --- |
 | none | the whole day (called mode A in the logs) |
-| right to within an hour, exact times included | only flights that fit that start (mode C). Afterwards the start itself is compared with other start times, and the run says so when it isn't supported |
+| right to within an hour, exact times included | only flights that fit that start (mode C). Afterwards the start itself is compared with other start times, and the run says so when it isn't supported. When the other fly-overs can't settle the place, its sound is compared with the whole day's pairs of flights (`whole_day.py`): a match that luck would reach less than 1 time in 20 is located |
 | off by more than an hour | that stretch of the day, searched as in mode A |
 
 A start is given through `./locate --start ... --tol ...` or an input file. The file can also list other possible starts,
@@ -62,7 +62,7 @@ for example one hour off when daylight saving time is in doubt:
 
 ## The run limit
 
-A run is planned for about 20 minutes on an ordinary 4-core computer, not counting the download. There is no timer.
+A run is planned for 25 minutes at most on an ordinary 4-core computer, not counting the download. There is no timer.
 Before each heavy step, `limit.py` counts the work (pairs of flight positions, pairs of flights, spots) and turns the
 count into predicted seconds with the costs in `settings.py`. A search that would pass the limit is not started:
 

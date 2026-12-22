@@ -51,11 +51,11 @@ end; everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How long it takes
 
-A run is planned to take about 20 minutes on an ordinary 4-core computer. The first run for a date also downloads that
-day's flights, 2 to 4 GB. There is no timer: the program counts the work before each heavy step and doesn't start a
+A run is planned to take 25 minutes at most on an ordinary 4-core computer, often less. The first run for a date also
+downloads that day's flights, 2 to 4 GB. There is no timer: the program counts the work before each heavy step and doesn't start a
 search that would go past the limit, so a recording gets the same answer on a fast computer and a slow one.
 
-Plan for 8 GB of free memory and 10 GB of free disk for each date.
+Plan for 8 GB of free memory and 12 GB of free disk for each date.
 
 ## What it needs from a recording
 

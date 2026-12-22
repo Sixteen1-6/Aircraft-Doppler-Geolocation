@@ -140,6 +140,8 @@ def data_dir(environ=None):
 
 DATA = data_dir()
 os.environ.setdefault("FLYLOC_DATA", str(DATA))
+PICK_WORK = Path(os.environ.get("PICK_WORK") or REPO / "work")   # the picker's spectrograms, traces and fits (v3.3:
+                                        # ./locate keeps them in the data folder, so a new copy of the code finds them)
 REC = Path(os.environ.get("RECORDING", HERE / "recordings" / "oyster_bay")).resolve()
 
 

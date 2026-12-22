@@ -283,8 +283,8 @@ def main():
                                          "(e.g. 2024-01-01T12:00:00.0)")
     ap.add_argument("--clock-tol", type=float, default=3.0, help="s, how far the given start may be off")
     a = ap.parse_args()
-    work = REPO / "work"
-    work.mkdir(exist_ok=True)
+    work = Path(os.environ.get("PICK_WORK") or REPO / "work").resolve()
+    work.mkdir(parents=True, exist_ok=True)
     rec = REC_ROOT / a.name
     rec.mkdir(parents=True, exist_ok=True)
     spec, _, _ = spectrograms(a.audio, a.name, work)
@@ -331,7 +331,8 @@ def main():
     with np.load(spec) as z:
         dur = float(z["duration"])
     dets = [[round(b["core_t0"], 1), round(b["core_t1"], 1)] for b in boxes]
-    base = {"date": a.date, "rec_len": round(dur, 1), "spec": os.path.relpath(spec, REPO), "detections": dets}
+    base = {"date": a.date, "rec_len": round(dur, 1),
+            "spec": spec.relative_to(REPO).as_posix() if spec.is_relative_to(REPO) else str(spec), "detections": dets}
     if a.start_utc:                                    # v3.1 option: the start time is given
         t0 = np.datetime64(a.start_utc.rstrip("Z"), "ms").astype("int64") / 1000.0
         base["clock"] = {"rec_start_utc": t0, "tol_s": a.clock_tol, "given": a.start_utc}

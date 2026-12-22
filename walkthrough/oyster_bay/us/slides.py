@@ -54,7 +54,7 @@ BAR = f"{common.E_OTHERS_MAX:g}"                            # how many other ans
 CONUS_BOX = (24.0, 50.0, -125.0, -66.0)                  # lat0, lat1, lon0, lon1
 CLASSES = ("jet", "prop", "rotor", "unknown")
 D = lambda p: "$WALK_DATA/" + os.path.relpath(p, common.DATA)
-Rp = lambda p: os.path.relpath(p, REPO)
+Rp = lambda p: D(p) if Path(p).is_relative_to(common.DATA) else os.path.relpath(p, REPO)
 
 
 # ---------------------------------------------------------------- maps on web tiles
@@ -377,7 +377,7 @@ def main():
     evs, _, _ = common.events()
     ev_full = [tr.load_event(p) for p in CFG["events"]]
     hol_full = [tr.load_event(h["fit"]) for h in CFG.get("holdouts", []) if h.get("fit")]
-    boxes_path = REPO / "work" / f"{CFG['name']}.boxes.json"
+    boxes_path = common.PICK_WORK / f"{CFG['name']}.boxes.json"
     boxes = common.read_json(boxes_path)
     picks = re.findall(r"\s+c\d+ box (\d+)-(\d+) s.*?heard closest ([\d.]+) s, (\d+) m/s, (\d+) m, f0 ([\d.]+) Hz, "
                        r"residual ([\d.]+) Hz -> (.*)", L["pick"])

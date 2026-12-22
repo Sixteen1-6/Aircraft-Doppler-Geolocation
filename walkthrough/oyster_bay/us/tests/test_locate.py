@@ -49,6 +49,7 @@ STOPPED = {"stopped.json": {"verdict": "not located: x (y)", "reason": "x", "det
 def test_no_start_time(locate, capsys):
     code, _, env = locate(result=STOPPED)
     assert code == 0 and "START_UTC" not in env and "INPUTS" not in env
+    assert env["PICK_WORK"] == str(Path(env["WALK_DATA"]) / "work")          # a new copy of the code finds the picks
     assert capsys.readouterr().out.rstrip().endswith("RESULT: not located: x (y)")
 
 

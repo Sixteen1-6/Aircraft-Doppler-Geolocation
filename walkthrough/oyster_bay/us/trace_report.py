@@ -392,7 +392,7 @@ def main():
     evs, _, _ = common.events()
     ev_full = [load_event(p) for p in CFG["events"]]
     hol_full = [load_event(h["fit"]) for h in CFG.get("holdouts", []) if h.get("fit")]
-    boxes = common.read_json(REPO / "work" / f"{CFG['name']}.boxes.json")
+    boxes = common.read_json(common.PICK_WORK / f"{CFG['name']}.boxes.json")
     verdicts = {}
     for ln in L["pick"].splitlines():
         m = re.match(r"\s+c\d+ box (\d+)-(\d+) s.*-> (.*)$", ln)

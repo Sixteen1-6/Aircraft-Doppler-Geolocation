@@ -119,11 +119,11 @@ from common import (
     KC_SCAN_TOP,
     KC_VERSION,
     NAME,
+    PICK_WORK,
     QUIET_R,
     QUIET_WORKERS,
     REC,
     REC_LEN,
-    REPO,
     RUN,
     SPEC,
     WORK,
@@ -143,7 +143,6 @@ from kt_fits import group_holdouts, in_region, load_fits
 from modes import PARKED_K, describe
 from modes import pass_test_mode as modes_pass_test_mode
 
-PICK_WORK = REPO / "work"                        # the picker's folder (kt_seed.PICK_WORK)
 BALL_MARGIN = 100.0                              # m, step3_quiet.BALL_MARGIN: a pass can dip inside between samples
 G = {}                                           # read-only state the heard workers inherit when they fork
 
