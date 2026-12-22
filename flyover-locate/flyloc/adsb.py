@@ -13,8 +13,10 @@ import itertools
 import json
 import os
 import re
+import shutil
 import tarfile
 import time
+import zipfile
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -165,46 +167,87 @@ def cache_path(date, box, variant="prod"):
     return day_dir(date, variant) / f"region_{key}.npz"
 
 
+def _write_cache(dst, columns, rows, points):
+    """The cache as np.savez writes it, byte for byte, with the points copied from the raw file `points` (`rows` rows
+    of 9 float64), so the day (about 4 GB) is never held in memory."""
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+        for name, a in columns.items():
+            with z.open(f"{name}.npy", "w", force_zip64=True) as f:
+                np.lib.format.write_array(f, a, allow_pickle=False)
+        with z.open("pts.npy", "w", force_zip64=True) as f, open(points, "rb") as raw:
+            np.lib.format.write_array_header_1_0(
+                f, {"descr": np.lib.format.dtype_to_descr(np.dtype(np.float64)), "fortran_order": False,
+                    "shape": (rows, 9)})
+            shutil.copyfileobj(raw, f, 1 << 24)
+
+
+def read_cache(cache):
+    """An extract cache's arrays by name. The points stay on disk (a read-only memory map): the system loads what is
+    used and drops it again when memory is short. A compressed cache (before v3.1.1) is read into memory instead."""
+    with np.load(cache, allow_pickle=False) as z:
+        out = {k: z[k] for k in z.files if k != "pts"}
+        with zipfile.ZipFile(cache) as f:
+            info = f.getinfo("pts.npy")
+        if info.compress_type != zipfile.ZIP_STORED:
+            return dict(out, pts=z["pts"])
+    with open(cache, "rb") as f:
+        f.seek(info.header_offset + 26)                  # the zip entry's own header: 30 bytes, its name, its extra
+        name, extra = int.from_bytes(f.read(2), "little"), int.from_bytes(f.read(2), "little")
+        f.seek(info.header_offset + 30 + name + extra)
+        major, _ = np.lib.format.read_magic(f)
+        shape, fortran, dtype = (np.lib.format.read_array_header_1_0 if major == 1
+                                 else np.lib.format.read_array_header_2_0)(f)
+        at = f.tell()
+    pts = np.memmap(cache, dtype, "r", at, shape, "F" if fortran else "C")
+    return dict(out, pts=np.asarray(pts))                # a plain array over the map: slicing it costs nothing extra
+
+
 def extract(date, box, variant="prod", workers=None):
-    """box = (lat_min, lon_min, lat_max, lon_max) already including any margin."""
+    """box = (lat_min, lon_min, lat_max, lon_max) already including any margin. Points go to disk as they are read, so
+    this needs about 2 GB of memory with 8 workers, and room on the disk for the points twice (about 8 GB) while it
+    runs."""
     dst = cache_path(date, box, variant)
     if dst.exists():
         return dst
-    workers = workers or max(1, (os.cpu_count() or 2) - 1)
+    workers = workers or min(8, max(1, (os.cpu_count() or 2) - 1))     # more only wait for the archive to be read
     stream = io.BufferedReader(_Concat(parts(date, variant)), buffer_size=1 << 22)
     tf = tarfile.open(fileobj=stream, mode="r|")  # noqa: SIM115 - one streaming pass; _Concat closes the parts
-    flights, pending, batch = [], [], []
+    flights, pending, batch = [], [], []               # flights: every column but the points, and their number
     t0, n = time.time(), 0
+    raw = dst.with_name(dst.stem + "_pts.tmp")
     print(f"  scanning {day_dir(date, variant).name} for region {box} with {workers} workers")
-    with ProcessPoolExecutor(workers) as ex:
+    with ProcessPoolExecutor(workers) as ex, open(raw, "wb") as points:
         def drain(limit):
             while len(pending) > limit:
-                flights.extend(pending.pop(0).result())
+                for *who, p in pending.pop(0).result():
+                    flights.append((*who, len(p)))
+                    p.tofile(points)
         for m in tf:
             if not _NAME.search(m.name):
                 continue
             batch.append(tf.extractfile(m).read())
             n += 1
-            if len(batch) >= 400:
+            if len(batch) >= 200:
                 pending.append(ex.submit(_filter_batch, (batch, box)))
                 batch = []
-                drain(workers * 3)
+                drain(workers * 2)
             if n % 20000 == 0:
                 print(f"    {n} aircraft scanned, {len(flights)} in region, {time.time() - t0:.0f}s", flush=True)
         if batch:
             pending.append(ex.submit(_filter_batch, (batch, box)))
         drain(0)
     if not flights:
+        raw.unlink()
         raise RuntimeError("no aircraft inside the region")
-    lens = np.array([len(f[5]) for f in flights])
+    lens = np.array([f[5] for f in flights])
     tmp = dst.with_name(dst.stem + "_tmp.npz")
-    # uncompressed (np.savez): compressing ~4 GB took 182 s on one core and every later load decompressed it again
-    # (18 s); stored, it is written in seconds and loads in ~7 s, byte-identical (a day takes ~3.9 GB instead of 1.4)
-    np.savez(
-        tmp, box=np.array(box), icao=np.array([f[0] for f in flights]), reg=np.array([f[1] for f in flights]),
-        type=np.array([f[2] for f in flights]), desc=np.array([f[3] for f in flights]),
-        cat=np.array([f[4] for f in flights]), start=np.concatenate([[0], np.cumsum(lens)[:-1]]),
-        length=lens, pts=np.concatenate([f[5] for f in flights]))
+    # stored, not compressed: compressing about 4 GB took 182 s on one core, and read_cache could not map it
+    _write_cache(tmp, {
+        "box": np.array(box), "icao": np.array([f[0] for f in flights]), "reg": np.array([f[1] for f in flights]),
+        "type": np.array([f[2] for f in flights]), "desc": np.array([f[3] for f in flights]),
+        "cat": np.array([f[4] for f in flights]), "start": np.concatenate([[0], np.cumsum(lens)[:-1]]),
+        "length": lens}, int(lens.sum()), raw)
+    raw.unlink()
     tmp.replace(dst)
     print(f"  {n} aircraft scanned, {len(flights)} with points in region -> {dst.name} ({time.time() - t0:.0f}s)")
     return dst
@@ -321,9 +364,9 @@ def flights_from_points(items, geoid=-30.0, max_gap=45.0, min_points=3, t_range=
 
 def load(cache, classes=("prop", "rotor", "unknown"), t_range=None, geoid=-30.0, max_gap=45.0):
     """Flights from an extract cache as 1 s ECEF tracks. Each gap > max_gap s starts a new flight piece."""
-    with np.load(cache, allow_pickle=False) as z:   # read each array once: npz access re-decompresses
-        icao, reg, typ, desc, cat = (z[k] for k in ("icao", "reg", "type", "desc", "cat"))
-        start, length, pts = z["start"], z["length"], z["pts"]
+    z = read_cache(cache)
+    icao, reg, typ, desc, cat, start, length, pts = (
+        z[k] for k in ("icao", "reg", "type", "desc", "cat", "start", "length", "pts"))
     table = type_table()
 
     def items():

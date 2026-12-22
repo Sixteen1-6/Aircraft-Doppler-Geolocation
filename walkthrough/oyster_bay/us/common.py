@@ -427,11 +427,20 @@ def row_points(z, row):
 
 def load_cache():
     from flyloc import adsb
-    with np.load(adsb.cache_path(DATE, CONUS), allow_pickle=False) as f:
-        z = {k: f[k] for k in f.files}           # read each array once (NpzFile decompresses on every access)
+    z = adsb.read_cache(adsb.cache_path(DATE, CONUS))      # v3.3: the points stay on disk, read as they are used
     table = adsb.type_table()
     cls = np.array([adsb.classify(str(t), str(c), table) for t, c in zip(z["type"], z["cat"])])
     return z, cls
+
+
+def ecef_day(lat, lon, h, chunk=1 << 20):
+    """geo.ecef for a whole day's samples, a piece at a time: the same numbers without its GBs of in-between arrays."""
+    from flyloc import geo
+    X = np.empty((len(lat), 3))
+    for i in range(0, len(lat), chunk):
+        s = slice(i, i + chunk)
+        X[s] = geo.ecef(lat[s], lon[s], h[s])
+    return X
 
 
 def resample(z, cls, classes, dt=4.0):
@@ -439,7 +448,16 @@ def resample(z, cls, classes, dt=4.0):
     piece id, time, lat, lon, ellipsoidal height, ground speed, heading. 'src' maps piece -> cache row."""
     from flyloc import geo
     cols = {k: [] for k in ("fid", "t", "lat", "lon", "h", "gs", "trk")}
-    src = []
+    packed, src, n = {k: [] for k in cols}, [], 0
+
+    def pack():
+        """The pieces so far as one array per column: a hundred thousand small arrays left lying would keep twice
+        the memory (v3.3)."""
+        for k, v in cols.items():
+            if v:
+                packed[k].append(np.concatenate(v))
+                v.clear()
+
     for k in np.flatnonzero(np.isin(cls, classes)):
         p = row_points(z, k)
         h = heights(p)
@@ -463,7 +481,12 @@ def resample(z, cls, classes, dt=4.0):
             cols["gs"].append(np.interp(tq, t, p[seg, 5]) * geo.KT)
             cols["trk"].append(np.arctan2(np.interp(tq, t, np.sin(trk)), np.interp(tq, t, np.cos(trk))))
             src.append(k)
-    S = {k: np.concatenate(v) for k, v in cols.items()}
+            n += len(tq)
+            if n > 1_000_000:
+                pack()
+                n = 0
+    pack()
+    S = {k: np.concatenate(packed.pop(k)) for k in cols}         # a column at a time: a day is over 1.5 GB
     S["src"] = np.array(src)
     return S
 

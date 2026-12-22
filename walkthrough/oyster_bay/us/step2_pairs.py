@@ -50,6 +50,7 @@ from common import (
     WORK,
     C,
     Terrain,
+    ecef_day,
     events,
     load_cache,
     resample,
@@ -199,9 +200,8 @@ def neighbours(S, X, hagl, ia, ib, PA, PB, radius, e1, e2, gap):
     compiled search, or the KD-tree with STEP2_MODE=reference or without numba. Both lead to the same pairs.npz."""
     if fastpairs.mode_of() == "reference":
         return fastpairs.KdNear(PA, PB, radius)
-    east, north, _ = geo.enu_basis(S["lat"][ia], S["lon"][ia])
-    A, B = ({"X": X[i], "gs": S["gs"][i], "h": hagl[i], "t": S["t"][i], "trk": S["trk"][i]} for i in (ia, ib))
-    return fastpairs.Near(PA, PB, radius, dict(A, e=east, n=north), B, e1, e2, gap,
+    A, B = (dict({k: S[k][i] for k in ("lat", "lon", "gs", "t", "trk")}, X=X[i], h=hagl[i]) for i in (ia, ib))
+    return fastpairs.Near(PA, PB, radius, A, B, e1, e2, gap,
                           {"R_MAX": R_MAX, "ALIGN_TOL": ALIGN_TOL, "GAP_TOL": GAP_TOL, "MIN_CROSS_DEG": MIN_CROSS_DEG,
                            "C": C}, int(os.environ.get("STEP4_WORKERS", "4") or 4))
 
@@ -225,12 +225,16 @@ def main():
     S = resample(z, cls, PAIR_CLASSES)
     print(f"{len(S['src'])} propeller/unknown flight pieces over the US, {len(S['t'])} samples at 4 s "
           f"({time.time() - t0:.0f} s)")
-    X = geo.ecef(S["lat"], S["lon"], np.zeros_like(S["h"]))      # ground point under the plane
     pre1, pre2 = prefilter(S, e1), prefilter(S, e2)
     hagl, n_ter, n_tiles, dt = heights_above_ground(S, needs_terrain(S, pre1, pre2))   # v3.1.1 (4c): above ground
     print(f"terrain under {n_ter} samples ({n_tiles} tiles, {dt:.0f} s)")
     ia, ha = pick(S, e1, hagl, pre1)
     ib, hb = pick(S, e2, hagl, pre2)
+    del pre1, pre2
+    keep = np.union1d(ia, ib)                        # v3.3: only these samples are looked at again. The rest of the
+    S = {k: v if k == "src" else v[keep] for k, v in S.items()}      # day (over 1.5 GB) is let go here
+    hagl, ia, ib = hagl[keep], np.searchsorted(keep, ia), np.searchsorted(keep, ib)
+    X = ecef_day(S["lat"], S["lon"], np.zeros_like(S["h"]))      # ground point under the plane
     print(f"fast enough: {len(ia)} samples ({np.unique(S['fid'][ia]).size} pieces) for E1, "
           f"{len(ib)} ({np.unique(S['fid'][ib]).size}) for E2")
     slack = GAP_TOL + (e1["d_max"] + e2["d_max"]) / C

@@ -128,6 +128,7 @@ from common import (
     SPEC,
     WORK,
     afg_tracks,
+    ecef_day,
     load_cache,
     read_json,
     read_trace,
@@ -677,7 +678,7 @@ def evaluate(hyps, fly, groups, held, specs, region=None, heard=None, cache=None
     if nf and any(held):
         z, cls = load_cache() if cache is None else cache
         S = resample(z, cls, tuple(QUIET_R))
-        X = geo.ecef(S["lat"], S["lon"], S["h"])
+        X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
         tree = cKDTree(X)
         timing, null, _ = s5.pass1(hyps, fly, oks, S, X, tree, shifts=shifts)
     conf, null_conf, null_rms = curve_pass(z, cls, timing, null, hyps, fly, shifts,
@@ -936,7 +937,7 @@ def scan_day(cache=None):
     time)."""
     z, cls = load_cache() if cache is None else cache
     S = resample(z, cls, tuple(QUIET_R))
-    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
     return z, cls, S, X, cKDTree(X)
 
 

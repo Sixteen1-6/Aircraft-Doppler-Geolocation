@@ -48,6 +48,7 @@ from common import (
     C,
     Terrain,
     check_env,
+    ecef_day,
     events,
     frozen_overrides,
     load_cache,
@@ -113,10 +114,11 @@ def v2_violations(P, evs, quiet, t0, say=print):
     n = len(P["lat"])
     z, cls = load_cache()
     S = resample(z, cls, tuple(QUIET_R))
+    S.pop("trk", None)                         # not used here, and a day of it is a quarter of a GB
     low = S["h"] < 7000.0                      # higher than this is never within 3 km of the ground
     for k in ("t", "lat", "lon", "h", "gs", "fid"):
         S[k] = S[k][low]
-    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
     tree = cKDTree(X)
     rcls = cls[S["src"]]
     say(f"{len(S['src'])} non-jet pieces, {len(X)} samples below 7 km ({time.time() - t0:.0f} s)")

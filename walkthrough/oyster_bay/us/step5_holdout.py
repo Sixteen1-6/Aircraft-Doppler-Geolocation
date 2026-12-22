@@ -139,6 +139,7 @@ from common import (
     C,
     afg_tracks,
     dist_m,
+    ecef_day,
     grade,
     load_cache,
     read_json,
@@ -498,7 +499,7 @@ def main():
                   f"fly-over)")
     z, cls = load_cache()
     S = resample(z, cls, tuple(QUIET_R))
-    X = geo.ecef(S["lat"], S["lon"], S["h"])
+    X = ecef_day(S.pop("lat"), S.pop("lon"), S.pop("h"))
     tree = cKDTree(X)
 
     timing, null, minima = pass1(hyps, FLY, OKS, S, X, tree)

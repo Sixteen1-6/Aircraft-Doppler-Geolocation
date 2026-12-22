@@ -181,8 +181,9 @@ if nb is not None:
 
 class Near:
     """The compiled search. PA, PB, radius: as KdNear. A, B: each fly-over's samples as dicts of arrays (X ground
-    point, gs, h height above ground, t, trk; A also e, n: its east and north unit vectors). e1, e2: the fly-overs'
-    windows. gap: seconds between them. lim: R_MAX, ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, C from settings.py."""
+    point, lat, lon, gs, h height above ground, t, trk), emptied as they are used: a busy day has tens of millions of
+    samples, and each array is needed only in its new order. e1, e2: the fly-overs' windows. gap: seconds between
+    them. lim: R_MAX, ALIGN_TOL, GAP_TOL, MIN_CROSS_DEG, C from settings.py."""
 
     def __init__(self, PA, PB, radius, A, B, e1, e2, gap, lim, workers=4):
         nb.set_num_threads(max(1, min(int(workers), nb.config.NUMBA_NUM_THREADS)))
@@ -190,22 +191,33 @@ class Near:
         if self.empty:
             return
         PA, PB = np.ascontiguousarray(PA, np.float64), np.ascontiguousarray(PB, np.float64)
-        lo = np.minimum(PA[:, :3].min(0), PB[:, :3].min(0))          # cells as wide as the radius: 27 hold every
-        cellA = ((PA[:, :3] - lo) // radius).astype(np.int64)        # neighbour
-        cellB = ((PB[:, :3] - lo) // radius).astype(np.int64)
-        shape = np.maximum(cellA.max(0), cellB.max(0)) + 1
+        lo = np.minimum(PA[:, :3].min(0), PB[:, :3].min(0))
+        cellA, cellB = (np.column_stack([((P[:, k] - lo[k]) // radius).astype(np.int32) for k in range(3)])
+                        for P in (PA, PB))                           # cells as wide as the radius: 27 hold every
+        shape = np.maximum(cellA.max(0), cellB.max(0)).astype(np.int64) + 1      # neighbour
         key = (cellB[:, 0] * shape[1] + cellB[:, 1]) * shape[2] + cellB[:, 2]
+        del cellB
         self.order = np.lexsort((PB[:, 3], key))                     # by cell, then by heard time
         keys, first = np.unique(key[self.order], return_index=True)
-        q = lambda S: np.column_stack([S["gs"], S["h"], S["t"], np.sin(S["trk"]), np.cos(S["trk"])])
+        del key
+
+        def q(S, order=slice(None)):
+            trk = S.pop("trk")[order]
+            out = np.empty((len(trk), 5))
+            out[:, 3], out[:, 4] = np.sin(trk), np.cos(trk)
+            for i, k in enumerate(("gs", "h", "t")):
+                out[:, i] = S.pop(k)[order]
+            return out
+
         p = (lim["R_MAX"], lim["ALIGN_TOL"], lim["GAP_TOL"], gap, e1["k_min"], e1["k_max"], e1["d_min"], e1["d_max"],
              e2["k_min"], e2["k_max"], e2["d_min"], e2["d_max"], np.sin(np.radians(lim["MIN_CROSS_DEG"])))
-        c = lambda a: np.ascontiguousarray(a, np.float64)
         self.n = len(PA)
         self.near = (PA, cellA, PB[self.order], keys.astype(np.int64), np.append(first, len(PB)).astype(np.int64),
                      float(radius), tuple(int(x) for x in shape))
-        self.geom = (c(A["X"]), c(B["X"])[self.order], c(A["e"]), c(A["n"]), q(A), q(B)[self.order],
-                     tuple(float(x) for x in p), float(lim["C"]))
+        from flyloc import geo
+        east, north, _ = geo.enu_basis(A.pop("lat"), A.pop("lon"))
+        self.geom = (np.ascontiguousarray(A.pop("X"), np.float64), np.ascontiguousarray(B.pop("X")[self.order]), east,
+                     north, q(A), q(B, self.order), tuple(float(x) for x in p), float(lim["C"]))
 
     def count(self):
         return 0 if self.empty else int(_counts(0, self.n, *self.near, False, *self.geom).sum())
