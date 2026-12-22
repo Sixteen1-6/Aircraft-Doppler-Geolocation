@@ -69,13 +69,14 @@ Plan for 8 GB of free memory and 12 GB of free disk for each date.
 | Recording | It was given | Result |
 | --- | --- | --- |
 | Oyster Bay, colsto's hour of sound | date, start time to 15 s | **located, 130 m from the microphone** |
+| Oyster Bay | date, start time to 30 minutes | ambiguous; its best guess is wrong, in Texas |
 | Oyster Bay | date only | ambiguous; its best guess is wrong, 53 km away |
 | Oyster Bay, fly-overs traced by hand | date only | ambiguous: two places, one of them right (110 m) |
 | Five 40-minute recordings used while building it | date, start time to 15 s | 1 located, and right; 3 ambiguous, with the right best guess for 2; 1 not located |
 | The same five | date only | 2 ambiguous, one with the right place among its four; 3 not located, one of them because the search would take too long |
 | Ten 40-minute recordings it had never seen | date only | 4 located, 3 ambiguous, 3 not located; being checked against the answers |
 
-A start time helps a lot. Without one, expect a list of leads more often than an answer. The first five rows are examples
+A start time helps a lot. Without one, expect a list of leads more often than an answer. All rows but the last are examples
 and not tests, because settings were chosen after seeing those answers. The rule that makes Oyster Bay "located" is one
 of them. The ten unseen recordings were run on version 3.2.1, which was quicker to say "located" than this one. Whatever
 it says, a result is a lead and not proof.
