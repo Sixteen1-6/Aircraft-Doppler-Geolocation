@@ -54,14 +54,14 @@ MIN_FLYOVERS = 2                         # a search needs two fly-overs
 RUN_LIMIT_S = 1500.0                     # predicted s (the user's "20 to 30 minutes"): the middle of it, so a computer
                                          # a fifth slower than the one measured still ends by 30
 RUN_COST_S = {                           # what the prediction is made of: s, or s per unit. Measured 2026-12-22 on 4
-                                         # cores: Oyster Bay's six searches, of the day and of a given start
+                                         # cores: Oyster Bay's six searches and two test clips
     "fixed": 360.0,                      # reading the day's flights (steps 1 and 2), the hold-out check, the reports
     "given": 260.0,                      # more with a given start: the evidence at it and at other times (kt_evidence)
     "audio_s": 0.05,                     # per second of recording: spectrograms, detection and tracing (the picker)
     "search": 30.0,                      # per search: loading the flights in steps 2 to 4
     "pairs": 1e-7,                       # step 2, per pair of flight samples within reach
     "quiet": 0.001,                      # step 3, per pair of flights
-    "score": 1 / 6500,                   # step 4, per spot (coarse pass)
+    "score": 1 / 5000,                   # step 4, per spot (coarse pass): 1/4300 to 1/6750 measured
     "fine": 0.55,                        # step 4, per pair of flights refined (at most TOP_PAIRS)
 }
 

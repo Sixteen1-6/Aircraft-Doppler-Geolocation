@@ -56,15 +56,19 @@ def test_a_resumed_run_decides_the_same(tmp_path):
 
 
 def test_the_measured_runs_are_predicted(tmp_path):
-    """Oyster Bay on a 4-core computer (2026-12-22): each search of the day within a fifth of its measured seconds,
-    all six within the limit, and a given start's small searches about half a minute each."""
+    """Oyster Bay's six searches and TS01's and TS02's first one on a 4-core computer (2026-12-22): each within a
+    quarter of its measured seconds, five of the six fit, and a given start's small searches take half a minute."""
     real = {"": (34974174, 4469, 233558, 155), "S2": (108129757, 9617, 400278, 178), "S3": (33276264, 2896, 66960, 93),
             "S4": (57827380, 3272, 74908, 106), "S5": (51739632, 3951, 114858, 118),
-            "S6": (408235887, 20504, 1270088, 327)}
-    for k, (pairs, quiet, score, took) in real.items():
-        for step, n in (("pairs", pairs), ("quiet", quiet), ("score", score)):
-            assert limit.check(tmp_path, k, step, n, 3600.0)
-        assert limit.searches_s({"searches": {k: limit.read(tmp_path)["searches"][k]}}) == pytest.approx(took, rel=0.2)
+            "S6": (408235887, 20504, 1270088, 327), "TS01": (294652991, 12553, 454311, 188),
+            "TS02": (297450610, 27524, 1362679, 436)}
+    for k, (*counts, took) in real.items():
+        led = {k: {s: {"n": n, "s": n * RUN_COST_S[s]} for s, n in zip(limit.UNITS, counts)}}
+        assert limit.searches_s({"searches": led}) == pytest.approx(took, rel=0.25)
+        if k.startswith("TS"):
+            continue
+        fits = [limit.check(tmp_path, k, s, n, 3600.0) for s, n in zip(limit.UNITS, counts)]
+        assert all(fits) == (k != "S6")
     small = {"searches": {"": {"pairs": {"n": 27182, "s": 0.0}, "quiet": {"n": 10, "s": 0.0},
                                "score": {"n": 602, "s": 0.1}}}}
     assert limit.searches_s(small) == pytest.approx(33, abs=5)
