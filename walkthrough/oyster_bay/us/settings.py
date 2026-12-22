@@ -51,15 +51,18 @@ MIN_POINTS = 25                          # traced points a kept fit needs (choic
 
 # ---- the run limit (limit.py, v3.3) ------------------------------------------------------------------------------
 MIN_FLYOVERS = 2                         # a search needs two fly-overs
-RUN_LIMIT_S = 1200.0                     # predicted s (the user's "20 to 30 minutes"): planned for 20 on an ordinary
-                                         # 4-core computer, so a prediction half as much again too low still ends by 30
-RUN_COST_S = {                           # what the prediction is made of: s, or s per unit, on such a computer
-    "fixed": 480.0,                      # reading the day's flights (step 1), the hold-out check, the reports
+RUN_LIMIT_S = 1500.0                     # predicted s (the user's "20 to 30 minutes"): the middle of it, so a computer
+                                         # a fifth slower than the one measured still ends by 30
+RUN_COST_S = {                           # what the prediction is made of: s, or s per unit. Measured 2026-12-22 on 4
+                                         # cores: Oyster Bay's six searches, of the day and of a given start
+    "fixed": 360.0,                      # reading the day's flights (steps 1 and 2), the hold-out check, the reports
+    "given": 260.0,                      # more with a given start: the evidence at it and at other times (kt_evidence)
     "audio_s": 0.05,                     # per second of recording: spectrograms, detection and tracing (the picker)
-    "search": 100.0,                     # per search: loading the flights in steps 2 to 4, and the 100-pair fine pass
-    "pairs": 4e-8,                       # step 2, per pair of flight samples within reach
-    "quiet": 0.004,                      # step 3, per pair of flights
-    "score": 1 / 9000,                   # step 4, per spot (coarse pass)
+    "search": 30.0,                      # per search: loading the flights in steps 2 to 4
+    "pairs": 1e-7,                       # step 2, per pair of flight samples within reach
+    "quiet": 0.001,                      # step 3, per pair of flights
+    "score": 1 / 6500,                   # step 4, per spot (coarse pass)
+    "fine": 0.55,                        # step 4, per pair of flights refined (at most TOP_PAIRS)
 }
 
 # ---- step 2: pairs of flights -------------------------------------------------------------------------------

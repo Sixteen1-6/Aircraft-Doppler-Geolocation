@@ -52,7 +52,42 @@ def test_a_resumed_run_decides_the_same(tmp_path):
         assert limit.check(tmp_path, "", "score", 8100, REC)
         t = limit.total_s(limit.read(tmp_path), REC)
     assert t == pytest.approx(limit.fixed_s(REC) + RUN_COST_S["search"] + 30 + 100 * RUN_COST_S["quiet"]
-                              + 8100 * RUN_COST_S["score"], abs=0.3)
+                              + 8100 * RUN_COST_S["score"] + 100 * RUN_COST_S["fine"], abs=0.3)
+
+
+def test_the_measured_runs_are_predicted(tmp_path):
+    """Oyster Bay on a 4-core computer (2026-12-22): each search of the day within a fifth of its measured seconds,
+    all six within the limit, and a given start's small searches about half a minute each."""
+    real = {"": (34974174, 4469, 233558, 155), "S2": (108129757, 9617, 400278, 178), "S3": (33276264, 2896, 66960, 93),
+            "S4": (57827380, 3272, 74908, 106), "S5": (51739632, 3951, 114858, 118),
+            "S6": (408235887, 20504, 1270088, 327)}
+    for k, (pairs, quiet, score, took) in real.items():
+        for step, n in (("pairs", pairs), ("quiet", quiet), ("score", score)):
+            assert limit.check(tmp_path, k, step, n, 3600.0)
+        assert limit.searches_s({"searches": {k: limit.read(tmp_path)["searches"][k]}}) == pytest.approx(took, rel=0.2)
+    small = {"searches": {"": {"pairs": {"n": 27182, "s": 0.0}, "quiet": {"n": 10, "s": 0.0},
+                               "score": {"n": 602, "s": 0.1}}}}
+    assert limit.searches_s(small) == pytest.approx(33, abs=5)
+
+
+def test_the_whole_days_search_counts_on_top_of_a_given_start(tmp_path, monkeypatch):
+    """LIMIT_WITH: the given start's searches, and the longer fixed part, count towards the same limit."""
+    import common
+    monkeypatch.setattr(common, "RUN", None)
+    monkeypatch.setattr(common, "REC_LEN", REC)
+    monkeypatch.delenv("LIMIT_WITH", raising=False)
+    assert limit.run_so_far() == (False, 0.0)
+    free = limit.most("pairs")
+    c = tmp_path / "C-abc"
+    c.mkdir()
+    assert limit.check(c, "", "pairs", units("pairs", 40), REC, True)
+    monkeypatch.setenv("LIMIT_WITH", str(c))
+    given, also = limit.run_so_far()
+    assert given and also == pytest.approx(RUN_COST_S["search"] + 40, abs=0.2)
+    assert limit.most("pairs") == pytest.approx(free - (RUN_COST_S["given"] + also) / RUN_COST_S["pairs"], rel=1e-6)
+    room = RUN_LIMIT_S - limit.fixed_s(REC, True) - also - RUN_COST_S["search"]
+    assert limit.check(tmp_path, "", "pairs", units("pairs", room - 1), REC, given, also)
+    assert not limit.check(tmp_path, "", "pairs", units("pairs", room + 1), REC, given, also)
 
 
 def test_a_recording_too_long_to_search_says_so(tmp_path):

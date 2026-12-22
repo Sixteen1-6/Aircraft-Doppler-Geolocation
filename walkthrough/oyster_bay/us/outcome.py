@@ -61,8 +61,10 @@ def read(folder):
     if given:                                          # a start time was given: kt_verdict.py's result
         out["verdict"] = given["verdict"]
         if given.get("located"):
+            e = (given.get("whole_day") or {}).get("expected")
+            luck = f", which luck would do about 1 time in {1 / e:.0f}" if e and given["whole_day"]["located"] else ""
             return dict(out, outcome=LOCATED, places=[_place(given["located"])],
-                        reason="the flights at the given start time match the sound")
+                        reason=f"the flights at the given start time match the sound{luck}")
         if "kept" in given:                            # modes.py parked: the picker kept fewer than two
             return dict(out, reason=f"too few usable fly-overs (the sound holds {given['kept']}, and the search needs "
                                     "2)")

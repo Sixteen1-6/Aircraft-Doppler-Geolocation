@@ -1070,6 +1070,11 @@ def kc_steps(kc, out, key=None):
                   f"{kc_label(ka.get('window'))}, p_luck {ka['p_luck']:.4g}"),
                  ("mode A", ma.get("verdict", "-") + ("" if not ma.get("answer") else
                                                      f": {ma['answer']['lat']:.5f}, {ma['answer']['lon']:.5f}"))]
+        d = res.get("whole_day")
+        if d:
+            rows.append(("against the whole day (sound)",
+                         f"{d['better']} of the day's {d['pairs_day']} pairs of flights sound as good; {d['pairs']} "
+                         f"pairs at the given time: {d['expected']:.2g} expected by luck"))
         cf = res.get("conflict")
         if cf:
             rows.append(("K/C vs A", f"{cf['distance_m'] / 1000:.2f} km apart, starts {cf['start_diff_s']:+.0f} s "
@@ -1086,14 +1091,16 @@ def kc_steps(kc, out, key=None):
             rows.append(("graded (answer key)", f"mode {M}'s best answer is {g_km:.2f} km from the truth"))
     steps.append({"title": f"Mode {M}: verdict, with mode A alongside",
         "plain": "The K/C answer is reported only if its own verdict is located (one best answer, E[others] below "
-                 f"{common.KC_E_OTHERS_MAX:g}, no unheard airframe at it: mode A's bar), the offset scan agrees, and "
+                 f"{common.KC_E_OTHERS_MAX:g}, no unheard airframe at it: mode A's bar) or its sound fits better than "
+                 "luck would at the given time (compared with the whole day's pairs), the offset scan agrees, and "
                  f"mode A, when it ran, did not locate somewhere else (more than {common.KC_CONFLICT_KM:g} km away, "
                  f"or a start further than τ + {slack:g} s off). "
                  "Otherwise mode A's verdict stands when it ran, else the K/C run's own, with the K/C result noted. "
                  "A rejected time is never combined with other evidence.",
-        "equations": [r"\text{located (given time)}\iff\text{own verdict located}\ \wedge\ "
+        "equations": [r"\text{located (given time)}\iff(\text{own verdict located}\ \vee\ \text{by sound})\ \wedge\ "
                       r"\neg\text{scan flagged}\ \wedge\ \neg\text{conflict with A}"],
-        "numbers": rows, "figures": [], "code": [func_src(K / "kt_verdict.py", "decide")], "kc": "verdict",
+        "numbers": rows, "figures": [], "code": [func_src(K / "kt_verdict.py", "decide"),
+                                                func_src(K / "whole_day.py", "compare")], "kc": "verdict",
         "reads": [KC_FILES["result"]]})
     return steps
 

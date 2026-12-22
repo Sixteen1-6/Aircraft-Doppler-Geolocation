@@ -107,6 +107,16 @@ run() {
     timing "$step" $((SECONDS - t0)) ok
 }
 
+# the whole day's first search (the strongest pair of fly-overs): mode A's, and what a given start is compared with
+first_search() {
+    [ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
+    grep -E "survive|strips" "$L.pairs.log"
+    left_out "$W" || [ -f "$W/pairs_quiet.npz" ] || run quiet step3_quiet.py
+    left_out "$W" || grep -E "pairs pass" "$L.quiet.log"
+    left_out "$W" || [ -f "$W/ranked.json" ] || run score step4_score.py
+    left_out "$W" || grep -A3 "reproduce the traced" "$L.score.log" | cut -c1-160
+}
+
 left_out() { [ -f "$1/stopped.json" ] || [ -f "$1/skipped.json" ]; }   # v3.3 (limit.py): past the run limit
 
 A_STOP=""                                   # set when the picker keeps fewer than two fly-overs: nothing to search
@@ -138,12 +148,7 @@ fi
 grep -E "KEEP|search events" "$L.pick.log" | cut -c1-150
 run extract step1_extract.py
 if [ -n "$A_FULL" ]; then                   # v3.2.1: with INPUTS, only with WITH_A=1 or "A needed" (not indented)
-[ -f "$W/pairs.npz" ] || run pairs step2_pairs.py
-grep -E "survive|strips" "$L.pairs.log"
-left_out "$W" || [ -f "$W/pairs_quiet.npz" ] || run quiet step3_quiet.py
-left_out "$W" || grep -E "pairs pass" "$L.quiet.log"
-left_out "$W" || [ -f "$W/ranked.json" ] || run score step4_score.py
-left_out "$W" || grep -A3 "reproduce the traced" "$L.score.log" | cut -c1-160
+first_search
 if left_out "$W"; then                      # v3.3: the first search is past the run limit: that is the answer
 echo "===== mode A ends here: $("${PYTHON:-python3}" -c "import json,sys; print(json.load(open(sys.argv[1]))['verdict'])" "$W/stopped.json")"
 else
@@ -222,6 +227,11 @@ while read -r _ MODE TAG NWIN; do
     grep -E "^VERDICT|^  finalist" "$L.$TAG.holdout.log" | sed "s/^/[mode $MODE, v3.1.1's rule, unchecked] /"
     [ -f "$W/$TAG/evidence_k.json" ] || run "$TAG.evidence" kt_evidence.py
     grep -E "^best p_luck|^offset scan" "$L.$TAG.evidence.log" | cut -c1-200
+    if [ ! -f "$W/ranked.json" ] && "${PYTHON:-python3}" whole_day.py needed "$W/$TAG"; then   # v3.3
+        echo "----- the whole day, to see how often luck sounds as good (whole_day.py)"
+        ( unset INPUTS INPUTS_MODE; export LIMIT_WITH=$W/$TAG; first_search ) || exit 1
+        rm -f "$W/stopped.json"             # past this run's limit: compared with nothing; not mode A's verdict
+    fi
     run "$TAG.verdict" kt_verdict.py        # v3.2.1: on every run (no decoys), with mode A's result if any
     grep -E "^VERDICT|^  " "$L.$TAG.verdict.log" | cut -c1-240
     kc_reports "$TAG"                       # v3.2 PR-5e

@@ -53,8 +53,8 @@ def test_values_are_v31s():
     assert (settings.STEP_MAX, settings.STEP_GATE_VZ, settings.STEP_GATE_V) == (0.25, 1.5, 1.25)
     assert settings.QUIET_R == {"prop": 3000.0, "unknown": 3000.0, "rotor": 2500.0}
     assert settings.PIPELINE_VERSION == settings.KC_VERSION == "v3.3"     # the run limit may leave searches out
-    assert settings.RUN_LIMIT_S == 1200.0 and set(settings.RUN_COST_S) == {"fixed", "audio_s", "search", "pairs",
-                                                                           "quiet", "score"}
+    assert settings.RUN_LIMIT_S == 1500.0 and set(settings.RUN_COST_S) == {
+        "fixed", "given", "audio_s", "search", "pairs", "quiet", "score", "fine"}
 
 
 def test_dev_tools_read_the_same_values():

@@ -1,4 +1,4 @@
-"""The run limit (v3.3): no run is started on work that would take it past about 20 minutes, and no clock is read.
+"""The run limit (v3.3): no run is started on work that would take it past about 25 minutes, and no clock is read.
 
 Each step knows how much work it has before it does any: step 2 counts the sample pairs within reach (fastpairs.py),
 step 3 has one check per flight pair, step 4 a known number of spots. settings.py turns those counts into seconds on
@@ -7,6 +7,8 @@ the same recording always gets the same answer, on a slow computer or a fast one
 
 - The first search (the strongest pair of fly-overs) doesn't fit: the run ends "not located", with the reason.
 - A later search doesn't fit: that one and the ones after it are left out, and step 5 judges the searches made.
+- With a given start, the whole day's first search (whole_day.py) counts on top of that run's own searches: run.sh
+  names their folder in LIMIT_WITH. When it doesn't fit, the run is judged without it.
 
     fits(step, n)                          called by steps 2, 3 and 4 before their work
     most(step)                             the largest n that could ever fit
@@ -21,9 +23,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
-from settings import MIN_FLYOVERS, PIPELINE_VERSION, RUN_COST_S, RUN_LIMIT_S
+from settings import MIN_FLYOVERS, PIPELINE_VERSION, RUN_COST_S, RUN_LIMIT_S, TOP_PAIRS
 
 TOO_MANY = "too many flights to search"
 TOO_LONG = "the recording is too long to search"
@@ -32,10 +35,10 @@ UNITS = {"pairs": "pairs of flight samples within reach", "quiet": "pairs of fli
          "score": "spots to compare with the sound"}
 
 
-def fixed_s(rec_len):
+def fixed_s(rec_len, given=False):
     """The predicted seconds of a run before and after its searches: picking the fly-overs (grows with the
-    recording), reading the day's flights, the hold-out check and the reports."""
-    return RUN_COST_S["fixed"] + RUN_COST_S["audio_s"] * rec_len
+    recording), reading the day's flights, the hold-out check, the evidence at a given start, the reports."""
+    return RUN_COST_S["fixed"] + given * RUN_COST_S["given"] + RUN_COST_S["audio_s"] * rec_len
 
 
 def read(root):
@@ -43,13 +46,18 @@ def read(root):
     return json.loads(p.read_text()) if p.exists() else {"searches": {}}
 
 
-def total_s(led, rec_len):
-    """The predicted seconds of the run: the fixed part and every search made so far."""
-    return fixed_s(rec_len) + sum(RUN_COST_S["search"] + sum(x["s"] for x in s.values())
-                                  for s in led["searches"].values())
+def searches_s(led):
+    """The predicted seconds of every search in a limit.json."""
+    return sum(RUN_COST_S["search"] + sum(x["s"] for x in s.values())
+               + RUN_COST_S["fine"] * min(s.get("quiet", {}).get("n", 0), TOP_PAIRS) for s in led["searches"].values())
 
 
-def check(root, search, step, n, rec_len):
+def total_s(led, rec_len, given=False, also=0.0):
+    """The predicted seconds of the run: the fixed part, every search made so far, and `also` (LIMIT_WITH's)."""
+    return fixed_s(rec_len, given) + searches_s(led) + also
+
+
+def check(root, search, step, n, rec_len, given=False, also=0.0):
     """True when `search` ("" is the first one) may do n units of `step`; False when that would pass the limit, after
     writing stopped.json or skipped.json. A search left out no longer counts towards the total. Repeating a step
     replaces its entry, so a resumed run decides the same way."""
@@ -59,8 +67,8 @@ def check(root, search, step, n, rec_len):
     mine = {k: v for k, v in led["searches"].get(search, {}).items() if order.index(k) < order.index(step)}
     mine[step] = {"n": int(n), "s": round(n * RUN_COST_S[step], 1)}
     led["searches"][search] = mine
-    t = total_s(led, rec_len)
-    led.update(limit_s=RUN_LIMIT_S, fixed_s=round(fixed_s(rec_len), 1), predicted_s=round(t, 1))
+    t = total_s(led, rec_len, given, also)
+    led.update(limit_s=RUN_LIMIT_S, fixed_s=round(fixed_s(rec_len, given), 1), predicted_s=round(t, 1))
     marker = root / "stopped.json" if search == "" else root / search / "skipped.json"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.unlink(missing_ok=True)
@@ -69,8 +77,8 @@ def check(root, search, step, n, rec_len):
         print(f"run limit: {n} {UNITS[step]}, {t / 60:.1f} of {RUN_LIMIT_S / 60:.0f} predicted minutes used")
     else:
         led["searches"].pop(search)
-        led["predicted_s"] = round(total_s(led, rec_len), 1)
-        long = fixed_s(rec_len) + RUN_COST_S["search"] > RUN_LIMIT_S
+        led["predicted_s"] = round(total_s(led, rec_len, given, also), 1)
+        long = fixed_s(rec_len, given) + RUN_COST_S["search"] > RUN_LIMIT_S
         why = TOO_LONG if long else TOO_MANY
         detail = f"{n:,} {UNITS[step]}, a predicted {t / 60:.0f} minutes; the limit is {RUN_LIMIT_S / 60:.0f}"
         if search == "":
@@ -103,16 +111,24 @@ def place():
     return root, "/".join(rest)
 
 
+def run_so_far():
+    """(whether this run has a given start, the predicted seconds of the searches LIMIT_WITH's folder made)."""
+    import common
+    also = os.environ.get("LIMIT_WITH")
+    return common.RUN is not None or bool(also), searches_s(read(also)) if also else 0.0
+
+
 def fits(step, n):
     """check() for the search this process runs."""
     import common
-    return check(*place(), step, int(n), common.REC_LEN)
+    return check(*place(), step, int(n), common.REC_LEN, *run_so_far())
 
 
 def most(step):
     """No count above this fits, whatever the other searches took: step 2 needn't look closer at more pairs."""
     import common
-    return max(0.0, RUN_LIMIT_S - fixed_s(common.REC_LEN) - RUN_COST_S["search"]) / RUN_COST_S[step]
+    given, also = run_so_far()
+    return max(0.0, RUN_LIMIT_S - fixed_s(common.REC_LEN, given) - RUN_COST_S["search"] - also) / RUN_COST_S[step]
 
 
 def main(argv=None):

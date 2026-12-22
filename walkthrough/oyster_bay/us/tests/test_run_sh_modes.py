@@ -20,6 +20,7 @@ FAKE = """#!/bin/bash
 # stands in for python: records each call with the K/C variables; answers modes.py's plan and run.sh's '-c'
 echo "$RECORDING|${INPUTS:-}|${INPUTS_MODE:-}|$*|${WITH_A:-}" >> "$FAKE_LOG"
 [ "$1" = "-c" ] && echo "E1 + H1"
+[ "$1" = whole_day.py ] && exit "${FAKE_NEEDED:-1}"      # v3.3: 0 when the whole day's first search could settle it
 [ "$2" = step5_holdout.py ] && [ -n "${INPUTS:-}" ] && echo "VERDICT: unchecked (stand-in)"
 [ "$1" = modes.py ] && [ "$2" = passtest ] && exec "$REAL_PY" "$@"   # PR-5f: the real check (no common.py import)
 [ "$1" = modes.py ] && [ "$2" = plan ] && { [ -n "${FAKE_PLAN_FAIL:-}" ] && exit 2
@@ -35,7 +36,7 @@ PLAN = "A optional\nRUN C C-abc 2"                        # an exact time: C (v3
 A_STEPS = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "-c", "step2_pairs.py", "step3_quiet.py",
            "step4_score.py", "step5_holdout.py", "trace_report.py", "slides.py"]   # mode A's steps 2-5 and reports
 C_STEPS = ["step2_pairs.py", "step3_quiet.py", "step4_score.py", "step2_pairs.py", "step3_quiet.py", "step4_score.py",
-           "step5_holdout.py", "kt_evidence.py", "kt_verdict.py", "trace_report.py", "slides.py"]
+           "step5_holdout.py", "kt_evidence.py", "whole_day.py", "kt_verdict.py", "trace_report.py", "slides.py"]
 
 
 @pytest.fixture
@@ -99,6 +100,38 @@ def test_an_exact_time_runs_c_and_not_mode_a(tmp_path, setup):
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_given_start_the_flyovers_leave_open_is_compared_with_the_whole_day(tmp_path, setup):
+    """v3.3: when whole_day.py says it could settle the run, the whole day's first search is made between the evidence
+    and the verdict: mode A's own steps and files (no INPUTS), counted on top of the run's searches (LIMIT_WITH). It
+    is not made again when it is there, and one past the limit leaves no stopped.json behind."""
+    py, rec, inputs = setup
+    py.write_text(FAKE.replace("exit 0\n", 'if [ -z "${INPUTS:-}" ] && [[ "$2" == step[234]* ]]; then\n'
+                               '    echo "$2 ${LIMIT_WITH:-}" >> "$FAKE_LOG.day"\n'
+                               '    [ "$2" != "${FAKE_DAY_STOP:-}" ] || echo "{}" > "$DAY/stopped.json"\nfi\n'
+                               "exit 0\n"))
+    w = tmp_path / "walk" / "us" / "R"
+    w.mkdir(parents=True)
+    env = {"INPUTS": str(inputs), "FAKE_PLAN": PLAN, "FAKE_NEEDED": "0", "DAY": str(w)}
+    day = ["step2_pairs.py", "step3_quiet.py", "step4_score.py"]
+    i = C_STEPS.index("whole_day.py") + 1
+    r, calls = _run(tmp_path, py, env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [_step(c) for c in calls] == ["modes.py", "step1_extract.py", "modes.py", *C_STEPS[:i], *day, *C_STEPS[i:]]
+    assert (tmp_path / "calls.log.day").read_text().splitlines() == [f"{s} {w}/C-abc" for s in day]
+    assert {c[0] for c in calls if _step(c) in day and not c[1]} == {str(rec)}
+
+    (tmp_path / "calls.log").unlink()
+    r, calls = _run(tmp_path, py, dict(env, FAKE_DAY_STOP="step2_pairs.py"))
+    assert r.returncode == 0 and not (w / "stopped.json").exists()
+    assert [_step(c) for c in calls if not c[1]][2:3] == ["step2_pairs.py"] and "===== mode C done" in r.stdout
+
+    (tmp_path / "calls.log").unlink()
+    (w / "ranked.json").write_text("[]")
+    r, calls = _run(tmp_path, py, env)
+    assert [_step(c) for c in calls][3:] == [s for s in C_STEPS if s != "whole_day.py"]
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 @pytest.mark.parametrize("extra", [{"WITH_A": "1"}, {"WITH_A": "true"}, {"WITH_A": "YES"}, {"WITH_A": "Yes"},
                                    {"FAKE_PLAN": "A needed\nRUN C C-abc 2"}])
 def test_with_a_or_a_needed_runs_mode_a_first(tmp_path, setup, extra):
@@ -154,7 +187,8 @@ def test_finished_c_steps_are_skipped_but_the_verdict(tmp_path, setup):
         (c / f).write_text("{}" if f.endswith("_k.json") else "x")   # PR-5f: read by the check (no key: heard)
     r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), "FAKE_PLAN": "RUN C C-abc 1"})
     assert r.returncode == 0, r.stdout + r.stderr
-    assert [x[3] for x in calls if x[1]] == [f"modes.py passtest {c}", "-u kt_verdict.py"]   # v3.2.1: every run
+    assert [x[3] for x in calls if x[1]] == [f"modes.py passtest {c}", f"whole_day.py needed {c}",
+                                             "-u kt_verdict.py"]              # v3.2.1: every run
     assert "step5_holdout.py" not in [_step(x) for x in calls]    # (mode A's steps 2-5 are not asked for)
     assert "===== mode C done" in r.stdout
 
@@ -195,7 +229,8 @@ def test_run_sh_mode_a_lines_are_unchanged():
     assert src.index("unset INPUTS INPUTS_MODE") < src.index('-u pick_events.py "$AUDIO"')
     assert src.index("\nA_FULL=1 ") < src.index('if [ -n "$KC" ]; then                       # v3.2: refuse bad')
     assert src.index("run extract step1_extract.py") < src.index('if [ -n "$A_FULL" ]; then') < \
-        src.index('[ -f "$W/pairs.npz" ] || run pairs step2_pairs.py')
+        src.index("\nfirst_search\n")                                  # v3.3: steps 2-4's lines, in a function
+    assert src.count('[ -f "$W/pairs.npz" ] || run pairs step2_pairs.py') == 1
     assert src.index('echo "trace:  $W/report/trace/index.html"') < src.index('[ -n "$KC" ] || exit 0') < \
         src.index("while read -r _ MODE TAG NWIN")
     assert src.index("while read -r _ MODE TAG NWIN") < src.index('modes.py passtest "$W/$TAG"')   # PR-5f: K/C only
@@ -241,6 +276,7 @@ D=$WALK_DATA/us/R/${INPUTS:+C-abc/}$S; mkdir -p "$D"
 echo "${S:--} $2 ${INPUTS:+C}" >> "$FAKE_LOG"
 [ "$1" = modes.py ] && [ "$2" = plan ] && printf '%s\\n' "$FAKE_PLAN"
 [ "$1" = "-c" ] && echo "said"
+[ "$1" = whole_day.py ] && exit "${FAKE_NEEDED:-1}"
 if [ "$2" = "$FAKE_AT" ] && [ "$S" = "$FAKE_SEARCH" ]; then
     F=skipped; [ -z "$S" ] && F=stopped
     echo '{"verdict": "not located: too many"}' > "$D/$F.json"
@@ -354,7 +390,7 @@ def test_a_finished_kc_folder_is_refused_after_kc_pass_test_changed(tmp_path, se
         r, calls = _run(tmp_path, py, {"INPUTS": str(inputs), **extra, **v})
         assert r.returncode == 0 and "KC_PASS_TEST" not in r.stderr, r.stdout + r.stderr
         ran = [_step(c) for c in calls if c[1]]                      # (C's reports run without INPUTS)
-        assert ran == ["modes.py", "kt_verdict.py"]
+        assert ran == ["modes.py", "whole_day.py", "kt_verdict.py"]
         assert [_step(c) for c in calls if "--kc" in c[3]] == ["trace_report.py", "slides.py"]
         assert f"===== mode {mode} done" in r.stdout
         (tmp_path / "calls.log").unlink()
