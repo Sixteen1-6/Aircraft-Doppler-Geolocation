@@ -113,14 +113,13 @@ some settings were chosen after seeing it, so it shows how the method works and 
 | | |
 | --- | --- |
 | Aircraft over the US that day | 46,314 |
-| Pairs of flights that could have made both curves | 3,190 |
-| Left after the quiet check | 1,204 |
-| Best by sound | the true pair, ahead of the next by 1% |
-| Best 15 that also explain the faint third fly-over | 1, the true pair |
-| Distance from the microphone | 110 m, with the start 0.4 s off |
+| Pairs of flights that could have made both curves | 4,299 |
+| Left after the quiet check | 3,044 |
+| Best by sound | a wrong pair, ahead of the true one by 1% |
+| Places that also explain the faint third fly-over | 2: the true one and one 134 km away, so "ambiguous" |
+| The true one's distance from the microphone | 110 m, with the start 0.4 s off |
 
-These numbers are from version 2. Run fully automatically, the same recording ends as "ambiguous" with two finalists,
-one of them right (120 m).
+The results of the automatic runs, with and without the start time, are in the [main README](../../../README.md).
 
 ## Working on the pipeline
 
