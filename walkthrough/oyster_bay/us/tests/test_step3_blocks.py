@@ -2,9 +2,8 @@
 fly-overs near busy airports needed more than 14 GB (100,000 spots with thousands of samples each)."""
 import numpy as np
 import pytest
-from scipy.spatial import cKDTree
-
 import step3_quiet
+from scipy.spatial import cKDTree
 
 
 @pytest.mark.parametrize("n", [0, 1, 4, 5, 13])
