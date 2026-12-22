@@ -72,8 +72,10 @@ def read(folder):
             return dict(out, reason="the flights don't support the given start time")
         if given["verdict"].startswith("conflict"):
             return dict(out, reason=_reason(given["verdict"]))
-        if given.get("best_p_luck", 1.0) >= 1.0:
-            return dict(out, reason="no place at the given start time also explains another fly-over")
+        if given.get("best_p_luck", 1.0) >= 1.0:       # no pair fits, or none could be checked, or none passed
+            why = _reason(str(given.get("kc_verdict", "")))
+            return dict(out, reason=f"at the given start time, {why}" if why in dict(PLAIN).values() else
+                        "no place at the given start time also explains another fly-over")
         if str(given.get("kc_verdict", "")).startswith(AMBIGUOUS):
             tied = [_place(given["kc_answer"])] if given.get("kc_answer") else []
             return dict(out, outcome=AMBIGUOUS, places=tied, reason="more than one place fits at the given start time")

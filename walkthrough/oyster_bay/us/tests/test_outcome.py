@@ -45,6 +45,13 @@ GIVEN = [({"verdict": "located (given time); mode A not run", "located": cand()}
           "not located: the flights don't support the given start time"),
          ({"verdict": "not located (nothing to test ...)", "located": None, "row": 3, "best_p_luck": 1.0},
           "not located: no place at the given start time also explains another fly-over"),
+         ({"verdict": "not located (nothing to test ...", "located": None, "row": 3, "best_p_luck": 1.0,
+           "kc_verdict": "not located: no candidate reproduces the traced curves"},
+          "not located: at the given start time, no pair of flights matches the sound"),
+         ({"verdict": "located (given time) by its sound: ...", "located": cand(), "row": 1, "best_p_luck": 0.3,
+           "kc_verdict": "ambiguous", "whole_day": {"expected": 0.0069, "located": True}},
+          "located: 40.00000, -75.00000, recording started 2024-04-06 15:42:50 UTC (the flights at the given start "
+          "time match the sound, which luck would do about 1 time in 145)"),
          ({"verdict": "ambiguous: 2 answers ...", "kc_verdict": "ambiguous: 2 answers", "located": None, "row": 3,
            "best_p_luck": 0.1, "kc_answer": cand()}, "ambiguous: more than one place fits at the given start time")]
 
