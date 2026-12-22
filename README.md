@@ -93,12 +93,12 @@ The [pipeline's README](walkthrough/oyster_bay/us/README.md) has the details.
 | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | the sound analysis explained step by step on the Oyster Bay recording |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) | the two packages it is built on: sound, and flight data and maps |
 | [`site/`](site/) | the project's website |
-| [`test-suite/`](test-suite/) | twenty real recordings for blind tests, with the tools to run and grade them |
+| [`test-suite/`](test-suite/) | twenty real recordings for blind tests, with the tools to run and grade them | <!-- private -->
 | [`evaluations/`](evaluations/) | how other open projects did on the same recording: start with the [summary](evaluations/SUMMARY.md) |
 | [`viz/`](viz/) | flight tracks and results as layers for QGIS, Google Earth and the browser |
 | [`docs/history/`](docs/history/) | old plans and notes |
 
-[`REPO_MAP.md`](REPO_MAP.md) says where everything else lives and how the test answers are kept.
+[`REPO_MAP.md`](REPO_MAP.md) says where everything else lives and how the test answers are kept. <!-- private -->
 
 ## Working on the code
 

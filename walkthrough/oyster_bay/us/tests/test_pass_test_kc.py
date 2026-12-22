@@ -59,7 +59,8 @@ def test_pass_test_mode_reads_kc_pass_test_and_refuses_anything_else(monkeypatch
 def test_kc_pass_test_is_a_frozen_override_in_common_run_sh_and_blind_check():
     assert common.frozen_overrides({"KC_PASS_TEST": "pass", "KC_DECOY": "1"}) == ["KC_PASS_TEST"]
     for path in (US / "run.sh", REPO / "test-suite" / "tools" / "blind_check.sh"):
-        assert "|^KC_PASS_TEST$'" in path.read_text(), path
+        if path.exists():                                     # the public copy has no test-suite/
+            assert "|^KC_PASS_TEST$'" in path.read_text(), path
     import regress
     assert "KC_PASS_TEST" not in regress.STRIP_ENV          # passed through to dev runs, as STEP4_MODE
 
