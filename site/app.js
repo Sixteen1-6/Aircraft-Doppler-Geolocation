@@ -32,16 +32,20 @@ const load = async f => {
 };
 
 // ---- the hour: labels and minutes
-$('notes').innerHTML = [[1408, 'A third plane', '23:28, faint'], [2155.7, 'Plane 1', '35:56 at its closest'],
-  [3078.6, 'Plane 2', '51:19 at its closest']]
+$('notes').innerHTML = [[1408, 'A third plane', 'at 23:28, faint'], [2155.7, 'Plane 1', 'at 35:56'],
+  [3078.6, 'Plane 2', 'at 51:19']]
   .map(([t, a, b]) => `<div class="note" style="left:${t / 36}%"><b>${a}</b>${b}</div>`).join('');
 $('ticks').innerHTML = [0, 10, 20, 30, 40, 50, 60].map(m => `<span style="left:${m / .6}%">${m} min</span>`).join('');
 
-{ const box = $('ticks').closest('.scroll'); box.scrollLeft = box.scrollWidth * .6 - box.clientWidth / 2; }     // plane 1, on a phone
+{ const box = $('ticks').closest('.scroll'); box.scrollLeft = box.scrollWidth * .6 - 34; }     // on a phone: planes 1 and 2
 
-// ---- ten blind runs
-$('blind').innerHTML = [...Array(10)].map((_, i) => `<i class="${i < 4 ? 'on' : i < 7 ? 'half' : ''}"></i>`).join('') +
-  [[4, '4 located'], [3, '3 ambiguous'], [3, '3 not located']].map(([n, t]) => `<span style="grid-column:span ${n}">${t}</span>`).join('');
+// ---- test runs, one box for each recording
+const runs = (id, groups) => {
+  $(id).innerHTML = `<div class="boxes" aria-hidden="true">${groups.map(([n, kind]) => `<i class="${kind}"></i>`.repeat(n)).join('')}</div><p class="key">${
+    groups.map(([n, kind, text]) => `<span><i class="${kind}" aria-hidden="true"></i>${n} ${text}</span>`).join('')}</p>`;
+};
+runs('given', [[5, 'on', 'located, all right'], [6, 'half', 'ambiguous'], [9, '', 'no answer']]);
+runs('blind', [[1, 'on', 'located, right'], [1, 'off', 'located, wrong'], [4, 'half', 'ambiguous, none right'], [4, '', 'no answer']]);
 
 // ---- copy buttons
 for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
@@ -55,19 +59,19 @@ const usMap = (us, day) => {
   $('usline').innerHTML = `<path d="${us.outline}" stroke-width="1.4" opacity=".9"/><path d="${us.states}" stroke-width=".7" opacity=".35"/>`;
   const kept = day.pairs.filter(p => p[2]), last = day.top.filter(t => t.final).sort((a, b) => a.km - b.km);
   const steps = [
-    [day.aircraft, 'aircraft were seen over the US that day'],
-    [day.pairs.length, 'pairs of flights could have made both curves, each pair at one spot'],
-    [kept.length, 'are left once we drop spots where a plane passed close while the recording is quiet'],
-    [day.top.length, 'match the sound best once both curves are worked out in full'],
-    [last.length, last.length > 1 ? 'also have a third plane passing at the right moment. One of them is right'
-      : 'also has a third plane passing at the right moment'],
+    [day.aircraft, 'aircraft seen over the US that day'],
+    [day.pairs.length, 'spots where two of them fit both curves'],
+    [kept.length, 'left without spots where a plane passed but none is heard'],
+    [day.top.length, 'best matches with both curves worked out in full'],
+    [last.length, last.length > 1 ? 'also have a third plane at the right moment. One is right'
+      : 'also has a third plane at the right moment'],
   ];
   $('steps').innerHTML = steps.map(([n, t], i) =>
     `<li><button type="button" id="step${i}"><b>${n.toLocaleString('en-US')}</b><span>${t}</span></button></li>`).join('');
   let at = 0, from = 0, mix = 1, timer = 0;
   const shown = (p, s) => s === 1 || (s === 2 && p[2]) ? 1 : s > 2 ? .13 * p[2] : 0;
   const draw = () => {
-    const [g, w] = fitCanvas($('dots')), k = w / 975;
+    const [g, w] = fitCanvas($('dots')), k = w / 975, small = w < 500;
     for (const p of day.pairs) {
       const a = shown(p, from) * (1 - mix) + shown(p, at) * mix;
       if (a < .02) continue;
@@ -88,9 +92,9 @@ const usMap = (us, day) => {
     g.globalAlpha = at > 2 ? mix : 1 - mix;
     if (Math.max(at, from) > 2) for (const t of day.top) if (at === 3 || !t.final) {
       g.globalAlpha = at === 3 ? mix : from >= 3 ? 1 - mix : 0;
-      ring(t, 5, true);
+      ring(t, small ? 3.5 : 5, true);
     }
-    if (at === 4) { g.globalAlpha = mix; for (const t of last) ring(t, 5, true); ring(last[0], 13); }
+    if (at === 4) { g.globalAlpha = mix; for (const t of last) ring(t, small ? 3.5 : 5, true); ring(last[0], small ? 10 : 13); }
   };
   const show = i => {
     if (i !== at) { from = at; at = i; mix = 0; }
@@ -167,7 +171,7 @@ const lab = d => {
     g2.putImageData(im, 0, 0);
   };
   const map = () => {
-    const [g, w, h] = fitCanvas(cv), X = x => (x - x0) / (x1 - x0) * w, Y = y => (y1 - y) / (y1 - y0) * h;
+    const [g, w, h] = fitCanvas(cv), X = x => (x - x0) / (x1 - x0) * w, Y = y => (y1 - y) / (y1 - y0) * h, small = w < 500;
     const sea = css('--sea'), ink = css('--ink'), mag = css('--mag'), plot = css('--plot'), land = css('--land');
     g.fillStyle = sea;
     g.fillRect(0, 0, w, h);
@@ -177,10 +181,10 @@ const lab = d => {
     g.fill();
     g.strokeStyle = plot; g.lineWidth = .8; g.globalAlpha = .6; g.stroke(); g.globalAlpha = 1;
     if (heat !== 'none') { g.imageSmoothingEnabled = true; g.drawImage(layer, 0, 0, w, h); }
-    g.font = '13px B612, Verdana, sans-serif';
+    g.font = `${small ? 11 : 13}px B612, Verdana, sans-serif`;
     g.fillStyle = ink; g.globalAlpha = .75;
     g.textAlign = 'center';
-    g.fillText('Connecticut', X(-9500), Y(18200)); g.fillText('Long Island Sound', X(16500), Y(9000)); g.fillText('Long Island', X(-3000), Y(-15500));
+    g.fillText('Connecticut', X(-9500), Y(18200)); if (w > 300) g.fillText('Long Island Sound', X(small ? 14900 : 16500), Y(small ? 11400 : 9000)); g.fillText('Long Island', X(-3000), Y(-15500));
     g.globalAlpha = 1;
     planes.forEach((p, n) => {
       g.strokeStyle = plot; g.lineWidth = 2;
@@ -201,8 +205,8 @@ const lab = d => {
       g.closePath(); g.fill(); g.stroke();
       g.restore();
       const [, a, b] = p.path[Math.round(p.path.length * [.05, .2][n])];
-      g.font = '700 14px B612, Verdana, sans-serif'; g.fillStyle = ink; g.textAlign = 'left';
-      g.fillText(`Plane ${n + 1}`, X(a) + 14, Y(b) + (n ? 4 : 14));
+      g.font = '700 14px B612, Verdana, sans-serif'; g.fillStyle = ink; g.textAlign = small && !n ? 'right' : 'left';
+      g.fillText(`Plane ${n + 1}`, small && !n ? Math.max(58, X(a)) : X(a) + 14, Y(b) + (n ? 4 : small ? -12 : 14));
     });
     const px = X(pin.x), py = Y(pin.y);                      // the microphone
     g.fillStyle = mag; g.strokeStyle = land; g.lineWidth = 2;
@@ -218,7 +222,7 @@ const lab = d => {
     const svg = $(`c${n}`), w = svg.clientWidth, h = svg.clientHeight, L = 34, B = 20;
     const t0 = p.heard[0][0] - 8, t1 = p.heard.at(-1)[0] + 8;
     const X = t => L + (t - t0) / (t1 - t0) * (w - L - 4), Y = f => 6 + (F1 - f) / (F1 - F0) * (h - B - 8);
-    p.scale = {X, t0, t1, L, w};
+    p.scale = {X, t0, t1, L, w, h};
     const line = now.t.map((t, i) => [t, now.g[i] * now.f0]).filter(([t, f]) => t >= t0 && t <= t1 && f > F0 && f < F1);
     const mins = [...Array(5)].map((_, i) => (Math.ceil(t0 / 60) + i) * 60).filter(t => t < t1 - 6);
     svg.innerHTML = [80, 120, 160, 200].map(f => `<path d="M${L} ${Y(f)}H${w}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(f) + 4.5}" text-anchor="end">${f}</text>`).join('')
@@ -237,18 +241,35 @@ const lab = d => {
       $(`miss${n}`).textContent = `off by ${now[n].miss.toFixed(1)} Hz`;
     });
     const [a, b] = now.map(v => v.miss < 1), away = Math.hypot(pin.x, pin.y);
-    $('verdict').textContent = a && b ? `Both fit. You are ${away < 100 ? 'less than 100 m' : `${(away / 1000).toFixed(1)} km`} from the real microphone.`
+    $('verdict').textContent = a && b ? `Both fit. You are ${away < 100 ? 'less than 100\u00a0m' : `${(away / 1000).toFixed(1)}\u00a0km`} from the real microphone.`
       : a ? 'Plane 1 fits here, plane 2 does not.' : b ? 'Plane 2 fits here, plane 1 does not.' : 'Neither plane fits here.';
   };
   let queued = false;
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
   const move = (x, y) => { pin.x = Math.min(x1, Math.max(x0, x)); pin.y = Math.min(y1, Math.max(y0, y)); later(); };
+  let held = [0, 0], dragging = false;                       // held: from the pin's tip to the finger that holds it
   const point = e => {
     const r = cv.getBoundingClientRect();
-    move(x0 + (e.clientX - r.left) / r.width * (x1 - x0), y1 - (e.clientY - r.top) / r.height * (y1 - y0));
+    move(x0 + (e.clientX - held[0] - r.left) / r.width * (x1 - x0), y1 - (e.clientY - held[1] - r.top) / r.height * (y1 - y0));
   };
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); point(e); });
-  cv.addEventListener('pointermove', e => { if (cv.hasPointerCapture(e.pointerId)) point(e); });
+  const reach = e => {
+    const r = cv.getBoundingClientRect();
+    return [e.clientX - r.left - (pin.x - x0) / (x1 - x0) * r.width, e.clientY - r.top - (y1 - pin.y) / (y1 - y0) * r.height];
+  };
+  const onPin = e => { const [x, y] = reach(e); return Math.hypot(x, y + 16) < 40; };
+  // A finger on the pin drags it. Anywhere else a tap moves the pin, and a swipe scrolls the page.
+  cv.addEventListener('touchstart', e => { if (e.touches.length === 1 && onPin(e.touches[0])) e.preventDefault(); }, {passive: false});
+  cv.addEventListener('pointerdown', e => {
+    const finger = e.pointerType === 'touch';
+    if (finger && !onPin(e)) return;
+    held = finger ? reach(e) : [0, 0];
+    dragging = true;
+    cv.setPointerCapture(e.pointerId);
+    point(e);
+  });
+  cv.addEventListener('click', e => { if (e.pointerType === 'touch') { held = [0, 0]; point(e); } });
+  cv.addEventListener('pointermove', e => { if (dragging) point(e); });
+  for (const end of ['pointerup', 'pointercancel']) cv.addEventListener(end, () => { dragging = false; });
   cv.addEventListener('keydown', e => {
     const to = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key];
     if (!to) return;
@@ -275,16 +296,19 @@ const lab = d => {
   planes.forEach((p, n) => {                                 // reading a chart: the time, the dot and the line
     const svg = $(`c${n}`);
     svg.addEventListener('pointermove', e => {
-      const {X, t0, t1, L, w} = p.scale, t = t0 + (e.clientX - svg.getBoundingClientRect().left - L) / (w - L - 4) * (t1 - t0);
+      const {X, t0, t1, L, w, h} = p.scale, t = t0 + (e.clientX - svg.getBoundingClientRect().left - L) / (w - L - 4) * (t1 - t0);
       const dot = p.heard.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a);
       const i = Math.max(1, p.now.t.findIndex(v => v > dot[0])), x = X(dot[0]), right = x > w / 2;
-      $(`tip${n}`).innerHTML = `<path d="M${x} 6V150" stroke="var(--soft)"/><text x="${x + (right ? -7 : 7)}" y="${right ? 44 : 136}" text-anchor="${right ? 'end' : 'start'}" style="fill:var(--ink)">${clock(dot[0])}: heard ${dot[1].toFixed(0)}, line ${(p.now.g[i] * p.now.f0).toFixed(0)} Hz</text>`;
+      $(`tip${n}`).innerHTML = `<path d="M${x} 6V${h - 20}" stroke="var(--soft)"/><text x="${x + (right ? -7 : 7)}" y="${right ? 44 : h - 34}" text-anchor="${right ? 'end' : 'start'}" style="fill:var(--ink)">${clock(dot[0])}: heard ${dot[1].toFixed(0)}, line ${(p.now.g[i] * p.now.f0).toFixed(0)} Hz</text>`;
     });
     svg.addEventListener('pointerleave', () => { $(`tip${n}`).innerHTML = ''; });
   });
 
   let audio, playing;
+  const iphone = navigator.maxTouchPoints > 0 && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   planes.forEach((p, n) => $(`hear${n}`).addEventListener('click', () => {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';     // media, so an iPhone on silent plays it too
+    $('mute').hidden = !iphone;                              // older ones still stay silent
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
     playing?.stop();
@@ -302,6 +326,7 @@ const lab = d => {
     osc.connect(low).connect(vol).connect(audio.destination);
     osc.start(at);
     osc.stop(at + secs + .05);
+    osc.onended = () => { if (playing === osc) audio.suspend(); };     // gives the phone's sound back to other apps
     playing = osc;
   }));
   new ResizeObserver(later).observe($('land'));
