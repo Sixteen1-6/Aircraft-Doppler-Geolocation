@@ -11,9 +11,14 @@ Both counts are what the quiet check left. So `expected` is how many wrong pairs
 the given start, whether or not the right one is there. kt_verdict.py calls the place "located" when it is under
 KC_E_OTHERS_MAX, the bar of the other evidence, and nothing speaks against the place (supported()).
 
-Tried on Oyster Bay's day (2026-09-08) with every wrong start, every 9 s to 5 min: 1.5 to 2.8 % of them came under the
-bar of 5 %, for tolerances of 15 s to 30 min. The idea came after seeing that recording's right pair left "ambiguous"
-at its exact start (third of the day's 3,483 pairs, 8 of them at the given start: expected 0.007).
+Tried with wrong starts all through the day, every 9 s to 5 min, for tolerances of 15 s to 30 min. On Oyster Bay's day
+(2026-09-08) 1.5 to 2.8 % of them came under the bar of 5 %. On the days of four other development recordings 0 to
+4.2 %, but for one case of 5.6 % (TS02, 30 min: 16 of 288 windows, which overlap); 1.8 to 2.5 % for the four together.
+
+Both rules were made after seeing Oyster Bay's answer, so that recording is no test of them. The comparison: its right
+pair was left "ambiguous" at its exact start (third of the day's 3,483 pairs, 8 of them at the given start: expected
+0.007). OTHERS_SAY: a sixth search then added a place in Texas whose hold-outs were as good as nothing (p_luck 0.29
+against 0.34, 1.5 such places expected by luck), and that alone kept the comparison from being made.
 
     whole_day.py needed C_FOLDER      exit 0 when the comparison could change the run's verdict (run.sh then makes
                                       the whole day's first search, unless a day's run made it already), else 1
@@ -26,6 +31,8 @@ import numpy as np
 from common import KC_E_OTHERS_MAX, dist_m, read_json
 
 SAME_S, SAME_M = 1.0, 500.0              # one pair of flights scored in two searches: the same spot and start
+OTHERS_SAY = 1.0        # another place, best by the other fly-overs, counts against this one only when fewer places
+                        # than this are expected to do as well by luck (evidence_k.json's e_others)
 SETTLES = ("ambiguous", "not located: no hold-out")   # the verdicts of kt_evidence.py it can settle
 
 
@@ -48,13 +55,15 @@ def answer_of(r, ev):
 
 
 def supported(work, ev):
-    """The answer the comparison could locate, or None: the best by sound, which is also the best by the other
-    fly-overs (or there are none to test), in the region, with no unheard aircraft and its start not flagged."""
+    """The answer the comparison could locate, or None: the best by sound, in the region, with no unheard aircraft and
+    its start not flagged, unless the other fly-overs speak for another place (OTHERS_SAY)."""
     r = best_by_sound(work)
     if r is None or not ev["verdict"].startswith(SETTLES):
         return None
     i = answer_of(r, ev)
-    if i is None or (ev["best"] is not None and i not in (ev["best"], *ev.get("tied", []))):
+    if i is None:
+        return None
+    if ev["best"] is not None and i not in (ev["best"], *ev.get("tied", [])) and ev["e_others"] < OTHERS_SAY:
         return None
     a = ev["answers"][i]
     flagged = any(s["flagged"] for s in ev.get("scans", []) if s.get("answer") == i)

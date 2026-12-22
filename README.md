@@ -76,8 +76,9 @@ Plan for 8 GB of free memory and 12 GB of free disk for each date.
 | Ten 40-minute recordings it had never seen | date only | 4 located, 3 ambiguous, 3 not located; being checked against the answers |
 
 A start time helps a lot. Without one, expect a list of leads more often than an answer. The first five rows are examples
-and not tests, because settings were chosen after seeing those answers. The ten unseen recordings were run on version
-3.2.1, which was quicker to say "located" than this one. Whatever it says, a result is a lead and not proof.
+and not tests, because settings were chosen after seeing those answers. The rule that makes Oyster Bay "located" is one
+of them. The ten unseen recordings were run on version 3.2.1, which was quicker to say "located" than this one. Whatever
+it says, a result is a lead and not proof.
 
 ## How it works
 

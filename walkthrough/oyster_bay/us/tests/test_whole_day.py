@@ -63,6 +63,17 @@ def test_it_says_nothing_with_an_unheard_aircraft_or_outside_the_region(tmp_path
         assert whole_day.supported(c, ev) is None
 
 
+def test_a_place_no_better_than_luck_does_not_stop_it(tmp_path):
+    """Oyster Bay's exact start: another place is best by the other fly-overs, but 1.5 such are expected by luck."""
+    c, w = _search(tmp_path / "C-a", HERE, 8), _search(tmp_path, DAY, 3483)
+    ev = _ev("ambiguous: the evidence could be luck (1.47 other answers expected to reach it)", best=1, e_others=1.47)
+    d = whole_day.compare(c, w, ev)
+    assert d["answer"] == 0 and d["located"]
+    res = kt_verdict.decide("C", ev, None, 15.0, day=d)
+    assert res["row"] == 1 and res["located"]["lat"] == 40.0
+    assert whole_day.compare(c, w, {**ev, "e_others": 0.99}) is None
+
+
 def test_no_day_search_or_a_pair_it_did_not_reach(tmp_path):
     """Step 4 refines the day's 100 best pairs only: a pair not among them can't be ranked."""
     c = _search(tmp_path / "C-a", HERE, 8)
