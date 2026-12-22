@@ -53,13 +53,14 @@ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('cl
 // ---- the US map: what each step leaves
 const usMap = (us, day) => {
   $('usline').innerHTML = `<path d="${us.outline}" stroke-width="1.4" opacity=".9"/><path d="${us.states}" stroke-width=".7" opacity=".35"/>`;
-  const kept = day.pairs.filter(p => p[2]), last = day.top.find(t => t.final) || day.top[0];
+  const kept = day.pairs.filter(p => p[2]), last = day.top.filter(t => t.final).sort((a, b) => a.km - b.km);
   const steps = [
     [day.aircraft, 'aircraft were seen over the US that day'],
     [day.pairs.length, 'pairs of flights could have made both curves, each pair at one spot'],
     [kept.length, 'are left once we drop spots where a plane passed close while the recording is quiet'],
-    [day.top.length, 'match the sound best when both curves are worked out in full'],
-    [1, 'also has a third plane passing at the right moment'],
+    [day.top.length, 'match the sound best once both curves are worked out in full'],
+    [last.length, last.length > 1 ? 'also have a third plane passing at the right moment. One of them is right'
+      : 'also has a third plane passing at the right moment'],
   ];
   $('steps').innerHTML = steps.map(([n, t], i) =>
     `<li><button type="button" id="step${i}"><b>${n.toLocaleString('en-US')}</b><span>${t}</span></button></li>`).join('');
@@ -85,11 +86,11 @@ const usMap = (us, day) => {
       if (fill) g.fill(); else g.stroke();
     };
     g.globalAlpha = at > 2 ? mix : 1 - mix;
-    if (Math.max(at, from) > 2) for (const t of day.top) if (at === 3 || t !== last) {
+    if (Math.max(at, from) > 2) for (const t of day.top) if (at === 3 || !t.final) {
       g.globalAlpha = at === 3 ? mix : from >= 3 ? 1 - mix : 0;
       ring(t, 5, true);
     }
-    if (at === 4) { g.globalAlpha = mix; ring(last, 5, true); ring(last, 13); }
+    if (at === 4) { g.globalAlpha = mix; for (const t of last) ring(t, 5, true); ring(last[0], 13); }
   };
   const show = i => {
     if (i !== at) { from = at; at = i; mix = 0; }
@@ -97,8 +98,8 @@ const usMap = (us, day) => {
     $('tracks').style.opacity = i ? .16 : .95;
     const f = $('found');
     f.hidden = i !== 4;
-    f.style.left = `${last.x / 9.75 + 1}%`;
-    f.style.top = `${last.y / 6.1 + 2}%`;
+    f.style.left = `${last[0].x / 9.75 + 1}%`;
+    f.style.top = `${last[0].y / 6.1 + 2}%`;
     const t0 = performance.now(), step = now => {
       mix = calm.matches ? 1 : Math.min(1, (now - t0) / 600);
       draw();

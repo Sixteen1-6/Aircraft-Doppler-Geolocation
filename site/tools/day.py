@@ -72,7 +72,7 @@ def tracks(cache, out, lat_col, lon_col):
 def main():
     from common import CONUS, DATE
 
-    from flyloc import adsb
+    from flyloc import adsb, geo
     name = sys.argv[1] if len(sys.argv) > 1 else "oyster_bay"
     work = Path(os.environ["WALK_DATA"]) / "us" / name
     cache = adsb.cache_path(DATE, CONUS)
@@ -85,11 +85,15 @@ def main():
     x, y = albers(np.array([s[0] for s in spots]), np.array([s[1] for s in spots]))
     pairs = [[round(float(a), 1), round(float(b), 1), int(s in kept)] for a, b, s in zip(x, y, spots)]
     run = json.loads((work / "holdout.json").read_text())
+    key = json.loads((US / "recordings" / "oyster_bay" / "answer_key.json").read_text())      # public: colsto's video
+    prim = [i for i, r in enumerate(run["candidates"]) if r["search"] == 0][:15]
     top = []
-    for i, r in enumerate(run["candidates"][:15]):
+    for i in sorted({*prim, *run["finalists"]}):
+        r = run["candidates"][i]
         i_x, i_y = albers(np.array([r["lat"]]), np.array([r["lon"]]))
         top.append({"x": round(float(i_x[0]), 1), "y": round(float(i_y[0]), 1), "lat": r["lat"], "lon": r["lon"],
                     "start": r["rec_start_utc"], "score": r["total"], "explains": r.get("explains", []),
+                    "km": round(geo.dist_m(r["lat"], r["lon"], key["lat"], key["lon"]) / 1000, 2),
                     "final": i in run["finalists"]})
     data = {"date": DATE, "aircraft": aircraft, "positions": seen, "pairs": pairs, "verdict": run["verdict"],
             "top": top}

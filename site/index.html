@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Aircraft Doppler geolocation</title>
-<meta name="claude:search" content="Project website for an open-source program that works out where a recording was made from the pitch of passing propeller planes. Step through a US map from 46,314 aircraft to one spot, drag a microphone until two measured pitch curves fit, see the hour as a spectrogram, read the results and limits, and get the code. Deep chart blue and white with magenta marks; a landing page and demo.">
+<meta name="claude:search" content="Project website for an open-source program that works out where a recording was made from the pitch of passing propeller planes. Step through a US map from 46,314 aircraft to two spots, drag a microphone until two measured pitch curves fit, see the hour as a spectrogram, read the results and limits, and get the code. Deep chart blue and white with magenta marks; a landing page and demo.">
 <meta name="description" content="Work out where a recording was made from the planes heard in it, matched against public flight data.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,8 +24,8 @@
 <main id="main">
 <section class="blue band hero" aria-labelledby="h1">
   <div class="say">
-    <h1 id="h1">We found a microphone from the sound of two passing planes</h1>
-    <p>Planes broadcast where they are. A recording holds how they passed: when each one was closest, and how fast its pitch fell. Search every flight of the day for two that fit, and only one place is left.</p>
+    <h1 id="h1">Two passing planes can give away where a recording was made</h1>
+    <p>Planes broadcast where they are. A recording holds how they passed: when each one was closest, and how fast its pitch fell. Search every flight of the day for two that fit, and only a few places are left.</p>
     <ol id="steps" class="steps"></ol>
     <button id="play" class="play" type="button">Play the search</button>
   </div>
@@ -92,12 +92,12 @@
     <article>
       <h3>Oyster Bay, fly-overs traced by hand</h3>
       <p class="big">110 m</p>
-      <p>Located. The recording's start came out 0.4 s off. On sound alone the lead over the second-best spot was 1%; a faint third plane, kept out of the search, is what settled it.</p>
+      <p>Ambiguous: two spots fit equally well. One is 110 m from the microphone, with the start of the recording right to half a second. The other is 134 km away, and nothing in the sound tells them apart.</p>
     </article>
     <article>
       <h3>Oyster Bay, fully automatic</h3>
-      <p class="big">2 spots</p>
-      <p>Ambiguous. With no help from us, the program ended with two spots it couldn't tell apart. One of them is right, 120 m from the microphone.</p>
+      <p class="big">130 m</p>
+      <p>With the start time known to 15 seconds, its best guess is 130 m from the microphone. With only the date, its best guess is wrong, 53 km away. Both times it says ambiguous: the match could be luck.</p>
     </article>
     <article class="wide">
       <h3>Ten recordings it had never seen</h3>
