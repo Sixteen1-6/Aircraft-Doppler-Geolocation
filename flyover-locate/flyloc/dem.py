@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import gzip
 import math
-import urllib.request
 
 import numpy as np
 
-from flyloc import data_root
+from flyloc import data_root, net
 
 URL = "https://s3.amazonaws.com/elevation-tiles-prod/skadi/{ns}/{name}.hgt.gz"
 
@@ -26,10 +25,8 @@ def _tile(lat_floor, lon_floor):
     path = data_root() / "dem" / f"{name}.hgt.gz"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".part")
         print(f"  terrain tile {name}: downloading")
-        urllib.request.urlretrieve(URL.format(ns=ns, name=name), tmp)
-        tmp.replace(path)
+        net.download(URL.format(ns=ns, name=name), path, connections=1)
     raw = gzip.decompress(path.read_bytes())
     n = int(math.isqrt(len(raw) // 2))
     a = np.frombuffer(raw, ">i2").reshape(n, n).astype(np.float32)

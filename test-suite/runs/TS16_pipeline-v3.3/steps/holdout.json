@@ -1,0 +1,2428 @@
+{
+ "verdict": "ambiguous: 2 candidates have the same hold-out evidence",
+ "searches_planned": 1,
+ "margin": 0.006659670241686014,
+ "expected_chance_others": 2.3952095808383236,
+ "finalists": [
+  0,
+  5
+ ],
+ "best_p_luck": 0.0998003992015968,
+ "suspect_flyovers": [
+  "H2"
+ ],
+ "flyovers": [
+  {
+   "name": "H2",
+   "t": 983.5,
+   "fit": "H2.json"
+  },
+  {
+   "name": "E1",
+   "t": 1497.1,
+   "fit": "E1.json"
+  },
+  {
+   "name": "H1",
+   "t": 1964.6,
+   "fit": "H1.json"
+  },
+  {
+   "name": "E2",
+   "t": 2119.4,
+   "fit": "E2.json"
+  }
+ ],
+ "luck": {
+  "shifts": 20,
+  "per_holdout": [
+   0.14285714285714285,
+   0.0998003992015968
+  ],
+  "evidence_weight": [
+   1.9459101490553132,
+   2.3045830956567186
+  ],
+  "per_flyover": {
+   "H2": 0.0998003992015968,
+   "H1": 0.14285714285714285
+  },
+  "tries_per_flyover": {
+   "H2": 500,
+   "H1": 475
+  },
+  "weight_per_flyover": {
+   "H2": 2.3045830956567186,
+   "H1": 1.9459101490553132
+  }
+ },
+ "candidates": [
+  {
+   "total": 27.20036356574764,
+   "events": [
+    9.447677254894433,
+    17.752686310853207
+   ],
+   "delta": 0.75,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712436067.0600934,
+   "d_cpa": [
+    2345.8378534335325,
+    1510.8044270503626
+   ],
+   "t_cpa_rx": [
+    1712437563.702986,
+    1712438186.9949718
+   ],
+   "lat": 28.68094132604014,
+   "lon": -81.71489918575232,
+   "elev": 29.0,
+   "fid1": 33587,
+   "fid2": 91502,
+   "t1_cpa": 1712437548.0,
+   "t2_cpa": 1712438172.0,
+   "coarse": 32.26585260781744,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.5791770983337374,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.162201363059832,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7161956482890937,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.596277388485876,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "ac6224/PA24/N8973P#33587",
+   "flight2": "a936dd/P28A/N693LH#91502",
+   "hex1": "ac6224",
+   "hex2": "a936dd",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 1,
+   "holdout_chance_each": 0.17500000000000002,
+   "holdout_hits": [
+    {
+     "holdout": 1,
+     "flyover": 0,
+     "name": "H2",
+     "fit": "H2.json",
+     "plane": "N7729P PA24",
+     "icao": "aa7416",
+     "utc": 1712437052.0,
+     "dist_m": 3340.3104864725256,
+     "rms_hz": 3.650655764758128,
+     "pitch_step": -0.2045454545454547
+    }
+   ],
+   "holdout_confirmed": 1,
+   "holdout_evidence": 2.3045830956567186,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 0,
+   "answer_p_luck": 0.0998003992015968,
+   "answer_evidence": 2.3045830956567186,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2",
+    "H2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 27.01921811394579,
+   "events": [
+    8.89439011236104,
+    18.12482800158475
+   ],
+   "delta": 0.25,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712423125.723684,
+   "d_cpa": [
+    2309.7529353338464,
+    2081.1884974458267
+   ],
+   "t_cpa_rx": [
+    1712424622.8665767,
+    1712425244.889412
+   ],
+   "lat": 35.55121052391262,
+   "lon": -82.63696345654458,
+   "elev": 662.0,
+   "fid1": 89427,
+   "fid2": 38325,
+   "t1_cpa": 1712424612.0,
+   "t2_cpa": 1712425236.0,
+   "coarse": 30.009565906414437,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.665415237104933,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.335250474835784,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5464956667127672,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.2180452056125515,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "c013bf/C182/C-FHMK#89427",
+   "flight2": "a1aa2a/T206/N206VB#38325",
+   "hex1": "c013bf",
+   "hex2": "a1aa2a",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 2,
+   "holdout_chance_each": 0.056249999999999994,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 1,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.73670418896322,
+   "events": [
+    9.00066050389372,
+    17.7360436850695
+   ],
+   "delta": 2.5,
+   "scales": [
+    1.0133333333333334,
+    0.9933333333333333
+   ],
+   "rec_start_utc": 1712438020.4974809,
+   "d_cpa": [
+    2649.7941988236244,
+    1488.669079762343
+   ],
+   "t_cpa_rx": [
+    1712439515.3903735,
+    1712440141.06398
+   ],
+   "lat": 33.327458802241246,
+   "lon": -117.51746672692344,
+   "elev": 0.0,
+   "fid1": 11349,
+   "fid2": 66860,
+   "t1_cpa": 1712439508.0,
+   "t2_cpa": 1712440132.0,
+   "coarse": 25.541229236224467,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6715330960780981,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.3475268304756667,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.986677780123029,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 2.1991357164684615,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a6698f/RV9/N512HC#11349",
+   "flight2": "a7d4ea/C172/N6031L#66860",
+   "hex1": "a6698f",
+   "hex2": "a7d4ea",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 3,
+   "holdout_chance_each": 0.178125,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 2,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.467825984458646,
+   "events": [
+    7.5179762794748255,
+    18.94984970498382
+   ],
+   "delta": 0.25,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712422501.9317725,
+   "d_cpa": [
+    3395.518785944976,
+    1158.8601943720814
+   ],
+   "t_cpa_rx": [
+    1712423999.074665,
+    1712424621.1295545
+   ],
+   "lat": 28.95045803004396,
+   "lon": -80.99327389941358,
+   "elev": 18.0,
+   "fid1": 73287,
+   "fid2": 38741,
+   "t1_cpa": 1712423992.0,
+   "t2_cpa": 1712424620.0,
+   "coarse": 32.75088945055796,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.9802052487384595,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.9669214812527065,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.4884994525049751,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.0887815811003951,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a9d233/BE58/N7318A#73287",
+   "flight2": "a81e3a/AA5/N622FT#38741",
+   "hex1": "a9d233",
+   "hex2": "a81e3a",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 4,
+   "holdout_chance_each": 0.346875,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 3,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.439932831872206,
+   "events": [
+    8.770602116542888,
+    17.66933071532932
+   ],
+   "delta": 1.5,
+   "scales": [
+    1.0066666666666666,
+    1.0
+   ],
+   "rec_start_utc": 1712425736.9558096,
+   "d_cpa": [
+    2078.2796881144654,
+    1686.2170735447983
+   ],
+   "t_cpa_rx": [
+    1712427232.8487022,
+    1712427856.3566866
+   ],
+   "lat": 33.12657990059288,
+   "lon": -111.70228482433292,
+   "elev": 531.0,
+   "fid1": 93701,
+   "fid2": 31485,
+   "t1_cpa": 1712427228.0,
+   "t2_cpa": 1712427852.0,
+   "coarse": 18.75659768302994,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.8143553972008726,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.6341201255451194,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.8701788385234412,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.9394795363419752,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a5243d/PA24/N430MM#93701",
+   "flight2": "a7e3c3/P28R/N6071H#31485",
+   "hex1": "a5243d",
+   "hex2": "a7e3c3",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 5,
+   "holdout_chance_each": 0.44375,
+   "holdout_hits": [
+    {
+     "holdout": 0,
+     "flyover": 2,
+     "name": "H1",
+     "fit": "H1.json",
+     "plane": "N28978 P28A",
+     "icao": "a2f2d8",
+     "utc": 1712427660.0,
+     "dist_m": 9732.12835196485,
+     "rms_hz": 6.5101534657443345,
+     "pitch_step": 0.0
+    }
+   ],
+   "holdout_confirmed": 1,
+   "holdout_evidence": 1.9459101490553132,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 4,
+   "answer_p_luck": 0.22840034217279725,
+   "answer_evidence": 1.9459101490553132,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2",
+    "H1"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.34325273387536,
+   "events": [
+    8.606617303433755,
+    17.736635430441606
+   ],
+   "delta": 0.0,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712426500.040628,
+   "d_cpa": [
+    2567.2585286827048,
+    1756.3147988757203
+   ],
+   "t_cpa_rx": [
+    1712427997.4335206,
+    1712428620.2978802
+   ],
+   "lat": 35.0031293082554,
+   "lon": -120.4732913198553,
+   "elev": 86.0,
+   "fid1": 27846,
+   "fid2": 16274,
+   "t1_cpa": 1712428004.0,
+   "t2_cpa": 1712428628.0,
+   "coarse": 31.38792349385821,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7472976896830454,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.499559281711515,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7300990912150744,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.6272657805793846,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a683b8/RV9/N519JT#27846",
+   "flight2": "a9dbc1/C172/N734UZ#16274",
+   "hex1": "a683b8",
+   "hex2": "a9dbc1",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 6,
+   "holdout_chance_each": 0.171875,
+   "holdout_hits": [
+    {
+     "holdout": 1,
+     "flyover": 0,
+     "name": "H2",
+     "fit": "H2.json",
+     "plane": "N96621 C172",
+     "icao": "ad7528",
+     "utc": 1712427484.0,
+     "dist_m": 2730.2150484258846,
+     "rms_hz": 4.043997465780156,
+     "pitch_step": -0.18433179723502324
+    }
+   ],
+   "holdout_confirmed": 1,
+   "holdout_evidence": 2.3045830956567186,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 5,
+   "answer_p_luck": 0.0998003992015968,
+   "answer_evidence": 2.3045830956567186,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2",
+    "H2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.33295400332103,
+   "events": [
+    7.555252407128726,
+    18.777701596192305
+   ],
+   "delta": 2.75,
+   "scales": [
+    1.0133333333333334,
+    1.0
+   ],
+   "rec_start_utc": 1712415980.6150045,
+   "d_cpa": [
+    2776.7082280887817,
+    1555.746127339514
+   ],
+   "t_cpa_rx": [
+    1712417475.2578971,
+    1712418100.0749376
+   ],
+   "lat": 34.336822128037,
+   "lon": -84.25357449548352,
+   "elev": 333.0,
+   "fid1": 38213,
+   "fid2": 42076,
+   "t1_cpa": 1712417444.0,
+   "t2_cpa": 1712418072.0,
+   "coarse": 25.826148241265745,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.9554630269526138,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.9172726882196836,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.6700485950121404,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.4934235134766844,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a49bf6/P32R/N39639#38213",
+   "flight2": "a027d5/C72R/N109TJ#42076",
+   "hex1": "a49bf6",
+   "hex2": "a027d5",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 7,
+   "holdout_chance_each": 0.11249999999999999,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 6,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.30838469926778,
+   "events": [
+    7.679736913804011,
+    18.62864778546377
+   ],
+   "delta": 3.75,
+   "scales": [
+    1.02,
+    1.0
+   ],
+   "rec_start_utc": 1712415966.8598204,
+   "d_cpa": [
+    2484.448321193649,
+    1506.8286744874251
+   ],
+   "t_cpa_rx": [
+    1712417460.502713,
+    1712418086.0473921
+   ],
+   "lat": 30.149573905143665,
+   "lon": -82.28232907642659,
+   "elev": 43.0,
+   "fid1": 59454,
+   "fid2": 50152,
+   "t1_cpa": 1712417472.0,
+   "t2_cpa": 1712418100.0,
+   "coarse": 30.1388766061176,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 1.0081994419282683,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 2.023095818215541,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.4965588131878081,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.1067445151874582,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a4f0dc/P28R/N41724#59454",
+   "flight2": "a7ee78/EV97/N61XF#50152",
+   "hex1": "a4f0dc",
+   "hex2": "a7ee78",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 8,
+   "holdout_chance_each": 0.053125,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 7,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.240673456341028,
+   "events": [
+    9.412390773304395,
+    16.828282683036633
+   ],
+   "delta": 0.5,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712416478.3672302,
+   "d_cpa": [
+    2277.8356031385374,
+    1689.4282680009612
+   ],
+   "t_cpa_rx": [
+    1712417975.2601228,
+    1712418595.2112222
+   ],
+   "lat": 33.343018952797095,
+   "lon": -117.61747822520628,
+   "elev": 0.0,
+   "fid1": 25000,
+   "fid2": 66546,
+   "t1_cpa": 1712417968.0,
+   "t2_cpa": 1712418592.0,
+   "coarse": 20.755877974296897,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6044833585945161,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.2129819796512644,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.8224098140923949,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.83301056553565,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa83a0/SR22/N777GB#25000",
+   "flight2": "a6d0ea/C172/N5383D#66546",
+   "hex1": "aa83a0",
+   "hex2": "a6d0ea",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 9,
+   "holdout_chance_each": 0.043750000000000004,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 8,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.235664113923228,
+   "events": [
+    8.767846397962808,
+    17.467817715960418
+   ],
+   "delta": 5.0,
+   "scales": [
+    1.0266666666666666,
+    1.0
+   ],
+   "rec_start_utc": 1712445125.9281268,
+   "d_cpa": [
+    2431.2279608156455,
+    1858.5307536119192
+   ],
+   "t_cpa_rx": [
+    1712446618.3210194,
+    1712447245.512473
+   ],
+   "lat": 28.421130086249764,
+   "lon": -81.71600339789804,
+   "elev": 39.0,
+   "fid1": 56869,
+   "fid2": 9154,
+   "t1_cpa": 1712446616.0,
+   "t2_cpa": 1712447240.0,
+   "coarse": 31.6007608569358,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7422671234940339,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.4894647339494365,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.9484870901819172,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 2.114015212107251,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "ab9b31/COL4/N847PT#56869",
+   "flight2": "a3c825/C177/N34273#9154",
+   "hex1": "ab9b31",
+   "hex2": "a3c825",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 10,
+   "holdout_chance_each": 0.028124999999999997,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 9,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.232167125119215,
+   "events": [
+    8.743255313995963,
+    17.488911811123252
+   ],
+   "delta": 0.75,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712444928.9067397,
+   "d_cpa": [
+    1952.761178369004,
+    1639.1557249927719
+   ],
+   "t_cpa_rx": [
+    1712446425.5496323,
+    1712447048.1983898
+   ],
+   "lat": 48.005854675497446,
+   "lon": -122.58118228448994,
+   "elev": 0.0,
+   "fid1": 44682,
+   "fid2": 3544,
+   "t1_cpa": 1712446420.0,
+   "t2_cpa": 1712447044.0,
+   "coarse": 20.178929355549663,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.8608628356068986,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.7274439266128871,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.6586119090601414,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.467933100028904,
+      "n": 565,
+      "coverage": 0.9982332155477032,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a588ba/C182/N456DJ#44682",
+   "flight2": "aa9e1f/C172/N78303#3544",
+   "hex1": "a588ba",
+   "hex2": "aa9e1f",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 11,
+   "holdout_chance_each": 0.0375,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 10,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.16043756941635,
+   "events": [
+    7.9855095399968725,
+    18.174928029419476
+   ],
+   "delta": -3.25,
+   "scales": [
+    0.98,
+    1.0
+   ],
+   "rec_start_utc": 1712421733.1496794,
+   "d_cpa": [
+    2943.389823433192,
+    1545.647945943806
+   ],
+   "t_cpa_rx": [
+    1712423233.792572,
+    1712423852.2865758
+   ],
+   "lat": 38.436927045600896,
+   "lon": -121.8676798501987,
+   "elev": 21.0,
+   "fid1": 83975,
+   "fid2": 72773,
+   "t1_cpa": 1712423224.0,
+   "t2_cpa": 1712423852.0,
+   "coarse": 29.742338754852447,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7882919228764365,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.5818200510548122,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5081243232360648,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.1325220554733304,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "addbb3/P46T/N992ST#83975",
+   "flight2": "a6a30f/VTRA/N527BG#72773",
+   "hex1": "addbb3",
+   "hex2": "a6a30f",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 12,
+   "holdout_chance_each": 0.109375,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 11,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 26.064574208597485,
+   "events": [
+    8.020809098189364,
+    18.04376511040812
+   ],
+   "delta": 2.75,
+   "scales": [
+    1.0133333333333334,
+    1.0
+   ],
+   "rec_start_utc": 1712415794.9792387,
+   "d_cpa": [
+    2351.8988559370678,
+    1463.455630544599
+   ],
+   "t_cpa_rx": [
+    1712417289.6221313,
+    1712417914.6408982
+   ],
+   "lat": 41.336402539725235,
+   "lon": -85.28207367071208,
+   "elev": 290.0,
+   "fid1": 50193,
+   "fid2": 92597,
+   "t1_cpa": 1712417284.0,
+   "t2_cpa": 1712417908.0,
+   "coarse": 29.502473687368237,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7483860644904577,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.5017432608231436,
+      "n": 516,
+      "coverage": 0.9247311827956989,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.8290217194993172,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.8477473698168418,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a1f178/SR22/N224SL#50193",
+   "flight2": "aca851/P28A/N9143J#92597",
+   "hex1": "a1f178",
+   "hex2": "aca851",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 13,
+   "holdout_chance_each": 0.065625,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 12,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.914516680298135,
+   "events": [
+    8.07903377475271,
+    17.835482905545422
+   ],
+   "delta": 1.75,
+   "scales": [
+    1.0066666666666666,
+    1.0
+   ],
+   "rec_start_utc": 1712408049.642216,
+   "d_cpa": [
+    2317.2704417752907,
+    1387.6139402754218
+   ],
+   "t_cpa_rx": [
+    1712409545.2851086,
+    1712410169.4492774
+   ],
+   "lat": 28.81461449011492,
+   "lon": -82.02293312284124,
+   "elev": 23.0,
+   "fid1": 41725,
+   "fid2": 59156,
+   "t1_cpa": 1712409540.0,
+   "t2_cpa": 1712410164.0,
+   "coarse": 30.28883347063025,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.8414182528388796,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.6884256010227763,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.600189341242388,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.3377192063707308,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a8b982/BE35/N661SB#41725",
+   "flight2": "a7d12e/C172/N6021F#59156",
+   "hex1": "a8b982",
+   "hex2": "a7d12e",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 14,
+   "holdout_chance_each": 0.11249999999999999,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 13,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.914324243920102,
+   "events": [
+    8.018789831796251,
+    17.89553441212385
+   ],
+   "delta": 0.0,
+   "scales": [
+    0.9933333333333333,
+    0.9933333333333333
+   ],
+   "rec_start_utc": 1712423389.7972558,
+   "d_cpa": [
+    1583.3414477978747,
+    1450.456740289838
+   ],
+   "t_cpa_rx": [
+    1712424887.1901484,
+    1712425510.3936102
+   ],
+   "lat": 34.36090232194322,
+   "lon": -118.87208411783233,
+   "elev": 450.0,
+   "fid1": 94698,
+   "fid2": 95544,
+   "t1_cpa": 1712424884.0,
+   "t2_cpa": 1712425508.0,
+   "coarse": 20.47134625123552,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7336707506586705,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.4722148871316452,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7426575455886614,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.6552564236372946,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa3e47/PA24/N7593P#94698",
+   "flight2": "ab7d41/P28R/N8398H#95544",
+   "hex1": "aa3e47",
+   "hex2": "ab7d41",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 15,
+   "holdout_chance_each": 0.1625,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 14,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.865022293500665,
+   "events": [
+    7.3675889736273295,
+    18.497433319873334
+   ],
+   "delta": 3.0,
+   "scales": [
+    1.0133333333333334,
+    1.0
+   ],
+   "rec_start_utc": 1712360627.1167214,
+   "d_cpa": [
+    1980.489627319671,
+    1763.7793839942844
+   ],
+   "t_cpa_rx": [
+    1712362121.509614,
+    1712362746.4885128
+   ],
+   "lat": 38.37120739189543,
+   "lon": -122.71583393176282,
+   "elev": 27.0,
+   "fid1": 89341,
+   "fid2": 73213,
+   "t1_cpa": 1712362116.0,
+   "t2_cpa": 1712362740.0,
+   "coarse": 18.911698227348037,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 1.3208539421862073,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 2.65048161681144,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.6340017505189175,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.4130812732965654,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a05b45/SR22/N122BM#89341",
+   "flight2": "a05aad/C172/N12161#73213",
+   "hex1": "a05b45",
+   "hex2": "a05aad",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 16,
+   "holdout_chance_each": 0.021875000000000002,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 15,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.807729194350387,
+   "events": [
+    8.727828995529485,
+    17.0799001988209
+   ],
+   "delta": -0.5,
+   "scales": [
+    0.9933333333333333,
+    1.0
+   ],
+   "rec_start_utc": 1712412018.5878298,
+   "d_cpa": [
+    1732.7218656375119,
+    1673.304975347559
+   ],
+   "t_cpa_rx": [
+    1712413516.4807224,
+    1712414138.3331416
+   ],
+   "lat": 39.70007270498564,
+   "lon": -86.56110842270932,
+   "elev": 258.0,
+   "fid1": 3895,
+   "fid2": 8090,
+   "t1_cpa": 1712413508.0,
+   "t2_cpa": 1712414132.0,
+   "coarse": 18.843537446819553,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7303843123512309,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.4656201804495148,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7631557475370438,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.7009434036587263,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "ad0e22/DA40/N940L#3895",
+   "flight2": "ac53ac/P28A/N8936J#8090",
+   "hex1": "ad0e22",
+   "hex2": "ac53ac",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 17,
+   "holdout_chance_each": 0.25,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 16,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.774179828055665,
+   "events": [
+    8.591416382721599,
+    17.182763445334068
+   ],
+   "delta": 1.5,
+   "scales": [
+    1.0066666666666666,
+    1.0066666666666666
+   ],
+   "rec_start_utc": 1712442517.4805782,
+   "d_cpa": [
+    1926.7670907771244,
+    1695.8481103022746
+   ],
+   "t_cpa_rx": [
+    1712444013.3734708,
+    1712444635.5474863
+   ],
+   "lat": 41.869250304955365,
+   "lon": -88.4024485707694,
+   "elev": 237.0,
+   "fid1": 39567,
+   "fid2": 45421,
+   "t1_cpa": 1712444008.0,
+   "t2_cpa": 1712444632.0,
+   "coarse": 19.78315003745812,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.7593848153218515,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.523813821356315,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5682997473859572,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.2666427655648929,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a8d4e1/C182/N6684M#39567",
+   "flight2": "a1c39a/C172/N2122M#45421",
+   "hex1": "a8d4e1",
+   "hex2": "a1c39a",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 18,
+   "holdout_chance_each": 0.125,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 17,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.46461366787089,
+   "events": [
+    7.18631723234855,
+    18.27829643552234
+   ],
+   "delta": 4.25,
+   "scales": [
+    1.02,
+    1.0
+   ],
+   "rec_start_utc": 1712410184.682261,
+   "d_cpa": [
+    2351.984982874784,
+    1766.305771171209
+   ],
+   "t_cpa_rx": [
+    1712411677.8251536,
+    1712412303.898261
+   ],
+   "lat": 28.648712890838127,
+   "lon": -82.08855520668689,
+   "elev": 27.0,
+   "fid1": 75324,
+   "fid2": 98557,
+   "t1_cpa": 1712411672.0,
+   "t2_cpa": 1712412296.0,
+   "coarse": 30.94045527014604,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 1.335503699241261,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 2.6798784414905605,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7437077718018382,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.6575971979227768,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a59030/DA40/N458DS#75324",
+   "flight2": "ad3f14/C82S/N95242#98557",
+   "hex1": "a59030",
+   "hex2": "ad3f14",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 19,
+   "holdout_chance_each": 0.08125,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 18,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.432334766348365,
+   "events": [
+    7.831953070717728,
+    17.600381695630638
+   ],
+   "delta": -2.75,
+   "scales": [
+    0.9866666666666667,
+    1.0
+   ],
+   "rec_start_utc": 1712406006.966643,
+   "d_cpa": [
+    3084.8093966499946,
+    1497.8533284884202
+   ],
+   "t_cpa_rx": [
+    1712407507.1095357,
+    1712408126.5126574
+   ],
+   "lat": 32.6644700813267,
+   "lon": -96.80064241152122,
+   "elev": 173.0,
+   "fid1": 94905,
+   "fid2": 62225,
+   "t1_cpa": 1712407496.0,
+   "t2_cpa": 1712408124.0,
+   "coarse": 29.634921516145557,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.9675227654497378,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.9414722716628576,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5290540255817378,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.1791707759478949,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa504d/BE36/N7639N#94905",
+   "flight2": "a1ea91/C208/N222XW#62225",
+   "hex1": "aa504d",
+   "hex2": "a1ea91",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 20,
+   "holdout_chance_each": 0.065625,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 19,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.431657605286674,
+   "events": [
+    9.340264487698581,
+    16.09139311758809
+   ],
+   "delta": 0.25,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712423681.8510237,
+   "d_cpa": [
+    2156.291102862252,
+    1391.486713652901
+   ],
+   "t_cpa_rx": [
+    1712425178.9939163,
+    1712425799.1957564
+   ],
+   "lat": 32.53872172901349,
+   "lon": -96.20099735775725,
+   "elev": 138.0,
+   "fid1": 69140,
+   "fid2": 14690,
+   "t1_cpa": 1712425176.0,
+   "t2_cpa": 1712425800.0,
+   "coarse": 31.480406216353426,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6403478545125254,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.284949200318795,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.7114587170315491,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.5857195803292727,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa087b/C182/N7457S#69140",
+   "flight2": "a488e5/M20P/N3910N#14690",
+   "hex1": "aa087b",
+   "hex2": "a488e5",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 21,
+   "holdout_chance_each": 0.03125,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 20,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.427651630018943,
+   "events": [
+    8.13184285571188,
+    17.295808774307062
+   ],
+   "delta": 0.75,
+   "scales": [
+    1.0,
+    1.0
+   ],
+   "rec_start_utc": 1712417163.4141908,
+   "d_cpa": [
+    1502.898456758332,
+    1331.0026205124307
+   ],
+   "t_cpa_rx": [
+    1712418660.0570834,
+    1712419282.677925
+   ],
+   "lat": 42.77525947414826,
+   "lon": -86.08549791014708,
+   "elev": 201.0,
+   "fid1": 36001,
+   "fid2": 36002,
+   "t1_cpa": 1712418656.0,
+   "t2_cpa": 1712419280.0,
+   "coarse": 20.380817329218566,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.9477423116810506,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.9017799730584273,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5900809247726422,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.3151892780158183,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "aa31c5/T206/N756QV#36001",
+   "flight2": "aa31c5/T206/N756QV#36002",
+   "hex1": "aa31c5",
+   "hex2": "aa31c5",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 22,
+   "holdout_chance_each": 0.046875,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 21,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.370139544574673,
+   "events": [
+    7.003427336278421,
+    18.366712208296253
+   ],
+   "delta": 1.75,
+   "scales": [
+    1.0066666666666666,
+    1.0
+   ],
+   "rec_start_utc": 1712438483.3081765,
+   "d_cpa": [
+    1447.6937618042004,
+    1653.2120217932452
+   ],
+   "t_cpa_rx": [
+    1712439978.951069,
+    1712440605.606222
+   ],
+   "lat": 39.62370537869748,
+   "lon": -86.13035349136686,
+   "elev": 233.0,
+   "fid1": 49507,
+   "fid2": 50621,
+   "t1_cpa": 1712439980.0,
+   "t2_cpa": 1712440600.0,
+   "coarse": 19.580293096355664,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 1.0481399119024553,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 2.103242061530056,
+      "n": 476,
+      "coverage": 0.8530465949820788,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.6734308333303798,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.500961943181994,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "ad2bda/DA40/N948L#49507",
+   "flight2": "ac9a00/C172/N9107H#50621",
+   "hex1": "ad2bda",
+   "hex2": "ac9a00",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 23,
+   "holdout_chance_each": 0.259375,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 22,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.358015062241076,
+   "events": [
+    7.656731355324759,
+    17.701283706916318
+   ],
+   "delta": 1.0,
+   "scales": [
+    1.0066666666666666,
+    1.0
+   ],
+   "rec_start_utc": 1712368032.5099053,
+   "d_cpa": [
+    2171.5572712225608,
+    1665.7984832219443
+   ],
+   "t_cpa_rx": [
+    1712369528.902798,
+    1712370151.8220046
+   ],
+   "lat": 48.101261924441076,
+   "lon": -122.29905117363165,
+   "elev": 86.0,
+   "fid1": 51413,
+   "fid2": 23552,
+   "t1_cpa": 1712369524.0,
+   "t2_cpa": 1712370148.0,
+   "coarse": 30.1862665232548,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 1.109862524242513,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 2.227097276799451,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 0.5923769752432895,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 1.3203067811141298,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a1c712/P28R/N2130U#51413",
+   "flight2": "a13381/C177/N177DH#23552",
+   "hex1": "a1c712",
+   "hex2": "a13381",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 24,
+   "holdout_chance_each": 0.08437499999999999,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 23,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  },
+  {
+   "total": 25.35710309941662,
+   "events": [
+    9.521987677435874,
+    15.835115421980744
+   ],
+   "delta": 1.75,
+   "scales": [
+    1.0066666666666666,
+    1.0
+   ],
+   "rec_start_utc": 1712409233.8908706,
+   "d_cpa": [
+    1996.7803066463825,
+    1874.5633821321535
+   ],
+   "t_cpa_rx": [
+    1712410729.5337632,
+    1712411353.5839002
+   ],
+   "lat": 29.17089141711945,
+   "lon": -81.04696791318811,
+   "elev": 17.0,
+   "fid1": 11145,
+   "fid2": 10256,
+   "t1_cpa": 1712410724.0,
+   "t2_cpa": 1712411348.0,
+   "coarse": 19.815672074467685,
+   "trace_check": {
+    "events": [
+     {
+      "rms_hz": 0.6005681489468313,
+      "ref_hz": 0.4983448795903025,
+      "ratio": 1.2051255536939964,
+      "n": 558,
+      "coverage": 1.0,
+      "ok": true
+     },
+     {
+      "rms_hz": 1.0587143872727842,
+      "ref_hz": 0.4486661613170063,
+      "ratio": 2.359692971195005,
+      "n": 566,
+      "coverage": 1.0,
+      "ok": true
+     }
+    ],
+    "consistent": true,
+    "rule": "robust rms <= max(4 x fit rms, fit rms + 1 Hz) within +-60 s of CPA"
+   },
+   "scale_at_bound": [
+    false,
+    false
+   ],
+   "flight1": "a48f97/BE35/N393T#11145",
+   "flight2": "a1e892/C172/N222BK#10256",
+   "hex1": "a48f97",
+   "hex2": "a1e892",
+   "search": 0,
+   "search_dir": "",
+   "search_events": [
+    "E1",
+    "E2"
+   ],
+   "holdout_ids": [
+    0,
+    2
+   ],
+   "audio_rank": 25,
+   "holdout_chance_each": 0.71875,
+   "holdout_hits": [],
+   "holdout_confirmed": 0,
+   "holdout_evidence": 0.0,
+   "holdout_names": [
+    "H2",
+    "H1"
+   ],
+   "left_out": "",
+   "answer_group": 24,
+   "answer_p_luck": 1.0,
+   "answer_evidence": 0.0,
+   "answer_holdouts": [
+    "H2",
+    "H1"
+   ],
+   "explains": [
+    "E1",
+    "E2"
+   ],
+   "answer_searches": [
+    0
+   ]
+  }
+ ]
+}

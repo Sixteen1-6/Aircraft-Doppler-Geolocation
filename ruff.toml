@@ -6,7 +6,8 @@
 
 line-length = 120
 target-version = "py310"
-extend-exclude = ["work", "dist"]
+extend-exclude = ["work", "dist", "docs/history/handoff/harness"]   # handoff/harness: scratch
+# scripts kept as a record of how each stage was checked (hard-coded scratch paths), not code that runs here
 
 [lint]
 select = [
@@ -42,9 +43,11 @@ ignore = [
 
 [lint.isort]
 known-first-party = ["afg", "afg_cli", "birdloc", "flyloc"]
+# The walkthrough's own helper modules that need no setup: the local-folder section, last.
+known-local-folder = ["diagnostics", "fastpairs", "kt_fits", "limit", "modes", "outcome", "settings"]
 # The walkthrough's common.py puts afg and flyloc on sys.path, so it (and modules built on it) must be imported
 # before them: a section of its own, ahead of first-party.
 section-order = ["future", "standard-library", "third-party", "walkthrough-setup", "first-party", "local-folder"]
 
 [lint.isort.sections]
-walkthrough-setup = ["by_hand", "common", "trace_report"]
+walkthrough-setup = ["by_hand", "common", "pass_test", "quiet_heard", "scorer", "trace_report"]

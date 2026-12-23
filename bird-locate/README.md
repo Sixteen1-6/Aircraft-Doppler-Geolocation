@@ -14,6 +14,10 @@ real recordings is in "Results" at the end: the cue names a part of the country,
 are wider than they claim. Problems found after the run, left unfixed in the frozen v0.1, are in "Known issues
 in v0.1".
 
+In December 2026 this same version was run on 24 more recordings, with nothing changed: "Later check" in "Results".
+They come from one project and one week in April, so v0.1 stays an optional step, outside `./locate`, until it has
+been tested on recordings nobody has worked with.
+
 There is a second, optional range source, `--range gbif`: eBird checklist frequencies fetched from GBIF instead of
 the range model. The default is unchanged by it. It is described in "Second range source" below.
 
@@ -669,3 +673,20 @@ Order of a test run: commit the code and configuration; run
 failures); `fetch-case all`; `run-cases` and `run-cases --no-date`; commit the verdicts; only then `grade-cases`.
 Each result records the code commit it was made with. A fix made after the first test run that does not change
 scores is logged in the run record and its runs are labelled v0.1.1; a change that does is a new version.
+
+### Later check: 24 recordings from one project, December 2026
+
+v0.1 as frozen, on the test suite's development clips TS21 to TS44 (Eclipse Soundscapes, CC BY 4.0), given the sound
+and the date. The places are few and all recordings are from one week in April 2024, so this says little about other
+regions, seasons or recorders. The 27 sealed clips have not been run.
+
+| | `--range gbif` | default range model |
+|---|---|---|
+| True place inside the 90 % region | 24 of 24 | 24 of 24 |
+| True place inside the 50 % region | 16 of 24 | 21 of 24 |
+| Size of the 90 % region, median | 12 % of CONUS | 28 % of CONUS |
+| Best cell to the true place, median | 182 km | 479 km |
+
+These are the original 48 kHz recordings. The sound has to keep its high notes: on the same clips cut to 4 kHz, the
+rate the test suite stores, `--range gbif` said "no usable bird cue" for 18 of 24. At 16 kHz, on ten of them, the
+median region was 13 % of CONUS and held the true place 9 times.

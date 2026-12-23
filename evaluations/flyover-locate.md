@@ -35,7 +35,7 @@ The approach is a pair constraint, not a single-event fix. Two fly-pasts with a 
 
 ## 2. Exactly what I ran
 
-Environment: Windows 11, Python 3.13 (anaconda), run from inside `flyover-locate/`, `FLYLOC_DATA=C:\Users\shubh\flyover-data`. The repo was not modified. All helper scripts are in `C:\Users\shubh\flyover-data\work\flyloc\`.
+Environment: Windows 11, Python 3.13 (anaconda), run from inside `flyover-locate/`, `FLYLOC_DATA=~/flyover-data`. The repo was not modified. All helper scripts are in `~/flyover-data/work/flyloc/`.
 
 ### 2.1 Finding the fly-overs (audio only, done by me)
 
@@ -53,7 +53,7 @@ Environment: Windows 11, Python 3.13 (anaconda), run from inside `flyover-locate
 ### 2.2 `measure` (each call took about 8-11 s)
 
 ```
-python -m flyloc measure C:\Users\shubh\flyover-data\audio\oyster_bay_48k_mono.wav --start S --end E --band FMIN,FMAX
+python -m flyloc measure ~/flyover-data/audio/oyster_bay_48k_mono.wav --start S --end E --band FMIN,FMAX
 ```
 
 | event | window (s) | band (Hz) | f0 (Hz) | v (m/s) | d (m) | th (s) | rms (Hz) | n |
@@ -69,7 +69,7 @@ python -m flyloc measure C:\Users\shubh\flyover-data\audio\oyster_bay_48k_mono.w
 - Event B is window-sensitive. Across windows, v ranged 93-110 m/s, d 2.2-3.4 km and th 3072.7-3076.3 s. The quoted 1-sigma errors understate this spread by roughly 5x.
 - Ridge and fit overlays: `ridge_A.png`, `ridge_B.png` (made by `ridgeplot.py`, which replicates `cmd_measure` and adds a plot).
 
-`events.json` (`C:\Users\shubh\flyover-data\work\flyloc\events.json`). The ranges were set by me from the measurements above, with generous margins:
+`events.json` (`~/flyover-data/work/flyloc/events.json`). The ranges were set by me from the measurements above, with generous margins:
 
 ```json
 {"a": {"th": 2155.70, "f0": 112.84, "v": [115, 165], "d": [3000, 10000]},
@@ -97,9 +97,9 @@ That gives gap = 920.61 s, with the default tolerance of +-15 s.
 - **Runs 2 and 3: `locate_par.py`**, my parallel replica.
   - It calls the same library functions: `adsb.load`, `audio.spectrogram`, `geo.Grid`, `DEM`, `locate.cpa_table`, `locate.stage_a`, and `locate._score_at` for both pass 1 and the 7x7 refine, with the same default parameters.
   - Only the pool mapping (4 workers) differs, plus a smaller `--refine` and saving the pass-1 table.
-  - Run 2 (`--refine 20`, 1,206 cells) was again too slow (more than 12 s per cell wall time on the loaded machine) and was killed after pass 1. Its pass-1 table was kept: `C:\Users\shubh\flyover-data\locate\2026-09-08_run2_20261127-221037_pass1.json`.
+  - Run 2 (`--refine 20`, 1,206 cells) was again too slow (more than 12 s per cell wall time on the loaded machine) and was killed after pass 1. Its pass-1 table was kept: `~/flyover-data/locate/2026-09-08_run2_20261127-221037_pass1.json`.
   - **Run 3 (`--refine 5`)** is the reported run. Stage A took 371 s and pass 1 took 734 s (cumulative). The refine covered 5 pairs over 228 cells, at about 11-12 s per cell wall time with 4 workers on a machine shared with three other agents. **Total: 3413 s (57 min).**
-  - Log: `locate3.log`. Results: `C:\Users\shubh\flyover-data\locate\2026-09-08_run3_20261127-222901.json`.
+  - Log: `locate3.log`. Results: `~/flyover-data/locate/2026-09-08_run3_20261127-222901.json`.
   - Overlay plots from the stock `python -m flyloc plot <results> --audio ... -n 2`: `...\locate\2026-09-08_run3_20261127-222901_plots\`.
 
 Totals:

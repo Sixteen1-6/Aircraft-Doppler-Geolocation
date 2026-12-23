@@ -1,0 +1,65 @@
+
+# run_blind 2026-12-22T04:33:42: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS14.flac 2024-04-06 --name TS14_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS14_v33: TS14.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 04:33:43
+  c1 box 2092-2168 s, z 150: heard closest 2139.3 s, 45 m/s, 1112 m, f0 180.1 Hz, residual 0.57 Hz -> KEEP
+  c2 box 689-758 s, z 107: heard closest 714.6 s, 79 m/s, 1299 m, f0 121.8 Hz, residual 0.70 Hz -> KEEP
+  c6 box 195-223 s, z 59: heard closest 212.6 s, 50 m/s, 1218 m, f0 135.9 Hz, residual 0.89 Hz -> KEEP
+  c9 box 1532-1554 s, z 53: heard closest 1556.5 s, 50 m/s, 1016 m, f0 237.4 Hz, residual 1.26 Hz -> KEEP
+  c21 box 1111-1127 s, z 29: heard closest 1123.0 s, 52 m/s, 597 m, f0 79.0 Hz, residual 0.53 Hz -> KEEP
+search events: [1556.5, 2139.3] s; hold-outs: [714.6, 212.6, 1123.0] s
+===== extract 04:35:12
+===== pairs 04:35:12
+858881694 nearby sample pairs checked, 75238 flight pairs survive (3 s)
+  of which 33281 near-parallel pairs searched as strips
+===== quiet 04:36:06
+quiet check: 42543 of 75238 pairs pass (94 s)
+===== score 04:37:41
+95 of 202 hypotheses reproduce the traced curves; best 10:
+   1. score  18.51  28.7586, -82.2605  a3ede6/BE36/N352TB#118466 + a08dd7/C150/N135AU#117297  start 22:40:20 UTC  pitch x[1.0333333333333334, 1.0]
+   2. score  18.41  29.3080, -81.1335  ac1e49/C172/N880ER#82680 + ad6b76/C172/N964ER#35594  start 03:05:19 UTC  pitch x[0.9333333333333333, 1.0]
+   3. score  18.25  40.1646, -83.2911  ac6e76/C172/N90SU#35563 + a5f6ef/C172/N4836G#98030  start 20:39:02 UTC  pitch x[1.0533333333333332, 1.0]
+----- search S2: ../H1.json + ../E2.json
+===== S2.pairs 04:54:36
+160705455 nearby sample pairs checked, 11103 flight pairs survive (0 s)
+===== S2.quiet 04:54:53
+quiet check: 4915 of 11103 pairs pass (15 s)
+===== S2.score 04:55:09
+111 of 172 hypotheses reproduce the traced curves; best 10:
+   1. score  26.11  30.1484, -97.8611  a168ac/BE9T/N190FD#2471 + abcd62/COL4/N86KC#16145  start 18:04:23 UTC  pitch x[0.9866666666666667, 1.0]
+----- search S3: ../H2.json + ../E2.json
+===== S3.pairs 04:57:03
+----- search S3 and any after it: left out (the run limit)
+===== holdout 04:57:57
+VERDICT: ambiguous: the evidence could be luck (0.35 other finalists expected to reach it)
+  finalist (#40, search H1+E2, audio #15): 29.08013, -81.34980, recording start 2024-04-06T17:46:17 UTC, ac7041/RV8/N900MB#29745 + ad6f2d/C172/N965ER#7567; explains E2, H1, H2, H3; p_luck 0.0072
+===== trace 04:58:13
+===== slides 04:58:43
+===== done 04:59:57
+slides: /root/flyover-data/us/TS14_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS14_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS14_v33.timing.tsv)
+  pick                                    89  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  0  ok
+  pairs                                   54  ok
+  quiet                                   95  ok
+  score                                 1015  ok
+  S2.pairs                                17  ok
+  S2.quiet                                16  ok
+  S2.score                               114  ok
+  S3.pairs                                54  ok
+  holdout                                 16  ok
+  trace                                   30  ok
+  slides                                  74  ok
+  steps                                 1574
+  steps without the ADS-B download      1574
+  run.sh wall clock                     1574
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS14_v33.*.log
+  /root/flyover-data/us/TS14_v33/report/slides/index.html
+  /root/flyover-data/us/TS14_v33/report/trace/index.html
+
+RESULT: ambiguous: one place fits best, but the match could be luck (best guess 29.08013, -81.34980) [4 of the searches left out to stay within the run limit]

@@ -1,0 +1,35 @@
+{
+ "clip": "TS16",
+ "pipeline_version": "v3.3",
+ "commit": "25905e47887796b049e289ed5ffeca00de318a26",
+ "mode": "A (audio and UTC date only)",
+ "outcome": {
+  "outcome": "ambiguous",
+  "reason": "2 places fit equally well",
+  "places": [
+   {
+    "lat": 28.68094,
+    "lon": -81.7149,
+    "start_utc": "2024-04-06 20:41:07"
+   },
+   {
+    "lat": 35.00313,
+    "lon": -120.47329,
+    "start_utc": "2024-04-06 18:01:40"
+   }
+  ],
+  "verdict": "ambiguous: 2 candidates have the same hold-out evidence",
+  "left_out": 0,
+  "line": "ambiguous: 2 places fit equally well (28.68094, -81.71490; 35.00313, -120.47329)"
+ },
+ "answer": {
+  "lat": 28.68094132604014,
+  "lon": -81.71489918575232,
+  "start_utc": "2024-04-06T20:41:07Z",
+  "verdict": "ambiguous: 2 candidates have the same hold-out evidence",
+  "answer_from": "step 5 finalist"
+ },
+ "exit": 0,
+ "wall_s": 556,
+ "peak_tree_gb": 3.18
+}

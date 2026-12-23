@@ -7,8 +7,11 @@
 #
 # Checks:
 #   1. paths in the working tree: test-suite/answers/, test-suite/tools/build/, any GRADED.md, any answer_key.json
-#      under test-suite/, an answer archive (*.tar under test-suite/), the grader's site cache
-#      (~/.cache/flyover-test-suite/), and the ANSWER_KEY_FILE variable;
+#      or *_key.json under test-suite/, an answer archive (*.tar under test-suite/), the grader's site cache
+#      (~/.cache/flyover-test-suite/), and the ANSWER_KEY_FILE and DEV_TRUTH variables (DEV_TRUTH: the dev
+#      harness's truth file, walkthrough/oyster_bay/us/dev/regress.py), and any quiet-check override (QUIET_*,
+#      HEARD_*, EVENT_EXEMPT_S, STEP4_PRUNE, KC_PASS_TEST: the names walkthrough/oyster_bay/us/common.py
+#      frozen_overrides() returns), which a blind run never takes from the environment;
 #   2. contents: every file in the working tree is hashed and compared with the answer blobs listed in
 #      test-suite/sealed/MANIFEST.tsv, so a copy under another name is caught too;
 #   3. history: any object reachable from any ref (branches, tags, remote-tracking refs, fetched PR refs) that is a
@@ -25,7 +28,7 @@ allow_history=0
 for arg in "$@"; do
   case "$arg" in
     --allow-known-history) allow_history=1 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "blind_check: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
@@ -45,11 +48,14 @@ done
 while IFS= read -r -d '' f; do fail "grading write-up in the working tree: ${f#./}"; done \
   < <(find . -path ./.git -prune -o -name GRADED.md -print0)
 while IFS= read -r -d '' f; do fail "test-clip answer key in the working tree: ${f#./}"; done \
-  < <(find test-suite -name answer_key.json -print0 2>/dev/null)
+  < <(find test-suite \( -name answer_key.json -o -name '*_key.json' \) -print0 2>/dev/null)
 while IFS= read -r -d '' f; do fail "answer archive in the working tree: ${f#./}"; done \
   < <(find test-suite -name '*.tar' -print0 2>/dev/null)
 [ -e "$HOME/.cache/flyover-test-suite" ] && fail "grader's cache of true sites exists: ~/.cache/flyover-test-suite"
 [ -n "${ANSWER_KEY_FILE:-}" ] && fail "ANSWER_KEY_FILE is set in this environment"
+[ -n "${DEV_TRUTH:-}" ] && fail "DEV_TRUTH is set in this environment"
+ovr=$(compgen -e | grep -E '^(QUIET_|HEARD_)|^EVENT_EXEMPT_S$|^STEP4_PRUNE$|^KC_PASS_TEST$' | sort | tr '\n' ' ')
+[ -n "$ovr" ] && fail "quiet-check settings are overridden from the environment (a blind run is frozen): ${ovr}"
 
 # 2. contents -------------------------------------------------------------------------------------------------
 sealed_blobs=$(mktemp)

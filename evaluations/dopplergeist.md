@@ -1,7 +1,7 @@
 # Evaluation: 1337isnot1337/DOPPLERGEIST on the Oyster Bay recording
 
-- Project: `1337isnot1337/DOPPLERGEIST` v0.1.3 (Python + 4 optional C extensions), `git clone --depth 1` at commit `a033f83574a450cb1837bf7c5acfa8b6550634cc` (2026-11-22), in `C:\Users\shubh\flyover-data\repos\dopplergeist` (tracked files not modified).
-- Work dir: `C:\Users\shubh\flyover-data\work\dopplergeist\` (scripts, logs, result tarballs under `results\`). Runtime state (venv, the tool's flight index, job directories) is on the WSL Ubuntu ext4 disk at `/home/shub/dg/` (see section 2).
+- Project: `1337isnot1337/DOPPLERGEIST` v0.1.3 (Python + 4 optional C extensions), `git clone --depth 1` at commit `a033f83574a450cb1837bf7c5acfa8b6550634cc` (2026-11-22), in `~/flyover-data/repos/dopplergeist` (tracked files not modified).
+- Work dir: `~/flyover-data/work/dopplergeist/` (scripts, logs, result tarballs under `results\`). Runtime state (venv, the tool's flight index, job directories) is on the WSL Ubuntu ext4 disk at `~/dg/` (see section 2).
 - Clip: `audio\oyster_bay.webm`, SHA-256 `6884324b…6692d` (verified in WSL; the tool records the same hash as `source_sha256`).
 - ADS-B: the local adsb.lol release `v2026.09.08-planes-readsb-prod-0` (`.tar.aa` + `.tar.ab`), read by the tool's own archive reader. The tool verified both parts against the SHA-256 digests in the GitHub release metadata.
 - Prior given to the tool: only the date 2026-09-08. Start window = the whole UTC day 00:00:00–23:59:59. No box for the primary test.
@@ -66,13 +66,13 @@ I saw these docs while reading the code before running it. I also had the shared
 - The README says native Windows supports only `discover`, and `analyze`/`serve`/`job` need POSIX: `jobs.py` uses `os.killpg`, `prctl`, `start_new_session`, and `pipeline.py` uses a fork context. I therefore ran everything in **WSL2 Ubuntu 24.04 (Python 3.12.3)**, with the processes pinned to 5 CPUs by `taskset -c 0-4` and `search_workers: 4` (the index builder uses n − 1 = 4).
 - WSL has no ffmpeg, and sudo needs a password. I used a 6-line shim, `work\dopplergeist\bin\ffmpeg|ffprobe`, which runs the Windows `ffmpeg.exe 8.1.1` and only translates absolute Linux paths with `wslpath -w`.
 - Venv: `python3 -m venv --without-pip --system-site-packages` (Ubuntu has no `ensurepip`), then `pip install --ignore-installed` of a copy of the source (`work\dopplergeist\build-src`). All four native extensions were built.
-  - Installing onto `/mnt/c` (9p) was so slow that I abandoned it after 22 min. I moved the venv, the cache and the jobs to the WSL ext4 disk (`/home/shub/dg`), where the install took 271 s.
+  - Installing onto `/mnt/c` (9p) was so slow that I abandoned it after 22 min. I moved the venv, the cache and the jobs to the WSL ext4 disk (`~/dg`), where the install took 271 s.
 - **Flight index: one adapter, no tool code changed.** `acquire_inputs` hard-codes provider `staging-0`, but the local archive is `prod-0`. `scripts/build_index.py` therefore calls the tool's own `FlightCache.acquire_day("2026-09-08", provider="prod-0", prepare_scope=(CONUS bounds, day window))`.
   - The cache dir holds the GitHub `release.json` for that tag (8.5 kB, fetched from the GitHub API) and symlinks to the two local tar parts. The tool checked both parts against the release's SHA-256 digests.
   - It also downloaded the 8.6 kB `icao_aircraft_types.js`.
   - Result: `nonjet-v2-3841b55f0d89.sqlite` (3.5 GB), with 34,484,662 samples, 253,108 segments, **32,578 confirmed non-jet flights** and 177,731 prepared tracks. The archive coverage is global, so the index covers CONUS natively.
 - **Terrain:** `{"terrain": {"constant_m": 0.0}}`. The built-in provider downloads Copernicus GLO-90 tiles for every grid point, which means several GB for CONUS and is not allowed under the brief. A constant 0 m ground is the tool's own documented "explicit offline terrain override". It is a modelling deviation for inland and high ground. At Oyster Bay (near sea level) the error is a few tens of metres in receiver height.
-- Operator config (`/home/shub/dg/config-*.json`): `{"flight_indexes": ["…nonjet-v2-3841b55f0d89.sqlite"], "terrain": {"constant_m": 0.0}, "search_workers": 4, "offline": true}`.
+- Operator config (`~/dg/config-*.json`): `{"flight_indexes": ["…nonjet-v2-3841b55f0d89.sqlite"], "terrain": {"constant_m": 0.0}, "search_workers": 4, "offline": true}`.
 
 ### 2.2 Run A – fully automatic, whole CONUS, date only (primary)
 
@@ -216,4 +216,4 @@ These are ideas only. The PolyForm Noncommercial licence forbids reusing the cod
 6. **WSL environment gaps.** `python3 -m venv` failed with `ensurepip is not available ... apt install python3.12-venv` (sudo needs a password), and there is no ffmpeg in WSL. Worked around with `--without-pip --system-site-packages` and the Windows ffmpeg shim.
 7. **Terrain needs a big download.** The built-in terrain provider downloads Copernicus GLO-90 tiles for every searched cell, which is several GB for CONUS and not allowed under the brief. I replaced it with `terrain.constant_m = 0`.
 
-**Files.** Scripts are in `C:\Users\shubh\flyover-data\work\dopplergeist\scripts\`, logs in `...\logs\`, and the job artifacts (minus decoded audio and media) in `...\results\job-conus-auto.tgz`, `job-conus-assisted.tgz` and `job-box-assisted.tgz`. The flight index and full job dirs are in WSL at `/home/shub/dg/`.
+**Files.** Scripts are in `~/flyover-data/work/dopplergeist/scripts/`, logs in `...\logs\`, and the job artifacts (minus decoded audio and media) in `...\results\job-conus-auto.tgz`, `job-conus-assisted.tgz` and `job-box-assisted.tgz`. The flight index and full job dirs are in WSL at `~/dg/`.

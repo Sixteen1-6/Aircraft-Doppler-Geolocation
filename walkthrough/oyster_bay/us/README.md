@@ -1,167 +1,129 @@
-# Oyster Bay: searching every flight in the US, from the real audio
+# The pipeline
 
-Given only the recording and its date (2026-09-08), find where it was made. The search covers every
-aircraft adsb.lol saw over the continental US that day; the answer key is read only at the end, to grade.
+Given a recording and its date, find where it was made by searching every flight over the lower 48 states that day.
+This page describes version 3.3, what the code does today. The reason behind each rule, version by version, is in
+[`docs/history/PIPELINE_v3.2.1.md`](../../../docs/history/PIPELINE_v3.2.1.md).
 
-**Result (pipeline v2, fly-overs traced by hand):** the pipeline's top answer is the true pair, N22NY (Pilatus PC-12) and N93CQ (King Air 350).
-- The spot is **110 m** from the true microphone position.
-- The recording start is **0.4 s** off.
-- It wins out of 3,190 flight pairs that could geometrically have made the two fly-overs.
+You normally don't call anything here yourself: [`./locate`](../../../README.md) at the top of the repository runs it.
 
-On the audio alone its lead is only 1 %. The held-out third fly-over is what separates it: of the top 15
-candidates, only the true spot has a plane there at that moment.
+## What is measured
 
-## What is being measured, in plain words
+A propeller plane hums at a steady pitch. Coming towards you it sounds higher, going away it sounds lower, so on a
+spectrogram one pass draws a falling curve. The curve gives three things:
 
-1. **The sound.** A propeller plane hums at a steady pitch. Flying towards you it sounds higher, flying
-   away lower, like a passing siren. On a spectrogram (a picture of sound: time left to right, pitch
-   bottom to top, brightness = loudness) one pass draws a falling curve.
-2. **What one curve tells us.**
-   - *When* the plane was closest: the middle of the fall.
-   - *How steep* the fall is: steepness = speed² ÷ distance, so close or fast planes fall sharply.
-   - The plane's own *pitch*.
-   - Its *speed*, in principle, from the gap between the high and low ends. Here those ends are too faint
-     to read, so timing and steepness carry the search.
-3. **Two curves fix a place.** Fly-over 1 is at 2155 s and fly-over 2 at 3074 s, 918.6 s apart. Somewhere,
-   one real plane passed a spot making curve 1, and 918.6 s later another passed the same spot making
-   curve 2. Almost nowhere in the country fits both.
-4. **The flight data.** Every airliner and most small planes broadcast their GPS position (ADS-B).
-   adsb.lol archives a whole day: 79,049 aircraft worldwide, 46,314 of them over the US on this day.
+- **when** the plane was closest: the middle of the fall;
+- **how steep** the fall is: speed² ÷ distance, so close or fast planes fall sharply;
+- the plane's own **pitch**.
+
+Two curves fix a place. Somewhere, one real plane passed a spot making the first curve, and so many seconds later
+another passed the same spot making the second. Almost nowhere in the country fits both. Any other fly-over in the
+recording is kept out of the search and used to check the answer.
 
 ## The steps
 
-The numbers in this table are the v2 Oyster Bay run above; what v3.1 changes in each step follows the table.
+| Step | What it does |
+| --- | --- |
+| `pick_events.py` | Finds the fly-overs: draws the spectrogram, detects falling curves, traces and fits them, keeps the plausible ones (30 to 150 m/s, 150 m to 10 km away). The two strongest are searched, the rest are hold-outs. With five or more, up to six different pairs are searched. |
+| `step1_extract.py` | Downloads the day's flight archive once and keeps every position over the US. |
+| `step2_pairs.py` | Finds every pair of propeller flights that could have made the two curves, and the spot where the microphone would have been. The time between them must match within 12 s and the steepness must fit at that spot. |
+| `step3_quiet.py` | Drops a spot when a propeller plane passed within 3 km (a helicopter within 2.5 km) while the recording is quiet: it would have been heard. |
+| `step4_score.py` | The sound test. For a grid of spots around each pair it works out the exact curves a microphone there would hear, turns and climbs included, and measures how bright the spectrogram is along them. The best 100 pairs are refined. |
+| `step5_holdout.py` | The check. At each of the best spots, is there a real plane that explains each hold-out? It works out how likely that is by luck, and gives the verdict. |
 
-| Step | Question it answers | Oyster Bay numbers (v2) | Time (4 cores) |
-|---|---|---|---|
-| 1 `step1_extract.py` | Where was every aircraft over the US that day? | 46,314 aircraft | 5 min |
-| 2 `step2_pairs.py` | Which two real planes could have made fly-overs 1 and 2, and where would the microphone be? A plane is closest when it is abeam you, so the microphone sits on the line through the plane at right angles to its heading. Two planes' lines cross at one spot; keep it if the timing (918.6 ± 12 s) and the steepness of both curves fit there. | 126,249 propeller flight pieces, 32 million sample pairs checked → **3,190 flight pairs** | 1 min |
-| 3 `step3_quiet.py` | Quiet check: while the recording hears nothing, did a propeller plane pass within 3 km (helicopter 2.5 km)? It would have been heard, so that spot is wrong. Jets are not counted: an airliner roars but makes no propeller tone. | **1,204 pairs** pass | 1 min |
-| 4 `step4_score.py` | The audio test: for 81 spots around each crossing, `afg` models the exact curves a microphone there would hear from the two planes' real paths, including turns, climbs and the sound's travel time. It measures how bright the spectrogram is along both curves on one shared clock, then refines the best 40 pairs to 25 m and checks the model follows the traced ridge. | 90,477 spots scored; true pair 4th after the coarse pass, **1st after the fine pass** | 3 min |
-| 5 `step5_holdout.py` | Hold-out: the recording has a faint third fly-over at ~1,409 s that steps 2–4 never used. At each top spot, on its own clock, does a real non-jet plane pass within 10 km at that moment? | **only #1 passes**: N7681Y (PA-30) 8.2 km away, heard at 1,406 s | 1 min |
+## The verdict
 
-### What pipeline v3.1 changes (the current code)
+| Verdict | Meaning |
+| --- | --- |
+| **located** | One place stands alone, and fewer than 0.05 other places would be expected to do as well by luck (1 chance in 20). |
+| **ambiguous** | Several places explain the recording equally well, or the best one could be luck. The candidates are listed. |
+| **not located** | Nothing fits, there are fewer than two usable fly-overs, or the search would be too large. |
 
-v3 and v3.1 were written after test-suite clip TS01 (its history is in [BLIND.md](BLIND.md)). The Oyster Bay
-numbers above are from v2 and have not been re-run for this page.
+`outcome.py` turns the verdict into the one line `./locate` prints last (`RESULT: ...`) and writes it to
+`outcome.json`.
 
-- **0, picking fly-overs (`pick_events.py`).** Fly-overs fitted beyond 10 km are refused. Two kept candidates are
-  the same pass only if they are heard closest within 8 s at speeds within 25 %. Two detection boxes that touch
-  are also tried as one, and the merge replaces a part only if it fits better.
-- **Multi-pair search (steps 2-4).** With 5 or more kept fly-overs, up to 6 pairs of fly-overs are searched, each
-  holding out all the others. Each extra search gets its own config in `recordings/<name>/S<k>/` and its own work
-  folder `$WALK_DATA/us/<name>/S<k>/`; `run.sh` runs steps 2-4 once per search. With fewer than 5 fly-overs only the
-  primary pair (the two strongest, as in v2) is searched, because one hold-out per search is too little evidence.
-- **4, audio score.** The fine pass refines the best 100 pairs (v2: 40), and step 5 checks the best 25 distinct
-  pairs of each search (v2: 15).
-- **5, hold-out check.** A pilot can change engine power during a pass (TS01's hold-out did), so the pitch drops
-  more than Doppler allows. When the candidate plane's ADS-B shows a climb-rate change of 1.5 m/s or more, or the
-  fly-over's fitted speed is at least 1.25 × the plane's real speed, the check allows one pitch step of up to 25 %
-  at closest approach. The mean pitch still stays within ±8 %. The luck check uses the same rule, and skips any
-  wrong time that would land the hold-out on another measured fly-over. A fly-over that the primary search's
-  finalists confirm only with a pitch step is suspect, and searches built on it are dropped.
-- **5, verdict.** Answers are ranked by **p_luck**, the chance that luck alone gives their evidence over their own
-  hold-outs. E[others] is the expected number of other answers that luck would make as unlikely. "Located" needs one
-  answer on top, alone, with E[others] < 0.5. Finalists of different searches that agree (within 2 km and 10 s) are
-  one answer and pool their confirmed hold-outs.
-- **Clock option.** When the recording's start time is known, pass it in: step 2 keeps only pairs whose planes are
-  heard at those UTC moments, and step 5 keeps only finalists whose start is within the tolerance + 4 s. On TS01 this
-  cut 9,503 flight pairs to 10.
+## When the start time is known
 
-## The top of the ranking (v2)
+| Start given | What is searched |
+| --- | --- |
+| none | the whole day (called mode A in the logs) |
+| right to within an hour, exact times included | only flights that fit that start (mode C). Afterwards the start itself is compared with other start times, and the run says so when it isn't supported. When the other fly-overs can't settle the place (what they find is no better than luck), its sound is compared with the whole day's pairs of flights (`whole_day.py`): a match that luck would reach less than 1 time in 20 is located |
+| off by more than an hour | that stretch of the day, searched as in mode A |
 
-| # | Pair | Audio score | Held-out fly-over | Distance from the answer |
-|---|---|---|---|---|
-| 1 | N22NY PC-12 + N93CQ King Air 350 | 18.97 | N7681Y at 8.2 km, 1,406 s | **0.11 km** |
-| 2 | N811KV P180 + N969TM SR22 (Florida) | 18.76 | nothing | 1,692 km |
-| 3 | N526TW PC-12 + N69622 C310 (Long Island) | 18.33 | nothing | 102 km |
-| 4 | N946RB PC-12 + N779C SR22 (Texas) | 18.28 | nothing | 2,291 km |
-| 5 | N979CT BE20 + N970NA PC-12 (Colorado) | 18.25 | nothing | 2,674 km |
+A start is given through `./locate --start ... --tol ...` or an input file. The file can also list other possible starts,
+for example one hour off when daylight saving time is in doubt:
 
-Each of the 15 checked had a 0–5 % chance of passing the hold-out by luck (how many slow planes pass that
-spot in a day × 30 s ÷ 86,400 s). That adds up to about 0.25 lucky passes expected among them.
-
-## What to be careful about (v2 run)
-
-This is **not a blind test**. The settings were fixed before this nationwide run, but three of them were
-chosen after seeing earlier results on this same recording:
-- **Jets don't count in the quiet check.** A regional run with `afg`'s default (jets within 2.5 km count)
-  threw out the true spot: it sits under the LaGuardia approach, with 22 jets inside 3.5 km during the hour.
-  dopplertrack and doppler-locate both count only non-jets, but the change was made after seeing that.
-- **Pitch sweep ±8 %.** The straight-line fit of fly-over 2 says 132 Hz; the real, descending King Air
-  needs 125.6 Hz. `afg`'s default ±0.6 % could not reach that. doppler-locate uses ±8 % for the same reason.
-- **Hold-out rule.** Timing only, any non-jet within 10 km and ±15 s. It was set in an earlier session
-  after seeing the answer.
-
-Other limits:
-- The two fly-overs' boxes were traced by hand. The detector does rank them first and second, but it is
-  not yet automatic end to end.
-- The audio alone gives only a 1 % lead; without a third fly-over the honest verdict would be "ambiguous".
-- 87 of the 1,204 pairs could not be scored because their ADS-B has gaps around one of the passes.
-
-The real test is a new recording run with these settings frozen.
-
-## Run it
-
-Needs ~10 GB free in `WALK_DATA` and network access to github.com (the day's flight archive), the AWS terrain
-tiles and the tar1090-db type table. Step 1 downloads the day's adsb.lol archive (`adsblol/globe_history_YYYY`,
-release `vYYYY.MM.DD-planes-readsb-prod-0`, about 4 GB) into `$WALK_DATA/adsb/` if it is not there yet, resuming
-a part that was cut off; it lists the parts through GitHub's API and, where that is refused, by trying the
-release's download links (`.tar.aa`, `.tar.ab`, ...). For the steps run one by one, the spectrogram comes from
-`afg_cli.py spectrogram audio/oyster_bay.webm --out work/oyster_bay` (default settings); `run.sh` makes its own.
-
-```bash
-export WALK_DATA=/path/with/space OYSTER_SPEC=$PWD/work/oyster_bay.spec.npz
-cd walkthrough/oyster_bay/us
-python step1_extract.py && python step2_pairs.py && python step3_quiet.py && python step4_score.py && python step5_holdout.py
+```json
+{"audio": "park.flac", "date": "2024-04-06", "start_utc": "2024-04-06T15:42:50Z", "tol_s": 60,
+ "alternatives": [{"offset_s": 3600, "why": "daylight saving time"}]}
 ```
 
-Or run everything for one recording, ending with the reports below (v3.1: the picker, then steps 1-5, with steps
-2-4 once per search):
+`modes.py` holds the rules. An older way to use a single fly-over with an exact start, mode K, is switched off:
+[`PARKED_MODE_K.md`](PARKED_MODE_K.md).
+
+## The run limit
+
+A run is planned for 25 minutes at most on an ordinary 4-core computer, not counting the download. There is no timer.
+Before each heavy step, `limit.py` counts the work (pairs of flight positions, pairs of flights, spots) and turns the
+count into predicted seconds with the costs in `settings.py`. A search that would pass the limit is not started:
+
+- if it is the first search, the run ends as "not located: too many flights to search";
+- if it is a later one, that search and the ones after it are left out, and the result line says so.
+
+Because the decision comes from counts, a recording gets the same answer on every computer, fast or slow. The
+predictions are kept in `limit.json`.
+
+## Files
+
+Everything a run makes goes to the data folder (`$WALK_DATA`, else `$FLYOVER_DATA`, else `~/flyover-data` with
+`./locate`):
+
+| Path | What it is |
+| --- | --- |
+| `adsb/<day>/` | the day's archive (2 to 4 GB) and its US extract, shared by every recording of that day |
+| `terrain/`, `tiles/` | ground heights and map pictures, kept for later runs |
+| `recordings/NAME/` | the picked fly-overs and the run's `config.json` |
+| `us/NAME/` | each step's output, `holdout.json` with the verdict, `outcome.json`, and `S2/` to `S6/` for later searches |
+| `us/NAME/C-<hash>/` | the same for a given start time |
+| `us/NAME/report/slides/index.html` | the run as a slide deck, from every flight to the answer |
+| `us/NAME/report/trace/index.html` | every step with its equations, code and numbers |
+| `NAME.<step>.log`, `NAME.timing.tsv` | logs, and the seconds each step took |
+
+Finished steps are skipped when a run is started again. A folder made by another version of the pipeline is refused,
+so a result never mixes versions. Don't publish the reports of someone else's recording: a right answer is where they
+were.
+
+## Running it by hand
 
 ```bash
-WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD [answer_key.json]
+WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD                         # one recording
+RECORDING=recordings/oyster_bay WALK_DATA=/path/with/space python step2_pairs.py          # one step
 ```
 
-When the recording's start time is known (a trusted clock), pass it and a tolerance in seconds:
+- `STEP4_WORKERS=N` sets the scoring threads (4 by default). It never changes a result.
+- `STEP2_MODE=reference` and `STEP4_MODE=reference` use the slow original code, to check the compiled versions
+  (`fastpairs.py`, `fastscore.py`).
+- `QUIET_MODE=heard` turns on an experimental quiet check: [`QUIET.md`](QUIET.md).
+- Every other setting is in `settings.py`, with its source. Change them between tests, never during one.
 
-```bash
-START_UTC=2024-01-01T12:00:00.0 CLOCK_TOL=3 WALK_DATA=/path/with/space ./run.sh NAME path/to/audio YYYY-MM-DD
-```
+## The worked example: Oyster Bay
 
-The picker writes it to `recordings/NAME/config.json` as `clock`. A recording whose config already exists keeps
-its settings, so delete `recordings/NAME/` (or use a new NAME) to change the clock. Extra searches, when there are
-5 or more fly-overs, appear as `recordings/NAME/S2/`, `S3/`, ... and `$WALK_DATA/us/NAME/S2/`, ...; their logs are
-`$WALK_DATA/NAME.S2.pairs.log` and so on. Delete a step's output in `$WALK_DATA/us/NAME/` (or a search's folder) to
-run it again.
+`recordings/oyster_bay/` holds colsto's recording with its two fly-overs traced by hand. The answer is public, and
+some settings were chosen after seeing it, so it shows how the method works and doesn't prove that it does.
 
-## See what a run did
+| | |
+| --- | --- |
+| Aircraft over the US that day | 46,314 |
+| Pairs of flights that could have made both curves | 4,299 |
+| Left after the quiet check | 3,044 |
+| Best by sound | a wrong pair, ahead of the true one by 1% |
+| Places that also explain the faint third fly-over | 2: the true one and one 134 km away, so "ambiguous" |
+| The true one's distance from the microphone | 110 m, with the start 0.4 s off |
 
-Every run ends with two reports in `$WALK_DATA/us/NAME/report/`, built from that run's own outputs:
+The results of the automatic runs, with and without the start time, are in the [main README](../../../README.md).
 
-- `slides/index.html`, the deck (`slides.py`). It starts with every aircraft over the US that day on a map and
-  narrows down step by step: the fly-overs found in the spectrogram, every flight pair that fits them, the quiet
-  check, the audio score, the finalists, the hold-out check and the verdict. It ends on a regional map, a street
-  map and a satellite close-up of the answer. Each slide shows its equations, the numbers from this run, what it
-  read and wrote, and (click **code**) the functions that did it. `run.kml` opens the answer, the finalists and
-  both planes' 3-D paths in Google Earth. `--pdf` also prints the deck to `slides.pdf`.
-- `trace/index.html`, the trace (`trace_report.py`): every step with all its equations, code and numbers.
+## Working on the pipeline
 
-The "by hand" slides (`by_hand.py`) put this run's numbers into each step's equations, so every result can be
-redone with a calculator; they reproduce the pipeline's own values (the predicted-curve average matches the
-scorer's score, the luck sum matches step 5). Both reports open by double-clicking `index.html`; keep its folder
-together (`fig/`, `mathjax.js`). The equations render offline from the bundled `mathjax.js`; without a network
-only the fonts and map tiles fall back (the maps are already drawn into the figures).
-
-The maps use Esri basemap tiles, credited on each map, and are cached in `$WALK_DATA/tiles/`. An answer key with
-`"private": true` is never drawn on a map. Keep the decks out of the repository: a correct answer for a
-volunteer's recording is their location.
-
-Each recording has a folder under `recordings/` with `config.json` (UTC date, length, the two search
-fly-overs, hold-out times) and, for grading only, `answer_key.json`; pick one with `RECORDING=recordings/<name>`
-(default `oyster_bay`). In `recordings/oyster_bay/` the fly-overs were traced by hand (`afg_cli.py trace --steady 20`
-on the default spectrogram, then `fit`); `results/holdout.json` there holds the final top 15.
-
-`pick_events.py` measures the fly-overs of a new recording by a fixed rule instead (detect, trace, fit, keep
-plausible passes). It is being tuned on Oyster Bay (`recordings/oyster_bay_auto/`) before a blind test: so far it
-finds E1 and E2 but keeps boat-like sounds as hold-outs and misses the faint plane at 1,409 s.
+- Tests: `python -m pytest walkthrough/oyster_bay/us/tests` from the repository root. They use made-up data and need no
+  downloads.
+- Tools that run the development clips before and after a change: [`dev/README.md`](dev/README.md).
+- Rules for a blind test: [`BLIND.md`](BLIND.md).

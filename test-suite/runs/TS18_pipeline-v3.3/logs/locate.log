@@ -1,0 +1,18 @@
+
+# run_blind 2026-12-22T05:01:00: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS18.flac 2024-04-06 --name TS18_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS18_v33: TS18.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 05:01:00
+  c3 box 1250-1360 s, z 7: heard closest 1300.2 s, 47 m/s, 711 m, f0 122.1 Hz, residual 1.49 Hz -> drop (residual 1.2 %)
+  c4 box 2202-2244 s, z 5: heard closest 2218.7 s, 28 m/s, 5 m, f0 85.8 Hz, residual 1.32 Hz -> drop (implausible, residual 1.5 %, speed 28 m/s, distance 5 m)
+only 0 usable fly-over(s): the search needs two
+VERDICT: not located: too few usable fly-overs (the sound holds 0, and the search needs 2)
+===== timing (s; this run's rows in /root/flyover-data/TS18_v33.timing.tsv)
+  pick                                    76  stopped
+  steps                                   76
+  steps without the ADS-B download        76
+  run.sh wall clock                       76
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS18_v33.*.log
+
+RESULT: not located: too few usable fly-overs (the sound holds 0, and the search needs 2)

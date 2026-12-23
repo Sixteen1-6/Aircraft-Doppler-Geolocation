@@ -57,7 +57,10 @@ def fetch_clip(name):
         shutil.copyfile(local, dst)                      # a private checkout may carry the file
     if not os.path.exists(dst):
         print(f"downloading {c['source']} (format {c.get('youtube_format', 'bestaudio')}) with yt-dlp")
+        from flyloc import net
+        net.require()                                    # every download goes through aria2c, yt-dlp's too
         subprocess.run([sys.executable, "-m", "yt_dlp", "-f", c.get("youtube_format", "bestaudio"),
+                        "--downloader", "aria2c", "--downloader-args", "aria2c:-x 8 -s 8 -k 1M --max-tries=8",
                         "-o", dst, c["source"]], check=True)
     got = sha256(dst)
     if got != c["sha256"]:

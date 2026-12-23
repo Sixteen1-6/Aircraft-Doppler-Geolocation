@@ -1,0 +1,30 @@
+{
+ "clip": "TS15",
+ "pipeline_version": "v3.3",
+ "commit": "25905e47887796b049e289ed5ffeca00de318a26",
+ "mode": "A (audio and UTC date only)",
+ "outcome": {
+  "outcome": "located",
+  "reason": "the best match by sound alone; no third fly-over confirms it",
+  "places": [
+   {
+    "lat": 32.96589,
+    "lon": -97.23367,
+    "start_utc": "2024-04-06 12:51:03"
+   }
+  ],
+  "verdict": "located (audio only)",
+  "left_out": 0,
+  "line": "located: 32.96589, -97.23367, recording started 2024-04-06 12:51:03 UTC (the best match by sound alone; no third fly-over confirms it)"
+ },
+ "answer": {
+  "lat": 32.96588724243865,
+  "lon": -97.23366824403115,
+  "start_utc": "2024-04-06T12:51:03Z",
+  "verdict": "located (audio only)",
+  "answer_from": "step 5 finalist"
+ },
+ "exit": 0,
+ "wall_s": 586,
+ "peak_tree_gb": 2.06
+}

@@ -1,0 +1,47 @@
+
+# run_blind 2026-12-22T04:41:58: /root/.local/bin/uv run --script /home/claude/Aircraft-Doppler-Geolocation/locate /home/claude/Aircraft-Doppler-Geolocation/test-suite/clips/TS15.flac 2024-04-06 --name TS15_v33 --data /root/flyover-data
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+locate: TS15_v33: TS15.flac, 2024-04-06, audio and date only; data in /root/flyover-data
+===== pick 04:41:58
+  c1 box 2062-2146 s, z 95: heard closest 2125.6 s, 71 m/s, 801 m, f0 122.8 Hz, residual 1.14 Hz -> KEEP
+  c11 box 1308-1325 s, z 38: heard closest 1337.0 s, 112 m/s, 2873 m, f0 235.8 Hz, residual 1.48 Hz -> KEEP
+search events: [1337.0, 2125.6] s; hold-outs: [] s
+===== extract 04:43:28
+===== pairs 04:43:29
+843513173 nearby sample pairs checked, 13095 flight pairs survive (1 s)
+  of which 5757 near-parallel pairs searched as strips
+===== quiet 04:44:17
+quiet check: 6163 of 13095 pairs pass (19 s)
+===== score 04:44:37
+1 of 249 hypotheses reproduce the traced curves; best 10:
+   1. score   9.86  32.9659, -97.2337  acaa5b/BE30/N915MK#20868 + a43324/C182/N37TJ#12342  start 12:51:03 UTC  pitch x[1.0066666666666666, 1.02]
+
+no answer key (blind): not graded
+===== holdout 04:49:52
+VERDICT: located (audio only)
+  finalist (#1, search E1+E2, audio #1): 32.96589, -97.23367, recording start 2024-04-06T12:51:03 UTC, acaa5b/BE30/N915MK#20868 + a43324/C182/N37TJ#12342; explains E1, E2; p_luck 1.0000
+===== trace 04:50:01
+===== slides 04:50:29
+===== done 04:51:41
+slides: /root/flyover-data/us/TS15_v33/report/slides/index.html
+trace:  /root/flyover-data/us/TS15_v33/report/trace/index.html
+===== timing (s; this run's rows in /root/flyover-data/TS15_v33.timing.tsv)
+  pick                                    90  ok
+  extract.download                         0  part
+  extract.extract                          0  part
+  extract                                  1  ok
+  pairs                                   48  ok
+  quiet                                   20  ok
+  score                                  315  ok
+  holdout                                  9  ok
+  trace                                   28  ok
+  slides                                  72  ok
+  steps                                  583
+  steps without the ADS-B download       583
+  run.sh wall clock                      583
+
+locate: finished with exit 0. Logs: /root/flyover-data/TS15_v33.*.log
+  /root/flyover-data/us/TS15_v33/report/slides/index.html
+  /root/flyover-data/us/TS15_v33/report/trace/index.html
+
+RESULT: located: 32.96589, -97.23367, recording started 2024-04-06 12:51:03 UTC (the best match by sound alone; no third fly-over confirms it)

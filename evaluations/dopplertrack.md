@@ -1,7 +1,7 @@
 # Evaluation: mjshiggins/dopplertrack on the Oyster Bay recording
 
-- Project: `mjshiggins/dopplertrack` v0.3.0 (MIT), clone at commit `2d899bb`, `C:\Users\shubh\flyover-data\repos\dopplertrack` (left unmodified; `git status --ignored` clean after every run).
-- Work dir: `C:\Users\shubh\flyover-data\work\dopplertrack\` (venv, logs, every CSV/JSON quoted below).
+- Project: `mjshiggins/dopplertrack` v0.3.0 (MIT), clone at commit `2d899bb`, `~/flyover-data/repos/dopplertrack` (left unmodified; `git status --ignored` clean after every run).
+- Work dir: `~/flyover-data/work/dopplertrack/` (venv, logs, every CSV/JSON quoted below).
 - Clip: `audio\oyster_bay.webm` (SHA-256 6884324b…6692d verified; Opus, 48 kHz, **stereo**, 3600.2 s).
 - ADS-B: the local adsb.lol archive `v2026.09.08-planes-readsb-prod-0` (`.tar.aa` + `.tar.ab`), read in place.
 - Prior given to the tool: only the date 2026-09-08. The answer key was used only for grading (`grade.py`) and for one labelled diagnostic (the known-point check).

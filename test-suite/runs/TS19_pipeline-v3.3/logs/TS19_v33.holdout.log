@@ -1,0 +1,34 @@
+  search 1 (E1 + E2): 25 finalists
+fly-overs E1 1308.8 s, E2 2160.3 s; a match needs a plane heard within +-15 s, within 10 km, whose curve fits (v3: a pitch step up to 25 % at closest approach when ADS-B shows a power change):
+luck check: each hold-out repeated at up to 20 wrong times at every finalist that held it out; chance a random plane confirms it: 
+    1. [E1+E2 #1] a64172/SR20/N502AV#35607 + a31b2b/RV6/N3FP#38398  score 20.99: 0/0 confirmed, evidence 0.0
+    2. [E1+E2 #2] a719a3/BE58/N557CE#62527 + a60cb7/PA32/N4892S#79789  score 20.89: 0/0 confirmed, evidence 0.0
+    3. [E1+E2 #3] a62085/PC12/N494SA#55565 + a6cf11/SW4/N538KL#13356  score 20.72: 0/0 confirmed, evidence 0.0
+    4. [E1+E2 #4] a1968a/BE35/N201JH#38223 + a220be/BE36/N236W#57138  score 20.72: 0/0 confirmed, evidence 0.0
+    5. [E1+E2 #5] a9a99e/BE58/N7210C#19696 + a0d11c/BE36/N1516M#4407  score 20.71: 0/0 confirmed, evidence 0.0
+    6. [E1+E2 #6] a7c890/BE95/N600PM#28148 + a23e2e/C82S/N2435C#47943  score 20.69: 0/0 confirmed, evidence 0.0
+    7. [E1+E2 #7] a9a1fc/C414/N72JA#45599 + a7bccb/TWEN/N598TC#43853  score 20.65: 0/0 confirmed, evidence 0.0
+    8. [E1+E2 #8] a1b7d9/C310/N21HA#6045 + a5338b/DA40/N434SA#4990  score 20.61: 0/0 confirmed, evidence 0.0
+    9. [E1+E2 #9] a82dcc/BE36/N626P#84430 + ad950c/BE35/N9741R#64743  score 20.53: 0/0 confirmed, evidence 0.0
+   10. [E1+E2 #10] acec5a/C82R/N9314X#80789 + a208e5/BE36/N230EA#11966  score 20.50: 0/0 confirmed, evidence 0.0
+   11. [E1+E2 #11] a13c79/C82S/N179VB#80527 + a04437/RV6/N116TS#14441  score 20.49: 0/0 confirmed, evidence 0.0
+   12. [E1+E2 #12] a8ce1a/BE95/N6669D#30176 + a902e0/RV6/N68WP#14548  score 20.46: 0/0 confirmed, evidence 0.0
+   13. [E1+E2 #13] a195c1/M20P/N201AG#12622 + a74d6b/SR20/N57PX#81403  score 20.43: 0/0 confirmed, evidence 0.0
+   14. [E1+E2 #14] a20691/C172/N23EF#50379 + ad2bda/DA40/N948L#40091  score 20.41: 0/0 confirmed, evidence 0.0
+   15. [E1+E2 #15] ab5e71/PA32/N8310H#49403 + a14ea7/E300/N1833W#86936  score 20.33: 0/0 confirmed, evidence 0.0
+   16. [E1+E2 #16] a2c5c4/?/N278S#66179 + a7e60d/T206/N608MC#33118  score 20.31: 0/0 confirmed, evidence 0.0
+   17. [E1+E2 #17] a386f8/BE58/N3260F#60998 + a59ddb/COUR/N461FM#57621  score 20.30: 0/0 confirmed, evidence 0.0
+   18. [E1+E2 #18] a46d58/M20P/N3846H#35814 + abfe04/SR22/N872CP#65615  score 20.27: 0/0 confirmed, evidence 0.0
+   19. [E1+E2 #19] a195c1/M20P/N201AG#12621 + a36de5/PA44/N32VU#11559  score 20.26: 0/0 confirmed, evidence 0.0
+   20. [E1+E2 #20] a0bdb4/BE9L/N147LJ#23640 + a1f77d/M20P/N226C#26074  score 20.23: 0/0 confirmed, evidence 0.0
+   21. [E1+E2 #21] ac7fb1/BE95/N904T#63032 + a675ac/PA46/N515TA#6388  score 20.18: 0/0 confirmed, evidence 0.0
+   22. [E1+E2 #22] a8dccc/C72R/N670MA#84673 + a6069d/SR20/N488DA#67920  score 20.17: 0/0 confirmed, evidence 0.0
+   23. [E1+E2 #23] aa2445/BE36/N7523N#71368 + a8c713/SR22/N665CW#32138  score 20.12: 0/0 confirmed, evidence 0.0
+   24. [E1+E2 #24] aba10e/BE35/N8488N#61463 + a74eb6/C82T/N570DB#49140  score 20.11: 0/0 confirmed, evidence 0.0
+   25. [E1+E2 #25] a3f111/DC3/N353MM#13358 + c05f02/T210/C-GJZL#72678  score 20.11: 0/0 confirmed, evidence 0.0
+
+25 finalists from 1 searches (25 kept) form 25 distinct answers; 0 confirm at least one hold-out
+audio margin #1 over #2 (primary search): 0.5 %; best answer: evidence 0.0, chance of luck p 1.0000; other answers expected to do as well by luck: 0.000
+VERDICT: not located: no hold-out and audio margin < 10 %
+
+no answer key (blind): not graded

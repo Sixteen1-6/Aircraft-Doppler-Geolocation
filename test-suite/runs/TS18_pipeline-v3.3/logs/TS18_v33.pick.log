@@ -1,0 +1,6 @@
+4 detected boxes (status ok); trying the 25 strongest falling ones
+  c1 box 400-520 s, z 19: heard closest 463.1 s, 43 m/s, 586 m, f0 80.1 Hz, residual 1.38 Hz -> drop (residual 1.7 %)
+  c2 box 2050-2173 s, z 14: heard closest 2132.4 s, 48 m/s, 1154 m, f0 82.2 Hz, residual 1.28 Hz -> drop (residual 1.6 %)
+  c3 box 1250-1360 s, z 7: heard closest 1300.2 s, 47 m/s, 711 m, f0 122.1 Hz, residual 1.49 Hz -> drop (residual 1.2 %)
+  c4 box 2202-2244 s, z 5: heard closest 2218.7 s, 28 m/s, 5 m, f0 85.8 Hz, residual 1.32 Hz -> drop (implausible, residual 1.5 %, speed 28 m/s, distance 5 m)
+only 0 usable fly-over(s): the search needs two

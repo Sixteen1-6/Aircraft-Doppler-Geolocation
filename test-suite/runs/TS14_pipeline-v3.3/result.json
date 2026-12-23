@@ -1,0 +1,30 @@
+{
+ "clip": "TS14",
+ "pipeline_version": "v3.3",
+ "commit": "25905e47887796b049e289ed5ffeca00de318a26",
+ "mode": "A (audio and UTC date only)",
+ "outcome": {
+  "outcome": "ambiguous",
+  "reason": "one place fits best, but the match could be luck",
+  "places": [
+   {
+    "lat": 29.08013,
+    "lon": -81.3498,
+    "start_utc": "2024-04-06 17:46:17"
+   }
+  ],
+  "verdict": "ambiguous: the evidence could be luck (0.35 other finalists expected to reach it)",
+  "left_out": 4,
+  "line": "ambiguous: one place fits best, but the match could be luck (best guess 29.08013, -81.34980) [4 of the searches left out to stay within the run limit]"
+ },
+ "answer": {
+  "lat": 29.080126382487244,
+  "lon": -81.34979853493431,
+  "start_utc": "2024-04-06T17:46:17Z",
+  "verdict": "ambiguous: the evidence could be luck (0.35 other finalists expected to reach it)",
+  "answer_from": "step 5 finalist"
+ },
+ "exit": 0,
+ "wall_s": 1577,
+ "peak_tree_gb": 3.4
+}
