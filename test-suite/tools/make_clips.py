@@ -22,7 +22,8 @@ check    Slides the curves that the day's real flights would make at the site ov
          another window of the same recorder.
 draw     Splits the checked clips by recorder, at random, into development and sealed clips, names them, copies them
          into the suite and writes one answer key for each set to PRIVATE. Each entry also needs "source", "licence" and
-         "credit".
+         "credit". Entries that all carry a "set" keep it: that is for lots drawn before the windows were chosen, so
+         that the two sets share no date either. A recorder or a date found in both sets stops it.
 """
 from __future__ import annotations
 
@@ -465,6 +466,21 @@ def split(clips, n_dev, n_sealed, rng):
     return sets
 
 
+def presplit(clips, rng):
+    """The two lists for clips whose set was drawn earlier, in random order. The sets may share no recorder and no
+    date."""
+    sets = [[c for c in clips if c["set"] == name] for name in ("development", "sealed")]
+    if len(sets[0]) + len(sets[1]) != len(clips):
+        sys.exit("a clip's set must be development or sealed")
+    for k in ("id", "date_utc"):
+        both = {c[k] for c in sets[0]} & {c[k] for c in sets[1]}
+        if both:
+            sys.exit(f"{len(both)} {k} in both sets")
+    for s in sets:
+        rng.shuffle(s)
+    return sets
+
+
 def cmd_draw(a):
     private = Path(a.private).resolve()
     if private == REPO or REPO in private.parents:
@@ -475,7 +491,8 @@ def cmd_draw(a):
         if missing:
             sys.exit(f"{c.get('file')}: no {', '.join(missing)}")
     seed = secrets.token_hex(16)                                     # kept with the sealed key, never printed
-    dev, sealed = split(clips, a.dev, a.sealed, random.Random(seed))
+    rng = random.Random(seed)
+    dev, sealed = presplit(clips, rng) if all("set" in c for c in clips) else split(clips, a.dev, a.sealed, rng)
     if (len(dev), len(sealed)) != (a.dev, a.sealed):
         sys.exit(f"{len(clips)} clips give {len(dev)} development and {len(sealed)} sealed ones, "
                  f"not {a.dev} and {a.sealed}")

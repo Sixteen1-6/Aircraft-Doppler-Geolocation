@@ -15,7 +15,7 @@ Recordings and data are not covered by it: each keeps its owner's terms.
 | The website's state outlines | US Census Bureau, through [us-atlas](https://github.com/topojson/us-atlas) | public domain; us-atlas is ISC |
 | The website's fonts | [Jost](https://fonts.google.com/specimen/Jost), [B612](https://fonts.google.com/specimen/B612) | SIL Open Font License |
 | Map pictures | Esri World Imagery; OpenStreetMap contributors | Esri's terms, attribution required; ODbL |
-| The recordings for the blind tests, TS01 to TS20 (not in the public copy) | Henry Winter, MaryKay Severino and volunteers of [Eclipse Soundscapes](https://eclipsesoundscapes.org/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The recordings for the blind tests, TS01 to TS71 (not in the public copy) | Henry Winter, MaryKay Severino and volunteers of [Eclipse Soundscapes](https://eclipsesoundscapes.org/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 [`third_party.json`](third_party.json) lists the outside projects we tested against. None of their code is in this
 repository; read each project's licence before you run it.

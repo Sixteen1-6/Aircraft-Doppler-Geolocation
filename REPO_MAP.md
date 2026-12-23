@@ -32,6 +32,8 @@ The test suite is only worth something if whoever runs it can't see the answers.
 
 - **TS11 to TS20:** the answers have never been in git. Only fingerprints of the files are listed, in
   [`test-suite/sealed/MANIFEST.tsv`](test-suite/sealed/MANIFEST.tsv).
+- **TS21 to TS71:** the answers have never been in git. The developers have those of TS21 to TS44. Only the curator has
+  those of TS45 to TS71, the sealed set.
 - **TS01 to TS10:** the answers were committed once (pull request 3), then removed from the tree. They can still be
   read in this repository's history, so these clips count as development data, not as blind tests.
 - [`test-suite/tools/blind_check.sh`](test-suite/tools/blind_check.sh) is the first command of every blind run. It
