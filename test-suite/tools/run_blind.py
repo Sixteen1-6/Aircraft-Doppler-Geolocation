@@ -3,6 +3,7 @@
 
     python test-suite/tools/run_blind.py                          TS11-TS20, sized automatically
     python test-suite/tools/run_blind.py TS11 TS14-TS16           some clips
+    python test-suite/tools/run_blind.py sealed                   every clip of a set in clips.json
     python test-suite/tools/run_blind.py --dry-run                print the machine, the plan and the commands only
     python test-suite/tools/run_blind.py --jobs 4 --threads 6     fix the sizing yourself
 
@@ -17,10 +18,10 @@ What it does, in order:
   2. runs test-suite/tools/blind_check.sh (with --allow-known-history only when asked) and stops if it fails;
   3. checks each clip's SHA-256 against test-suite/clips.json (a Git LFS pointer is reported as such);
   4. refuses to start without uv, aria2c (every download of ./locate goes through it) and bash;
-  5. runs the first clip alone until its step 1 has cached the day's US positions (every clip of the suite shares
-     one ADS-B day, and parallel downloads of it would collide), then the rest, at most `jobs` at once, each started
-     only when the free memory holds another clip (wait_for_memory); if two clips in a row end before step 1 has
-     cached the day, something they share is broken and the batch stops instead of failing every clip;
+  5. takes the clips one date after another. For each date it runs the first clip alone until its step 1 has cached
+     the day's US positions (parallel downloads of one day would collide), then the rest, at most `jobs` at once, each
+     started only when the free memory holds another clip (wait_for_memory); if two clips in a row end before step 1
+     has cached the day, something they share is broken and the batch stops instead of failing every clip;
   6. writes, in DATA/blind_TAG/: plan.json, guard.txt, CLIP.locate.log per clip, summary.json (exit codes, wall
      times, peak memory of each clip's whole process tree, verdicts) and results.json (one entry per clip in
      grade.py's format, for the grader).
@@ -195,11 +196,16 @@ def resolve(args, cfg, env=None, cfg_name="config"):
 
 
 def expand_clips(spec, known):
-    """'TS11-TS20', 'TS11,TS14 TS16-TS18' (commas or spaces) as clip ids in the suite's order."""
+    """'TS11-TS20', 'TS11,TS14 TS16-TS18' (commas or spaces) or the name of a set, as clip ids in the suite's
+    order. known: the suite's clips by id."""
     order = list(known)
     out = []
     for part in re.split(r"[,\s]+", spec.strip()):
         if not part:
+            continue
+        members = [c for c in order if known[c].get("set") == part.lower()]
+        if members:
+            out += [c for c in members if c not in out]
             continue
         lo, _, hi = part.upper().partition("-")
         hi = hi or lo
@@ -453,6 +459,7 @@ class Job:
         self.cid, self.clip, self.name, self.cmd, self.log = cid, clip, name, cmd, log
         self.proc = self.t0 = self.t1 = self.code = self.rss_gb = None
         self.tree_gb = 0.0                                       # peak of the whole process group's memory
+        self.stopped = False                                     # ended by Ctrl-C or SIGTERM, not by itself
 
     def start(self, env):
         self.fh = open(self.log, "ab")                           # noqa: SIM115 - closed in poll()
@@ -577,6 +584,7 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
                 break
     except KeyboardInterrupt:
         for j in running:
+            j.stopped = True
             j.stop()
         deadline = time.time() + 15
         while time.time() < deadline and not all(j.poll() for j in running):
@@ -590,6 +598,14 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
         if old is not None:
             signal.signal(signal.SIGTERM, old)
     return done, pending
+
+
+def by_date(jobs_list):
+    """The jobs in one list per date, the dates in the order they first come up."""
+    days = {}
+    for j in jobs_list:
+        days.setdefault(j.clip["date_utc"], []).append(j)
+    return list(days.values())
 
 
 # ------------------------------------------------------------------------------------------------------- main
@@ -724,8 +740,16 @@ def main(argv=None):
               + (f", peak {j.tree_gb:.1f} GB" if j.tree_gb else "") + f": {verdict or 'no verdict'}", flush=True)
 
     t0 = time.time()
-    done, not_started = run_batch(jobs_list, n_jobs, env, data, warmup=warmup, on_done=on_done,
-                                  jobs_file=batch / "jobs", mem_per_clip_gb=mem_per_clip if mem_wait else None)
+    done, not_started, stopped = [], [], False
+    for day in by_date(jobs_list):
+        if stopped:
+            not_started += day
+            continue
+        ran, left = run_batch(day, n_jobs, env, data, warmup=warmup, on_done=on_done, jobs_file=batch / "jobs",
+                              mem_per_clip_gb=mem_per_clip if mem_wait else None)
+        done += ran
+        not_started += left
+        stopped = bool(left) or any(j.stopped for j in ran)          # by hand, or broken for every clip
     if awake:
         awake.terminate()
 

@@ -9,6 +9,7 @@ testing any aircraft-Doppler locator. This page is the suite's public side: what
 | [`clips.json`](clips.json) | per clip: file, UTC date, duration, sample rate, channels, format, SHA-256 | everyone |
 | [`tools/blind_check.sh`](tools/blind_check.sh) | guard that every blind run calls first | everyone |
 | [`tools/run_blind.py`](tools/run_blind.py) | runs a batch of clips blind, sized to the machine (below) | everyone |
+| [`tools/make_clips.py`](tools/make_clips.py) | makes new clips from real recordings (below) | everyone; what it writes about a clip, only the curator |
 | [`tools/grade.py`](tools/grade.py) | grader; needs the answer key, which is not in the tree | the grader, after the verdict |
 | [`sealed/MANIFEST.tsv`](sealed/MANIFEST.tsv) | hash-only fingerprints of historical and externally held answer files | everyone; `blind_check.sh` uses it |
 | `runs/<clip>_<pipeline-version>/` | blind run records: `RUN.md`, `result.json`, logs | everyone, once committed |
@@ -59,12 +60,13 @@ Steps 2 and 3 for many clips at once, as fast as the machine allows:
 ```bash
 python test-suite/tools/run_blind.py --allow-known-history              # TS11-TS20, sized automatically
 python test-suite/tools/run_blind.py TS11 TS14-TS16 --dry-run           # the machine, the plan, the commands
+python test-suite/tools/run_blind.py sealed --allow-known-history       # every clip of a set in clips.json
 ```
 
 It refuses an environment that holds a start time, an answer key or a frozen setting, and a machine without uv,
 aria2c or bash; runs the guard; checks every clip's SHA-256; then runs each clip once as
-`./locate CLIP DATE --name CLIP_v33` (mode A, `FROZEN=1`). One clip runs alone until the day's ADS-B positions are
-cached (all clips share the day); then the rest run, several at once, each started only when the free memory holds
+`./locate CLIP DATE --name CLIP_v33` (mode A, `FROZEN=1`). Clips are taken one date after another. One clip runs
+alone until the day's ADS-B positions are cached (the clips of a date share them); then the rest of that date run, several at once, each started only when the free memory holds
 one more. If two clips in a row end before the day is cached, the batch stops rather than fail every clip. Logs,
 `summary.json` (exit codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json`
 (grade.py's format) go to `<data>/blind_v33/`. To change how many clips run at once mid-run, write the number to
@@ -81,6 +83,26 @@ see [`tools/blind.example.toml`](tools/blind.example.toml)). `--share 0.5` plans
 5. The grader then grades on their own machine (below). The grading write-up stays outside the repo
    (`GRADED.md` is git-ignored and `blind_check.sh` fails on it).
 
+## Making new clips (curator only)
+
+A pipeline tuned on the same few clips learns those clips. So new ones are drawn from real recordings, by rules fixed
+before anyone runs the pipeline on them:
+
+1. **Real recordings only,** with a known place, date and start time, no gaps, and a licence that allows sharing.
+2. **`make_clips.py windows`** asks the day's flight data which planes passed each recorder, and draws one 40-minute
+   window of each kind at random, not the easiest one. A `rich` window has two or more usable fly-overs. A `sparse`
+   one has at most one, so the right answer is "not located": it catches a pipeline that always names a place.
+3. **`make_clips.py cut`** writes the clip as 4 kHz mono without metadata. 4 kHz is the rate the pipeline works at, so
+   nothing it uses is lost, and a clip takes about 12 MB instead of 40.
+4. **`make_clips.py check`** compares the clip with the curves the day's real flights would make at that place. It
+   measures the recorder's clock error and the chance that luck lines them up as well. A clip is used only when this
+   confirms it, or confirms another window of the same recorder.
+5. **`make_clips.py draw`** splits the clips at random into a `development` and a `sealed` set. No recorder is in both.
+   `clips.json` names the set of each clip.
+
+Development clips are for finding and fixing faults. Sealed clips are run once for each finished version, by a session
+that has seen no answer, and graded by another one that never ran them. A score counts only on sealed clips.
+
 ## Grading (grader only)
 
 ```bash
@@ -90,6 +112,9 @@ python test-suite/tools/grade.py results.json --key /outside/the/repo/answer_key
 For TS11–TS20, use the curator-provided grader-compatible key. How to recover the legacy TS01–TS10 key is in [REPO_MAP.md](../REPO_MAP.md), "Grading". The grader caches true sites in
 `~/.cache/flyover-test-suite/`; never run a blind session on a machine that has that folder or the key
 (`blind_check.sh` checks).
+
+Under its table the grader counts the answers of each kind of clip: how many were located, and how many of those were
+right (within 2 km) or wrong.
 
 `results.json` is a list (or a dict keyed by clip id) of entries like
 `{"clip": "TS02", "lat": 40.1, "lon": -83.0, "start_utc": "2024-04-06T15:45:12Z", "verdict": "located"}`.
