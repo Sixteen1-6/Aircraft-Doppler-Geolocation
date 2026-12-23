@@ -115,6 +115,16 @@ def test_split_keeps_recorders_apart_and_both_kinds_in_both_sets():
     assert sum(c["kind"] == "sparse" for c in dev) == 5
 
 
+def test_lots_drawn_before_the_cut_are_kept():
+    clips = [{"id": i, "date_utc": f"2024-04-0{7 + i % 2}", "set": ("development", "sealed")[i % 2]} for i in range(8)]
+    dev, sealed = mc.presplit(clips, random.Random(1))
+    assert sorted(c["id"] for c in dev) == [0, 2, 4, 6] and sorted(c["id"] for c in sealed) == [1, 3, 5, 7]
+    with pytest.raises(SystemExit, match="date_utc in both"):
+        mc.presplit([*clips, {"id": 9, "date_utc": "2024-04-07", "set": "sealed"}], random.Random(1))
+    with pytest.raises(SystemExit, match="id in both"):
+        mc.presplit([*clips, {"id": 0, "date_utc": "2024-04-08", "set": "sealed"}], random.Random(1))
+
+
 def test_draw_publishes_no_answer(tmp_path, monkeypatch):
     suite = tmp_path / "suite"
     (suite / "clips").mkdir(parents=True)
