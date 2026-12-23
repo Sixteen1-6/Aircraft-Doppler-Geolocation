@@ -108,10 +108,17 @@ clips (TS21 on) are cut at 4 kHz, which is enough for planes and drops nearly al
 | Best guess to the true place | 132 km | 336 km | 719 km |
 
 The 48 kHz pieces come from the same recordings and are as long as the clips, but begin up to 78 s earlier or 1.5 s
-later: they were cut by the recorder's own clock. The number of species is touchy to that, because the bar for a species
-depends on the clearest wrong bird. An audit cut two of the recordings at the clips' exact start and got 15 and 23 species
-where this run had 29 and 30. The regions hardly moved (21 % and 12 % of the country against 17 % and 12 %) and held the
-true place each time.
+later: they were cut by the recorder's own clock.
+
+**How steady it is.** Where the detector's 3-second windows fall changes the answer. The bar for a species depends on the
+clearest wrong bird, so a cut that begins half a second earlier can halve the number of species. An audit made two more
+cuts of two of the recordings, a few seconds apart. The region held the true place in every cut, but its size can change
+by a factor of two:
+
+| Three cuts of each | Species used | Size of the 90 % region |
+| --- | --- | --- |
+| First recording | 29, 15, 28 | 17 %, 21 %, 10 % of the country |
+| Second recording | 30, 23, 38 | 12 %, 12 %, 10 % |
 
 The 24 places are in a few states and one week of April, when birds sing most. On 14 recordings from every region and
 season the same source had the true place in its 90 % region 14 times too, with a region of 18 % of the country.
