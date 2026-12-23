@@ -136,6 +136,8 @@ def match(centres, L, t0, log, first=None, last=None, step=4):
     V = np.append(var, 0.0)
     starts = np.arange(first, last + 1, step)
     best, _, _ = _scan(starts, t0, ref, centres, Lz, V)
+    if not np.isfinite(best).any():             # the log covers no start well enough
+        return Match(int(first), 0.0, 0.0, 0.0, 0.0), starts, best
     i = int(np.nanargmax(best))
     o = best[(np.abs(starts - starts[i]) >= AWAY_S) & np.isfinite(best)]
     mid = np.median(o)

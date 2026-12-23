@@ -59,6 +59,16 @@ def test_starts_that_the_log_does_not_cover_are_left_out(log):
     assert m.covered >= 0.5
 
 
+def test_a_log_full_of_holes_and_a_short_clip_are_not_dated(log, monkeypatch):
+    t0, f = log
+    x = sound(t0, f, t0 + 900, 600, 0.1)
+    centres, L = humclock.loudness_map(x)
+    m, _, _ = humclock.match(centres, L.sum(axis=0), t0, np.full_like(f, np.nan))
+    assert hum.decide({"US-EAST": m}, t0)["status"] == "not dated"
+    monkeypatch.setattr(humclock, "load_audio", lambda path: x[:60 * humclock.FS])
+    assert hum.date_clip("a minute.flac", "2026-09-08", logs={"US-EAST": LOG})["why"] == "the recording is too short"
+
+
 def test_the_decision_needs_a_lead_over_every_grid():
     def m(score, lead):
         return humclock.Match(1_000_100, score, lead, 0.0, 1.0)

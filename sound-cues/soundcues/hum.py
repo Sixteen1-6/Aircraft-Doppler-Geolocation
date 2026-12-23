@@ -1,7 +1,7 @@
 """python -m soundcues.hum CLIP DATE: the start time and the power grid of a recording, from its mains hum.
 
-Prints and returns one answer: "dated" with the start, a tolerance that holds the true start 99 times in 100, the area
-that grid serves and the chance that the date is wrong, or "not dated".
+Prints and returns one answer: "dated" with the start, its tolerance, the area that grid serves and the chance that the
+date is wrong, or "not dated". The recording has to begin and end on the given UTC day.
 """
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ import math
 from . import gridlog, humclock
 
 MIN_LEAD = 1.5            # PROTOCOL.md: fixed before the Eastern and Western logs were used
-TOLERANCE_S = 10
+TOLERANCE_S = 10          # the largest error on the 16 development clips it dated was 7 s
+MIN_FRAMES = 10           # about 2 minutes of sound: less can't hold enough of the grid's wander
 # Where each grid serves homes, drawn generously because the grids overlap at their borders:
 # south, north, west, east.
 AREAS = {"US-EAST": (24.0, 50.0, -108.0, -66.0), "US-WEST": (30.0, 50.0, -125.5, -100.5),
@@ -53,6 +54,8 @@ def date_clip(audio, date, logs=None, log=print):
     if not logs:
         return {"status": "not dated", "why": "no grid log for this day"}
     centres, L = humclock.loudness_map(humclock.load_audio(audio))
+    if len(centres) < MIN_FRAMES:
+        return {"status": "not dated", "why": "the recording is too short"}
     day0 = int(dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc).timestamp())
     matches = {}
     for g, p in logs.items():
