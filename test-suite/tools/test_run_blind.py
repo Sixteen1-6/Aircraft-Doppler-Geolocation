@@ -140,6 +140,17 @@ def test_expand_clips():
         rb.expand_clips("TS13-TS11", SUITE)
 
 
+def test_expand_clips_takes_a_set_by_name():
+    suite = {**SUITE, "TS21": {"set": "development"}, "TS22": {"set": "sealed"}, "TS23": {"set": "sealed"}}
+    assert rb.expand_clips("sealed", suite) == ["TS22", "TS23"]
+    assert rb.expand_clips("TS20, Sealed TS22", suite) == ["TS20", "TS22", "TS23"]
+
+
+def test_jobs_are_grouped_by_date():
+    jobs = [rb.Job(c, {"date_utc": d}, c, [], None) for c, d in (("A", "d1"), ("B", "d2"), ("C", "d1"))]
+    assert [[j.cid for j in day] for day in rb.by_date(jobs)] == [["A", "C"], ["B"]]
+
+
 def test_forbidden_environment_is_refused():
     with pytest.raises(SystemExit):
         rb.check_env({"QUIET_WORKERS": "4"})
