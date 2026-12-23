@@ -14,9 +14,9 @@ fate of every early branch and a list of every path that ever held an answer, is
 | Parked code that never runs (mode K) | [`walkthrough/oyster_bay/us/parked/`](walkthrough/oyster_bay/us/parked/), explained in [`PARKED_MODE_K.md`](walkthrough/oyster_bay/us/PARKED_MODE_K.md) |
 | The two packages the pipeline uses | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) (`afg`: sound), [`flyover-locate/`](flyover-locate/) (`flyloc`: flight data and maps) |
 | Oyster Bay, step by step | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) |
-| Placing a recording by its birds (not part of the pipeline) | [`bird-locate/`](bird-locate/) |
 | Test clips, tools and run records | [`test-suite/`](test-suite/) |
 | Reports on outside tools | [`evaluations/`](evaluations/) |
+| Placing a recording by its birds (not part of the pipeline) | [`bird-locate/`](bird-locate/) |
 | Map tools and setup scripts | [`viz/`](viz/), [`scripts/`](scripts/) |
 | Old plans, reviews and hand-offs | [`docs/history/`](docs/history/) (kept as a record; nothing there describes how the pipeline works today) |
 | Flight data, decoded audio, map layers, results | `$FLYOVER_DATA` (default `~/flyover-data`), never this repository |
