@@ -135,7 +135,7 @@ def match(centres, L, t0, log, first=None, last=None, step=4):
     Lz = np.concatenate([L - mean, np.zeros((len(L), 1), L.dtype)], axis=1)
     V = np.append(var, 0.0)
     starts = np.arange(first, last + 1, step)
-    best, arg, cov = _scan(starts, t0, ref, centres, Lz, V)
+    best, _, _ = _scan(starts, t0, ref, centres, Lz, V)
     i = int(np.nanargmax(best))
     o = best[(np.abs(starts - starts[i]) >= AWAY_S) & np.isfinite(best)]
     mid = np.median(o)

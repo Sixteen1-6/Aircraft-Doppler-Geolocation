@@ -23,6 +23,7 @@ OUT = (
     r"test-suite/",                                              # the volunteers' clips and the blind tests on them
     r"walkthrough/oyster_bay/us/recordings/(TS|blind)",          # fly-overs measured in those clips
     r"docs/history/(handoff/|REPO_MAP_2026-11\.md$)",            # internal notes, and where answers once were
+    r"seismic-enf/results/.*\.npz$",                             # kept in Git LFS, which the public copy has not
     r"REPO_MAP\.md$",                                            # how the private repository keeps its answers
     r"scripts/make_public\.py$",
 )
