@@ -63,7 +63,7 @@ ordinary computer.
 | Cue | Can give | Open data to match | Tried here | Verdict |
 | --- | --- | --- | --- | --- |
 | Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | 16 of 24 clips dated | use it |
-| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 24 of 24 clips; the region covers 12 % of the country | use it, on full-quality sound |
+| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 24 of 24 clips; the region covers 12 % of the country | use it, on sound of 16 kHz or more |
 | Rain | places where it rained at that minute | NOAA weather radar, public domain | heard in 2 clips, and the radar agrees; adds at most 1 bit | not worth a step |
 | Thunder | places with lightning near by | NOAA GOES lightning maps, public domain | the tagger hears thunder where the nearest lightning was 1,400 km away | don't use |
 | Train horns | a railway crossing within a few km | US railway crossing inventory, public domain | no clear one in 24 clips | open |
@@ -92,6 +92,17 @@ report those species there in that month. It was run as it stood, with nothing c
 
 One bit halves the places left. Each clip's map also suits its own place better than the places of the other clips:
 swapping the maps between the nine groups of places never did as well in 20,000 tries.
+
+**The sound must keep its high notes.** The results above are for the original recordings at 48 kHz. The test suite's own
+clips (TS21 on) are cut at 4 kHz, which is enough for planes and drops nearly all bird song:
+
+| eBird checklists; sizes and distances are medians | 48 kHz, 10 clips | 16 kHz, the same 10 | 4 kHz, all 24 |
+| --- | --- | --- | --- |
+| Species it could use | 22 | 17 | 4 |
+| Said "no usable bird cue" | 0 | 0 | 18 |
+| True place inside the 90 % region | 10 | 9 | 24, but it covers most of the country |
+| Size of the 90 % region | 12 % | 13 % | 71 % |
+| Best guess to the true place | 132 km | 336 km | 719 km |
 
 The 24 places are in a few states and one week of April, when birds sing most. On 14 recordings from every region and
 season the same source had the true place in its 90 % region 14 times too, with a region of 18 % of the country.
