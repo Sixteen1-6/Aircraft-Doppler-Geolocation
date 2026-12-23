@@ -31,12 +31,15 @@ logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the st
 | 24 development clips, given the sound and the date only | |
 | --- | --- |
 | Dated | **16** |
-| of these, right: the start within 10 s, and the right grid | 16 (15 of them within 5 s) |
-| Dated wrongly | 0 |
+| of these, right by the limit fixed beforehand: the start within 5 s, on the right grid | 15 |
+| of these, outside that limit: the start 7 s off, on the right grid | 1 |
 | Not dated | 8 |
 
+The first version of this page counted a start within 10 s as right, and so all 16. That looser limit was set after the
+results were known. The 10 s tolerance the command gives was chosen the same way, so these clips don't test it.
+
 A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In
-216 such searches the rule would have given a date twice.
+216 such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three.
 
 The older rule, from the research that built `seismic-enf`, follows one harmonic at a time. It dated 5 of the 24, all
 rightly; one of those five the new matcher leaves undated. Adding up faint hum is what makes the difference.

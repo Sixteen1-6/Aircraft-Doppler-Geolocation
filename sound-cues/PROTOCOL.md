@@ -42,3 +42,10 @@ clips on the Texas grid, so those clips only show that it can work. Its rule, fi
 Why 1.5: among some 80,000 starts, the best of pure noise sits about 4.3 deviations up, and there the chance that it
 leads the next one by x falls as exp(-4.3 x). That is 1 in 600 for x = 1.5. Checked on 12 clips against the log of a
 grid they are not on: the leads were 0.10 to 0.56.
+
+## Added on 2026-12-23, after all results
+
+The limit for a right date stays 5 s, as in the table above. The write-up first counted within 10 s, which was looser
+than this page allows; an audit caught it, and it was corrected. By this page's limit 15 of the 16 dated clips are
+right, and one is 7 s off on the right grid. The command reports a tolerance of 10 s. It was chosen after seeing these
+results, so only clips that nobody has worked with, such as the sealed ones, can test it.

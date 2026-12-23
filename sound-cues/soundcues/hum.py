@@ -13,7 +13,7 @@ import math
 from . import gridlog, humclock
 
 MIN_LEAD = 1.5            # PROTOCOL.md: fixed before the Eastern and Western logs were used
-TOLERANCE_S = 10          # the largest error on the 16 development clips it dated was 7 s
+TOLERANCE_S = 10          # chosen after seeing the 16 development clips it dated: the largest error was 7 s
 MIN_FRAMES = 10           # about 2 minutes of sound: less can't hold enough of the grid's wander
 # Where each grid serves homes, drawn generously because the grids overlap at their borders:
 # south, north, west, east.
