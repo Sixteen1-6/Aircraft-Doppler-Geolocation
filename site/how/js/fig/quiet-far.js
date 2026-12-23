@@ -1,0 +1,74 @@
+// How a plane's line sinks into the noise with distance. Left: the four planes we heard, and what they would be at other
+// distances. Right: an invented picture of a line that loud.
+import {stage, C, text, line, dot, plane, axes, colour} from '../lib/stage.js';
+import {row, choice, readout, h} from '../lib/ui.js';
+import {pass, random, clamp, km} from '../lib/physics.js';
+import {json} from '../lib/data.js';
+
+// How far each line stood above the background, dB: the mean along it from a minute before to a minute after.
+const HEARD = [['Plane 1', 6060, 16], ['Plane 2', 3620, 10.7], ['Plane 3', 8190, 6.4], ['The Caravan', 8410, 7]];
+const NEAR = 500, FAR = 32000, LOST = 3, W = 160, H = 100;
+
+export default async function mount(root) {
+  const quiet = await json('quiet.json'), limit = quiet.limit.propeller, missed = quiet.examples.map(e => e.plane.d);
+  const r = random(11), noise = Float32Array.from({length: W * H}, () => -Math.log(1 - r()) / Math.LN2), px = new Uint8Array(W * H);
+  let who = 1, d = 3000, picture = null, P = null;
+
+  const loud = (i, at) => HEARD[i][2] - 20 * Math.log10(at / HEARD[i][1]);
+  const paint = () => {                                       // the invented picture: noise plus one line of that loudness
+    const top = 10 ** (loud(who, d) / 10), f = [], a = [];
+    for (let x = 0; x < W; x++) { const p = pass((x / (W - 1) - .5) * 150 + d / 343, {v: 100, d, f0: 120}); f.push((200 - p.f) / 140 * H); a.push(top * (d / p.r) ** 2); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const power = noise[y * W + x] + a[x] * Math.exp(-(((y - f[x]) / 1.1) ** 2) / 2);
+      px[y * W + x] = 255 * clamp(Math.log10(power) * 10 / 24, 0, 1);
+    }
+    picture = colour(px, W, H);
+  };
+
+  const box = h('div');
+  root.append(box);
+  const s = stage(box, {ratio: 2.15, narrow: .8, draw, label: ''});
+  function draw(g, w, hh) {
+    const small = w < 560, L = small ? {x: 40, y: 34, w: w - 56, h: hh * .56 - 74} : {x: 54, y: 40, w: w * .56 - 54, h: hh - 92};
+    const lx = Math.log10(NEAR), hx = Math.log10(FAR);
+    P = axes(g, {...L, tr: [lx, hx], fr: [-4, 40], xs: [500, 1000, 2000, 4000, 8000, 16000, 32000].filter((_, i) => !small || i % 2).map(Math.log10), ys: [0, 10, 20, 30, 40],
+      fx: v => `${+(10 ** v / 1000).toFixed(1)} km`, yName: 'How far the line stands above the noise, dB'});
+    g.fillStyle = '#ffffff12'; g.fillRect(L.x, P.Y(LOST), L.w, L.y + L.h - P.Y(LOST));
+    text(g, 'lost in the noise', L.x + L.w - 6, P.Y(-3), {size: 12, color: C.soft, align: 'right', halo: '#1b375c'});
+    line(g, [[P.X(Math.log10(limit)), L.y], [P.X(Math.log10(limit)), L.y + L.h]], {color: C.you, width: 1.5, dash: [5, 5]});
+    text(g, km(limit, 0), P.X(Math.log10(limit)) + 6, L.y + 12, {size: 12, color: C.you});
+    g.save(); g.beginPath(); g.rect(L.x, L.y, L.w, L.h); g.clip();
+    HEARD.forEach((_, i) => line(g, [[lx, loud(i, NEAR)], [hx, loud(i, FAR)]], {X: P.X, Y: P.Y, color: C.hear, ...i === who ? {width: 2.5} : {width: 1, alpha: .45}}));
+    g.restore();
+    HEARD.forEach(([name, at, dB], i) => {
+      dot(g, P.X(Math.log10(at)), P.Y(dB), i === who ? 5 : 3.5, C.hear, C.bg);
+      const [dx, dy, align] = i === 2 ? [-9, 17, 'right'] : [9, -7, 'left'];
+      if (!small || i === who) text(g, `${name}, heard`, P.X(Math.log10(at)) + dx, P.Y(dB) + dy, {size: 12, color: C.hear, align, halo: C.bg});
+    });
+    for (const m of missed) dot(g, P.X(Math.log10(m)), P.Y(-1), 4, null, C.ink);
+    text(g, 'passed, not heard', P.X(Math.log10(Math.min(...missed))) + (small ? -4 : 8), P.Y(-1) - 10, {size: 12});
+    plane(g, P.X(Math.log10(d)), P.Y(clamp(loud(who, d), -4, 40)), Math.PI / 2, {size: 32});
+
+    const Q = small ? {x: 40, y: hh * .56 + 26, w: w - 56, h: hh * .44 - 44} : {x: w * .56 + 36, y: 40, w: w * .44 - 60, h: hh - 92};
+    if (picture) { g.imageSmoothingEnabled = true; g.drawImage(picture, Q.x, Q.y, Q.w, Q.h); }
+    text(g, `Invented picture: a plane ${km(d)} away`, Q.x, Q.y - 9, {size: 12, color: C.soft});
+  }
+  const which = choice({label: 'As loud as', value: '1', options: [['0', 'Plane 1'], ['1', 'Plane 2, the quietest'], ['2', 'Plane 3'], ['3', 'The Caravan']],
+    change: v => { who = +v; show(); }});
+  const level = readout('Above the noise by', 'hear'), words = h('figcaption', {'aria-live': 'polite'});
+  root.append(row(which, level), words);
+  function show() {
+    const dB = loud(who, d);
+    paint();
+    level.set(`${dB.toFixed(0)} dB`, dB > 12 ? 'Impossible to miss.' : dB > 6 ? 'Easy to see.' : dB > LOST ? 'Hard to see.' : 'Gone.');
+    words.textContent = `Drag the plane. ${HEARD[who][0]} at ${km(d)} would stand ${dB.toFixed(0)} dB above the noise. Even the quietest of the four would stand out by `
+      + `${loud(1, limit).toFixed(0)} dB at ${km(limit, 0)}. The six rings are the planes from the picture above that nobody heard.`;
+    s.say(words.textContent);
+    s.redraw();
+  }
+  s.handle({
+    at: () => P ? [P.X(Math.log10(d)), P.Y(clamp(loud(who, d), -4, 40))] : [0, 0], label: 'Distance of the plane', hint: true, value: () => km(d),
+    move: x => { d = clamp(10 ** P.T(x), NEAR, FAR); show(); },
+  });
+  show();
+}

@@ -1,0 +1,56 @@
+// The quiet check for all places at once: 4,299 dots over the US, and those that go because a plane passed unheard.
+import {stage, C, text, dot, calm} from '../lib/stage.js';
+import {row, button, toggle, readout, h} from '../lib/ui.js';
+import {random} from '../lib/physics.js';
+import {json} from '../lib/data.js';
+import {america} from '../lib/maps.js';
+
+export default async function mount(root) {
+  const [us, {spots, truth}] = await Promise.all([json('us.json'), json('spots.json')]);
+  const r = random(7), n = spots.length, turn = Float32Array.from({length: n}, () => r());      // when each place is asked, 0 to 1
+  const all = spots.filter(p => p[2]).length;
+  let done = 0, running = false, map = null, size = '';
+
+  const box = h('div');
+  root.append(box);
+  const s = stage(box, {ratio: 1.75, narrow: 1.35, draw, label: ''});
+
+  function draw(g, w, hh, t, dt) {
+    if (size !== `${w}x${hh}`) { map = america(us, w, hh, {pad: w < 560 ? 6 : 18}); size = `${w}x${hh}`; }
+    if (running) { done = Math.min(1, done + dt / 6); if (done === 1) { running = false; s.pause(); } words(); }
+    map.draw(g, {fill: null});
+    const big = Math.max(1.5, 2.2 * map.k), flash = .05;
+    for (let i = 0; i < n; i++) {
+      const [x, y, keep] = spots[i], age = done - turn[i];
+      if (keep || age < 0) { g.globalAlpha = .8; dot(g, map.X(x), map.Y(y), big, C.you); continue; }
+      if (age < flash && done < 1) { g.globalAlpha = 1 - age / flash; dot(g, map.X(x), map.Y(y), big * (1 + 3 * age / flash), null, C.ink); continue; }
+      if (ghosts.on) { g.globalAlpha = .55; dot(g, map.X(x), map.Y(y), big, null, C.hearDim); }
+    }
+    g.globalAlpha = 1;
+    if (done === 1) {
+      const [x, y] = spots[truth], X = map.X(x), Y = map.Y(y);
+      dot(g, X, Y, 9, null, C.ink);
+      ['the real', 'microphone,', 'still in'].forEach((words, i) => text(g, words, X + (w < 560 ? 4 : 15), Y + 28 + 16 * i, {size: 12, bold: true, halo: C.bg}));
+    }
+  }
+  const left = readout('Places left', 'you'), gone = readout('Ruled out by a plane nobody heard', 'hear');
+  const go = button('Ask every place', () => {
+    if (done === 1) done = 0;
+    if (calm.matches) { done = 1; words(); s.redraw(); return; }
+    running = !running;
+    if (running) s.play(); else s.pause();
+    words();
+  }, {main: true});
+  const ghosts = toggle({label: 'Show the ones that went', on: true, change: () => s.redraw()});
+  root.append(row(go, ghosts), h('div', {class: 'readouts'}, left, gone));
+
+  function words() {
+    let out = 0;
+    for (let i = 0; i < n; i++) if (!spots[i][2] && turn[i] <= done) out++;
+    left.set((n - out).toLocaleString('en-GB'), `of ${n.toLocaleString('en-GB')}`);
+    gone.set(out.toLocaleString('en-GB'));
+    go.textContent = running ? 'Stop' : done === 1 ? 'Ask them again' : done ? 'Go on' : 'Ask every place';
+    if (!running) s.say(`Map of the US: ${n.toLocaleString('en-GB')} places ${done === 1 ? 'are left, among them the real one' : 'where two planes fit'}.`);
+  }
+  words();
+}
