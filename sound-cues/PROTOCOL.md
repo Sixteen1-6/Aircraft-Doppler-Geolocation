@@ -30,3 +30,15 @@ whether it worked.
 
 **What these clips can't show.** One recorder model, one season, daylight only, few regions. A result here is a reason
 to run the sealed clips once, not a success rate.
+
+## Added on 2026-12-23, after the Texas log, before the log of any other grid was used
+
+A second hum matcher (`soundcues/humclock.py`) adds up faint hum over 12 harmonics. It was written while looking at the
+clips on the Texas grid, so those clips only show that it can work. Its rule, fixed now:
+
+- **dated** when the best start is at least 1.5 standard deviations ahead of the best start more than 60 seconds away,
+  on this grid and on every other grid; otherwise **not dated**.
+
+Why 1.5: among some 80,000 starts, the best of pure noise sits about 4.3 deviations up, and there the chance that it
+leads the next one by x falls as exp(-4.3 x). That is 1 in 600 for x = 1.5. Checked on 12 clips against the log of a
+grid they are not on: the leads were 0.10 to 0.56.
