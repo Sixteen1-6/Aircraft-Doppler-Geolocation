@@ -1,0 +1,89 @@
+# flyby: from sound to place
+
+`./locate` hands a recording and its date to this package. It gives back a place, a start time, how sure it is, and a
+page that shows why. Nothing in between needs a person.
+
+## The idea
+
+A propeller plane hums on a steady note. Coming towards you it sounds higher, going away lower, and as it passes the
+note slides down. **When it slides, and how fast, depends on where you stand:**
+
+![One plane passes three listeners. The closest hears the pitch drop steeply, the farthest hears a long slow slide, and
+each hears it at another moment.](how.svg)
+
+Public flight data says where every plane was, every few seconds. So for any place on the map and any start time, the
+program can work out what each plane *must* have sounded like there, and then ask the recording whether it did.
+
+One plane fits at thousands of places. Two planes that both fit are rarer. Four planes that all fit, at one spot and with
+one start time, hardly ever come from luck. How rarely is not a matter of opinion: every run measures it.
+
+## The steps
+
+Each step is one file, and each says on the screen what came out of it.
+
+| Step | Its question | How it answers |
+| --- | --- | --- |
+| [`listen`](listen.py) | How loud is each pitch at each moment? | It draws the sound as a picture on a logarithmic scale, where all harmonics of a plane make the same line. Hum, wind and steady tones are taken out. |
+| [`lines`](lines.py), [`templates`](templates.py) | Which planes pass? | It looks for lines that fall as a passing plane's must, then follows each one second by second, through turns too. The same search run backwards in time finds only false lines, and so shows how many to expect. |
+| [`flights`](flights.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day. The heights of the ground, every 500 m. |
+| [`match`](match.py), [`engines`](engines.py) | Does this plane explain that line? | It lays the plane's curve on the line and measures how much of the line lies on it. Then 20,000 random planes of the same day are laid on the same line, to see how often luck does as well. |
+| [`sweep`](sweep.py) | Where do several planes fit at once? | It tries every plane at every spot of the country, one spot every 500 m, for every start time of the day. |
+| [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. |
+| [`verdict`](verdict.py) | Is that place clearly the one? | It compares the best place with all the wrong ones the same search has found. |
+| [`report`](report.py) | Why? | One page with the map, the recording, and each fly-over with its plane's curve drawn over it. |
+
+[`run.py`](run.py) puts them in order. It is the place to start reading the code.
+
+## How a place earns its points
+
+Every place gets points, and the most points win. A point is a natural logarithm: 2.3 points more mean ten times
+likelier.
+
+**A line that a plane explains adds points.** The *share* is the part of the line that lies on the plane's curve, from 0
+to 1. The program then asks two questions about that share. How often does the right plane reach it? And how often does a
+random plane of that day reach it, on this very line? The points are the logarithm of the first over the second. A long,
+steep, clear line that no other plane fits is worth a lot. A short flat one that anything fits is worth next to nothing.
+No rule had to be written for either: it follows from the count.
+
+**A plane that should have been heard, but wasn't, takes points away.** Low and close planes are heard more often than
+high and far ones. That was measured on recordings from known places.
+
+**The engine's note adds a little.** Four cylinders, six cylinders and turboprops hum at different pitches.
+
+## Could it be luck?
+
+The program looks at every spot of a country for every second of a day. With that many tries, something always fits a
+little. So "it fits" proves nothing: the question is whether it fits better than luck can.
+
+The run itself has the answer. At most one of its places is right. All the others are wrong, and they show what luck
+reaches in this recording, on this day: so many places with 10 points, a few with 12, hardly one with 14. Carried on,
+that says how many wrong places with the points of the best one were to be expected. This number is called *luck*, and
+the verdict rests on it:
+
+| Verdict | What it takes |
+| --- | --- |
+| **located** | luck makes a place this good in at most 1 of 50 recordings, *and* the best place is at least 20 times likelier than any place more than 2 km away |
+| **ambiguous** | luck makes one this good in at most 1 of 5 recordings, or several places explain the same planes equally well |
+| **not located** | luck does as well. The best guess is still named, as a guess |
+
+The rule is the same whether nothing, a rough start time or an exact one is known. A narrower question leaves luck fewer
+tries, so its best is worse, and the right place stands out more.
+
+## What it can't do
+
+- **Jets** roar without a note. Only propeller planes and helicopters help.
+- **Planes that send no position** can't be found. The report shows their lines as "no plane fits".
+- **One plane** is not enough for a place. Two sometimes are, four usually are.
+- **Another country, or the wrong date**: it searches the lower 48 states on the UTC date it is given, nothing else.
+- **After midnight UTC** the next day's flights would be needed. Planes heard then are left unexplained.
+
+A result is a lead, not proof. [`docs/ACCURACY.md`](../docs/ACCURACY.md) says how often it is right, and where every number
+in this code comes from.
+
+## Working on it
+
+```bash
+python -m pytest flyby/tests          # a small made-up world, no downloads, about a minute
+```
+
+The tests check that the code does what it says. They can't say how well it finds real places: only real recordings can.

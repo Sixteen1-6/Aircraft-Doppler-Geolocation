@@ -288,11 +288,11 @@ def main():
         print(f"  {i + 1:2d}. score {r['total']:6.2f}  {r['lat']:.4f}, {r['lon']:.4f}  "
               f"{r['flight1']} + {r['flight2']}  "
               f"start {time.strftime('%H:%M:%S', time.gmtime(r['rec_start_utc']))} UTC  pitch x{r['scales']}")
-    if len(cons) > 1:
-        leader = (cons[0]["fid1"], cons[0]["fid2"])
-        runner_up = next(r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader)
+    leader = (cons[0]["fid1"], cons[0]["fid2"]) if cons else None
+    others = [r["total"] for r in cons if (r["fid1"], r["fid2"]) != leader]        # none when only one pair is left
+    if others:
         print(f"margin over the next distinct pair: "
-              f"{(cons[0]['total'] - runner_up) / cons[0]['total'] * 100:.0f} %")
+              f"{(cons[0]['total'] - others[0]) / cons[0]['total'] * 100:.0f} %")
 
     # ---- answer key: grading only ----
     key = truth()

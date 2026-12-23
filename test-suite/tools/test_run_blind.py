@@ -6,6 +6,7 @@ import argparse
 import itertools
 import json
 import os
+import re
 import stat
 import sys
 import textwrap
@@ -86,8 +87,9 @@ def test_precedence_flag_env_config_default():
 
 
 def test_step4_workers_counts_as_threads_last():
-    s, src = rb.resolve(ns(), {}, env={"STEP4_WORKERS": "3"})
+    s, src = rb.resolve(ns(engine="v3.3"), {}, env={"STEP4_WORKERS": "3"})
     assert (s["threads"], src["threads"]) == (3, "env STEP4_WORKERS")
+    assert rb.resolve(ns(), {}, env={"STEP4_WORKERS": "3"})[0]["threads"] is None              # v3.3's own setting
     s, _ = rb.resolve(ns(), {"threads": 9}, env={"STEP4_WORKERS": "3"})
     assert s["threads"] == 9
 
@@ -168,7 +170,8 @@ def test_lfs_pointer_is_reported(tmp_path, monkeypatch):
 
 
 def test_pipeline_tag():
-    assert rb.pipeline_tag() == "v33"
+    assert rb.pipeline_tag("v3.3") == "v33"
+    assert re.fullmatch(r"v4\d*", rb.pipeline_tag("v4"))
 
 
 # ----------------------------------------------------------------------------------------------------- answers
@@ -182,6 +185,18 @@ def write_run(data, name, holdout=None, ranked=None, verdict=None):
         (w / "ranked.json").write_text(json.dumps(ranked))
     if verdict:
         (data / f"{name}.holdout.log").write_text(f"...\nVERDICT: {verdict}\n  finalist ...\n")
+
+
+def test_answer_of_a_flyby_run(tmp_path):
+    w = tmp_path / "results" / "a"
+    w.mkdir(parents=True)
+    out = {"outcome": "located", "reason": "3 fly-overs fit", "seconds": {"Listening": 10.4, "Searching": 60.0},
+           "guess": {"lat": 1.0, "lon": 2.0, "start_utc": "2024-04-06 16:01:40"}}
+    (w / "outcome.json").write_text(json.dumps(out))
+    assert rb.answer(tmp_path, "a") == (1.0, 2.0, "2024-04-06T16:01:40Z", "located: 3 fly-overs fit", "best place")
+    assert rb.seconds(tmp_path, "a") == 70 and rb.seconds(tmp_path, "b") is None
+    (w / "outcome.json").write_text(json.dumps(dict(out, outcome="not located", reason="no plane", guess=None)))
+    assert rb.answer(tmp_path, "a") == (None, None, None, "not located: no plane", "best place")
 
 
 def test_answer_takes_the_first_finalist(tmp_path):
@@ -347,7 +362,7 @@ def test_share_scales_the_detected_machine(capsys, monkeypatch):
     assert rb.main(["TS11-TS20", "--share", "0.5", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "7 usable cores (8 - 1 reserved), 28.8 GB budget (32.0 - 3.2 reserved)" in out
-    assert "3 at once, STEP4_WORKERS=2 each" in out
+    assert "engine v4, 3 at once, 2 cores each" in out
     with pytest.raises(SystemExit):
         rb.main(["--share", "1.5", "--dry-run"])
 
@@ -356,8 +371,12 @@ def test_dry_run_prints_plan(capsys, monkeypatch):
     clean_env(monkeypatch)
     assert rb.main(["TS11-TS12", "--cores", "8", "--mem-gb", "32", "--dry-run", "--data", "/tmp/fd"]) == 0
     out = capsys.readouterr().out
-    assert "2 clip(s) TS11, TS12; 2 at once, STEP4_WORKERS=3 each" in out
-    assert "--name TS11_v33 --data /tmp/fd" in out
+    assert "2 clip(s) TS11, TS12; engine v4, 2 at once, 3 cores each" in out
+    assert "--name TS11_v40 --data /tmp/fd --cores 3" in out
+    assert rb.main(["TS11", "--engine", "v3.3", "--dry-run", "--data", "/tmp/fd"]) == 0
+    assert "--name TS11_v33 --data /tmp/fd --engine v3.3" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        rb.main(["TS11", "--engine", "v2", "--dry-run"])
 
 
 def test_a_run_past_the_limit_has_a_verdict_and_no_location(tmp_path):

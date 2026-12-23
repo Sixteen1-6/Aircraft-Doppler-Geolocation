@@ -1,10 +1,14 @@
-# The pipeline
+# Version 3.3, the pipeline before `flyby/`
 
 Given a recording and its date, find where it was made by searching every flight over the lower 48 states that day.
-This page describes version 3.3, what the code does today. The reason behind each rule, version by version, is in
-[`docs/history/PIPELINE_v3.2.1.md`](../../../docs/history/PIPELINE_v3.2.1.md).
+Since version 4, [`flyby/`](../../../flyby/README.md) does this. The pipeline on this page is kept to compare with:
 
-You normally don't call anything here yourself: [`./locate`](../../../README.md) at the top of the repository runs it.
+```bash
+./locate --engine v3.3 recording.flac 2024-04-06
+```
+
+The reason behind each rule, version by version, is in
+[`docs/history/PIPELINE_v3.2.1.md`](../../../docs/history/PIPELINE_v3.2.1.md).
 
 ## What is measured
 
@@ -49,8 +53,8 @@ recording is kept out of the search and used to check the answer.
 | right to within an hour, exact times included | only flights that fit that start (mode C). Afterwards the start itself is compared with other start times, and the run says so when it isn't supported. When the other fly-overs can't settle the place (what they find is no better than luck), its sound is compared with the whole day's pairs of flights (`whole_day.py`): a match that luck would reach less than 1 time in 20 is located |
 | off by more than an hour | that stretch of the day, searched as in mode A |
 
-A start is given through `./locate --start ... --tol ...` or an input file. The file can also list other possible starts,
-for example one hour off when daylight saving time is in doubt:
+A start is given through `./locate --engine v3.3 ... --start ... --tol ...` or an input file. The file can also list
+other possible starts, for example one hour off when daylight saving time is in doubt:
 
 ```json
 {"audio": "park.flac", "date": "2024-04-06", "start_utc": "2024-04-06T15:42:50Z", "tol_s": 60,

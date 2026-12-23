@@ -329,6 +329,13 @@ def sections(text, cls):
 
 # ---------------------------------------------------------------- mode A's reports are unchanged
 
+def alike(page):
+    """A page without what was meant to change since: the bar for "located" (0.05, it was 0.5) and the source code that
+    the page quotes."""
+    return re.sub(r"<code>[^<]*:\d+</code></\w+><pre><code>.*?</code></pre>", "", page.replace("0.05", "0.5"),
+                  flags=re.S)
+
+
 def test_without_kc_the_reports_are_byte_identical_to_the_code_before(world, tmp_path):
     """The no---kc path: the trace report and the deck from the pre-change code (git) and from this code, on the same
     synthetic run, into the same folder: the same HTML, byte for byte."""
@@ -347,8 +354,7 @@ def test_without_kc_the_reports_are_byte_identical_to_the_code_before(world, tmp
         before = report(world, which, out, old=old)
         shutil.rmtree(out)
         after = report(world, which, out)
-        bar = lambda s: s.replace("0.05", "0.5")       # v3.3's bar for "located", written where v3.1's 0.5 was
-        assert bar(before) == bar(after), which
+        assert alike(before) == alike(after), which
         assert "K/C" not in after and "Mode K" not in after and "mode K" not in after
 
 

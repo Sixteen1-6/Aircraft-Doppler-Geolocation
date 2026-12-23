@@ -1,4 +1,6 @@
-"""./locate: how each kind of start time reaches run.sh, and the result line it ends with. run.sh is stood in."""
+"""./locate --engine v3.3: how each kind of start time reaches run.sh, and the result line it ends with. run.sh is
+stood in.
+"""
 import importlib.machinery
 import importlib.util
 import json
@@ -6,14 +8,14 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from conftest import REPO
 
 START = "2024-04-06T15:42:50"
 
 
 @pytest.fixture
 def locate(monkeypatch, tmp_path):
-    loader = importlib.machinery.SourceFileLoader("locate_cli", str(REPO / "locate"))
+    script = Path(__file__).resolve().parents[1] / "locate_v33.py"
+    loader = importlib.machinery.SourceFileLoader("locate_cli", str(script))
     mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("locate_cli", loader))
     loader.exec_module(mod)
     monkeypatch.setattr(mod, "tools", lambda data: None)

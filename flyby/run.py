@@ -1,0 +1,159 @@
+"""One recording from sound to answer: every step in order, each with a line that says what came out of it."""
+import datetime as dt
+import json
+import math
+import time
+
+import numba
+import numpy as np
+
+from . import VERSION, engines, flights, ground, lines, listen, match, report, solve, sweep, verdict
+from .units import to_degrees, to_map
+
+MIDNIGHT = 86_400.0
+FEW = 120.0                    # s of allowed starts: up to this, spots where only one plane fits are looked at as well
+
+
+class Steps:
+    """Says what each step does and what came out of it, and keeps the times: [[name, does, result, seconds], ...]."""
+
+    def __init__(self):
+        self.done, self.since = [], 0.0
+
+    def begin(self, name, does):
+        self.done.append([name, does, "", 0.0])
+        self.since = time.time()
+        print(f"\n{does} ...", flush=True)
+
+    def end(self, result):
+        self.done[-1][2:] = result, round(time.time() - self.since, 1)
+        print(f"  {result}  ({self.done[-1][3]:.0f} s)", flush=True)
+
+
+def _windows(starts):
+    """Stretches of allowed starts, cut to the day, overlapping ones joined."""
+    out = []
+    for a, b in sorted(starts):
+        a, b = max(0.0, a), min(MIDNIGHT, b)
+        if a > b:
+            continue
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def clock(s):
+    """Seconds since midnight as hh:mm:ss."""
+    return f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"
+
+
+class Search:
+    """The flights of the day and the fly-overs of the recording, ready to be compared."""
+
+    def __init__(self, day, land, heard, length, cores, area=None):
+        self.day, self.lines, self.length, self.cores, self.area = day, heard, length, cores, area
+        kind = np.array([engines.kind_of(str(t), str(s)) for t, s in zip(day.type, day.shape)], np.int8)[day.plane]
+        self.sky = match.Sky(day.flight, day.t, day.y, day.x, day.h, day.vy, day.vx, day.vz, day.order, day.cell_start,
+                             day.cell_t, land, kind)
+        self.notes = match.engine_worth(day, kind)
+        self.tables = match.worth(match.luck(day, self.sky, match.as_arrays(heard)), length)
+
+    def places(self, windows, need):
+        """The best places for the starts in the windows, best first. need: fly-overs that must fit in the sweep."""
+        found = []
+        for w in windows:
+            c = sweep.sweep(self.day, self.sky, self.lines, self.tables, self.notes, w, self.length, need, self.cores,
+                            self.area)
+            found.append(solve.solve(self.sky, self.lines, self.tables, self.notes, c, w, self.length, self.cores))
+        return solve.join(found)
+
+
+def locate(audio, date, data, folder, starts=None, area=None, cores=None):
+    """Finds where and when a recording was made, writes outcome.json and the report into `folder`, and returns the
+    outcome. starts: the allowed starts, [(from, to), ...] in s since the date's midnight UTC; None: the whole day.
+    area: (south, west, north, east) in degrees, to search only there. cores: how many to use, None: all."""
+    all_cores, steps = numba.config.NUMBA_NUM_THREADS, Steps()
+    cores = min(cores or all_cores, all_cores)
+    numba.set_num_threads(cores)
+    windows = _windows(starts or [(0.0, MIDNIGHT)])
+    if not windows:
+        raise ValueError(f"the start time is not on {date} (UTC)")
+    if area:
+        y, x = to_map(np.array([area[0], area[2]]), np.array([area[1], area[3]]))
+        area = (y[0], x[0], y[1], x[1])
+
+    steps.begin("listen", "Listening")
+    sound = listen.read(audio)
+    length = len(sound) / listen.RATE
+    picture = listen.picture(sound)
+    del sound
+    steps.end(f"{length / 60:.0f} minutes of sound drawn as a picture: {listen.PITCHES} pitches, two columns a second")
+
+    steps.begin("lines", "Looking for planes that pass: lines in the picture that fall")
+    heard = lines.find(picture)
+    steps.end(f"{len(heard)} fly-overs heard")
+    for n, x in enumerate(heard, 1):
+        s = np.flatnonzero(x.strength)
+        note = f", note {x.spacing:.0f} Hz" if x.spacing > 0 else ""
+        print(f"    {n:2d}. at {int(x.t) // 60}:{int(x.t) % 60:02d}, followed for {s[-1] - s[0]} s{note}")
+    if not heard:
+        return _finish(folder, steps, audio, date, starts, verdict.nothing("no plane can be heard passing"), None)
+
+    steps.begin("flights", f"Reading every flight of {date} over the lower 48 states")
+    land = ground.load(data)
+    day = flights.load(data, date, land)
+    steps.end(f"{len(day.first):,} flights of propeller planes, helicopters and planes of unknown type")
+
+    steps.begin("luck", "Measuring luck: random planes of the day against every fly-over")
+    search = Search(day, land, heard, length, cores, area)
+    steps.end(f"{match.PLANES:,} random planes tried")
+
+    allowed = sum(b - a for a, b in windows)
+    between = "" if allowed == MIDNIGHT else ", starts " + ", ".join(f"{clock(a)}-{clock(b)}" for a, b in windows)
+    steps.begin("search", f"Trying every plane at every spot of the country, one spot every 500 m{between}")
+    places = search.places(windows, need=1 if allowed <= FEW else 2)
+    v = verdict.decide(search.sky, places)
+    steps.end(f"{len(places):,} places kept, best first")
+    evidence = report.Evidence(search, picture, places)
+    return _finish(folder, steps, audio, date, starts, v, evidence)
+
+
+def _finish(folder, steps, audio, date, starts, v, evidence):
+    """Writes what came out: outcome.json (the answer in short) and report/index.html (all of it)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    out = dict(engine=f"flyby {VERSION}", audio=audio.name, date=date, outcome=v.outcome, reason=v.reason,
+               luck=v.luck if math.isfinite(v.luck) else None, lead=v.lead, places=[], guess=None)
+    if evidence:
+        places = [_place(evidence.places, i, date) for i in v.rivals]
+        out["guess"] = places[0] if places else None
+        out["places"] = places if v.outcome != verdict.NOT_LOCATED else []
+    out["line"] = line(out)
+    steps.begin("report", "Writing the report")
+    page = report.write(folder / "report", out, starts, v, evidence, steps.done[:-1])
+    steps.end(str(page))
+    out["seconds"] = {name: s for name, _, _, s in steps.done}
+    (folder / "outcome.json").write_text(json.dumps(out, indent=1) + "\n")
+    return out
+
+
+def _place(places, i, date):
+    lat, lon = to_degrees(places.y[i], places.x[i])
+    start = dt.datetime.fromisoformat(date) + dt.timedelta(seconds=round(float(places.start[i])))
+    return dict(lat=round(float(lat), 5), lon=round(float(lon), 5), start_utc=start.strftime("%Y-%m-%d %H:%M:%S"),
+                value=round(float(places.value[i]), 1), planes=int((places.sample[i] >= 0).sum()))
+
+
+def line(out):
+    """The outcome in one line."""
+    def spot(p):
+        return f"{p['lat']:.5f}, {p['lon']:.5f}"
+
+    text, guess = f"{out['outcome']}: ", out["guess"]
+    if out["outcome"] == verdict.LOCATED:
+        return text + f"{spot(guess)}, recording started {guess['start_utc']} UTC ({out['reason']})"
+    if len(out["places"]) > 1:
+        more = "; ..." if len(out["places"]) > 3 else ""
+        return text + f"{out['reason']} ({'; '.join(spot(p) for p in out['places'][:3])}{more})"
+    return text + out["reason"] + (f" (best guess {spot(guess)}, started {guess['start_utc']} UTC)" if guess else "")

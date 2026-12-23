@@ -9,10 +9,12 @@ fate of every early branch and a list of every path that ever held an answer, is
 | Kind | Path |
 | --- | --- |
 | The one command | [`locate`](locate) |
-| The pipeline it runs | [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) (start with its [README](walkthrough/oyster_bay/us/README.md)) |
+| The search it runs | [`flyby/`](flyby/) (start with its [README](flyby/README.md)) |
+| How often it is right, and where its numbers come from | [`docs/ACCURACY.md`](docs/ACCURACY.md) |
+| Version 3.3, the pipeline before it (`./locate --engine v3.3`) | [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) (start with its [README](walkthrough/oyster_bay/us/README.md)) |
 | Rules for a blind test | [`walkthrough/oyster_bay/us/BLIND.md`](walkthrough/oyster_bay/us/BLIND.md) |
 | Parked code that never runs (mode K) | [`walkthrough/oyster_bay/us/parked/`](walkthrough/oyster_bay/us/parked/), explained in [`PARKED_MODE_K.md`](walkthrough/oyster_bay/us/PARKED_MODE_K.md) |
-| The two packages the pipeline uses | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) (`afg`: sound), [`flyover-locate/`](flyover-locate/) (`flyloc`: flight data and maps) |
+| The two packages v3.3 is built on | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) (`afg`: sound), [`flyover-locate/`](flyover-locate/) (`flyloc`: flight data and maps; `flyby/` reads the flight archive and downloads with it too) |
 | Oyster Bay, step by step | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) |
 | Test clips, tools and run records | [`test-suite/`](test-suite/) |
 | Reports on outside tools | [`evaluations/`](evaluations/) |
