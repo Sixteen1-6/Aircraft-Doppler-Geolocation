@@ -1,7 +1,6 @@
 """Tests of make_clips.py and of grade.py's counts: made-up flights and sound, no downloads."""
 import json
 import random
-import subprocess
 import sys
 from pathlib import Path
 
@@ -123,11 +122,11 @@ def test_draw_publishes_no_answer(tmp_path, monkeypatch):
     (suite / "sealed" / "MANIFEST.tsv").write_text("# blob\n")
     (suite / "clips.json").write_text(json.dumps({"clips": [{"clip": "TS20"}]}))
     monkeypatch.setattr(mc, "SUITE", suite)
+    monkeypatch.setattr(mc, "decode", lambda path, fs: np.zeros(fs * mc.CLIP_S, np.int16))       # no ffmpeg in CI
     clips = []
     for i in range(4):
         f = tmp_path / f"{i}.flac"
-        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine={100 + i}:d=1", "-ar", "4000", str(f)],
-                       check=True)
+        f.write_bytes(b"clip %d" % i)
         clips.append({"id": f"r{i}", "file": str(f), "kind": "rich", "lat": 40.123 + i, "lon": -83.456,
                       "date_utc": "2024-04-07", "true_start_utc": mc.iso(T0), "clock_uncertainty_s": 1.0, "passes": [],
                       "source": "somewhere", "licence": "CC BY 4.0", "credit": "someone"})
@@ -137,6 +136,7 @@ def test_draw_publishes_no_answer(tmp_path, monkeypatch):
     new = json.loads((suite / "clips.json").read_text())["clips"][1:]
     assert [(c["clip"], c["set"]) for c in new] == [("TS21", "development"), ("TS22", "development"),
                                                    ("TS23", "sealed"), ("TS24", "sealed")]
+    assert new[0]["duration_s"] == mc.CLIP_S
     assert set(new[0]) == {"clip", "file", "set", "date_utc", "duration_s", "sample_rate_hz", "channels", "format",
                            "sha256"}
     key = json.loads((tmp_path / "private" / "sealed_key.json").read_text())
