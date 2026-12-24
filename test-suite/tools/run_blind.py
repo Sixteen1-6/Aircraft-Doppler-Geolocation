@@ -4,6 +4,7 @@
     python test-suite/tools/run_blind.py                          TS11-TS20, sized automatically
     python test-suite/tools/run_blind.py TS11 TS14-TS16           some clips
     python test-suite/tools/run_blind.py sealed                   every clip of a set in clips.json
+    python test-suite/tools/run_blind.py --suite FOLDER           every clip of another suite, with its own clips.json
     python test-suite/tools/run_blind.py --dry-run                print the machine, the plan and the commands only
     python test-suite/tools/run_blind.py --jobs 2 --threads 4     fix the sizing yourself
     python test-suite/tools/run_blind.py --engine v3.3            the search before flyby/
@@ -17,18 +18,18 @@ What it does, in order:
   1. refuses to start if the environment holds an answer key, a start time or a frozen setting (the names ./locate
      drops and blind_check.sh fails on);
   2. runs test-suite/tools/blind_check.sh (with --allow-known-history only when asked) and stops if it fails;
-  3. checks each clip's SHA-256 against test-suite/clips.json (a Git LFS pointer is reported as such);
+  3. checks each clip's SHA-256 against the suite's clips.json (a Git LFS pointer is reported as such);
   4. refuses to start without uv, aria2c (every download of ./locate goes through it) and bash;
   5. takes the clips one date after another. For each date it runs the first clip alone until the day's flights are on
      disk (parallel downloads of one day would collide), then the rest, at most `jobs` at once, each started only when
      the free memory holds another clip (wait_for_memory); if two clips in a row fail before the day is on disk,
      something they share is broken and the batch stops instead of failing every clip;
-  6. writes, in DATA/blind_TAG/: plan.json, guard.txt, CLIP.locate.log per clip, summary.json (exit codes, wall
-     times, peak memory of each clip's whole process tree, verdicts) and results.json (one entry per clip in
-     grade.py's format, for the grader).
+  6. writes, in DATA/blind_TAG/ (for another suite DATA/blind_TAG_FOLDER/): plan.json, guard.txt, CLIP.locate.log per
+     clip, summary.json (exit codes, wall times, peak memory of each clip's whole process tree, verdicts) and
+     results.json (one entry per clip in grade.py's format, for the grader).
 It never grades. Running it again resumes: clips that already have an answer from this commit are not run again (v3.3
-skips its finished steps). To change how many clips run at once during a run, write the number to DATA/blind_TAG/jobs
-(running clips are never stopped for it).
+skips its finished steps). To change how many clips run at once during a run, write the number to the file `jobs`
+in that folder (running clips are never stopped for it).
 
 SIZING. jobs = min(clips, memory budget / memory per clip, usable cores / min threads); threads = usable cores / jobs.
 Usable cores are the logical cores this process may use (CPU affinity and cgroup quotas count) minus reserve_cores.
@@ -41,7 +42,8 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
 ($XDG_CONFIG_HOME respected). TOML or JSON, by extension; see test-suite/tools/blind.example.toml.
 
     key               flag                    environment               default
-    clips             CLIPS ...               BLIND_CLIPS               TS11-TS20
+    clips             CLIPS ...               BLIND_CLIPS               TS11-TS20 (another suite: all of it)
+    suite             --suite FOLDER          BLIND_SUITE               test-suite
     engine            --engine E              BLIND_ENGINE              v4 (or v3.3)
     jobs              --jobs N                BLIND_JOBS                auto
     threads           --threads N             BLIND_THREADS             auto (v3.3: STEP4_WORKERS if set)
@@ -93,6 +95,7 @@ MEM_PER_CLIP_GB = {"v4": 4.0, OLD: 8.0}      # a clip's peak, whole process tree
 # name: (type, flag dest, environment variable)
 KEYS = {
     "clips": (str, "clips", "BLIND_CLIPS"),
+    "suite": (str, "suite", "BLIND_SUITE"),
     "engine": (str, "engine", "BLIND_ENGINE"),
     "jobs": (int, "jobs", "BLIND_JOBS"),
     "threads": (int, "threads", "BLIND_THREADS"),
@@ -382,9 +385,12 @@ def pipeline_tag(engine):
     return "v" + re.sub(r"[^A-Za-z0-9_-]", "", m.group(1)) if m else "blind"
 
 
-def load_suite():
-    clips = json.loads((SUITE / "clips.json").read_text())["clips"]
-    return {c["clip"]: c for c in clips}
+def load_suite(folder):
+    """The clips of a suite by id, as its clips.json lists them. blind_check.sh looks for answers in this repository
+    only, so another folder is searched here."""
+    if folder != SUITE and (keys := sorted(folder.rglob("*_key.json"))):
+        raise ValueError(f"{keys[0]} is an answer key: a blind run must not be able to reach it")
+    return {c["clip"]: c for c in json.loads((folder / "clips.json").read_text())["clips"]}
 
 
 def check_env(env):
@@ -394,8 +400,8 @@ def check_env(env):
              "setting from the environment; unset them")
 
 
-def check_clip(clip):
-    p = SUITE / clip["file"]
+def check_clip(clip, folder):
+    p = folder / clip["file"]
     if not p.is_file():
         return f"{p} is missing (git lfs pull)"
     with open(p, "rb") as f:
@@ -410,8 +416,8 @@ def check_clip(clip):
     return None
 
 
-def locate_cmd(uv, clip, name, data, engine=DEFAULT_ENGINE, threads=None):
-    audio = str(SUITE / clip["file"])
+def locate_cmd(uv, clip, folder, name, data, engine=DEFAULT_ENGINE, threads=None):
+    audio = str(folder / clip["file"])
     base = [uv, "run", "--script", str(REPO / "locate")] if uv else [str(REPO / "locate")]
     how = ["--engine", OLD] if engine == OLD else ["--cores", str(threads)] if threads else []
     return base + [audio, clip["date_utc"], "--name", name, "--data", str(data), *how]
@@ -649,7 +655,8 @@ def by_date(jobs_list):
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("clips", nargs="*", help=f"clips or ranges (default {DEFAULT_CLIPS})")
+    ap.add_argument("clips", nargs="*", help=f"clips or ranges (default {DEFAULT_CLIPS}; of another suite, all)")
+    ap.add_argument("--suite", help="a folder with its own clips.json and clips (default: test-suite)")
     ap.add_argument("--engine", help=f"{' or '.join(VERSIONS)} (default {DEFAULT_ENGINE})")
     ap.add_argument("--config", help="config file (TOML or JSON); default: see SETTINGS above")
     ap.add_argument("--jobs", type=int, help="clips at once")
@@ -683,12 +690,13 @@ def main(argv=None):
         cfg_file = config_path(args.config)
         cfg = read_config(cfg_file)
         s, src = resolve(args, cfg, cfg_name=str(cfg_file) if cfg_file else "config")
-        suite = load_suite()
-        cids = expand_clips(s["clips"] or DEFAULT_CLIPS, suite)
+        folder = Path(s["suite"]).expanduser().resolve() if s["suite"] else SUITE
+        suite = load_suite(folder)
+        if s["clips"] is None:
+            s["clips"], src["clips"] = DEFAULT_CLIPS if folder == SUITE else ",".join(suite), "default"
+        cids = expand_clips(s["clips"], suite)
     except (OSError, ValueError) as e:
         fail(str(e))
-    if s["clips"] is None:
-        s["clips"], src["clips"] = DEFAULT_CLIPS, "default"
     engine = s["engine"] or DEFAULT_ENGINE
     if engine not in VERSIONS:
         fail(f"--engine must be {' or '.join(VERSIONS)}, not {engine!r}")
@@ -710,7 +718,7 @@ def main(argv=None):
     tag = s["tag"] or pipeline_tag(engine)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", tag):
         fail(f"--tag may hold only letters, digits, - and _, not {tag!r}")
-    batch = data / f"blind_{tag}"
+    batch = data / (f"blind_{tag}" + ("" if folder == SUITE else "_" + re.sub(r"[^A-Za-z0-9_-]+", "-", folder.name)))
     uv = shutil.which("uv")
     allow = bool(s["allow_known_history"])
     caffeinate = s["caffeinate"] is not False and sys.platform == "darwin" and shutil.which("caffeinate")
@@ -722,9 +730,10 @@ def main(argv=None):
                "machine": platform.machine(), "python": platform.python_version(),
                "cores_detected": cores, "cores_note": core_note, "mem_gb_detected": round(mem, 1),
                "mem_note": mem_note}
-    plan = {"clips": cids, "engine": engine, "jobs": n_jobs, "threads_per_clip": n_threads, "data": str(data),
-            "tag": tag, "allow_known_history": allow, "warmup": warmup, "caffeinate": bool(caffeinate),
-            "wait_for_memory": mem_wait, "mem_per_clip_gb": mem_per_clip, "jobs_file": str(batch / "jobs"),
+    plan = {"suite": str(folder), "clips": cids, "engine": engine, "jobs": n_jobs, "threads_per_clip": n_threads,
+            "data": str(data), "tag": tag, "allow_known_history": allow, "warmup": warmup,
+            "caffeinate": bool(caffeinate), "wait_for_memory": mem_wait, "mem_per_clip_gb": mem_per_clip,
+            "jobs_file": str(batch / "jobs"),
             "settings": {k: v for k, v in s.items() if v is not None}, "sources": {k: v for k, v in src.items() if v},
             "config_file": str(cfg_file) if cfg_file else None, "notes": notes, "machine": machine}
     print(f"run_blind: {machine['host']}: {cores} cores" + (f" ({core_note})" if core_note else "")
@@ -737,7 +746,8 @@ def main(argv=None):
         print(f"  {n}")
     print(f"run_blind: {len(cids)} clip(s) {', '.join(cids)}; engine {engine}, {n_jobs} at once, {n_threads} cores "
           f"each; data {data}; names CLIP_{tag}")
-    jobs_list = [Job(c, suite[c], f"{c}_{tag}", locate_cmd(uv, suite[c], f"{c}_{tag}", data, engine, n_threads),
+    jobs_list = [Job(c, suite[c], f"{c}_{tag}",
+                     locate_cmd(uv, suite[c], folder, f"{c}_{tag}", data, engine, n_threads),
                      batch / f"{c}.locate.log") for c in cids]
     if args.dry_run:
         for j in jobs_list:
@@ -763,7 +773,7 @@ def main(argv=None):
         print(guard.stdout + guard.stderr, file=sys.stderr)
         fail("the guard failed: nothing was run" + ("" if allow else " (on a clone of main, the legacy TS01-TS10 "
              "history needs --allow-known-history; see test-suite/README.md)"), 1)
-    bad = [m for m in (check_clip(suite[c]) for c in cids) if m]
+    bad = [m for m in (check_clip(suite[c], folder) for c in cids) if m]
     if bad:
         fail("; ".join(bad), 1)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
