@@ -24,12 +24,13 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and aria2 
 That is all it needs: the sound file and its date in UTC. uv installs the Python packages and ffmpeg on the first run.
 On Windows, use Ubuntu under WSL, or run `uv run --script locate ...` from Git Bash.
 
-If you know when the recording started, say so. `--tol` is how many seconds the time may be off (15 if you leave it
-out); a rough time is fine:
+If you know more, say so. `--tol` is how many seconds the start may be off (15 if you leave it out); a rough time is
+fine, and so is a rough area (south, west, north, east):
 
 ```bash
 ./locate recording.flac 2024-04-06 --start 2024-04-06T15:42:50 --tol 15
 ./locate recording.flac 2024-04-06 --start 2024-04-06T15:00:00 --tol 1800
+./locate recording.flac 2024-04-06 --area 38 -80 42 -73
 ```
 
 `./locate --help` lists the rest, such as putting it all in one input file.
@@ -39,78 +40,114 @@ out); a rough time is fine:
 The last line is the answer, always one of three:
 
 ```
-RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (the flights at the given start time match the sound, which luck would do about 1 time in 145)
-RESULT: ambiguous: 2 places fit equally well: ...
-RESULT: not located: too many flights to search (...)
+RESULT: located: 40.87613, -73.52527, recording started 2026-09-08 20:17:30 UTC (5 fly-overs fit the flights that passed there; luck does this well in less than 1 recording in 1000)
+RESULT: ambiguous: more than one place fits about as well (...)
+RESULT: not located: no place fits better than luck does (best guess ...)
 ```
 
-- **Located:** one place stands alone, and luck should do as well less than 1 time in 20. When the reason says "by sound
-  alone", no third fly-over could check it and there is no such estimate: treat it as a guess.
-- **Ambiguous:** several places explain the sound equally well, or the best one could be luck. You get its best guess.
-- **Not located:** nothing fits, the recording has fewer than two usable fly-overs, or the search would take too long.
+- **Located:** one place stands alone. Luck makes one this good in fewer than 1 of 50 recordings, no other place comes
+  close, and at least two different planes fit there. It can still be wrong: see [how well it works](#how-well-it-works).
+- **Ambiguous:** several places explain the sound about as well, or the best one could still be luck.
+- **Not located:** nothing fits better than luck does. You still get the best guess, but it is only a guess.
 
-The run also makes a slide deck that goes from every flight in the country to the answer. Its path is printed at the
-end; everything is kept in `~/flyover-data` (change it with `--data`).
+The run also makes a page that shows why: the map with the planes around the place, how far luck gets, the recording as a
+picture, and every fly-over with the curve its plane must have made drawn over it. Its path is printed at the end;
+everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How long it takes
 
-A run is planned to take 25 minutes at most on an ordinary 4-core computer, often less. The first run for a date also
-downloads that day's flights, 2 to 4 GB. There is no timer: the program counts the work before each heavy step and doesn't start a
-search that would go past the limit, so a recording gets the same answer on a fast computer and a slow one.
+**One to two minutes** for 40 minutes of sound on a computer with 4 cores, once that day's flights are on the disk: 1.3
+minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The recording from Oyster Bay
+(`audio/oyster_bay.webm`), an hour with many planes, takes 3.3 minutes, and three hours of sound take 7.
 
-Plan for 8 GB of free memory and 12 GB of free disk for each date.
+That is five times as fast as version 3.3. On six questions that both were asked, one at a time with nothing else
+running, version 3.3 took 8.2 minutes on average and version 4 took 1.6.
+
+The first run for a new date also downloads that day's flights (2 to 4 GB) and sorts them. Besides the download, that
+takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with nothing prepared, the recording from Oyster Bay
+took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of it, the folder
+`adsb`, can be deleted afterwards.
 
 ## What it needs from a recording
 
-- At least two propeller planes, clear enough to trace. Jets roar without a steady tone and don't help.
-- Low frequencies: it listens between 18 and 600 Hz.
+- At least two different propeller planes passing within a few kilometres, better four or more. Jets roar without a
+  steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
+- Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
-- Longer is better. Our tests use 40 to 60 minutes.
+- Longer is better. Our tests use 25 to 60 minutes.
 
 ## How well it works
 
-**In a blind test it found the right place for 1 recording out of 10.** The ten were 40 minutes each, from volunteers of
-Eclipse Soundscapes. It got the sound and the date. The answers were kept out of the work on the program until every run
-was saved.
+Tested on real recordings only. Right means within 2 km of the microphone.
 
-| Result, ten blind recordings | How many | Checked against the true place |
-| --- | --- | --- |
-| Located | 2 | 1 right, about 400 m off; 1 wrong, about 70 km off (a match by sound alone) |
-| Ambiguous | 4 | none of the places offered was right |
-| Not located | 4 | one of them because the search would take too long |
+**The blind test.** When the program was finished, it was run once on 67 sealed recordings that it had never heard, with
+nothing but the sound and its date. Claude wrote the program; a separate Claude session, without the answers, ran the test,
+and another one counted. It named a place for 23 of the 67, and all 23 are right, within 750 m.
 
-These recordings were used while building it, so they are examples and not tests:
+| Sealed recordings | Number | "Located", all right | "Ambiguous" or "not located" |
+| --- | --- | --- | --- |
+| made like the ones it was built on | 27 | 7 | 20 |
+| from other recorders, places and years | 40 | 16 | 24 |
+| of these 40, ordinary hours, drawn without looking at the flights | 20 | 3 | 17 |
 
-| Recording | It was given | Result |
-| --- | --- | --- |
-| Oyster Bay, colsto's hour of sound | date, start time to 15 s | **located, 130 m from the microphone** |
-| Oyster Bay | date, start time to 30 minutes | ambiguous; its best guess is wrong, in Texas |
-| Oyster Bay | date only | ambiguous; its best guess is wrong, 53 km away |
-| Oyster Bay, fly-overs traced by hand | date only | ambiguous: two places, one of them right (110 m) |
-| Five 40-minute recordings used while building it | date, start time to 15 s | 1 located, and right; 3 ambiguous, with the right best guess for 2; 1 not located |
-| The same five | date only | 2 ambiguous, one with the right place among its four; 3 not located, one of them because the search would take too long |
+Most of the others were picked because enough planes passed. So the last row is the nearest there is to a number for an
+ordinary recording, and it is a rough one.
 
-An exact start time helped in these examples, but hasn't been tested blind. The rule that makes Oyster Bay "located" was
-made after seeing its answer. With only the date, expect no answer, or a wrong one, far more often than a right one.
-Whatever it says, even "located", a result is a lead and not proof.
+**What decides is how many small planes pass near by.** Of the 27 sealed recordings with four or more fly-overs that a plane
+explains it located 21, of the 5 with three it located 2, and of the 35 with two or fewer none.
+
+There is no sign that it learned its own recordings by heart: of those made and picked the same way it located 7 of 22 new
+ones, and 2 of the 9 it was built on.
+
+**On 13 recordings that were set aside while it was built,** each asked in three ways:
+
+| Known besides the date | "Located" | The right place first, whatever it said | Version 3.3: "located" | Right place first |
+| --- | --- | --- | --- | --- |
+| nothing | 3, all right | 3 | 0 | 0 |
+| the start, to half an hour | 3, all right | 4 | 0 | 0 |
+| the start, to 15 seconds | 3, all right | 8 | 1, right | 1 |
+
+The three it located are the same ones each time, and the only ones with four or more fly-overs that a plane explains. One
+of the 8 lies exactly on the limit of 2 km.
+
+**On the 22 recordings it was built on** it said "located" to 39 of 66 questions, always at the right place. That is no
+test: it was measured and corrected on them.
+
+**Version 3.3** had a blind test on ten recordings, with the date alone. It located 1 of them, and named a wrong place for
+another. Version 4 locates 6 of the same ten, none wrong. For version 4 that is no blind test, because its design started
+from how version 3.3 had done on them.
+
+"Located" can be wrong too. Luck makes a place this good in up to 1 of 50 recordings that can't be located. If 17 of 100
+recordings can be, about 1 in 10 of the "located" answers is then wrong. None wrong in the blind test fits that, but
+doesn't prove it. Phones and winter are untested, and the West hardly.
+
+[`docs/ACCURACY.md`](docs/ACCURACY.md) has the whole story: how it was tested, what it takes for granted, the mistakes
+found on the way, and where every number in the code comes from.
 
 ## How it works
 
-1. **Find the fly-overs** in the spectrogram and measure each falling curve.
-2. **Pair the flights:** which two real planes could have made two of those curves, and where would the microphone be?
-3. **Check the quiet minutes:** drop a place if a plane passed close by and isn't heard.
-4. **Compare the sound:** work out the exact curves for each place left and see how well the recording follows them.
-5. **Check with the other fly-overs,** which the search never saw, and count how likely the match is by luck.
+![One plane passes three listeners. The closest hears the pitch drop steeply, the farthest hears a long slow slide, and
+each hears it at another moment.](flyby/how.svg)
 
-The [pipeline's README](walkthrough/oyster_bay/us/README.md) has the details.
+1. **Find the fly-overs:** lines in the spectrogram that fall as a passing plane's must, each followed second by second.
+2. **Try everything:** every propeller plane of the day, at every spot of the country (one every 500 m), for every start
+   time. Where do several planes fit several lines at once?
+3. **Work out the exact place** at the best of those spots, from the planes' own curves.
+4. **Add up the evidence:** a place gains by planes that explain the lines, and loses by planes that should have been
+   heard there and weren't.
+5. **Ask whether it could be luck:** all the wrong places of the same search show how far luck gets in this recording.
+
+[`flyby/README.md`](flyby/README.md) explains each step in plain words.
 
 ## What is in this repository
 
 | Folder | What it is |
 | --- | --- |
-| [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) | the pipeline `./locate` runs |
+| [`flyby/`](flyby/) | the search `./locate` runs: start here |
+| [`docs/ACCURACY.md`](docs/ACCURACY.md) | how often it is right, how that was tested, and where its numbers come from |
+| [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) | version 3.3, the search before it (`./locate --engine v3.3`) |
 | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | the sound analysis explained step by step on the Oyster Bay recording |
-| [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) | the two packages it is built on: sound, and flight data and maps |
+| [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) | the two packages version 3.3 is built on: sound, and flight data and maps |
 | [`bird-locate/`](bird-locate/) | a separate cue: which part of the country a recording is from, by the birds in it. `./locate` does not use it |
 | [`site/`](site/) | the project's website |
 | [`test-suite/`](test-suite/) | 71 real recordings for blind tests, with the tools to run and grade them | <!-- private -->
@@ -124,7 +161,8 @@ The [pipeline's README](walkthrough/oyster_bay/us/README.md) has the details.
 
 ```bash
 python scripts/bootstrap.py                                   # a .venv with every package, and which apps are missing
-python -m pytest walkthrough/oyster_bay/us/tests              # no downloads needed
+python -m pytest flyby/tests                                  # no downloads needed
+python -m pytest walkthrough/oyster_bay/us/tests              # version 3.3
 ruff check .
 ```
 

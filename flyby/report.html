@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where was this recorded?</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f6f6f4; --card: #ffffff; --line: #e3e3e0; --text: #191919; --soft: #666666; --quiet: #b9b9b4;
+  --plane: #257de0; --plane-wash: #e8f1fc; --good: #0aac23; --unsure: #b97700; --bad: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #111111; --card: #191919; --line: #303030; --text: #efefef; --soft: #9c9c9c; --quiet: #5b5b5b;
+    --plane: #338ced; --plane-wash: #14273b; --good: #0aac23; --unsure: #fbb315; --bad: #eb6263;
+  }
+  .ink { filter: invert(1); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+h2 { font-size: 21px; line-height: 1.3; margin: 48px 0 6px; font-weight: 650; }
+p { margin: 0 0 12px; max-width: 72ch; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
+.chip span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 14px; }
+.hero { font-size: clamp(32px, 6vw, 52px); line-height: 1.15; font-weight: 650; margin: 8px 0 8px; letter-spacing: -0.01em; }
+a { color: var(--plane); }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.cards .card { padding: 14px; }
+.card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--soft); font-size: 12px; font-family: inherit; }
+svg .strong { fill: var(--text); font-weight: 600; }
+svg .halo, svg .strong { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0 0; font-size: 14px; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--soft); font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--soft); margin-top: 10px; }
+.legend i { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; border-radius: 1px; }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px; font-size: 13px; line-height: 1.4; box-shadow: 0 4px 16px rgb(0 0 0 / .18); display: none; max-width: 280px; }
+#tip b { display: block; }
+[data-tip]:focus { outline: 2px solid var(--plane); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main id="page"></main>
+<div id="tip" role="status"></div>
+<script>
+const D = /*DATA*/null;
+
+// ---- small helpers: every text goes in as text, never as HTML
+const NS = "http://www.w3.org/2000/svg", page = document.getElementById("page");
+function add(parent, tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === "class" ? e.className = v : e.setAttribute(k, v);
+  e.append(...children);
+  parent.append(e);
+  return e;
+}
+function draw(parent, tag, props = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+const fixed = (x, n = 0) => x.toFixed(n), km = m => fixed(m / 1000, 1) + " km";
+const two = n => String(n).padStart(2, "0"), minutes = s => Math.floor(s / 60) + ":" + two(Math.floor(s % 60));
+const clock = s => [s / 3600, s / 60 % 60, s % 60].map(v => two(Math.floor(v))).join(":");
+const path = (points, x, y) => points.map((p, i) => (i ? "L" : "M") + fixed(x(p[0]), 1) + " " + fixed(y(p[1]), 1)).join("");
+function tip(e, title, ...rest) {
+  e.dataset.tip = JSON.stringify([title, ...rest]);
+  e.setAttribute("tabindex", "0");
+  e.setAttribute("aria-label", [title, ...rest].join(", "));
+}
+const box = document.getElementById("tip");
+function show(e, x, y) {
+  const [title, ...rest] = JSON.parse(e.dataset.tip);
+  box.replaceChildren(Object.assign(document.createElement("b"), {textContent: title}),
+    ...rest.map(t => Object.assign(document.createElement("div"), {textContent: t})));
+  box.style.display = "block";
+  box.style.left = Math.min(x + 14, innerWidth - box.offsetWidth - 8) + "px";
+  box.style.top = Math.max(8, y - box.offsetHeight - 12) + "px";
+}
+const over = t => t.closest && t.closest("[data-tip]");
+addEventListener("pointermove", ev => { const e = over(ev.target); e ? show(e, ev.clientX, ev.clientY) : box.style.display = "none"; });
+addEventListener("focusin", ev => { const e = over(ev.target), r = e && e.getBoundingClientRect(); if (e) show(e, r.x + r.width / 2, r.y); });
+addEventListener("focusout", () => box.style.display = "none");
+
+// ---- the answer
+const g = D.guess, sign = {located: ["\u2713", "--good", "Located"], ambiguous: ["?", "--unsure", "Ambiguous"],
+  "not located": ["\u2715", "--bad", "Not located"]}[D.outcome];
+const known = [];
+if (D.starts) known.push(`started ${D.starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}`);
+if (D.area) known.push(`somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
+add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC). Given besides: ${known.join("; ") || "nothing"}.`);
+const country = D.area ? "the area that was given" : "the country";
+const chip = add(page, "div", {class: "chip"});
+add(chip, "span", {style: `background: var(${sign[1]})`}, sign[0]);
+chip.append(sign[2]);
+add(page, "div", {class: "hero"}, g ? `${fixed(g.lat, 5)}, ${fixed(g.lon, 5)}` : "No place found");
+const said = D.reason[0].toUpperCase() + D.reason.slice(1) + ".";
+if (g) {
+  const p = add(page, "p", {}, D.outcome === "located" ? "" : "This is only the best guess. ", said
+    + ` The recording would have started at ${g.start_utc.slice(11)} UTC. `);
+  add(p, "a", {href: `https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=14/${g.lat}/${g.lon}`, rel: "noreferrer"}, "Open the map");
+} else add(page, "p", {}, said);
+
+// ---- the planes around the place
+function map(card) {
+  const R = 10000, S = 230, c = 250, x = m => c + m / R * S, y = m => c - m / R * S;
+  const s = draw(card, "svg", {viewBox: "0 0 500 500", role: "img", "aria-label": "Planes that passed the place"});
+  const clip = draw(draw(s, "defs"), "clipPath", {id: "round"});
+  draw(clip, "circle", {cx: c, cy: c, r: S});
+  for (const r of [2500, 5000, 7500, 10000]) {
+    draw(s, "circle", {cx: c, cy: c, r: r / R * S, fill: "none", stroke: "var(--line)"});
+  }
+  draw(s, "text", {x: c, y: 14, "text-anchor": "middle", class: "strong"}, "North");
+  const inside = draw(s, "g", {"clip-path": "url(#round)"});
+  for (const r of [2500, 5000, 7500, 10000]) draw(s, "text", {x: c, y: y(-r) - 4, "text-anchor": "middle", class: "halo"}, km(r));
+  const order = [...D.tracks].sort((a, b) => (a.line ? 1 : 0) - (b.line ? 1 : 0));
+  for (const t of order) {
+    const line = {d: path(t.path, x, y), fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round"};
+    draw(inside, "path", {...line, stroke: t.line ? "var(--plane)" : "var(--quiet)", "stroke-width": t.line ? 2.5 : 1.5});
+    const hit = draw(inside, "path", {...line, stroke: "transparent", "stroke-width": 16});
+    tip(hit, t.name || t.icao, `${km(t.distance)} away, ${t.height} m up, heard at ${minutes(Math.max(0, t.t))}`,
+      t.line ? `is fly-over ${t.line}` : `not heard; a plane like this is heard ${Math.round(100 * t.chance)} % of the time`);
+  }
+  for (const t of order) {                       // which way it flies, at its closest point
+    const k = t.path.reduce((b, p, i) => Math.hypot(p[0] - t.at[0], p[1] - t.at[1]) < Math.hypot(t.path[b][0] - t.at[0], t.path[b][1] - t.at[1]) ? i : b, 0);
+    const a = t.path[Math.max(0, k - 1)], b = t.path[Math.min(t.path.length - 1, k + 1)];
+    const turn = Math.atan2(x(b[0]) - x(a[0]), -(y(b[1]) - y(a[1]))) * 180 / Math.PI;
+    if (Math.hypot(...t.at) > R) continue;
+    draw(s, "path", {d: "M0 -7L5 5L0 2L-5 5Z", transform: `translate(${x(t.at[0])} ${y(t.at[1])}) rotate(${turn})`,
+      fill: t.line ? "var(--plane)" : "var(--quiet)", stroke: "var(--card)", "stroke-width": 1.5, "paint-order": "stroke"});
+    if (t.line) {
+      const d = Math.hypot(...t.at) || 1, u = [t.at[0] / d, t.at[1] / d], out = d > 0.85 * R ? -1 : 1;
+      draw(s, "text", {x: x(t.at[0]) + 16 * u[0] * out, y: y(t.at[1]) - 16 * u[1] * out + 4, "text-anchor": "middle", class: "strong"}, t.line);
+    }
+  }
+  draw(s, "circle", {cx: c, cy: c, r: 6, fill: "var(--text)", stroke: "var(--card)", "stroke-width": 2});
+  const l = add(card, "div", {class: "legend"});
+  for (const [color, text] of [["--plane", "heard, numbered as below"], ["--quiet", "passed but not heard"]]) {
+    const e = add(l, "span");
+    add(e, "i", {style: `background: var(${color})`});
+    e.append(text);
+  }
+}
+
+// ---- the best places as dots: is one of them far from all others?
+function dots(card) {
+  const W = 500, H = 240, all = D.values, best = all[0];
+  const lo = Math.floor(Math.min(...all)) - 1, hi = Math.ceil(best) + 2, x = v => 10 + (v - lo) / (hi - lo) * (W - 20);
+  const s = draw(card, "svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Points of the best hundred places"});
+  const base = H - 34, wide = 0.5, stack = {};
+  const largest = Math.max(...Object.values(all.slice(1).reduce((n, v) => (n[Math.floor(v / wide)] = (n[Math.floor(v / wide)] || 0) + 1, n), {})), 1);
+  const gap = Math.min(11, (base - 40) / largest);
+  draw(s, "line", {x1: 10, x2: W - 10, y1: base, y2: base, stroke: "var(--line)"});
+  for (let v = Math.ceil(lo / 5) * 5; v <= hi; v += 5) draw(s, "text", {x: x(v), y: base + 17, "text-anchor": "middle"}, v);
+  draw(s, "text", {x: W - 10, y: H - 2, "text-anchor": "end"}, "points");
+  all.slice(1).forEach(v => {
+    const b = Math.floor(v / wide);
+    stack[b] = (stack[b] || 0) + 1;
+    draw(s, "circle", {cx: x((b + 0.5) * wide), cy: base - 2 - gap * (stack[b] - 0.5), r: Math.min(4, gap * 0.42), fill: "var(--quiet)"});
+  });
+  const e = draw(s, "circle", {cx: x(best), cy: base - 7, r: 7, fill: "var(--plane)", stroke: "var(--card)", "stroke-width": 2});
+  tip(e, `${fixed(best, 1)} points`, "the best place");
+  draw(s, "text", {x: x(best), y: base - 22, "text-anchor": x(best) > W - 60 ? "end" : "middle", class: "strong"}, `this place, ${fixed(best, 1)}`);
+}
+if (D.places.length) {
+  add(page, "h2", {}, "Why this place?");
+  add(page, "p", {}, "If the recording was made here, these planes passed overhead in this order and at these moments. "
+    + "The planes' paths come from the public flight data of the day.");
+  const row = add(page, "div", {class: "row"}), left = add(row, "div", {class: "card"}), right = add(row, "div", {class: "card"});
+  map(left);
+  add(right, "h3", {}, "Could it be luck?");
+  add(right, "p", {class: "small"}, `The search tried every spot of ${country}, so it always finds places that fit a little. At most one is right: `
+    + "the others show how far luck gets in this recording. "
+    + (D.more ? `Here luck was judged by ${D.more}. ` : "")
+    + (D.values.length < 100 ? "These are all that were found." : "These are the hundred best."));
+  dots(right);
+  const rival = D.places.find(p => p.away > 2);
+  add(right, "p", {class: "small", style: "margin-top: 12px"}, (D.luck === null ? D.outcome === "ambiguous" ? "They are too few to say how likely luck is. " : "" : D.luck < 0.001 ? "A wrong place this good turns up in less than 1 recording in 1000. "
+    : D.luck < 0.5 ? `A wrong place this good turns up in about 1 recording in ${Number((1 / D.luck).toPrecision(2))}. ` : "Wrong places this good turn up in most recordings. ")
+    + (rival ? `${D.more ? "The next best place within what was given" : "The best place anywhere else"} has `
+      + `${fixed(rival.value, 1)} points.` : ""));
+  add(right, "p", {class: "small soft", style: "margin: 0"}, "Points count how much likelier it is that the planes there made the fly-overs than that random planes did: "
+    + "3 points more is about ten times likelier. Planes that should have been heard but weren't take points away.");
+}
+
+// ---- the recording
+if (D.picture) {
+  add(page, "h2", {}, "What was heard");
+  add(page, "p", {}, `The whole recording as a picture: time runs to the right, pitch upwards, and dark means louder than its surroundings. `
+    + (D.heard ? `A plane that passes draws falling lines, one for each harmonic of its engine. The program found ${D.heard} fly-over${D.heard > 1 ? "s" : ""}`
+      + (D.heard > D.fly_overs.length ? ` and compared the ${D.fly_overs.length} clearest with the flights.` : ".") : "No line falls the way a passing plane's does."));
+  const L = 44, W = 1080, H = 380, card = add(page, "div", {class: "card wide"}), x = t => L + t / D.length * (W - L);
+  // the numbers stand above the picture, one below the other where fly-overs are close in time
+  const last = [], level = {};
+  D.fly_overs.map((f, i) => [f.t, i]).sort((a, b) => a[0] - b[0]).forEach(([t, i]) => {
+    let k = 0;
+    while (last[k] !== undefined && x(t) - last[k] < 24) k++;
+    last[k] = x(t);
+    level[i] = k;
+  });
+  const top = 24 * last.length + 6;
+  const s = draw(card, "svg", {viewBox: `0 ${-top} ${W} ${H + 24 + top}`, role: "img", "aria-label": "Spectrogram of the recording", style: "min-width: 720px"});
+  draw(s, "image", {href: D.picture, x: L, y: 0, width: W - L, height: H, preserveAspectRatio: "none", class: "ink"});
+  const y = f => H - Math.log(f / D.low) / Math.log(D.high / D.low) * H;
+  for (const f of [50, 100, 200, 400, 800]) draw(s, "text", {x: L - 6, y: y(f) + 4, "text-anchor": "end"}, f + (f === 800 ? " Hz" : ""));
+  const every = [60, 120, 300, 600, 900, 1800, 3600].find(v => D.length / v <= 14) || 7200;
+  for (let t = 0; t <= D.length; t += every) draw(s, "text", {x: x(t), y: H + 18, "text-anchor": t ? "middle" : "start"}, Math.round(t / 60) + (t ? "" : " min"));
+  D.fly_overs.forEach((f, i) => {
+    const up = 12 + 24 * level[i], m = draw(s, "g", {transform: `translate(${x(f.t)} ${-up})`});
+    draw(m, "line", {x1: 0, x2: 0, y1: 10, y2: H + up, stroke: f.plane ? "var(--plane)" : "var(--quiet)", "stroke-opacity": 0.45});
+    draw(m, "circle", {r: 10, fill: f.plane ? "var(--plane)" : "var(--quiet)", stroke: "var(--card)", "stroke-width": 2});
+    draw(m, "text", {y: 4, "text-anchor": "middle", style: "fill: #fff; font-weight: 600"}, i + 1);
+    tip(m, `Fly-over ${i + 1}, at ${minutes(f.t)}`, f.plane ? f.plane.name : "no plane of the flight data fits");
+  });
+}
+
+// ---- fly-over by fly-over
+if (D.fly_overs.length) {
+  const fit = D.fly_overs.filter(f => f.plane).length;
+  add(page, "h2", {}, "One fly-over at a time");
+  add(page, "p", {}, "All harmonics of a plane are laid on top of each other, so its line stands out." + (fit
+    ? " The blue curve is not drawn to fit: it is what the plane's recorded flight must sound like from this place. Only the height of the curve, the engine's own note, is free." : ""));
+  const cards = add(page, "div", {class: "cards"});
+  const order = D.fly_overs.map((f, i) => [f, i]).sort((a, b) => (b[0].plane ? 1 : 0) - (a[0].plane ? 1 : 0) || a[0].t - b[0].t);
+  for (const [f, i] of order) {
+    const card = add(cards, "div", {class: "card"}), W = 300, H = 210, x = s => s / 200 * W, y = r => H - r / 180 * H;
+    add(card, "h3", {}, `${i + 1}. ${f.plane ? f.plane.name || f.plane.icao : "No plane fits"}`);
+    const s = draw(card, "svg", {viewBox: `0 0 ${W} ${H + 18}`, role: "img", "aria-label": `Fly-over ${i + 1}`});
+    draw(s, "image", {href: f.ink, x: 0, y: 0, width: W, height: H, preserveAspectRatio: "none", class: "ink"});
+    if (f.curve) {
+      draw(s, "path", {d: path(f.curve, x, y), fill: "none", stroke: "var(--card)", "stroke-width": 5, "stroke-opacity": 0.6});
+      draw(s, "path", {d: path(f.curve, x, y), fill: "none", stroke: "var(--plane)", "stroke-width": 2, "stroke-linejoin": "round"});
+    }
+    for (const m of [-60, 0, 60]) draw(s, "text", {x: x(100 + m), y: H + 15, "text-anchor": "middle"}, m ? `${m > 0 ? "+" : "\u2212"}1 min` : minutes(f.middle));
+    const facts = add(card, "dl", {class: "facts"}), fact = (a, b) => { add(facts, "dt", {}, a); add(facts, "dd", {}, b); };
+    if (f.plane) {
+      fact("Passed", `${km(f.plane.distance)} away, ${Math.round(f.plane.height)} m up, ${Math.round(f.plane.speed * 3.6)} km/h`);
+      fact("Fit", `${Math.round(100 * f.plane.close)} % of the line lies within 1 % of the curve`);
+      fact("Adds", `${fixed(f.plane.worth, 1)} points`);
+    } else fact("Heard", `for ${f.last - f.first} s; perhaps a plane that sends no position, or one far away`);
+  }
+}
+
+// ---- the runners-up, and the steps
+if (D.places.length) {
+  add(page, "h2", {}, "The other places");
+  const t = add(add(page, "div", {class: "card wide"}), "table"), head = add(add(t, "thead"), "tr"), body = add(t, "tbody");
+  for (const h of ["", "Place", "Start (UTC)", "Points", "Fly-overs explained", "Away from the first"]) add(head, "th", {}, h);
+  D.places.forEach((p, i) => {
+    const r = add(body, "tr");
+    for (const v of [i + 1, `${fixed(p.lat, 4)}, ${fixed(p.lon, 4)}`, clock(p.start), fixed(p.value, 1), p.lines.join(", "), i ? `${Math.round(p.away)} km` : ""]) add(r, "td", {}, String(v));
+  });
+}
+add(page, "h2", {}, "What the program did");
+const steps = add(add(page, "div", {class: "card wide"}), "table"), rows = add(steps, "tbody");
+for (const [does, result, seconds] of D.steps) {
+  const r = add(rows, "tr");
+  for (const text of [does, result]) add(r, "td", {style: "white-space: normal"}, text);
+  add(r, "td", {}, seconds < 1 ? "" : `${Math.round(seconds)} s`);
+}
+add(page, "p", {class: "small soft", style: "margin-top: 16px"}, `flyby ${D.version}. Flight data: adsb.lol (ODbL 1.0). A result is a lead, not proof.`);
+</script>
+</body>
+</html>

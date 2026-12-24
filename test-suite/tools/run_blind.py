@@ -4,35 +4,37 @@
     python test-suite/tools/run_blind.py                          TS11-TS20, sized automatically
     python test-suite/tools/run_blind.py TS11 TS14-TS16           some clips
     python test-suite/tools/run_blind.py sealed                   every clip of a set in clips.json
+    python test-suite/tools/run_blind.py --suite FOLDER           every clip of another suite, with its own clips.json
     python test-suite/tools/run_blind.py --dry-run                print the machine, the plan and the commands only
-    python test-suite/tools/run_blind.py --jobs 4 --threads 6     fix the sizing yourself
+    python test-suite/tools/run_blind.py --jobs 2 --threads 4     fix the sizing yourself
+    python test-suite/tools/run_blind.py --engine v3.3            the search before flyby/
 
-Each clip runs once as `./locate CLIP DATE --name CLIP_TAG` (mode A: the audio and its UTC date, nothing else), with
-FROZEN=1, so the run is exactly what a single ./locate run would do. Only the speed settings differ between
-machines: how many clips run at once (jobs) and how many scoring threads each clip's step 4 uses (threads,
-passed as STEP4_WORKERS, which changes no result).
+Each clip runs once as `./locate CLIP DATE --name CLIP_TAG` (the audio and its UTC date, nothing else), so the run is
+exactly what a single ./locate run would do. Only the speed settings differ between machines: how many clips run at
+once (jobs) and how many cores each clip uses (threads: ./locate's --cores, or v3.3's STEP4_WORKERS), which changes
+no result.
 
 What it does, in order:
   1. refuses to start if the environment holds an answer key, a start time or a frozen setting (the names ./locate
      drops and blind_check.sh fails on);
   2. runs test-suite/tools/blind_check.sh (with --allow-known-history only when asked) and stops if it fails;
-  3. checks each clip's SHA-256 against test-suite/clips.json (a Git LFS pointer is reported as such);
+  3. checks each clip's SHA-256 against the suite's clips.json (a Git LFS pointer is reported as such);
   4. refuses to start without uv, aria2c (every download of ./locate goes through it) and bash;
-  5. takes the clips one date after another. For each date it runs the first clip alone until its step 1 has cached
-     the day's US positions (parallel downloads of one day would collide), then the rest, at most `jobs` at once, each
-     started only when the free memory holds another clip (wait_for_memory); if two clips in a row end before step 1
-     has cached the day, something they share is broken and the batch stops instead of failing every clip;
-  6. writes, in DATA/blind_TAG/: plan.json, guard.txt, CLIP.locate.log per clip, summary.json (exit codes, wall
-     times, peak memory of each clip's whole process tree, verdicts) and results.json (one entry per clip in
-     grade.py's format, for the grader).
-It never grades. Running it again resumes: ./locate skips the steps a run already finished. To change how many clips
-run at once during a run, write the number to DATA/blind_TAG/jobs (running clips are never stopped for it).
+  5. takes the clips one date after another. For each date it runs the first clip alone until the day's flights are on
+     disk (parallel downloads of one day would collide), then the rest, at most `jobs` at once, each started only when
+     the free memory holds another clip (wait_for_memory); if two clips in a row fail before the day is on disk,
+     something they share is broken and the batch stops instead of failing every clip;
+  6. writes, in DATA/blind_TAG/ (for another suite DATA/blind_TAG_FOLDER/): plan.json, guard.txt, CLIP.locate.log per
+     clip, summary.json (exit codes, wall times, peak memory of each clip's whole process tree, verdicts) and
+     results.json (one entry per clip in grade.py's format, for the grader).
+It never grades. Running it again resumes: clips that already have an answer from this commit are not run again (v3.3
+skips its finished steps). To change how many clips run at once during a run, write the number to the file `jobs`
+in that folder (running clips are never stopped for it).
 
 SIZING. jobs = min(clips, memory budget / memory per clip, usable cores / min threads); threads = usable cores / jobs.
 Usable cores are the logical cores this process may use (CPU affinity and cgroup quotas count) minus reserve_cores.
 The memory budget is the available memory (Linux, cgroup limits count) or the total (macOS, Windows), minus
-reserve_mem_gb. QUIET_WORKERS (step 3's processes, default min(8, cores) per clip) cannot be set: QUIET_* names are
-frozen in a blind run, so with many jobs step 3 briefly asks for more processes than there are cores.
+reserve_mem_gb.
 
 SETTINGS. Each one comes from, first to last: the command line; an environment variable; a config file; the
 machine (auto). The config file is the first that exists of: --config PATH, $BLIND_CONFIG,
@@ -40,18 +42,20 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
 ($XDG_CONFIG_HOME respected). TOML or JSON, by extension; see test-suite/tools/blind.example.toml.
 
     key               flag                    environment               default
-    clips             CLIPS ...               BLIND_CLIPS               TS11-TS20
+    clips             CLIPS ...               BLIND_CLIPS               TS11-TS20 (another suite: all of it)
+    suite             --suite FOLDER          BLIND_SUITE               test-suite
+    engine            --engine E              BLIND_ENGINE              v4 (or v3.3)
     jobs              --jobs N                BLIND_JOBS                auto
-    threads           --threads N             BLIND_THREADS             auto (STEP4_WORKERS if set)
+    threads           --threads N             BLIND_THREADS             auto (v3.3: STEP4_WORKERS if set)
     cores             --cores N               BLIND_CORES               auto
     mem_gb            --mem-gb G              BLIND_MEM_GB              auto
     share             --share F               BLIND_SHARE               1 (0.5: plan with half the detected machine)
-    mem_per_clip_gb   --mem-per-clip-gb G     BLIND_MEM_PER_CLIP_GB     8
+    mem_per_clip_gb   --mem-per-clip-gb G     BLIND_MEM_PER_CLIP_GB     4 (v3.3: 8)
     reserve_cores     --reserve-cores N       BLIND_RESERVE_CORES       1 (0 with 4 cores or fewer)
     reserve_mem_gb    --reserve-mem-gb G      BLIND_RESERVE_MEM_GB      10 % of memory, at least 2
     min_threads       --min-threads N         BLIND_MIN_THREADS         2
     data              --data DIR              BLIND_DATA                $WALK_DATA, $FLYOVER_DATA, ~/flyover-data
-    tag               --tag TAG               BLIND_TAG                 pipeline version without dots (v33)
+    tag               --tag TAG               BLIND_TAG                 the engine's version without dots (v40, v33)
     allow_known_history --allow-known-history BLIND_ALLOW_KNOWN_HISTORY false
     caffeinate        --no-caffeinate         BLIND_CAFFEINATE          true (macOS: keeps the machine awake)
     warmup            --no-warmup             BLIND_WARMUP              true
@@ -75,8 +79,10 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 SUITE = TOOLS.parent
 REPO = SUITE.parent
-SETTINGS_PY = REPO / "walkthrough" / "oyster_bay" / "us" / "settings.py"
-DEFAULT_CLIPS = "TS11-TS20"
+OLD = "v3.3"                           # the engine before flyby/
+VERSIONS = {"v4": (REPO / "flyby" / "__init__.py", "VERSION"),       # where each engine's version is written
+            OLD: (REPO / "walkthrough" / "oyster_bay" / "us" / "settings.py", "KC_VERSION")}
+DEFAULT_CLIPS, DEFAULT_ENGINE = "TS11-TS20", "v4"
 # what a blind run never takes from the environment: ./locate's UNSET list, blind_check.sh's variables and the
 # frozen quiet-check names (common.frozen_overrides())
 FORBIDDEN = ("INPUTS", "INPUTS_MODE", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "ANSWER_KEY_FILE", "DEV_TRUTH", "SPEC",
@@ -84,11 +90,13 @@ FORBIDDEN = ("INPUTS", "INPUTS_MODE", "START_UTC", "CLOCK_TOL", "ANSWER_KEY", "A
 FORBIDDEN_PREFIXES = ("QUIET_", "HEARD_")
 WARM_LINE = "cached US positions"      # step1_extract.py's last line: the day's US positions are on disk
 GB = 1024 ** 3
-MEM_PER_CLIP_GB = 8.0     # a clip's peak, whole process tree: 6-10 GB on the first TS11-TS20 batch (M5 Max)
+MEM_PER_CLIP_GB = {"v4": 4.0, OLD: 8.0}      # a clip's peak, whole process tree, rounded up
 
 # name: (type, flag dest, environment variable)
 KEYS = {
     "clips": (str, "clips", "BLIND_CLIPS"),
+    "suite": (str, "suite", "BLIND_SUITE"),
+    "engine": (str, "engine", "BLIND_ENGINE"),
     "jobs": (int, "jobs", "BLIND_JOBS"),
     "threads": (int, "threads", "BLIND_THREADS"),
     "cores": (int, "cores", "BLIND_CORES"),
@@ -177,7 +185,7 @@ def read_config(path):
 
 def resolve(args, cfg, env=None, cfg_name="config"):
     """Each setting's value and where it came from: the command line, the environment, the config file, or None
-    (left to the machine). STEP4_WORKERS counts as threads when nothing else sets them."""
+    (left to the machine). STEP4_WORKERS counts as v3.3's threads when nothing else sets them."""
     env = os.environ if env is None else env
     out, src = {}, {}
     for key, (kind, dest, var) in KEYS.items():
@@ -188,7 +196,7 @@ def resolve(args, cfg, env=None, cfg_name="config"):
             out[key], src[key] = to_type(kind, env[var], var), f"env {var}"
         elif key in cfg:
             out[key], src[key] = to_type(kind, cfg[key], f"{cfg_name}: {key}"), cfg_name
-        elif key == "threads" and env.get("STEP4_WORKERS", "") != "":
+        elif key == "threads" and out["engine"] == OLD and env.get("STEP4_WORKERS", "") != "":
             out[key], src[key] = to_type(int, env["STEP4_WORKERS"], "STEP4_WORKERS"), "env STEP4_WORKERS"
         else:
             out[key], src[key] = None, None
@@ -338,9 +346,9 @@ def group_rss_gb():
     return {g: kb / 1024 ** 2 for g, kb in tot.items()}
 
 
-def size(n_clips, cores, mem_gb, mem_per_clip_gb=MEM_PER_CLIP_GB, reserve_cores=None, reserve_mem_gb=None,
+def size(n_clips, cores, mem_gb, mem_per_clip_gb=MEM_PER_CLIP_GB[OLD], reserve_cores=None, reserve_mem_gb=None,
          min_threads=2, jobs=None, threads=None):
-    """(jobs, threads, notes): how many clips at once and step 4 threads per clip. Explicit jobs/threads win; the
+    """(jobs, threads, notes): how many clips at once and cores per clip. Explicit jobs/threads win; the
     other is derived from them. Notes say what limited the choice and warn when an explicit value over-commits."""
     reserve_cores = (1 if cores > 4 else 0) if reserve_cores is None else reserve_cores
     reserve_mem_gb = max(2.0, 0.1 * mem_gb) if reserve_mem_gb is None else reserve_mem_gb
@@ -370,15 +378,19 @@ def size(n_clips, cores, mem_gb, mem_per_clip_gb=MEM_PER_CLIP_GB, reserve_cores=
 
 # -------------------------------------------------------------------------------------------------- pipeline
 
-def pipeline_tag():
-    """'v33' from settings.py's KC_VERSION ('v3.3'), read as text (no imports)."""
-    m = re.search(r'^KC_VERSION\s*=\s*"([^"]+)"', _read(SETTINGS_PY) or "", re.M)
-    return re.sub(r"[^A-Za-z0-9_-]", "", m.group(1)) if m else "blind"
+def pipeline_tag(engine):
+    """'v33' for the engine whose code says "v3.3", 'v40' for "4.0": read as text (no imports)."""
+    path, name = VERSIONS[engine]
+    m = re.search(rf'^{name}\s*=\s*"v?([^"]+)"', _read(path) or "", re.M)
+    return "v" + re.sub(r"[^A-Za-z0-9_-]", "", m.group(1)) if m else "blind"
 
 
-def load_suite():
-    clips = json.loads((SUITE / "clips.json").read_text())["clips"]
-    return {c["clip"]: c for c in clips}
+def load_suite(folder):
+    """The clips of a suite by id, as its clips.json lists them. blind_check.sh looks for answers in this repository
+    only, so another folder is searched here."""
+    if folder != SUITE and (keys := sorted(folder.rglob("*_key.json"))):
+        raise ValueError(f"{keys[0]} is an answer key: a blind run must not be able to reach it")
+    return {c["clip"]: c for c in json.loads((folder / "clips.json").read_text())["clips"]}
 
 
 def check_env(env):
@@ -388,8 +400,8 @@ def check_env(env):
              "setting from the environment; unset them")
 
 
-def check_clip(clip):
-    p = SUITE / clip["file"]
+def check_clip(clip, folder):
+    p = folder / clip["file"]
     if not p.is_file():
         return f"{p} is missing (git lfs pull)"
     with open(p, "rb") as f:
@@ -404,17 +416,31 @@ def check_clip(clip):
     return None
 
 
-def locate_cmd(uv, clip, name, data):
-    audio = str(SUITE / clip["file"])
+def locate_cmd(uv, clip, folder, name, data, engine=DEFAULT_ENGINE, threads=None):
+    audio = str(folder / clip["file"])
     base = [uv, "run", "--script", str(REPO / "locate")] if uv else [str(REPO / "locate")]
-    return base + [audio, clip["date_utc"], "--name", name, "--data", str(data)]
+    how = ["--engine", OLD] if engine == OLD else ["--cores", str(threads)] if threads else []
+    return base + [audio, clip["date_utc"], "--name", name, "--data", str(data), *how]
+
+
+def outcome(data, name):
+    """What a finished run of flyby/ wrote, or None: no such run, or it was stopped while writing."""
+    try:
+        return json.loads((data / "results" / name / "outcome.json").read_text())
+    except (OSError, ValueError):
+        return None
 
 
 def answer(data, name):
-    """(lat, lon, start_utc, verdict, source) of a finished run: step 5's first finalist; with no finalist, the
-    primary search's best candidate; with no holdout.json, step 4's best (as the TS03/TS05 run records did). A run
-    that ended before step 5 (too few fly-overs, or past the run limit: limit.py's stopped.json) has a verdict and no
-    location: what its finished steps left behind is partial work, not an answer."""
+    """(lat, lon, start_utc, verdict, source) of a finished run. The verdict's best place is its answer, also when the
+    verdict is that nothing is certain. For v3.3 it is step 5's first finalist; with no finalist, the primary search's
+    best candidate; with no holdout.json, step 4's best (as the TS03/TS05 run records did). A v3.3 run that ended
+    before step 5 (too few fly-overs, or past the run limit: limit.py's stopped.json) has a verdict and no location:
+    what its finished steps left behind is partial work, not an answer."""
+    if out := outcome(data, name):
+        guess = out["guess"] or {}
+        start = guess["start_utc"].replace(" ", "T") + "Z" if guess else None
+        return guess.get("lat"), guess.get("lon"), start, f"{out['outcome']}: {out['reason']}", "best place"
     w = data / "us" / name
     if (w / "stopped.json").is_file():
         return None, None, None, json.loads((w / "stopped.json").read_text())["verdict"], None
@@ -504,8 +530,10 @@ class Job:
 
 
 def warm(job, data):
+    """Are the flights of the job's day on disk? flyby/ makes the day's folder last; v3.3's step 1 logs it."""
     log = data / f"{job.name}.extract.log"
-    return log.is_file() and WARM_LINE in log.read_text(errors="replace")
+    return ((data / "flyby" / job.clip["date_utc"]).is_dir()
+            or (log.is_file() and WARM_LINE in log.read_text(errors="replace")))
 
 
 def fmt_s(s):
@@ -525,7 +553,7 @@ def read_jobs_file(path, default):
 def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=None, jobs_file=None,
               mem_per_clip_gb=None, max_warmup_failures=2):
     """Run every job, at most n_jobs at once (or the number in jobs_file, read on every poll). With warmup, one job
-    runs alone until its step 1 has cached the day; if it ends first, the next one tries, and after
+    runs alone until the day's flights are on disk; if it ends first, the next one tries, and after
     max_warmup_failures such ends in a row the batch stops. With mem_per_clip_gb, a job starts only when that much
     memory is free (or nothing runs). Ctrl-C or SIGTERM stops every running job's whole process group.
     Returns (finished or stopped jobs, jobs never started)."""
@@ -546,7 +574,7 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
         while pending or running:
             if not is_warm and running and warm(running[0], data):
                 is_warm = True
-                print(f"run_blind: {running[0].cid} has cached the day's US positions; starting the rest", flush=True)
+                print("run_blind: the day's flights are on disk; starting the rest", flush=True)
             limit = read_jobs_file(jobs_file, n_jobs)
             if limit != limit_now:
                 print(f"run_blind: {limit} clip(s) at once from now on ({jobs_file})", flush=True)
@@ -573,12 +601,12 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
                 if not is_warm:
                     if warm(j, data):
                         is_warm = True
-                    else:
-                        warm_fails += 1
+                    else:                              # exit 0: it needed no flights, because no plane was heard
+                        warm_fails = warm_fails + 1 if j.code else 0
                 if on_done:
                     on_done(j)
             if not is_warm and not running and warm_fails >= max_warmup_failures and pending:
-                print(f"run_blind: {warm_fails} clips in a row ended before step 1 cached the day's ADS-B positions: "
+                print(f"run_blind: {warm_fails} clips in a row ended before the day's flights were on disk: "
                       "something they share is broken (see their logs: tools, network, disk); stopping, "
                       f"{len(pending)} clip(s) not started", flush=True)
                 break
@@ -600,6 +628,21 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
     return done, pending
 
 
+def finished(jobs_list, data, batch, commit):
+    """The jobs that a batch of this commit finished before it was stopped. The outcomes of all others are deleted: if
+    their run fails now, an answer of another commit must not pass for this one's."""
+    resumed = json.loads(_read(batch / "plan.json") or "{}").get("commit") == commit
+    done = []
+    for j in jobs_list:
+        out = outcome(data, j.name) if resumed else None
+        if out:
+            j.code, j.t0, j.t1 = 0, 0, round(sum(out["seconds"].values()))
+            done.append(j)
+        else:
+            (data / "results" / j.name / "outcome.json").unlink(missing_ok=True)
+    return done
+
+
 def by_date(jobs_list):
     """The jobs in one list per date, the dates in the order they first come up."""
     days = {}
@@ -612,26 +655,29 @@ def by_date(jobs_list):
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("clips", nargs="*", help=f"clips or ranges (default {DEFAULT_CLIPS})")
+    ap.add_argument("clips", nargs="*", help=f"clips or ranges (default {DEFAULT_CLIPS}; of another suite, all)")
+    ap.add_argument("--suite", help="a folder with its own clips.json and clips (default: test-suite)")
+    ap.add_argument("--engine", help=f"{' or '.join(VERSIONS)} (default {DEFAULT_ENGINE})")
     ap.add_argument("--config", help="config file (TOML or JSON); default: see SETTINGS above")
     ap.add_argument("--jobs", type=int, help="clips at once")
-    ap.add_argument("--threads", type=int, help="step 4 scoring threads per clip (STEP4_WORKERS)")
+    ap.add_argument("--threads", type=int, help="cores per clip")
     ap.add_argument("--cores", type=int, help="cores to plan with, instead of the machine's")
     ap.add_argument("--mem-gb", type=float, help="memory to plan with, GB, instead of the machine's")
     ap.add_argument("--share", type=float, help="fraction of the detected cores and memory to plan with (0-1]")
     ap.add_argument("--mem-per-clip-gb", type=float,
-                    help=f"peak memory of one clip's run, GB (default {MEM_PER_CLIP_GB:g})")
+                    help="peak memory of one clip's run, GB (default "
+                         + ", ".join(f"{gb:g} with {e}" for e, gb in MEM_PER_CLIP_GB.items()) + ")")
     ap.add_argument("--reserve-cores", type=int, help="cores left free for the rest of the machine")
     ap.add_argument("--reserve-mem-gb", type=float, help="memory left free for the rest of the machine, GB")
-    ap.add_argument("--min-threads", type=int, help="fewest step 4 threads per clip when sizing jobs (default 2)")
+    ap.add_argument("--min-threads", type=int, help="fewest cores per clip when sizing jobs (default 2)")
     ap.add_argument("--data", help="data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)")
-    ap.add_argument("--tag", help="run names are CLIP_TAG (default: the pipeline version, e.g. v33)")
+    ap.add_argument("--tag", help="run names are CLIP_TAG (default: the engine's version, e.g. v40)")
     ap.add_argument("--allow-known-history", action="store_const", const=True, default=None,
                     help="pass --allow-known-history to blind_check.sh (record it in each RUN.md)")
     ap.add_argument("--no-caffeinate", dest="caffeinate", action="store_const", const=False, default=None,
                     help="macOS: do not keep the machine awake")
     ap.add_argument("--no-warmup", dest="warmup", action="store_const", const=False, default=None,
-                    help="start all jobs at once (only when the day's US positions are already cached)")
+                    help="start all jobs at once (only when the day's flights are already on disk)")
     ap.add_argument("--no-memory-wait", dest="wait_for_memory", action="store_const", const=False, default=None,
                     help="start clips without checking that the free memory holds one more")
     ap.add_argument("--dry-run", action="store_true", help="print the machine, the plan and the commands; run nothing")
@@ -644,12 +690,16 @@ def main(argv=None):
         cfg_file = config_path(args.config)
         cfg = read_config(cfg_file)
         s, src = resolve(args, cfg, cfg_name=str(cfg_file) if cfg_file else "config")
-        suite = load_suite()
-        cids = expand_clips(s["clips"] or DEFAULT_CLIPS, suite)
+        folder = Path(s["suite"]).expanduser().resolve() if s["suite"] else SUITE
+        suite = load_suite(folder)
+        if s["clips"] is None:
+            s["clips"], src["clips"] = DEFAULT_CLIPS if folder == SUITE else ",".join(suite), "default"
+        cids = expand_clips(s["clips"], suite)
     except (OSError, ValueError) as e:
         fail(str(e))
-    if s["clips"] is None:
-        s["clips"], src["clips"] = DEFAULT_CLIPS, "default"
+    engine = s["engine"] or DEFAULT_ENGINE
+    if engine not in VERSIONS:
+        fail(f"--engine must be {' or '.join(VERSIONS)}, not {engine!r}")
     check_env(os.environ)
 
     cores, core_note = detect_cores()
@@ -660,29 +710,30 @@ def main(argv=None):
     cores_used = s["cores"] or max(1, int(cores * share))       # --cores / --mem-gb are taken as given
     mem_used = s["mem_gb"] if s["mem_gb"] is not None else mem * share
     n_jobs, n_threads, notes = size(len(cids), cores_used, mem_used,
-                                    mem_per_clip_gb=s["mem_per_clip_gb"] or MEM_PER_CLIP_GB,
+                                    mem_per_clip_gb=s["mem_per_clip_gb"] or MEM_PER_CLIP_GB[engine],
                                     reserve_cores=s["reserve_cores"], reserve_mem_gb=s["reserve_mem_gb"],
                                     min_threads=s["min_threads"] or 2, jobs=s["jobs"], threads=s["threads"])
     data = Path(s["data"] or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
                 or Path.home() / "flyover-data").expanduser().resolve()
-    tag = s["tag"] or pipeline_tag()
+    tag = s["tag"] or pipeline_tag(engine)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", tag):
         fail(f"--tag may hold only letters, digits, - and _, not {tag!r}")
-    batch = data / f"blind_{tag}"
+    batch = data / (f"blind_{tag}" + ("" if folder == SUITE else "_" + re.sub(r"[^A-Za-z0-9_-]+", "-", folder.name)))
     uv = shutil.which("uv")
     allow = bool(s["allow_known_history"])
     caffeinate = s["caffeinate"] is not False and sys.platform == "darwin" and shutil.which("caffeinate")
     warmup = s["warmup"] is not False
-    mem_per_clip = s["mem_per_clip_gb"] or MEM_PER_CLIP_GB
+    mem_per_clip = s["mem_per_clip_gb"] or MEM_PER_CLIP_GB[engine]
     mem_wait = s["wait_for_memory"] is not False
 
     machine = {"host": platform.node(), "system": f"{platform.system()} {platform.release()}",
                "machine": platform.machine(), "python": platform.python_version(),
                "cores_detected": cores, "cores_note": core_note, "mem_gb_detected": round(mem, 1),
                "mem_note": mem_note}
-    plan = {"clips": cids, "jobs": n_jobs, "threads_per_clip": n_threads, "data": str(data), "tag": tag,
-            "allow_known_history": allow, "warmup": warmup, "caffeinate": bool(caffeinate),
-            "wait_for_memory": mem_wait, "mem_per_clip_gb": mem_per_clip, "jobs_file": str(batch / "jobs"),
+    plan = {"suite": str(folder), "clips": cids, "engine": engine, "jobs": n_jobs, "threads_per_clip": n_threads,
+            "data": str(data), "tag": tag, "allow_known_history": allow, "warmup": warmup,
+            "caffeinate": bool(caffeinate), "wait_for_memory": mem_wait, "mem_per_clip_gb": mem_per_clip,
+            "jobs_file": str(batch / "jobs"),
             "settings": {k: v for k, v in s.items() if v is not None}, "sources": {k: v for k, v in src.items() if v},
             "config_file": str(cfg_file) if cfg_file else None, "notes": notes, "machine": machine}
     print(f"run_blind: {machine['host']}: {cores} cores" + (f" ({core_note})" if core_note else "")
@@ -693,9 +744,10 @@ def main(argv=None):
             print(f"  {k} = {s[k]!r}  ({src[k]})")
     for n in notes:
         print(f"  {n}")
-    print(f"run_blind: {len(cids)} clip(s) {', '.join(cids)}; {n_jobs} at once, STEP4_WORKERS={n_threads} each; "
-          f"data {data}; names CLIP_{tag}")
-    jobs_list = [Job(c, suite[c], f"{c}_{tag}", locate_cmd(uv, suite[c], f"{c}_{tag}", data),
+    print(f"run_blind: {len(cids)} clip(s) {', '.join(cids)}; engine {engine}, {n_jobs} at once, {n_threads} cores "
+          f"each; data {data}; names CLIP_{tag}")
+    jobs_list = [Job(c, suite[c], f"{c}_{tag}",
+                     locate_cmd(uv, suite[c], folder, f"{c}_{tag}", data, engine, n_threads),
                      batch / f"{c}.locate.log") for c in cids]
     if args.dry_run:
         for j in jobs_list:
@@ -707,7 +759,7 @@ def main(argv=None):
         ("aria2c", "aria2c: every download of ./locate goes through it (brew install aria2, apt install aria2, "
                    "winget install aria2.aria2; without admin rights: micromamba create -p ~/.local/share/aria2 "
                    "-c conda-forge aria2, then put its bin/ on PATH)"),
-        ("bash", "bash: ./locate runs walkthrough/oyster_bay/us/run.sh (on Windows: Git Bash)"))
+        ("bash", "bash: blind_check.sh and v3.3 are bash scripts (on Windows: Git Bash)"))
         if not shutil.which(tool)]
     if missing:
         fail("missing on PATH, nothing was run:\n  " + "\n  ".join(missing), 1)
@@ -721,10 +773,14 @@ def main(argv=None):
         print(guard.stdout + guard.stderr, file=sys.stderr)
         fail("the guard failed: nothing was run" + ("" if allow else " (on a clone of main, the legacy TS01-TS10 "
              "history needs --allow-known-history; see test-suite/README.md)"), 1)
-    bad = [m for m in (check_clip(suite[c]) for c in cids) if m]
+    bad = [m for m in (check_clip(suite[c], folder) for c in cids) if m]
     if bad:
         fail("; ".join(bad), 1)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+    done = finished(jobs_list, data, batch, head)
+    if done:
+        print(f"run_blind: {len(done)} clip(s) already have an answer from this commit: "
+              f"{', '.join(j.cid for j in done)}")
     plan.update(commit=head, guard=guard.stdout.strip().splitlines()[-1:] or None,
                 started=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     (batch / "plan.json").write_text(json.dumps(plan, indent=1))
@@ -740,8 +796,8 @@ def main(argv=None):
               + (f", peak {j.tree_gb:.1f} GB" if j.tree_gb else "") + f": {verdict or 'no verdict'}", flush=True)
 
     t0 = time.time()
-    done, not_started, stopped = [], [], False
-    for day in by_date(jobs_list):
+    not_started, stopped = [], False
+    for day in by_date([j for j in jobs_list if j not in done]):
         if stopped:
             not_started += day
             continue

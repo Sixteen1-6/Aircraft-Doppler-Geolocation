@@ -1,9 +1,9 @@
-# Repository CI: lint, the audio-flyover-geolocation (afg) checks, flyloc, the walkthrough's unit tests and the
-# blind-run guard. No Git LFS: the audio is never fetched, and nothing here needs an ADS-B day. (afg's selftest
-# tries to download the aircraft type table and falls back to a built-in one.) Deviation from PLAN_v3.2.md: the
-# plan lists "flyloc selftest", which needs a cached ADS-B day and terrain tiles; CI only checks that flyloc's CLI
-# imports and parses. (audio-flyover-geolocation/.github/workflows/ci.yml is the standalone afg repository's own
-# CI; it does not run from here, so its checks are repeated below.)
+# Repository CI: lint, the search's own tests (flyby), the audio-flyover-geolocation (afg) checks, flyloc, the
+# walkthrough's unit tests and the blind-run guard. No Git LFS: the audio is never fetched, and nothing here needs an
+# ADS-B day. (afg's selftest tries to download the aircraft type table and falls back to a built-in one.) Deviation from
+# PLAN_v3.2.md: the plan lists "flyloc selftest", which needs a cached ADS-B day and terrain tiles; CI only checks that
+# flyloc's CLI imports and parses. (audio-flyover-geolocation/.github/workflows/ci.yml is the standalone afg
+# repository's own CI; it does not run from here, so its checks are repeated below.)
 name: ci
 
 on:
@@ -44,6 +44,8 @@ jobs:
       - name: aria2 (every download goes through aria2c)
         run: sudo apt-get install -y aria2
       - run: pip install -r requirements.txt pytest
+      - name: flyby, the search (a small made-up world, no network)
+        run: python -m pytest flyby/tests -q
       - name: afg, both editions valid and in sync
         working-directory: audio-flyover-geolocation
         run: python tools/build.py check

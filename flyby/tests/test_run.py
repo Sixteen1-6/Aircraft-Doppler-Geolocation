@@ -1,0 +1,93 @@
+"""The whole run on the made-up world: outcome.json, the line, and the report page."""
+import json
+
+import numpy as np
+import pytest
+from conftest import LENGTH, PLACE, START, heard, points
+
+from flyby import engines, flights, ground, lines, listen, run, verdict
+
+
+def test_windows():
+    assert run._windows([(100, 200), (150, 300), (500, 600)]) == [(100, 300), (500, 600)]
+    assert run._windows([(-50, 10), (86_390, 90_000)]) == [(0.0, 10), (86_390, 86_400.0)]
+    assert run._windows([(90_000, 91_000)]) == []
+    assert run.clock(3661.9) == "01:01:01"
+
+
+@pytest.fixture
+def stand_in(monkeypatch, world, land):
+    """The made-up world instead of the recording's and the day's data."""
+    day, made = world
+    monkeypatch.setattr(listen, "read", lambda audio: np.zeros(int(LENGTH * listen.RATE), np.float32))
+    empty = np.zeros((int(LENGTH / listen.HOP), listen.PITCHES), np.float32)
+    monkeypatch.setattr(listen, "picture", lambda sound: empty)
+    monkeypatch.setattr(lines, "find", lambda picture: made)
+    monkeypatch.setattr(ground, "load", lambda data: land)
+    monkeypatch.setattr(flights, "load", lambda data, date, ground: day)
+    return made
+
+
+AREA = (38.7, -95.3, 39.3, -94.7)
+
+
+def test_located(stand_in, tmp_path, capsys):
+    out = run.locate(tmp_path / "park <!--<script>.flac", "2023-11-14", tmp_path, tmp_path / "run",
+                     [(START - 15, START + 15)], AREA, 2)
+    assert out["outcome"] == verdict.LOCATED and out["places"] == [out["guess"]]
+    assert abs(out["guess"]["lat"] - PLACE[0]) < 0.001 and abs(out["guess"]["lon"] - PLACE[1]) < 0.001
+    assert out["guess"]["start_utc"] == "2023-11-14 13:53:20" and out["guess"]["planes"] == 4
+    where = f"{out['guess']['lat']:.5f}, {out['guess']['lon']:.5f}"
+    assert out["line"].startswith(f"located: {where}, recording started 2023-11-14 13:53:20 UTC")
+    assert json.loads((tmp_path / "run" / "outcome.json").read_text())["line"] == out["line"]
+    page = (tmp_path / "run" / "report" / "index.html").read_text()
+    data = json.loads(page.split("const D = ")[1].split(";\n")[0])
+    assert data["guess"] == out["guess"]
+    assert [f["plane"]["name"] for f in data["fly_overs"]] == [f"N{i}TEST C172" for i in range(4)]
+    assert data["starts"] == out["starts"] == [[START - 15, START + 15]] and data["area"] == list(AREA)
+    assert len(data["places"]) > 1 and data["heard"] == 4
+    assert data["audio"] == "park <!--<script>.flac" and "park <" not in page          # a name can't break the page
+    assert "src=\"http" not in page and "/*DATA*/" not in page
+    said = capsys.readouterr().out
+    assert "4 fly-overs heard" in said and "Writing the report" in said
+
+
+def test_nothing_heard(stand_in, monkeypatch, tmp_path):
+    monkeypatch.setattr(lines, "find", lambda picture: [])
+    out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run")
+    assert out["outcome"] == verdict.NOT_LOCATED and out["guess"] is out["starts"] is out["area"] is None
+    assert out["line"] == "not located: no plane can be heard passing"
+    assert (tmp_path / "run" / "report" / "index.html").exists()
+
+
+def test_planes_that_are_not_in_the_flights(stand_in, monkeypatch, tmp_path):
+    """Lines of planes that flew nowhere near: no place may be claimed."""
+    other = [heard(points(39.0, -95.0 + 0.01 * i, START + 300 * i, 50 + 9 * i, 77 * i, 400 + 300 * i), PLACE, START)
+             for i in range(1, 4)]
+    monkeypatch.setattr(lines, "find", lambda picture: other)
+    out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run", None, AREA, 2)
+    assert out["outcome"] != verdict.LOCATED
+    assert bool(out["places"]) == (out["outcome"] == verdict.AMBIGUOUS)
+
+
+def test_wrong_day(tmp_path):
+    with pytest.raises(ValueError, match="not on"):
+        run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, [(90_000, 90_030)])
+
+
+def test_an_area_somewhere_else(tmp_path):
+    for area in ((51, -100, 52, -90), (30, -60, 40, -50), (10, -100, 20, -90), (30, -140, 40, -130)):
+        with pytest.raises(ValueError, match="outside the lower 48 states"):
+            run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, None, area)
+
+
+def test_lines_of_the_outcome():
+    p = dict(lat=39.0, lon=-95.0, start_utc="2023-11-14 13:53:20")
+    out = dict(outcome="ambiguous", reason="two fit", places=[p, dict(p, lat=40.0)], guess=p)
+    assert run.line(out) == "ambiguous: two fit (39.00000, -95.00000; 40.00000, -95.00000)"
+    out = dict(outcome="not located", reason="no place fits better than luck does", places=[], guess=p)
+    assert run.line(out).endswith("(best guess 39.00000, -95.00000, started 2023-11-14 13:53:20 UTC)")
+
+
+def test_every_engine_is_known():
+    assert {engines.kind_of(t, "L1P") for t in ("C172", "BE36")} == {engines.FOUR, engines.SIX}

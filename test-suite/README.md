@@ -20,6 +20,7 @@ locator. This page is the suite's public side: what a blind run may see and do.
 | [`tools/grade.py`](tools/grade.py) | grader; needs the answer key, which is not in the tree | the grader, after the verdict |
 | [`sealed/MANIFEST.tsv`](sealed/MANIFEST.tsv) | hash-only fingerprints of historical and externally held answer files | everyone; `blind_check.sh` uses it |
 | `runs/<clip>_<pipeline-version>/` | blind run records: `RUN.md`, `result.json`, logs | everyone, once committed |
+| [`V4_RULES.md`](V4_RULES.md) | the rules version 4 is tested by, and which clips it was built on | everyone |
 
 `TS01` is development data. `TS02`–`TS06` also have known-start development runs on main (PR #12);
 see their [redacted summary](runs/TS02-TS06_pipeline-v3.1-known-start_SUMMARY.md).
@@ -77,25 +78,31 @@ Steps 2 and 3 for many clips at once, as fast as the machine allows:
 python test-suite/tools/run_blind.py --allow-known-history              # TS11-TS20, sized automatically
 python test-suite/tools/run_blind.py TS11 TS14-TS16 --dry-run           # the machine, the plan, the commands
 python test-suite/tools/run_blind.py sealed --allow-known-history       # every clip of a set in clips.json
+python test-suite/tools/run_blind.py --suite FOLDER --allow-known-history   # clips that are kept outside this repository
 ```
 
 It refuses an environment that holds a start time, an answer key or a frozen setting, and a machine without uv,
 aria2c or bash; runs the guard; checks every clip's SHA-256; then runs each clip once as
-`./locate CLIP DATE --name CLIP_v33` (mode A, `FROZEN=1`). Clips are taken one date after another. One clip runs
-alone until the day's ADS-B positions are cached (the clips of a date share them); then the rest of that date run, several at once, each started only when the free memory holds
-one more. If two clips in a row end before the day is cached, the batch stops rather than fail every clip. Logs,
-`summary.json` (exit codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json`
-(grade.py's format) go to `<data>/blind_v33/`. To change how many clips run at once mid-run, write the number to
-`<data>/blind_v33/jobs`. Running it again resumes. It never grades.
+`./locate CLIP DATE --name CLIP_v40` (the version in the name). `--engine v3.3` runs the version before instead, as
+`CLIP_v33`. Clips are taken one date after another. One clip runs alone until the day's flights are on disk (the clips
+of a date share them); then the rest of that date run, several at once, each started only when the free memory holds one
+more. If two clips in a row end before that, the batch stops rather than fail every clip. Logs, `summary.json` (exit
+codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json` (grade.py's format) go to
+`<data>/blind_v40/`. To change how many clips run at once mid-run, write the number to `<data>/blind_v40/jobs`. Running
+it again resumes: clips with an answer from the same commit are not run again. It never grades.
 
-Only speed differs between machines: how many clips run at once (`jobs`) and how many step 4 threads each uses
-(`threads`, passed as `STEP4_WORKERS`, which changes no result). Both are worked out from the cores and memory this
-process may use (CPU affinity and cgroup limits count; 8 GB per clip by default) and can be set per person or
-machine, first to last: a flag (`--jobs 4 --threads 6`), a `BLIND_*` environment variable (`BLIND_JOBS=4`), a config
-file (`--config`, `$BLIND_CONFIG`, the git-ignored `test-suite/blind.local.toml`, or `~/.config/flyover/blind.toml`;
-see [`tools/blind.example.toml`](tools/blind.example.toml)). `--share 0.5` plans with half the detected machine, `--cores` and `--mem-gb` with fixed amounts;
-`--mem-per-clip-gb` takes the peak that `summary.json` measured on yours. `python test-suite/tools/run_blind.py
---help` lists every setting.
+`--suite FOLDER` runs the clips of another folder in the same way. It holds a `clips.json` like the one here (`clip`,
+`file`, `date_utc` and `sha256` of each clip) and the files that this names. Without a list of clips it runs all of them.
+What it writes goes to `<data>/blind_v40_FOLDER/`, and it refuses a folder that holds an answer key (`*_key.json`).
+
+Only speed differs between machines: how many clips run at once (`jobs`) and how many cores each uses (`threads`),
+which changes no result. Both are worked out from the cores and memory this process may use (CPU affinity and cgroup
+limits count; 4 GB per clip by default, 8 with v3.3) and can be set per person or machine, first to last: a flag
+(`--jobs 4 --threads 6`), a `BLIND_*` environment variable (`BLIND_JOBS=4`), a config file (`--config`, `$BLIND_CONFIG`,
+the git-ignored `test-suite/blind.local.toml`, or `~/.config/flyover/blind.toml`; see
+[`tools/blind.example.toml`](tools/blind.example.toml)). `--share 0.5` plans with half the detected machine, `--cores`
+and `--mem-gb` with fixed amounts; `--mem-per-clip-gb` takes the peak that `summary.json` measured on yours.
+`python test-suite/tools/run_blind.py --help` lists every setting.
 5. The grader then grades on their own machine (below). The grading write-up stays outside the repo
    (`GRADED.md` is git-ignored and `blind_check.sh` fails on it).
 
