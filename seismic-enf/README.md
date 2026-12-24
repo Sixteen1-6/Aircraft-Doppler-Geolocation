@@ -67,13 +67,14 @@ stations, then `match` searched every start in that span (9,001 candidates) with
 
 The start found earlier from the aircraft fly-overs and ADS-B (`walkthrough/oyster_bay/` on branch `claude/brave-feynman-7p9bbw`) is 20:17:30, so
 two independent methods agree to within a second. With the whole day searched (82,801 starts, both
-grids, as the Doppler pipeline's step 0 now does) the answer is the same: Eastern, 20:17:29, r 0.79, best
+grids) the answer is the same: Eastern, 20:17:29, r 0.79, best
 other start 0.35, best Western start 0.42. Caveats: the date was given, not a blind search over days; and the controls show `z_vs_other_starts` alone can look
 respectable on a wrong record (3.4), so judge a match by the gap between `r` and `runner_up_r`.
 
 Files: `results/` holds the three rebuilt records with their station tracks, JSON summaries, the two grades and
-the match. The Doppler pipeline uses this as step 0 (`walkthrough/oyster_bay/us/step0_enf.py`): on Oyster Bay
-the hum's clock cut 3,056 candidate flight pairs to 2, and the pipeline located the true pair 0.12 km off.
+the match. An earlier trial on a branch that was never merged used this as the pipeline's step 0: on Oyster Bay the
+hum's clock cut 3,056 candidate flight pairs to 2, and the pipeline located the true pair 0.12 km off. Today
+[`sound-cues/`](../sound-cues/README.md) builds on these logs to date a recording and to guide the search.
 
 ## Install and run
 

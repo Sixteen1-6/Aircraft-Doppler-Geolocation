@@ -49,3 +49,132 @@ The limit for a right date stays 5 s, as in the table above. The write-up first 
 than this page allows; an audit caught it, and it was corrected. By this page's limit 15 of the 16 dated clips are
 right, and one is 7 s off on the right grid. The command reports a tolerance of 10 s. It was chosen after seeing these
 results, so only clips that nobody has worked with, such as the sealed ones, can test it.
+
+## Added on 2026-12-24: the hum clock in the search, before measuring it there
+
+The new search (`flyby/`) can be told which starts and which area to try. `soundcues/locate.py` tells it what the hum
+says. The hum is right far more often than not, but not always, so its word must make the search faster and surer without
+ever hiding the true place.
+
+**How hard the cut is.**
+
+1. The hum clock answers "not dated": the search runs as if there were no hum.
+2. It answers "dated": the search tries only starts within **15 s** of the hum's, and only the box around the area that
+   grid serves. 15 s, not the 10 s the command reports: it is twice the largest error seen, and the tolerance that the
+   search's own rules (`test-suite/V4_RULES.md`) already use for a start that is known.
+3. That search says "located": this is the answer. A wrong hum would have to meet a lucky place here, at most 1 in 100
+   times 1 in 50.
+4. It says anything else: the **whole search** runs too, all day and all of the country. Then
+   - both name the same place (within 2 km): the surer of the two verdicts;
+   - the whole search says "located" somewhere else: the planes and the hum contradict each other. The answer is
+     "ambiguous" and names both places, never "located";
+   - otherwise: what the search with the hum says, with the other's best guess beside it.
+
+**What is measured**, on the 11 build clips of the new search (TS21 TS23 TS25 TS27 TS29 TS32 TS34 TS36 TS39 TS41 TS44),
+given the sound and the date only, with commit 2ff73d7 of the search on one 4-core computer, one run at a time:
+
+- without and with the hum: right "located", wrong "located", right best guess (within 2 km), and the time of each run.
+  The time to rebuild a day's grid logs, needed once per date, is told separately.
+- with a **wrong hum**: each clip once more with a start that is wrong by 1 to 6 hours and a grid drawn at random (seed:
+  the clip's name).
+
+**It is worth keeping only if**, compared with the search without the hum,
+
+1. "located" for a wrong place comes no more often;
+2. "located" for the right place, and a right best guess, come at least as often, and no clip that was right becomes
+   wrong;
+3. the runs take less time in the middle (median);
+4. with a wrong hum, no wrong place is called "located", and every place that was rightly "located" without the hum is
+   still named.
+
+**What this can't show.** The search was built on these 11 clips, and the hum clock was tried on them too. So this shows
+whether the two work together as meant, not how often they are right on other recordings.
+
+### Added after seeing those results, 2026-12-24
+
+The fourth condition was **not met**. With hums that were wrong on purpose, 1 of the 11 clips was "located" at a
+wrong place: two fly-overs happened to fit planes on the wrong grid at the wrong hour, with luck put at 1 in 92. The rule
+above allows for this (step 3: luck of up to 1 in 50 when the hum is wrong), the fourth condition did not. They
+contradicted each other from the start, and one draw per clip can't tell bad luck from a rule that is too loose.
+
+So one more measurement, with nothing in the rule changed: **18 wrong hums for each of the 11 clips**, 6 on each grid,
+drawn the same way (1 to 6 hours off, seed: the clip's name and the number), 198 in all. Counted: how many call a wrong
+place "located".
+
+- At most 1 in 50 is what the search promises. If the count fits that (7 or fewer of 198; 8 or more would come up by
+  chance less than once in 20 times), step 3 stays as it is, and the page says that a wrong hum can lead to a wrong
+  "located" and how often.
+- If there are more, step 3 is too loose: the hum may then guide the search only together with a whole search, and must
+  not be used alone.
+
+This second test was thought of after the first one failed. Whoever reads the result should know that.
+
+### What came of it, 2026-12-24
+
+| 11 clips | Without the hum | With the hum |
+| --- | --- | --- |
+| "Located", at the right place | 2 | 5 |
+| "Located", at a wrong place | 0 | 0 |
+| "Ambiguous", with the right place named | 0 | 1 |
+| "Ambiguous", without it | 2 | 0 |
+| "Not located" | 7 | 5 |
+| Best guess right | 4 | 6 |
+
+| Condition | Result |
+| --- | --- |
+| 1. no more wrong "located" | met: none in either |
+| 2. as many right "located" and right best guesses, no right clip turned wrong | met: 5 for 2, and 6 for 4 |
+| 3. less time in the middle | met: 77 s for 96 s. The total is longer: 20.5 min for 18.5 |
+| 4. with a wrong hum, no wrong "located", and rightly "located" places still named | **not met**: 1 of 11 wrongly "located"; both places still named |
+
+The second test: 1 of 198 wrong hums gave a wrong "located", 16 "ambiguous", 181 "not located". That is within the
+7 fixed for it, so step 3 stays.
+
+How the times were taken: each whole search was run once, and its time counts in both columns where the hum's run
+needed it. The first run, without the hum, includes some of the time in which the search compiles itself, once per
+installation. All runs shared one process; started one by one as a person would, one clip took 97 s without and 64 s
+with the hum. For the one clip that the hum clock can't date, the wrong start was counted from a random one. The runs
+were made before one change to the command: it now shows the whole search's best guess beside an "ambiguous" answer
+too, as step 4 says. That changes no verdict.
+
+### To be repeated on the finished search, written on 2026-12-24 before any run of it
+
+All of the above was measured with commit 2ff73d7 of the search. Two audits have changed it since: "located" now needs two
+different planes, luck is measured with five times as many random planes, and a question about a few minutes or a part of
+the country is judged by the hours and the country around it too. The hum asks just that kind of question, so **these
+numbers don't describe the search that this command will be merged with.**
+
+All three measurements are repeated once, when the search's commit has been named and its one run on the set-aside clips
+is over: the 11 clips without and with the hum, the 11 wrong hums, and the 198 wrong hums. Same clips, same seeds, same
+kind of computer, one timed run at a time. The new numbers go beside the old ones. The rule for the hum (15 s, the grid's
+area, the whole search as fallback) and the four conditions stay as they are, whatever comes out. A rule changed after
+seeing these results would need new clips to test it.
+
+### What came of the repeat, 2026-12-24
+
+With commit bb07702, the finished search, after its run on the set-aside clips. Nothing about the hum was changed.
+
+| 11 clips | 2ff73d7 without | 2ff73d7 with | bb07702 without | bb07702 with |
+| --- | --- | --- | --- | --- |
+| right "located" | 2 | 5 | 2 | 5 |
+| wrong "located" | 0 | 0 | 0 | 0 |
+| right best guess | 4 | 6 | 5 | 7 |
+| median time | 96 s | 77 s | 81 s | 71 s |
+| time for all | 18.5 min | 20.5 min | 15.3 min | 18.7 min |
+
+| Condition | bb07702 |
+| --- | --- |
+| 1. no more wrong "located" | met: none in either |
+| 2. as many right "located" and right best guesses, no right clip turned wrong | met: 5 for 2, and 7 for 5 |
+| 3. less time in the middle | met: 71 s for 81 s. The total is longer again: 18.7 min for 15.3 |
+| 4. with a wrong hum, no wrong "located", and rightly "located" places still named | **not met**, as before: 1 of 11 wrongly "located", with luck now put at 1 in 230; both places still named |
+
+Of the 198 wrong hums, 1 gave a wrong "located", 22 "ambiguous" and 175 "not located"; before, it was 1, 16 and 181.
+That is within the 7 fixed for it, so step 3 stays.
+
+This time a short search ran first, so that the search had compiled itself before the first timed run. Both columns are
+faster than before, so compare times only within one commit.
+
+**Why there are no results clip by clip.** The recordings, the search and this page are public, and most recorders stood
+at volunteers' homes. A line that says which recording's best guess is right would give a home away. So this page has
+totals only.

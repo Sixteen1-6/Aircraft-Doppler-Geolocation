@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from soundcues import hum, humclock  # noqa: E402 - found through the path above
+from soundcues import hum, humclock, locate  # noqa: E402 - found through the path above
 
 LOG = ROOT.parent / "seismic-enf" / "results" / "US-EAST_20260908T1900_20260908T2230.csv.gz"
 
@@ -87,3 +87,65 @@ def test_the_chance_of_a_wrong_date_follows_the_false_alarm_test():
     assert hum.chance_wrong(0.1) == 1.0
     assert 0.04 < hum.chance_wrong(1.0) < 0.09
     assert 0.005 < hum.chance_wrong(1.5) < 0.012
+
+
+HERE = dict(lat=40.0, lon=-90.0, start_utc="2024-04-07 15:00:00")
+NEAR_HERE = dict(lat=40.01, lon=-90.0, start_utc="2024-04-07 15:00:02")
+ELSEWHERE = dict(lat=35.0, lon=-80.0, start_utc="2024-04-07 19:00:00")
+DATED = dict(status="dated", grid="US-EAST", start_s=54_000, start_utc="2024-04-07T15:00:00Z",
+             area=hum.AREAS["US-EAST"])
+
+
+def answer(outcome, guess):
+    return dict(outcome=outcome, reason=f"{outcome} for a reason", guess=guess, line=outcome, seconds={"search": 1.0},
+                places=[guess] if guess and outcome != "not located" else [])
+
+
+def located(tmp_path, hum_says, near, whole):
+    """What the command says, and which searches it asked for: the allowed starts and the area of each."""
+    asked = []
+
+    def search(audio, date, data, folder, starts, area, cores):
+        asked.append((starts, area))
+        return near if starts else whole
+
+    out = locate.locate(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path / "run", clock=lambda *a: hum_says,
+                        search=search)
+    assert (tmp_path / "run" / "outcome.json").exists()
+    return out, asked
+
+
+def test_without_a_date_from_the_hum_the_whole_search_answers(tmp_path):
+    out, asked = located(tmp_path, dict(status="not dated"), None, answer("located", HERE))
+    assert asked == [(None, None)]
+    assert (out["outcome"], out["guess"]) == ("located", HERE)
+
+
+def test_a_sure_place_at_the_hums_time_needs_no_other_search(tmp_path):
+    out, asked = located(tmp_path, DATED, answer("located", HERE), None)
+    assert asked == [([(53_985, 54_015)], (24.0, -108.0, 50.0, -66.0))]
+    assert (out["outcome"], out["guess"]) == ("located", HERE)
+
+
+def test_a_place_that_contradicts_the_hum_is_named_but_never_called_located(tmp_path):
+    out, asked = located(tmp_path, DATED, answer("not located", HERE), answer("located", ELSEWHERE))
+    assert len(asked) == 2
+    assert out["outcome"] == "ambiguous"
+    assert out["places"] == [ELSEWHERE, HERE]
+    assert "35.00000, -80.00000" in locate.line(out)
+
+
+def test_both_searches_at_one_place_give_the_surer_verdict(tmp_path):
+    out, _ = located(tmp_path, DATED, answer("ambiguous", HERE), answer("located", NEAR_HERE))
+    assert (out["outcome"], out["guess"]) == ("located", NEAR_HERE)
+
+
+def test_a_guess_elsewhere_doesnt_change_what_the_search_with_the_hum_says(tmp_path):
+    out, _ = located(tmp_path, DATED, answer("not located", HERE), answer("ambiguous", ELSEWHERE))
+    assert (out["outcome"], out["guess"], out["places"]) == ("not located", HERE, [])
+    assert "best guess 40.00000, -90.00000" in locate.line(out)
+    assert "the whole search's best guess: 35.00000, -80.00000" in locate.line(out)
+    out, _ = located(tmp_path, DATED, answer("ambiguous", HERE), answer("not located", ELSEWHERE))
+    assert (out["outcome"], out["places"], out["other"]) == ("ambiguous", [HERE], ELSEWHERE)
+    out, _ = located(tmp_path, DATED, answer("not located", None), answer("not located", ELSEWHERE))
+    assert (out["outcome"], out["guess"]) == ("not located", ELSEWHERE)
