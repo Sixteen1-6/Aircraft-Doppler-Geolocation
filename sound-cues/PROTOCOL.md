@@ -92,7 +92,7 @@ whether the two work together as meant, not how often they are right on other re
 
 ### Added after seeing those results, 2026-12-24
 
-The fourth condition was **not met**. With hums that were wrong on purpose, 1 of the 11 clips (TS32) was "located" at a
+The fourth condition was **not met**. With hums that were wrong on purpose, 1 of the 11 clips was "located" at a
 wrong place: two fly-overs happened to fit planes on the wrong grid at the wrong hour, with luck put at 1 in 92. The rule
 above allows for this (step 3: luck of up to 1 in 50 when the hum is wrong), the fourth condition did not. They
 contradicted each other from the start, and one draw per clip can't tell bad luck from a rule that is too loose.
@@ -111,21 +111,14 @@ This second test was thought of after the first one failed. Whoever reads the re
 
 ### What came of it, 2026-12-24
 
-Distances are from the best guess to the true place.
-
-| Clip | Without the hum | | With the hum | |
-| --- | --- | --- | --- | --- |
-| TS21 | not located, 0.2 km | 138 s | located, 0.2 km | 62 s |
-| TS23 | located, 0.1 km | 125 s | located, 0.1 km | 77 s |
-| TS25 | not located, 1,645 km | 129 s | ambiguous, 0.6 km | 209 s |
-| TS27 | not located, 1,161 km | 96 s | located, 0.2 km | 59 s |
-| TS29 | not located, 693 km | 100 s | not located, 580 km | 162 s |
-| TS32 | not located, 0.2 km | 95 s | located, 0.2 km | 71 s |
-| TS34 | located, 0.2 km | 89 s | located, 0.2 km | 54 s |
-| TS36 | not located, 511 km | 52 s | not located (hum not dated), 511 km | 64 s |
-| TS39 | ambiguous, 425 km | 95 s | not located, 356 km | 159 s |
-| TS41 | not located, 234 km | 120 s | not located, 313 km | 188 s |
-| TS44 | ambiguous, 1,237 km | 69 s | not located, 729 km | 127 s |
+| 11 clips | Without the hum | With the hum |
+| --- | --- | --- |
+| "Located", at the right place | 2 | 5 |
+| "Located", at a wrong place | 0 | 0 |
+| "Ambiguous", with the right place named | 0 | 1 |
+| "Ambiguous", without it | 2 | 0 |
+| "Not located" | 7 | 5 |
+| Best guess right | 4 | 6 |
 
 | Condition | Result |
 | --- | --- |
@@ -137,12 +130,12 @@ Distances are from the best guess to the true place.
 The second test: 1 of 198 wrong hums gave a wrong "located", 16 "ambiguous", 181 "not located". That is within the
 7 fixed for it, so step 3 stays.
 
-How the times were taken: each whole search was run once, and its time counts in both columns where the hum's run needed
-it. The first run, TS21 without the hum, includes some of the time in which the search compiles itself, once per
-installation. All runs shared one process; started one by one as a person would, TS27 took 97 s without and 64 s with
-the hum. For TS36, which the hum clock can't date, the wrong start was counted from a random one. The runs were made
-before one change to the command: it now shows the whole search's best guess beside an "ambiguous" answer too, as step 4
-says. That changes no verdict.
+How the times were taken: each whole search was run once, and its time counts in both columns where the hum's run
+needed it. The first run, without the hum, includes some of the time in which the search compiles itself, once per
+installation. All runs shared one process; started one by one as a person would, one clip took 97 s without and 64 s
+with the hum. For the one clip that the hum clock can't date, the wrong start was counted from a random one. The runs
+were made before one change to the command: it now shows the whole search's best guess beside an "ambiguous" answer
+too, as step 4 says. That changes no verdict.
 
 ### To be repeated on the finished search, written on 2026-12-24 before any run of it
 
@@ -160,21 +153,6 @@ seeing these results would need new clips to test it.
 ### What came of the repeat, 2026-12-24
 
 With commit bb07702, the finished search, after its run on the set-aside clips. Nothing about the hum was changed.
-Distances are from the best guess to the true place.
-
-| Clip | Without the hum | | With the hum | |
-| --- | --- | --- | --- | --- |
-| TS21 | not located, 0.2 km | 110 s | located, 0.2 km | 64 s |
-| TS23 | located, 0.1 km | 100 s | located, 0.1 km | 71 s |
-| TS25 | not located, 1,645 km | 130 s | ambiguous, 0.6 km | 217 s |
-| TS27 | not located, 1,161 km | 81 s | located, 0.2 km | 55 s |
-| TS29 | not located, 693 km | 85 s | not located, 580 km | 150 s |
-| TS32 | not located, 0.2 km | 78 s | located, 0.2 km | 61 s |
-| TS34 | located, 0.1 km | 64 s | located, 0.1 km | 45 s |
-| TS36 | not located, 0.2 km | 43 s | not located, 0.2 km | 52 s |
-| TS39 | ambiguous, 425 km | 80 s | not located, 927 km | 142 s |
-| TS41 | not located, 234 km | 90 s | not located, 313 km | 159 s |
-| TS44 | ambiguous, 1,237 km | 57 s | not located, 426 km | 106 s |
 
 | 11 clips | 2ff73d7 without | 2ff73d7 with | bb07702 without | bb07702 with |
 | --- | --- | --- | --- | --- |
@@ -189,10 +167,14 @@ Distances are from the best guess to the true place.
 | 1. no more wrong "located" | met: none in either |
 | 2. as many right "located" and right best guesses, no right clip turned wrong | met: 5 for 2, and 7 for 5 |
 | 3. less time in the middle | met: 71 s for 81 s. The total is longer again: 18.7 min for 15.3 |
-| 4. with a wrong hum, no wrong "located", and rightly "located" places still named | **not met**, as before: TS32 is wrongly "located" at the same place, with luck now put at 1 in 230; both places still named |
+| 4. with a wrong hum, no wrong "located", and rightly "located" places still named | **not met**, as before: 1 of 11 wrongly "located", with luck now put at 1 in 230; both places still named |
 
 Of the 198 wrong hums, 1 gave a wrong "located", 22 "ambiguous" and 175 "not located"; before, it was 1, 16 and 181.
 That is within the 7 fixed for it, so step 3 stays.
 
 This time a short search ran first, so that the search had compiled itself before the first timed run. Both columns are
 faster than before, so compare times only within one commit.
+
+**Why there are no results clip by clip.** The recordings, the search and this page are public, and most recorders stood
+at volunteers' homes. A line that says which recording's best guess is right would give a home away. So this page has
+totals only.
