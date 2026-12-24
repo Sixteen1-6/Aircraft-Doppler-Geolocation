@@ -39,7 +39,8 @@ def track(hexid, heard):
         alt = p[10] if len(p) > 10 and p[10] is not None else p[3]
         if abs(t - heard) < 260 and isinstance(alt, (int, float)):
             x, y = east_north(p[1], p[2])
-            out.append([round(t, 1), round(x), round(y), round(alt * 0.3048 - 32)])     # above the sea: geoid -32 m
+            # above the sea: the GPS surface is 32 m below it here
+            out.append([round(t, 1), round(x), round(y), round(alt * 0.3048 + 32)])
     return out
 
 
