@@ -80,7 +80,7 @@ def fetch_clip(name):
 def fetch_adsb(date):
     data_root()
     from flyloc import adsb
-    out = adsb.fetch(date)
+    out = adsb.fetch(date, archive=True)
     print(f"ADS-B archive in {out}")
     return out
 

@@ -1,0 +1,62 @@
+# Packs days of flight data and stores them in this repository's Releases (flight-data/README.md). Start it by hand
+# under Actions, with the first and the last day. Days that are stored already are skipped, so after a failure or a
+# stop just start it again; to add new days, start it with a later last day.
+name: flight-data
+
+on:
+  workflow_dispatch:
+    inputs:
+      first:
+        description: First day (YYYY-MM-DD)
+        required: true
+      last:
+        description: Last day (YYYY-MM-DD)
+        required: true
+
+permissions:
+  contents: write                       # the Releases
+
+concurrency: flight-data                # one at a time
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.missing.outputs.groups }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FIRST: ${{ inputs.first }}
+      LAST: ${{ inputs.last }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install "numpy>=1.26"
+      - name: One release per year
+        run: |
+          for year in $(seq "${FIRST%%-*}" "${LAST%%-*}"); do
+            gh release view "flights-$year" > /dev/null 2>&1 || gh release create "flights-$year" --latest=false \
+              --target main --title "Flight data $year" --notes-file flight-data/RELEASE.md
+          done
+      - id: missing
+        run: |
+          groups=$(python flight-data/build.py missing "$FIRST" "$LAST")
+          echo "$groups"
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+
+  pack:
+    needs: plan
+    if: needs.plan.outputs.groups != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        days: ${{ fromJSON(needs.plan.outputs.groups) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DAYS: ${{ matrix.days }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y aria2 && pip install "numpy>=1.26"
+      - run: df -h / && free -g
+      - run: python flight-data/build.py make $DAYS --upload

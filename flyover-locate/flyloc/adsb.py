@@ -1,7 +1,8 @@
 """ADS-B history from adsb.lol (open data, ODbL 1.0: https://www.adsb.lol/docs/open-data/historical/).
 
-fetch:   download one UTC day's release (two ~2 GB tar parts) from github.com/adsblol/globe_history_<year>.
-extract: stream the tar, keep only trace points inside a bounding box, cache them as a small .npz.
+fetch:   get one UTC day: this repository's packed copy of it (about 100 MB, packed.py), or if there is none the day's
+         release (two ~2 GB tar parts) from github.com/adsblol/globe_history_<year>.
+extract: keep only trace points inside a bounding box, cache them as an .npz (from the packed day, or the whole tar).
 load:    turn the cache into per-flight 1 s tracks (ECEF position + velocity) with prop/jet labels.
 """
 from __future__ import annotations
@@ -35,6 +36,14 @@ def tag_for(date, variant="prod"):
     return f"globe_history_{y}", f"v{y}.{m}.{d}-planes-readsb-{variant}-0"
 
 
+def releases_for(date, variant="prod"):
+    """Where a day's archive can be. Nearly always tag_for(date); the last day of a year is in the next year's
+    repository, and 28 May to 10 June 2025 are under a tag that ends in "tmp"."""
+    repo, tag = tag_for(date, variant)
+    year = int(date[:4])
+    return [(repo, tag), (repo, f"{tag}tmp")] + ([(f"globe_history_{year + 1}", tag)] if date[5:] == "12-31" else [])
+
+
 def day_dir(date, variant="prod"):
     return data_root() / "adsb" / tag_for(date, variant)[1]
 
@@ -56,18 +65,39 @@ def _direct_assets(repo, tag):
     return out
 
 
-def fetch(date, variant="prod"):
-    """Download (or resume) the day's archive parts into day_dir with aria2c (several connections per part); parts
-    already complete are skipped. A part appears under its own name only when it is complete."""
-    repo, tag = tag_for(date, variant)
+def _assets(repo, tag):
+    """The files of a release, [] when there is no such release."""
     try:
         api = f"https://api.github.com/repos/adsblol/{repo}/releases/tags/{tag}"
         raw = net.read(api, headers=("Accept: application/vnd.github+json",))
-        assets = sorted(json.loads(raw)["assets"], key=lambda a: a["name"])
+        return sorted(json.loads(raw)["assets"], key=lambda a: a["name"])
+    except net.NotFound:
+        return []
     except (OSError, ValueError, KeyError) as e:          # blocked, offline, rate limit, or not a release listing
         print(f"  GitHub API unavailable ({str(e)[:120]}); using the release's download URLs")
-        assets = _direct_assets(repo, tag)
+        return _direct_assets(repo, tag)
+
+
+def fetch(date, variant="prod", archive=False):
+    """Get a day, and return where it is: the packed day (packed.py) if this repository has one, else the whole
+    archive. archive=True: always the archive, which also has the jets and the rest of the world.
+
+    The archive's parts are downloaded (or resumed) into day_dir with aria2c (several connections per part); parts
+    already complete are skipped. A part appears under its own name only when it is complete."""
+    if variant == "prod" and not archive:
+        from flyloc import packed
+        try:
+            return packed.fetch(date)
+        except net.Aria2Missing:
+            raise
+        except net.NotFound:
+            print(f"  {date} isn't among this repository's packed days; getting the whole archive (2 to 4 GB)")
+        except OSError as e:
+            print(f"  the packed day can't be downloaded ({str(e)[:120]}); getting the whole archive (2 to 4 GB)")
+    places = releases_for(date, variant)
+    assets = next(filter(None, (_assets(*place) for place in places)), None)
     if not assets:
+        repo, tag = places[0]
         raise FileNotFoundError(f"no ADS-B archive for {date}: adsblol/{repo} has no release {tag}")
     out = day_dir(date, variant)
     out.mkdir(parents=True, exist_ok=True)
@@ -202,12 +232,22 @@ def read_cache(cache):
     return dict(out, pts=np.asarray(pts))                # a plain array over the map: slicing it costs nothing extra
 
 
-def extract(date, box, variant="prod", workers=None):
-    """box = (lat_min, lon_min, lat_max, lon_max) already including any margin. Points go to disk as they are read, so
-    this needs about 2 GB of memory with 8 workers, and room on the disk for the points twice (about 8 GB) while it
-    runs."""
+def extract(date, box, variant="prod", workers=None, archive=False):
+    """The region cache of a day. box = (lat_min, lon_min, lat_max, lon_max) already including any margin.
+
+    For the lower 48 states it is unpacked from the packed day when fetch got one: seconds, 3 GB of memory, the same
+    points, but none for the jets. archive=True, another box or no packed day: from the archive. Its points go to disk
+    as they are read, so that needs about 2 GB of memory with 8 workers, and room on the disk for the points twice
+    (about 8 GB) while it runs."""
+    from flyloc import packed
     dst = cache_path(date, box, variant)
     if dst.exists():
+        return dst
+    small = packed.find(date) if variant == "prod" and not archive and tuple(box) == packed.BOX else None
+    if small:
+        t0 = time.time()
+        packed.unpack(small, dst)
+        print(f"  {small.name} (this repository's packed day, no jets) -> {dst.name} ({time.time() - t0:.0f}s)")
         return dst
     workers = workers or min(8, max(1, (os.cpu_count() or 2) - 1))     # more only wait for the archive to be read
     stream = io.BufferedReader(_Concat(parts(date, variant)), buffer_size=1 << 22)
@@ -365,6 +405,8 @@ def flights_from_points(items, geoid=-30.0, max_gap=45.0, min_points=3, t_range=
 def load(cache, classes=("prop", "rotor", "unknown"), t_range=None, geoid=-30.0, max_gap=45.0):
     """Flights from an extract cache as 1 s ECEF tracks. Each gap > max_gap s starts a new flight piece."""
     z = read_cache(cache)
+    if "jet" in classes and "without" in z:
+        print(f"  {cache} was made from a packed day, which has no jets; extract the archive to get them")
     icao, reg, typ, desc, cat, start, length, pts = (
         z[k] for k in ("icao", "reg", "type", "desc", "cat", "start", "length", "pts"))
     table = type_table()
@@ -372,7 +414,7 @@ def load(cache, classes=("prop", "rotor", "unknown"), t_range=None, geoid=-30.0,
     def items():
         for k in range(len(icao)):
             cls = classify(str(typ[k]), str(cat[k]), table)
-            if cls in classes:
+            if cls in classes and length[k]:
                 yield (str(icao[k]), str(reg[k]), str(typ[k]), str(desc[k]), cls,
                        pts[start[k]: start[k] + length[k]])
     return flights_from_points(items(), geoid=geoid, max_gap=max_gap, t_range=t_range)

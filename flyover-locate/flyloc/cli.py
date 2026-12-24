@@ -40,11 +40,11 @@ def _band(s):
 
 
 def cmd_fetch(a):
-    adsb.fetch(a.date)
+    adsb.fetch(a.date, archive=True)              # any box, and the jets: a packed day has neither
 
 
 def cmd_extract(a):
-    print(adsb.extract(a.date, a.box))
+    print(adsb.extract(a.date, a.box, archive=True))
 
 
 def cmd_measure(a):
