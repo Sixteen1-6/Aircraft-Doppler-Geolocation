@@ -24,6 +24,24 @@ learned those clips, half of the new ones were set aside. This page is the rule 
 > If it fails, it is not adopted, and the numbers are reported as they are. The sealed clips (TS45-TS71) are run once, by
 > others, on the commit I name.
 
+## The result
+
+Version 4 keeps the rule on all four points and replaces version 3.3.
+
+| Point of the rule | Version 4 | Version 3.3 |
+| --- | --- | --- |
+| 1. wrong "located", all three questions | 0 | 0 |
+| 2. right "located": date only, start to 30 min, start to 15 s | 3, 3, 3 | 0, 0, 1 |
+| 3. right best guess, the same three questions | 3, 4, 8 | 0, 0, 1 |
+| 4. longest run and most memory, 4 cores | 2.3 min, 1.02 GB | |
+
+One of the 8 right guesses lies exactly on the limit of 2 km. The rule is kept without it, too. What the numbers mean and
+what they can't tell is in [`docs/ACCURACY.md`](../docs/ACCURACY.md).
+
+The 39 runs of version 4 went from 06:25 to 07:14 UTC on 2026-12-24. None ended with an error and none was repeated. The
+checksums of all 78 answers were written at 07:14:02 and the grading began at 07:14:10. An auditor counted again on its
+own and got the same numbers.
+
 ## Three groups, never added together
 
 | Clips | What they can show |
@@ -76,4 +94,4 @@ learned those clips, half of the new ones were set aside. This page is the rule 
   One of its 39 runs crashed (`step4_score.py`, when a single pair of flights is left). That output was opened to repair
   the crash, and the run was repeated with the repair, because an answer is a fairer comparison than a crash. At 21:11
   UTC all outputs were searched for one line, to see how many runs had reached version 3.3's limit of 25 minutes. The
-  outputs stay ungraded until version 4 has made its run.
+  outputs stayed ungraded until version 4 had made its run.

@@ -1,6 +1,13 @@
 # How often is it right?
 
-@@SUMMARY@@
+**In short.** Version 4 was run once on 13 recordings that had been set aside while it was built. It said "located" for 3
+of them, always at the right place, whatever was known about the start. With the start known to 15 seconds, the first
+place it offered was right for 8 of the 13 (one of the 8 lies exactly on the limit of 2 km); version 3.3 had 1. On the 22
+recordings it was built on it said "located" to 39 of 66 questions, all at the right place, which is no test.
+
+What decides is how many small planes pass near by. From the date alone it found all 3 set-aside recordings where four or
+more fly-overs can be matched with a plane, and none of the 10 with two or fewer. A blind test, on 27 sealed recordings
+and run by other people, is still to come.
 
 ## How it was tested
 
@@ -37,7 +44,46 @@ alone, and the answer to expect is "not located".
 
 ## The check: 13 recordings that were set aside
 
-@@CHECK@@
+Run once, after version 4 was finished. Both versions got the same 39 questions and were graded by a program that an
+auditor had read beforehand. The auditor then counted again with a program of its own and got the same numbers.
+
+| Version | Known besides the date | Located, right | Located, wrong | Ambiguous (right place first) | Not located (best guess right) | Right place first, all verdicts |
+| --- | --- | --- | --- | --- | --- | --- |
+| version 4 | nothing | 3 | 0 | 2 (0) | 8 (0) | 3 |
+|  | the start, to half an hour | 3 | 0 | 0 | 10 (1) | 4 |
+|  | the start, to 15 seconds | 3 | 0 | 5 (4) | 5 (1) | 8 |
+| version 3.3 | nothing | 0 | 0 | 3 (0) | 10 (0) | 0 |
+|  | the start, to half an hour | 0 | 0 | 6 (0) | 7 (0) | 0 |
+|  | the start, to 15 seconds | 1 | 0 | 4 (0) | 8 (0) | 1 |
+
+**Version 4 clears the bar on all four points, so it replaces version 3.3:** no wrong "located" from either; 9 right
+"located" answers against 1; the right place first 15 times against 1; and on no question fewer. The slowest run took 2.3
+minutes, and none needed more than 1.02 GB.
+
+How to read this:
+
+- **It found 3 of the 13 recordings,** the same three whatever was known about the start, 29 to 239 m from the microphone.
+  From the date alone that is no worse than on the newer recordings it was built on (2 of 11). With the start known to 15
+  seconds it is worse (3 of 13 against 5 of 11), though so few recordings can't tell that from chance.
+- **What it clearly does better than version 3.3 is the first place it offers.** With the start known to 15 seconds that
+  is right for 8 recordings against 1, and the one is among the 8. By chance that happens 1 time in 64. For "located"
+  alone, 3 recordings against none or 1, thirteen are too few to prove anything.
+- **One of the 8 lies exactly on the limit:** 1,999 m from the microphone if the Earth is a ball, 2,000.1 m if it is
+  flattened as it really is. So it is 7 or 8. The bar is cleared either way.
+- **No wrong "located" fits what the program promises, but doesn't prove it.** After 13 recordings, up to 1 wrong in 5
+  can't be ruled out. The sealed recordings will show more.
+
+**Did it learn its build recordings by heart?** Then it would do worse on others that are just as hard. How hard a
+recording is depends on how many of its fly-overs a plane can explain at the true place:
+
+| Fly-overs that fit at the true place | Build recordings | Located from the date alone | Set aside | Located from the date alone |
+| --- | --- | --- | --- | --- |
+| 4 or more | 12 | 11 | 3 | 3 |
+| 3 | 2 | 1 | 0 | |
+| 2 or fewer | 8 | 0 | 10 | 0 |
+
+No difference shows, as far as three recordings with enough planes can tell. This says nothing about other recorders,
+seasons or cities: the 13 come from the same project and the same days as the newer build recordings.
 
 ## The blind tests
 
@@ -119,7 +165,15 @@ view; only recordings that nobody looked at can test that.
 **Moved up and down.** Every number that was measured or set by hand was made smaller and larger, one at a time, and all
 198 questions were judged again.
 
-@@MOVED@@
+Half of this is done, on the code as it was before the last changes (with 20,000 random planes): how well a plane has to
+fit, how many passing planes are heard, which lines are planes, which engine hums at which pitch, and everything the
+verdict rests on, each at about 0.7 and 1.4 times its value. Of 1,776 answers, 73 got another verdict: 4 in 100. The right
+"located" answers stayed between 36 and 39 of 66; as it was, there were 38. One wrong place came out as "located", with
+other random planes, and 2 of 3,527 answers to questions that have no right one. What hurts most is to replace all four
+measured tables by round guesses at once: 31 right answers are left, and still none is wrong.
+
+The tolerances of a fit and the numbers that decide which lines are found are still being measured. Their results will be
+added here.
 
 ## Does it stay quiet when every answer is wrong?
 
@@ -287,7 +341,7 @@ simulated sound. They decide which lines are found, not where a recording is pla
 gets. These decide what "good" means, and they come from the recording and the day at hand, never from another clip.
 
 **Chosen for speed.** One spot every 500 m, the best 200,000 of them worked out exactly, and 100,000 random planes, because
-the time allows that many. @@KEEP@@
+the time allows that many.
 
 **Chosen as odds.** "Located" needs luck to do as well at most once in 50 recordings, and the best place to be 3 points
 ahead of the next one. If the points were exact odds, 3 of them would be 20 to 1. They aren't quite: luck alone came out 3

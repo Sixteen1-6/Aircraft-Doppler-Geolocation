@@ -40,7 +40,7 @@ fine, and so is a rough area (south, west, north, east):
 The last line is the answer, always one of three:
 
 ```
-RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (4 fly-overs fit the flights that passed there; luck does this well in about 1 recording in 300)
+RESULT: located: 40.87613, -73.52527, recording started 2026-09-08 20:17:30 UTC (5 fly-overs fit the flights that passed there; luck does this well in less than 1 recording in 1000)
 RESULT: ambiguous: more than one place fits about as well (...)
 RESULT: not located: no place fits better than luck does (best guess ...)
 ```
@@ -56,7 +56,13 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How long it takes
 
-@@TIME@@
+**One to two minutes** for 40 minutes of sound on a computer with 4 cores, once that day's flights are on the disk: 1.3
+minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The recording from Oyster Bay
+(`audio/oyster_bay.webm`), an hour with many planes, takes 3.3 minutes, and three hours of sound take 7.
+
+The first run for a new date takes some minutes longer, because it downloads that day's flights (2 to 4 GB) and sorts
+them, with up to 3 GB of memory. That leaves 5 to 9 GB on the disk. All but about 1 GB of it, the folder `adsb`, can be
+deleted afterwards.
 
 ## What it needs from a recording
 
@@ -68,7 +74,33 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How well it works
 
-@@RESULTS@@
+Tested on real recordings only. Right means within 2 km of the microphone.
+
+**On 13 recordings that were set aside while it was built,** each asked in three ways:
+
+| Known besides the date | "Located" | The right place first, whatever it said | Version 3.3: "located" | Right place first |
+| --- | --- | --- | --- | --- |
+| nothing | 3, all right | 3 | 0 | 0 |
+| the start, to half an hour | 3, all right | 4 | 0 | 0 |
+| the start, to 15 seconds | 3, all right | 8 | 1, right | 1 |
+
+The three it located are the same ones each time. One of the 8 lies exactly on the limit of 2 km.
+
+**What decides is how many small planes pass near by.** From the date alone it found all 3 of these recordings where four
+or more fly-overs can be matched with a plane, and none of the 10 with two or fewer.
+
+**On the 22 recordings it was built on** it said "located" to 39 of 66 questions, always at the right place. That is no
+test: it was measured and corrected on them.
+
+**A blind test is still to come:** other people run it on 27 sealed recordings. Version 3.3 had one, on ten recordings. It
+found the right place for 1 of them, and one of its two "located" answers was wrong.
+
+"Located" can be wrong too. Luck makes a place this good in up to 1 of 50 recordings that can't be located. If 17 of 100
+recordings can be, about 1 in 10 of the "located" answers is then wrong. All test recordings but one come from quiet
+places in one week of April. Phones, cities, winter and the West are untested.
+
+[`docs/ACCURACY.md`](docs/ACCURACY.md) has the whole story: how it was tested, what it takes for granted, the mistakes
+found on the way, and where every number in the code comes from.
 
 ## How it works
 
