@@ -8,6 +8,9 @@ computers (GitHub Actions), at most 4 times a day, or on a computer of your own.
 
 **The page is closed until its owner opens it.** Until then it shows everything but says that sending isn't open yet.
 
+**Most everyday recordings come back "not located",** and the page says so before anything is chosen. The numbers there are
+from the blind test ([`docs/ACCURACY.md`](../docs/ACCURACY.md)): of 20 ordinary hours, 3 were located from their date alone.
+
 ## The way of a recording
 
 1. **The visitor's browser** makes the sound small: one channel, and only the pitches below 1,150 Hz, which are more than
