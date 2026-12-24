@@ -11,7 +11,10 @@ from . import VERSION, engines, flights, ground, lines, listen, match, report, s
 from .units import EAST, NORTH, SOUTH, WEST, to_degrees, to_map
 
 MIDNIGHT = 86_400.0
+WHOLE_DAY = [(0.0, MIDNIGHT)]
 FEW = 120.0                    # s of allowed starts: up to this, spots where only one plane fits are looked at as well
+AROUND = 1800.0                # s: when luck can't be judged by the allowed starts, those so close to them help out
+EDGE = 10.0                    # s: a place that fits best at a start just outside the allowed ones is found as well
 
 
 class Steps:
@@ -44,9 +47,18 @@ def _windows(starts):
     return out
 
 
+def _room(windows):
+    """How many seconds of starts the windows let in."""
+    return sum(b - a + 2 * EDGE for a, b in windows)
+
+
 def clock(s):
     """Seconds since midnight as hh:mm:ss."""
     return f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"
+
+
+def _text(windows):
+    return "starts " + ", ".join(f"{clock(a)}-{clock(b)}" for a, b in windows)
 
 
 class Search:
@@ -72,6 +84,20 @@ class Search:
                                      kept=self.kept))
         return solve.join(found)
 
+    def answer(self, windows):
+        """The best places for the starts in the windows, best first, and the verdict on them. A narrow question may
+        leave too few wrong places to judge luck by. Then the same is asked about the time around, further and further,
+        and the allowed part of the luck found there counts. The third value: the starts that luck was judged by."""
+        need, reach, wide = 1 if sum(b - a for a, b in windows) <= FEW else 2, AROUND, windows
+        places = self.places(windows, need)
+        v = verdict.decide(self, places, need)
+        fits = len(places) and places.value[0] > 0
+        while fits and len(v.wrong) <= verdict.TAIL and wide != WHOLE_DAY:
+            wide = _windows([(a - reach, b + reach) for a, b in windows])
+            v = verdict.decide(self, places, need, self.places(wide, need), _room(windows) / _room(wide))
+            reach *= 4
+        return places, v, wide
+
 
 def locate(audio, date, data, folder, starts=None, area=None, cores=None):
     """Finds where and when a recording was made, writes outcome.json and the report into `folder`, and returns the
@@ -80,7 +106,7 @@ def locate(audio, date, data, folder, starts=None, area=None, cores=None):
     all_cores, steps = numba.config.NUMBA_NUM_THREADS, Steps()
     cores = min(cores or all_cores, all_cores)
     numba.set_num_threads(cores)
-    windows = _windows(starts or [(0.0, MIDNIGHT)])
+    windows = _windows(starts or WHOLE_DAY)
     if not windows:
         raise ValueError(f"the start time is not on {date} (UTC)")
     asked = dict(starts=[list(w) for w in windows] if starts else None, area=list(area) if area else None)
@@ -117,15 +143,13 @@ def locate(audio, date, data, folder, starts=None, area=None, cores=None):
     search = Search(day, land, heard, length, cores, area)
     steps.end(f"{match.PLANES:,} random planes tried")
 
-    allowed = sum(b - a for a, b in windows)
-    between = "" if allowed == MIDNIGHT else ", starts " + ", ".join(f"{clock(a)}-{clock(b)}" for a, b in windows)
+    between = "" if windows == WHOLE_DAY else ", " + _text(windows)
     where = "in the area" if area else "of the country"
     steps.begin("search", f"Trying every plane at every spot {where}, one spot every 500 m{between}")
-    need = 1 if allowed <= FEW else 2
-    places = search.places(windows, need)
-    v = verdict.decide(search.sky, places, need)
-    steps.end(f"{len(places):,} places kept, best first")
-    evidence = report.Evidence(search, picture, places, len(heard))
+    places, v, wide = search.answer(windows)
+    more = "" if wide == windows else f"; too few to judge luck by, so {_text(wide)} were tried as well"
+    steps.end(f"{len(places):,} places kept, best first{more}")
+    evidence = report.Evidence(search, picture, places, len(heard), v.wrong, None if wide == windows else wide)
     return _finish(folder, steps, audio, date, asked, v, evidence)
 
 
@@ -133,7 +157,8 @@ def _finish(folder, steps, audio, date, asked, v, evidence):
     """Writes what came out: outcome.json (the answer in short) and report/index.html (all of it)."""
     folder.mkdir(parents=True, exist_ok=True)
     out = dict(engine=f"flyby {VERSION}", audio=audio.name, date=date, **asked, outcome=v.outcome, reason=v.reason,
-               luck=v.luck if math.isfinite(v.luck) else None, lead=v.lead, places=[], guess=None)
+               luck=v.luck if math.isfinite(v.luck) else None, compared_with=len(v.wrong), lead=v.lead, places=[],
+               guess=None)
     if evidence:
         places = [_place(evidence.places, i, date) for i in v.rivals]
         out["guess"] = places[0] if places else None

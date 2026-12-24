@@ -28,7 +28,7 @@ def test_whole_day(search, whole_day, place):
     assert away(whole_day, place) < 60 and whole_day.start[0] == pytest.approx(START, abs=0.5)
     assert list(search.sky.flight[whole_day.sample[0]]) == [0, 1, 2, 3]              # each line has its own plane
     assert (whole_day.share[0] > 0.9).all() and np.all(np.diff(whole_day.value) <= 0)
-    v = verdict.decide(search.sky, whole_day)
+    v = verdict.decide(search, whole_day)
     assert v.outcome == verdict.LOCATED and v.luck < 0.01 and "4 fly-overs" in v.reason
 
 
@@ -42,7 +42,7 @@ def test_wrong_start_finds_nothing_clear(search, place):
     places = search.places([(START + 7200 - 15, START + 7200 + 15)], need=1)
     if len(places):
         assert away(places, place) > 2000 or abs(places.start[0] - START) > 60
-        assert verdict.decide(search.sky, places).outcome != verdict.LOCATED
+        assert verdict.decide(search, places).outcome != verdict.LOCATED
 
 
 def test_a_rough_candidate_is_enough(search, whole_day, place):
@@ -95,12 +95,12 @@ def test_a_mirror_place_makes_it_ambiguous(search):
     n = np.arange(100)
     places = fake([40, 39, *(12 - 0.05 * n)], [1e6, 1.02e6, *(6e5 + 1e4 * n)],
                   [[first[0], first[1]]] * 2 + [[first[10 + 2 * i], first[11 + 2 * i]] for i in n])
-    v = verdict.decide(search.sky, places)
+    v = verdict.decide(search, places)
     assert v.outcome == verdict.AMBIGUOUS and len(v.rivals) == 2 and v.luck < 0.001
     alone = places.take(np.r_[0, 2:len(places)])
-    assert verdict.decide(search.sky, alone).outcome == verdict.LOCATED
+    assert verdict.decide(search, alone).outcome == verdict.LOCATED
     lucky = alone.take(np.arange(1, len(alone)))
-    assert verdict.decide(search.sky, lucky).outcome == verdict.NOT_LOCATED
+    assert verdict.decide(search, lucky).outcome == verdict.NOT_LOCATED
 
 
 def test_places_that_explain_one_line_do_not_hide_luck(search):
@@ -112,7 +112,7 @@ def test_places_that_explain_one_line_do_not_hide_luck(search):
     def verdict_with(best, wrong):
         rows = [best, *sorted(wrong, key=lambda r: -r[0])]
         places = fake([v for v, _ in rows], 1e6 + 1e4 * np.arange(len(rows)), [s for _, s in rows])
-        return verdict.decide(search.sky, places)
+        return verdict.decide(search, places)
 
     best = (14, [first[0], first[1]])
     assert verdict_with(best, two + one).luck == verdict_with(best, two).luck > 0.05
@@ -121,17 +121,62 @@ def test_places_that_explain_one_line_do_not_hide_luck(search):
 
 def test_one_plane_is_never_enough(search):
     first = search.day.first
-    v = verdict.decide(search.sky, fake([30, 2], [1e6, 1.1e6], [[first[0], -1], [first[1], -1]]))
+    v = verdict.decide(search, fake([30, 2], [1e6, 1.1e6], [[first[0], -1], [first[1], -1]]))
     assert v.luck < 0.001 and v.lead > 20 and v.outcome == verdict.AMBIGUOUS and "one fly-over" in v.reason
+
+
+def test_one_plane_that_passes_twice_is_one_plane(search):
+    """Beside an airfield one plane may make every line that fits. It is one witness, however often it comes round."""
+    first, n = search.day.first, np.arange(60)
+    wrong = [[first[10 + 2 * i], first[11 + 2 * i]] for i in n]
+    values, xs = [30, *(12 - 0.1 * n)], 1e6 + 1e4 * np.arange(61)
+    twice = verdict.decide(search, fake(values, xs, [[first[0], first[0] + 100], *wrong]))
+    assert twice.luck < verdict.SURE and twice.outcome == verdict.AMBIGUOUS and "one plane" in twice.reason
+    assert verdict.decide(search, fake(values, xs, [[first[0], first[1]], *wrong])).outcome == verdict.LOCATED
+
+
+def test_luck_needs_places_to_be_judged_by(search):
+    """With a handful of other places nobody can say how far luck gets, however good the best one is."""
+    first = search.day.first
+
+    def verdict_with(others, second=lambda i: first[11 + 2 * i]):
+        rows = [[first[10 + 2 * i], second(i)] for i in range(others)]
+        return verdict.decide(search, fake([30, *(5 - 0.01 * np.arange(others))], 1e6 + 1e4 * np.arange(others + 1),
+                                           [[first[0], first[1]], *rows]))
+
+    few, enough = verdict_with(verdict.FEWEST - 1), verdict_with(verdict.FEWEST)
+    assert few.outcome == verdict.AMBIGUOUS and "too few" in few.reason and not np.isfinite(few.luck)
+    assert enough.outcome == verdict.LOCATED and len(enough.wrong) == verdict.FEWEST
+
+
+def test_a_narrow_question_looks_at_the_hours_around(search, place):
+    """A few minutes in a small area leave too few wrong places. The hours around show what luck does there."""
+    windows = [(START - 300, START + 300)]
+    places, v, wide = search.answer(windows)
+    own = verdict.decide(search, places)
+    assert len(own.wrong) <= verdict.TAIL < len(v.wrong) or wide == run.WHOLE_DAY
+    assert wide[0][0] <= START - 300 - run.AROUND and wide[0][1] >= START + 300 + run.AROUND
+    assert away(places, place) < 60 and (np.abs(places.start - START) < 304).all()       # they are no answers
+    there = verdict.wrong_places(search.sky, search.places(wide, need=2), places.take([0]))
+    part = (600 + 2 * run.EDGE) / (sum(b - a for a, b in wide) + 2 * run.EDGE)
+    assert v.luck == pytest.approx(part * verdict.by_luck(there, places.value[0]))
+
+
+def test_luck_is_counted_before_it_is_scaled(search):
+    """When hundreds of places around are better, the few seconds that were allowed still hold some of them."""
+    first, n = search.day.first, np.arange(400)
+    around = fake(30 - 0.01 * n, 1e6 + 1e4 * n, [[first[10 + i % 200], first[11 + i % 200]] for i in n])
+    v = verdict.decide(search, fake([12], [5e5], [[first[0], first[1]]]), 1, around, 0.001)
+    assert v.luck == pytest.approx(0.4) and v.outcome == verdict.NOT_LOCATED
 
 
 def test_a_place_without_points_is_no_place(search):
     first = search.day.first
-    v = verdict.decide(search.sky, fake([-1, -4], [1e6, 1.1e6], [[first[0], first[1]], [first[2], -1]]))
+    v = verdict.decide(search, fake([-1, -4], [1e6, 1.1e6], [[first[0], first[1]], [first[2], -1]]))
     assert v.outcome == verdict.NOT_LOCATED and v.luck == float("inf")
     nowhere = fake([], [], np.zeros((0, 2), int))
-    assert "two of the fly-overs" in verdict.decide(search.sky, nowhere, need=2).reason
-    assert "any of the fly-overs" in verdict.decide(search.sky, nowhere, need=1).reason
+    assert "two of the fly-overs" in verdict.decide(search, nowhere, need=2).reason
+    assert "any of the fly-overs" in verdict.decide(search, nowhere, need=1).reason
 
 
 def test_a_plane_may_be_one_of_the_lines_that_are_not_compared(world, land, search, place):

@@ -101,7 +101,8 @@ addEventListener("focusout", () => box.style.display = "none");
 const g = D.guess, sign = {located: ["\u2713", "--good", "Located"], ambiguous: ["?", "--unsure", "Ambiguous"],
   "not located": ["\u2715", "--bad", "Not located"]}[D.outcome];
 const known = [];
-if (D.starts) known.push(`started ${D.starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}`);
+const spans = starts => starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ");
+if (D.starts) known.push(`started ${spans(D.starts)}`);
 if (D.area) known.push(`somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
 add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC). Given besides: ${known.join("; ") || "nothing"}.`);
 const country = D.area ? "the area that was given" : "the country";
@@ -185,14 +186,16 @@ if (D.places.length) {
   map(left);
   add(right, "h3", {}, "Could it be luck?");
   add(right, "p", {class: "small"}, `The search tried every spot of ${country}, so it always finds places that fit a little. At most one is right: `
-    + `the others show how far luck gets in this recording. ${D.values.length < 100 ? "These are all that were found." : "These are the hundred best."}`);
+    + "the others show how far luck gets in this recording. "
+    + (D.around ? `The question left too few of them, so starts from ${spans(D.around)} were tried as well. Only the allowed part of that luck counts. ` : "")
+    + (D.values.length < 100 ? "These are all that were found." : "These are the hundred best."));
   dots(right);
   const rival = D.places.find(p => p.away > 2);
-  add(right, "p", {class: "small", style: "margin-top: 12px"}, (D.luck === null ? "" : D.luck < 0.001 ? "A wrong place this good turns up in less than 1 recording in 1000. "
-    : D.luck < 0.5 ? `A wrong place this good turns up in about 1 recording in ${Math.round(1 / D.luck)}. ` : "Wrong places this good turn up in most recordings. ")
+  add(right, "p", {class: "small", style: "margin-top: 12px"}, (D.luck === null ? D.outcome === "ambiguous" ? "They are too few to say how likely luck is. " : "" : D.luck < 0.001 ? "A wrong place this good turns up in less than 1 recording in 1000. "
+    : D.luck < 0.5 ? `A wrong place this good turns up in about 1 recording in ${Number((1 / D.luck).toPrecision(2))}. ` : "Wrong places this good turn up in most recordings. ")
     + (rival ? `The best place anywhere else has ${fixed(rival.value, 1)} points.` : ""));
   add(right, "p", {class: "small soft", style: "margin: 0"}, "Points count how much likelier it is that the planes there made the fly-overs than that random planes did: "
-    + "2.3 points more is ten times likelier. Planes that should have been heard but weren't take points away.");
+    + "3 points more is about ten times likelier. Planes that should have been heard but weren't take points away.");
 }
 
 // ---- the recording

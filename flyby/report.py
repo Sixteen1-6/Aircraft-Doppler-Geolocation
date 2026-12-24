@@ -32,6 +32,8 @@ class Evidence:
     picture: np.ndarray
     places: solve.Places
     heard: int                 # fly-overs, also those beyond the ones that were compared
+    wrong: np.ndarray          # the points of the places that luck was judged by
+    around: list = None        # and the starts that they come from, if not the allowed ones
 
 
 def _png(ink):
@@ -97,13 +99,14 @@ def _data(out, evidence, steps):
     """Everything the page shows."""
     known = ("audio", "date", "starts", "area", "outcome", "reason", "guess", "luck")
     data = dict(version=VERSION, **{k: out[k] for k in known}, steps=[s[1:] for s in steps], heard=0, fly_overs=[],
-                tracks=[], places=[], values=[])
+                tracks=[], places=[], values=[], around=None)
     if evidence is None:
         return data
     search, places = evidence.search, evidence.places
+    points = places.value if evidence.around is None else [places.value[0], *np.sort(evidence.wrong)[::-1]]
     data.update(length=search.length, picture=_recording(evidence.picture), heard=evidence.heard,
-                low=float(FREQUENCY[0]), high=float(FREQUENCY[-1]),
-                values=[round(float(x), 2) for x in places.value[:100]])
+                low=float(FREQUENCY[0]), high=float(FREQUENCY[-1]), around=evidence.around,
+                values=[round(float(x), 2) for x in points[:100]])
     if not len(places):
         data["fly_overs"] = [_fly_over(search, None, j, -1) for j in range(len(search.lines))]
         return data
