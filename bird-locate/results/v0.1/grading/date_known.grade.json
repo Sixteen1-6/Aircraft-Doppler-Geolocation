@@ -1,0 +1,1681 @@
+{
+  "schema": "birdloc.grade/1",
+  "created_utc": "2026-11-29T05:38:43Z",
+  "summary": {
+    "n_cases": 14,
+    "n_failed": 0,
+    "abstention_rate": 0.2143,
+    "outside_search_area": [],
+    "median_error_km": 480.79999999999995,
+    "median_baseline_error_km": 1333.45,
+    "n_closer_than_baseline": 11,
+    "mean_area_rank": 0.1,
+    "mean_log_score_bits": 2.119,
+    "u_values": [
+      0.145,
+      0.5871,
+      0.1476,
+      0.2014,
+      0.3929,
+      0.1069,
+      0.1903,
+      0.4914,
+      0.0311,
+      0.4303,
+      0.1098,
+      0.055,
+      0.0301,
+      0.4511
+    ],
+    "inside_50_all": 13,
+    "inside_90_all": 14,
+    "by_verdict": {
+      "region": {
+        "n": 11,
+        "inside_50": 11,
+        "inside_90": 11,
+        "median_error_km": 454.7,
+        "mean_area_rank": 0.0451
+      },
+      "no_usable_bird_cue": {
+        "n": 3,
+        "inside_50": 2,
+        "inside_90": 3,
+        "median_error_km": 1405.9,
+        "mean_area_rank": 0.3013
+      }
+    },
+    "clusters": {
+      "n": 12,
+      "link_km": 200.0,
+      "first_case_per_cluster": [
+        "BL01",
+        "BL03",
+        "BL04",
+        "BL05",
+        "BL06",
+        "BL07",
+        "BL08",
+        "BL09",
+        "BL10",
+        "BL11",
+        "BL12",
+        "BL14"
+      ]
+    },
+    "calibration_one_case_per_cluster": {
+      "n": 12,
+      "k50": 12,
+      "k90": 12,
+      "p_over_confident": 1.0,
+      "p_too_wide": 0.000244140625,
+      "ci50": [
+        0.7353515306029488,
+        1.0
+      ],
+      "ci90": [
+        0.7353515306029488,
+        1.0
+      ],
+      "verdict": "too wide"
+    },
+    "skill_test": {
+      "n_clusters": 12,
+      "t_obs": 0.09155761827209818,
+      "mean_off_diagonal": 0.4726504047543583,
+      "diagonal_minus_off_diagonal": -0.38109278648226014,
+      "p_value": 0.0001,
+      "method": "9999 random permutations, seed 20261128",
+      "claim": "the cue carries location information (p < 0.05, one-sided)"
+    },
+    "cluster_matrix": [
+      [
+        0.1522,
+        0.3816,
+        0.2901,
+        0.0921,
+        0.3674,
+        0.2336,
+        0.3305,
+        0.5277,
+        0.9663,
+        0.4829,
+        0.8287,
+        0.4663
+      ],
+      [
+        0.1102,
+        0.0569,
+        0.0569,
+        0.1399,
+        0.2069,
+        0.3978,
+        0.0569,
+        0.9588,
+        0.7022,
+        0.7759,
+        0.8561,
+        0.0569
+      ],
+      [
+        0.1964,
+        0.0761,
+        0.0263,
+        0.2458,
+        0.0712,
+        0.4548,
+        0.1186,
+        0.5427,
+        0.8299,
+        0.7199,
+        0.9159,
+        0.2071
+      ],
+      [
+        0.1325,
+        0.3811,
+        0.1325,
+        0.1325,
+        0.3705,
+        0.3191,
+        0.3366,
+        0.76,
+        0.968,
+        0.8514,
+        0.9064,
+        0.1325
+      ],
+      [
+        0.2382,
+        0.0598,
+        0.0109,
+        0.3243,
+        0.0208,
+        0.4552,
+        0.175,
+        0.6788,
+        0.6357,
+        0.5935,
+        0.9025,
+        0.3765
+      ],
+      [
+        0.2132,
+        0.1237,
+        0.1697,
+        0.5256,
+        0.0544,
+        0.0544,
+        0.0544,
+        0.5204,
+        0.9108,
+        0.7522,
+        0.9033,
+        0.2016
+      ],
+      [
+        0.4899,
+        0.4899,
+        0.4899,
+        0.4899,
+        0.4899,
+        0.4899,
+        0.4899,
+        0.4899,
+        0.9993,
+        0.4899,
+        0.7393,
+        0.4899
+      ],
+      [
+        0.7329,
+        0.6503,
+        0.6858,
+        0.6591,
+        0.8472,
+        0.5158,
+        0.5799,
+        0.0015,
+        0.5288,
+        0.3696,
+        0.4755,
+        0.5602
+      ],
+      [
+        0.7707,
+        0.4781,
+        0.4287,
+        0.8701,
+        0.5511,
+        0.4931,
+        0.4727,
+        0.3267,
+        0.1059,
+        0.2791,
+        0.2595,
+        0.6946
+      ],
+      [
+        0.7713,
+        0.6659,
+        0.6796,
+        0.9026,
+        0.6974,
+        0.4625,
+        0.4833,
+        0.1671,
+        0.4311,
+        0.0036,
+        0.1118,
+        0.5004
+      ],
+      [
+        0.5977,
+        0.2902,
+        0.232,
+        0.7798,
+        0.3128,
+        0.6742,
+        0.6809,
+        0.6534,
+        0.315,
+        0.0541,
+        0.0085,
+        0.8177
+      ],
+      [
+        0.2979,
+        0.3075,
+        0.4317,
+        0.4956,
+        0.2314,
+        0.0043,
+        0.0089,
+        0.5413,
+        0.9209,
+        0.7121,
+        0.9459,
+        0.0463
+      ]
+    ],
+    "q_bands": [
+      {
+        "q_from": 0.317,
+        "q_to": 0.6,
+        "n_species": 47,
+        "n_in_range": 42,
+        "share_in_range": 0.894
+      },
+      {
+        "q_from": 0.6,
+        "q_to": 0.8,
+        "n_species": 38,
+        "n_in_range": 38,
+        "share_in_range": 1.0
+      },
+      {
+        "q_from": 0.8,
+        "q_to": 0.95,
+        "n_species": 59,
+        "n_in_range": 58,
+        "share_in_range": 0.983
+      }
+    ],
+    "weeks": null,
+    "paired_with_date_known": null
+  },
+  "cases": [
+    {
+      "case_id": "BL01",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 19,
+      "truth": {
+        "lat": 36.1691,
+        "lon": -86.7309,
+        "cell_index": 4175,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 62.1,
+      "baseline_error_km": 1152.2,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5002,
+          "area_km2": 1251308,
+          "share_of_conus": 0.1598,
+          "n_cells": 2077
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 2918941,
+          "share_of_conus": 0.3728,
+          "n_cells": 4840
+        }
+      },
+      "u": 0.145,
+      "area_rank": 0.0401,
+      "percentile": 4.01,
+      "cells_denser": 547,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000262861,
+      "log_score_bits": 1.721,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Cardinalis cardinalis_Northern Cardinal",
+          "q": 0.9124,
+          "rt": 1.0
+        },
+        {
+          "label": "Turdus migratorius_American Robin",
+          "q": 0.8966,
+          "rt": 1.0
+        },
+        {
+          "label": "Colaptes auratus_Northern Flicker",
+          "q": 0.8912,
+          "rt": 1.0
+        },
+        {
+          "label": "Catharus guttatus_Hermit Thrush",
+          "q": 0.8884,
+          "rt": 1.0
+        },
+        {
+          "label": "Zonotrichia albicollis_White-throated Sparrow",
+          "q": 0.8622,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus brachyrhynchos_American Crow",
+          "q": 0.8067,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates pubescens_Downy Woodpecker",
+          "q": 0.782,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile carolinensis_Carolina Chickadee",
+          "q": 0.7728,
+          "rt": 1.0
+        },
+        {
+          "label": "Thryothorus ludovicianus_Carolina Wren",
+          "q": 0.7654,
+          "rt": 1.0
+        },
+        {
+          "label": "Charadrius vociferus_Killdeer",
+          "q": 0.7349,
+          "rt": 1.0
+        },
+        {
+          "label": "Haemorhous mexicanus_House Finch",
+          "q": 0.634,
+          "rt": 1.0
+        },
+        {
+          "label": "Setophaga coronata_Yellow-rumped Warbler",
+          "q": 0.577,
+          "rt": 1.0
+        },
+        {
+          "label": "Passer domesticus_House Sparrow",
+          "q": 0.5405,
+          "rt": 1.0
+        },
+        {
+          "label": "Megascops asio_Eastern Screech Owl",
+          "q": 0.5396,
+          "rt": 1.0
+        },
+        {
+          "label": "Anas platyrhynchos_Mallard",
+          "q": 0.4707,
+          "rt": 1.0
+        },
+        {
+          "label": "Melanerpes carolinus_Red-bellied Woodpecker",
+          "q": 0.4486,
+          "rt": 1.0
+        },
+        {
+          "label": "Euphagus carolinus_Rusty Blackbird",
+          "q": 0.3293,
+          "rt": 0.895
+        },
+        {
+          "label": "Agelaius phoeniceus_Red-winged Blackbird",
+          "q": 0.3278,
+          "rt": 1.0
+        },
+        {
+          "label": "Hylocichla mustelina_Wood Thrush",
+          "q": 0.325,
+          "rt": 0.418
+        }
+      ],
+      "cluster": 0
+    },
+    {
+      "case_id": "BL02",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "no_usable_bird_cue",
+      "n_species_used": 6,
+      "truth": {
+        "lat": 35.4001,
+        "lon": -84.9899,
+        "cell_index": 3627,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1405.9,
+      "baseline_error_km": 1330.5,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 2647861,
+          "share_of_conus": 0.3382,
+          "n_cells": 4405
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 5650422,
+          "share_of_conus": 0.7217,
+          "n_cells": 9570
+        }
+      },
+      "u": 0.5871,
+      "area_rank": 0.4025,
+      "percentile": 40.25,
+      "cells_denser": 5271,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000104668,
+      "log_score_bits": 0.379,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Antigone canadensis_Sandhill Crane",
+          "q": 0.9238,
+          "rt": 0.866
+        },
+        {
+          "label": "Bombycilla cedrorum_Cedar Waxwing",
+          "q": 0.8578,
+          "rt": 1.0
+        },
+        {
+          "label": "Turdus migratorius_American Robin",
+          "q": 0.7474,
+          "rt": 1.0
+        },
+        {
+          "label": "Branta canadensis_Canada Goose",
+          "q": 0.7163,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus brachyrhynchos_American Crow",
+          "q": 0.6484,
+          "rt": 1.0
+        },
+        {
+          "label": "Passerculus sandwichensis_Savannah Sparrow",
+          "q": 0.3888,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 0
+    },
+    {
+      "case_id": "BL03",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 9,
+      "truth": {
+        "lat": 42.4768,
+        "lon": -76.4527,
+        "cell_index": 9149,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1073.6,
+      "baseline_error_km": 1921.5,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5,
+          "area_km2": 1546732,
+          "share_of_conus": 0.1976,
+          "n_cells": 2618
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 3157048,
+          "share_of_conus": 0.4032,
+          "n_cells": 5395
+        }
+      },
+      "u": 0.1476,
+      "area_rank": 0.0569,
+      "percentile": 5.69,
+      "cells_denser": 0,
+      "cells_tied": 1525,
+      "n_cells": 13566,
+      "p_true_cell": 0.000189273,
+      "log_score_bits": 1.376,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Baeolophus bicolor_Tufted Titmouse",
+          "q": 0.9302,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus brachyrhynchos_American Crow",
+          "q": 0.9289,
+          "rt": 1.0
+        },
+        {
+          "label": "Agelaius phoeniceus_Red-winged Blackbird",
+          "q": 0.8951,
+          "rt": 1.0
+        },
+        {
+          "label": "Cyanocitta cristata_Blue Jay",
+          "q": 0.8001,
+          "rt": 1.0
+        },
+        {
+          "label": "Branta canadensis_Canada Goose",
+          "q": 0.7574,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates pubescens_Downy Woodpecker",
+          "q": 0.7105,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryocopus pileatus_Pileated Woodpecker",
+          "q": 0.6879,
+          "rt": 1.0
+        },
+        {
+          "label": "Eremophila alpestris_Horned Lark",
+          "q": 0.3937,
+          "rt": 1.0
+        },
+        {
+          "label": "Anthus rubescens_American Pipit",
+          "q": 0.3234,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 1
+    },
+    {
+      "case_id": "BL04",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 18,
+      "truth": {
+        "lat": 40.16,
+        "lon": -79.272,
+        "cell_index": 7279,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 454.7,
+      "baseline_error_km": 1691.3,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 597599,
+          "share_of_conus": 0.0763,
+          "n_cells": 1063
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 1953274,
+          "share_of_conus": 0.2495,
+          "n_cells": 3421
+        }
+      },
+      "u": 0.2014,
+      "area_rank": 0.0263,
+      "percentile": 2.63,
+      "cells_denser": 376,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000514985,
+      "log_score_bits": 2.771,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Hylocichla mustelina_Wood Thrush",
+          "q": 0.9243,
+          "rt": 1.0
+        },
+        {
+          "label": "Setophaga ruticilla_American Redstart",
+          "q": 0.9191,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile atricapillus_Black-capped Chickadee",
+          "q": 0.9169,
+          "rt": 1.0
+        },
+        {
+          "label": "Cardinalis cardinalis_Northern Cardinal",
+          "q": 0.9078,
+          "rt": 1.0
+        },
+        {
+          "label": "Geothlypis formosa_Kentucky Warbler",
+          "q": 0.904,
+          "rt": 1.0
+        },
+        {
+          "label": "Setophaga virens_Black-throated Green Warbler",
+          "q": 0.8651,
+          "rt": 1.0
+        },
+        {
+          "label": "Setophaga citrina_Hooded Warbler",
+          "q": 0.8357,
+          "rt": 1.0
+        },
+        {
+          "label": "Piranga olivacea_Scarlet Tanager",
+          "q": 0.7819,
+          "rt": 1.0
+        },
+        {
+          "label": "Mniotilta varia_Black-and-white Warbler",
+          "q": 0.764,
+          "rt": 1.0
+        },
+        {
+          "label": "Melanerpes carolinus_Red-bellied Woodpecker",
+          "q": 0.7267,
+          "rt": 1.0
+        },
+        {
+          "label": "Pipilo erythrophthalmus_Eastern Towhee",
+          "q": 0.7012,
+          "rt": 1.0
+        },
+        {
+          "label": "Seiurus aurocapilla_Ovenbird",
+          "q": 0.5778,
+          "rt": 1.0
+        },
+        {
+          "label": "Oporornis agilis_Connecticut Warbler",
+          "q": 0.5065,
+          "rt": 0.285
+        },
+        {
+          "label": "Vireo olivaceus_Red-eyed Vireo",
+          "q": 0.482,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates pubescens_Downy Woodpecker",
+          "q": 0.4247,
+          "rt": 1.0
+        },
+        {
+          "label": "Leuconotopicus villosus_Hairy Woodpecker",
+          "q": 0.4139,
+          "rt": 0.8
+        },
+        {
+          "label": "Setophaga caerulescens_Black-throated Blue Warbler",
+          "q": 0.41,
+          "rt": 1.0
+        },
+        {
+          "label": "Chaetura pelagica_Chimney Swift",
+          "q": 0.3207,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 2
+    },
+    {
+      "case_id": "BL05",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 11,
+      "truth": {
+        "lat": 32.1791,
+        "lon": -81.1679,
+        "cell_index": 1515,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 747.4,
+      "baseline_error_km": 1812.3,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.7858,
+          "area_km2": 2074275,
+          "share_of_conus": 0.2649,
+          "n_cells": 3354
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2495184,
+          "share_of_conus": 0.3187,
+          "n_cells": 4052
+        }
+      },
+      "u": 0.3929,
+      "area_rank": 0.1325,
+      "percentile": 13.25,
+      "cells_denser": 0,
+      "cells_tied": 3354,
+      "n_cells": 13566,
+      "p_true_cell": 0.000247934,
+      "log_score_bits": 1.569,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Melanerpes carolinus_Red-bellied Woodpecker",
+          "q": 0.9344,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates pubescens_Downy Woodpecker",
+          "q": 0.9226,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile carolinensis_Carolina Chickadee",
+          "q": 0.9143,
+          "rt": 1.0
+        },
+        {
+          "label": "Thryothorus ludovicianus_Carolina Wren",
+          "q": 0.8911,
+          "rt": 1.0
+        },
+        {
+          "label": "Haemorhous mexicanus_House Finch",
+          "q": 0.8809,
+          "rt": 1.0
+        },
+        {
+          "label": "Zonotrichia albicollis_White-throated Sparrow",
+          "q": 0.8676,
+          "rt": 1.0
+        },
+        {
+          "label": "Spinus tristis_American Goldfinch",
+          "q": 0.8607,
+          "rt": 1.0
+        },
+        {
+          "label": "Cardinalis cardinalis_Northern Cardinal",
+          "q": 0.8602,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryocopus pileatus_Pileated Woodpecker",
+          "q": 0.488,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus brachyrhynchos_American Crow",
+          "q": 0.4869,
+          "rt": 1.0
+        },
+        {
+          "label": "Catharus guttatus_Hermit Thrush",
+          "q": 0.3361,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 3
+    },
+    {
+      "case_id": "BL06",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 17,
+      "truth": {
+        "lat": 42.9525,
+        "lon": -85.3094,
+        "cell_index": 9520,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 184.3,
+      "baseline_error_km": 1210.5,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5002,
+          "area_km2": 776856,
+          "share_of_conus": 0.0992,
+          "n_cells": 1433
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 1718220,
+          "share_of_conus": 0.2195,
+          "n_cells": 3136
+        }
+      },
+      "u": 0.1069,
+      "area_rank": 0.0208,
+      "percentile": 2.08,
+      "cells_denser": 317,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000367887,
+      "log_score_bits": 2.347,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Hylocichla mustelina_Wood Thrush",
+          "q": 0.937,
+          "rt": 1.0
+        },
+        {
+          "label": "Passerina cyanea_Indigo Bunting",
+          "q": 0.9278,
+          "rt": 1.0
+        },
+        {
+          "label": "Piranga olivacea_Scarlet Tanager",
+          "q": 0.9186,
+          "rt": 1.0
+        },
+        {
+          "label": "Setophaga ruticilla_American Redstart",
+          "q": 0.9056,
+          "rt": 1.0
+        },
+        {
+          "label": "Melospiza melodia_Song Sparrow",
+          "q": 0.8658,
+          "rt": 1.0
+        },
+        {
+          "label": "Spizella passerina_Chipping Sparrow",
+          "q": 0.8588,
+          "rt": 1.0
+        },
+        {
+          "label": "Baeolophus bicolor_Tufted Titmouse",
+          "q": 0.8216,
+          "rt": 1.0
+        },
+        {
+          "label": "Sitta carolinensis_White-breasted Nuthatch",
+          "q": 0.7748,
+          "rt": 1.0
+        },
+        {
+          "label": "Vireo flavifrons_Yellow-throated Vireo",
+          "q": 0.7602,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile atricapillus_Black-capped Chickadee",
+          "q": 0.7529,
+          "rt": 1.0
+        },
+        {
+          "label": "Pheucticus ludovicianus_Rose-breasted Grosbeak",
+          "q": 0.7008,
+          "rt": 1.0
+        },
+        {
+          "label": "Turdus migratorius_American Robin",
+          "q": 0.6832,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates pubescens_Downy Woodpecker",
+          "q": 0.657,
+          "rt": 1.0
+        },
+        {
+          "label": "Contopus virens_Eastern Wood Pewee",
+          "q": 0.469,
+          "rt": 1.0
+        },
+        {
+          "label": "Colaptes auratus_Northern Flicker",
+          "q": 0.3959,
+          "rt": 1.0
+        },
+        {
+          "label": "Spinus tristis_American Goldfinch",
+          "q": 0.3904,
+          "rt": 1.0
+        },
+        {
+          "label": "Catharus minimus_Grey-cheeked Thrush",
+          "q": 0.3861,
+          "rt": 0.059
+        }
+      ],
+      "cluster": 4
+    },
+    {
+      "case_id": "BL07",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 11,
+      "truth": {
+        "lat": 38.0741,
+        "lon": -98.4944,
+        "cell_index": 5625,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 695.6,
+      "baseline_error_km": 180.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5,
+          "area_km2": 1146026,
+          "share_of_conus": 0.1464,
+          "n_cells": 2036
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2893798,
+          "share_of_conus": 0.3696,
+          "n_cells": 4997
+        }
+      },
+      "u": 0.1903,
+      "area_rank": 0.0544,
+      "percentile": 5.44,
+      "cells_denser": 0,
+      "cells_tied": 1519,
+      "n_cells": 13566,
+      "p_true_cell": 0.000271377,
+      "log_score_bits": 1.805,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Troglodytes aedon_Northern House Wren",
+          "q": 0.91,
+          "rt": 1.0
+        },
+        {
+          "label": "Spiza americana_Dickcissel",
+          "q": 0.9021,
+          "rt": 1.0
+        },
+        {
+          "label": "Colinus virginianus_Northern Bobwhite",
+          "q": 0.8969,
+          "rt": 1.0
+        },
+        {
+          "label": "Zenaida macroura_Mourning Dove",
+          "q": 0.7786,
+          "rt": 1.0
+        },
+        {
+          "label": "Colaptes auratus_Northern Flicker",
+          "q": 0.7363,
+          "rt": 1.0
+        },
+        {
+          "label": "Icterus galbula_Baltimore Oriole",
+          "q": 0.7097,
+          "rt": 1.0
+        },
+        {
+          "label": "Cardinalis cardinalis_Northern Cardinal",
+          "q": 0.6284,
+          "rt": 1.0
+        },
+        {
+          "label": "Molothrus ater_Brown-headed Cowbird",
+          "q": 0.6187,
+          "rt": 1.0
+        },
+        {
+          "label": "Agelaius phoeniceus_Red-winged Blackbird",
+          "q": 0.5629,
+          "rt": 1.0
+        },
+        {
+          "label": "Setophaga aestiva_American Yellow Warbler",
+          "q": 0.5385,
+          "rt": 1.0
+        },
+        {
+          "label": "Phasianus colchicus_Common Pheasant",
+          "q": 0.3849,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 5
+    },
+    {
+      "case_id": "BL08",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "no_usable_bird_cue",
+      "n_species_used": 1,
+      "truth": {
+        "lat": 39.0437,
+        "lon": -95.708,
+        "cell_index": 6415,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 300.9,
+      "baseline_error_km": 300.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.9828,
+          "area_km2": 7670623,
+          "share_of_conus": 0.9797,
+          "n_cells": 13270
+        },
+        "90": {
+          "mass": 0.9828,
+          "area_km2": 7670623,
+          "share_of_conus": 0.9797,
+          "n_cells": 13270
+        }
+      },
+      "u": 0.4914,
+      "area_rank": 0.4899,
+      "percentile": 48.99,
+      "cells_denser": 0,
+      "cells_tied": 13270,
+      "n_cells": 13566,
+      "p_true_cell": 7.681e-05,
+      "log_score_bits": 0.004,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Zenaida macroura_Mourning Dove",
+          "q": 0.6688,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 6
+    },
+    {
+      "case_id": "BL09",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 11,
+      "truth": {
+        "lat": 32.2643,
+        "lon": -110.8883,
+        "cell_index": 1533,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 373.1,
+      "baseline_error_km": 1336.4,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5,
+          "area_km2": 687634,
+          "share_of_conus": 0.0878,
+          "n_cells": 1112
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2912784,
+          "share_of_conus": 0.372,
+          "n_cells": 4868
+        }
+      },
+      "u": 0.0311,
+      "area_rank": 0.0015,
+      "percentile": 0.15,
+      "cells_denser": 19,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.00151078,
+      "log_score_bits": 4.18,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Spinus psaltria_Lesser Goldfinch",
+          "q": 0.9005,
+          "rt": 1.0
+        },
+        {
+          "label": "Peucaea carpalis_Rufous-winged Sparrow",
+          "q": 0.8794,
+          "rt": 0.721
+        },
+        {
+          "label": "Haemorhous mexicanus_House Finch",
+          "q": 0.8553,
+          "rt": 1.0
+        },
+        {
+          "label": "Zonotrichia leucophrys_White-crowned Sparrow",
+          "q": 0.8106,
+          "rt": 1.0
+        },
+        {
+          "label": "Passer domesticus_House Sparrow",
+          "q": 0.708,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates scalaris_Ladder-backed Woodpecker",
+          "q": 0.6842,
+          "rt": 1.0
+        },
+        {
+          "label": "Corthylio calendula_Ruby-crowned Kinglet",
+          "q": 0.5894,
+          "rt": 1.0
+        },
+        {
+          "label": "Zenaida macroura_Mourning Dove",
+          "q": 0.5857,
+          "rt": 1.0
+        },
+        {
+          "label": "Melanerpes uropygialis_Gila Woodpecker",
+          "q": 0.5004,
+          "rt": 1.0
+        },
+        {
+          "label": "Auriparus flaviceps_Verdin",
+          "q": 0.4751,
+          "rt": 1.0
+        },
+        {
+          "label": "Dryobates pubescens_Downy Woodpecker",
+          "q": 0.366,
+          "rt": 0.512
+        }
+      ],
+      "cluster": 7
+    },
+    {
+      "case_id": "BL10",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 10,
+      "truth": {
+        "lat": 40.5114,
+        "lon": -106.0103,
+        "cell_index": 7577,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 506.9,
+      "baseline_error_km": 594.0,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5002,
+          "area_km2": 968571,
+          "share_of_conus": 0.1237,
+          "n_cells": 1708
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 2337123,
+          "share_of_conus": 0.2985,
+          "n_cells": 4096
+        }
+      },
+      "u": 0.4303,
+      "area_rank": 0.1059,
+      "percentile": 10.59,
+      "cells_denser": 1465,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000301849,
+      "log_score_bits": 2.011,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Agelaius phoeniceus_Red-winged Blackbird",
+          "q": 0.9384,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile atricapillus_Black-capped Chickadee",
+          "q": 0.8843,
+          "rt": 1.0
+        },
+        {
+          "label": "Cyanocitta stelleri_Steller's Jay",
+          "q": 0.8812,
+          "rt": 1.0
+        },
+        {
+          "label": "Haemorhous cassinii_Cassin's Finch",
+          "q": 0.7868,
+          "rt": 1.0
+        },
+        {
+          "label": "Colaptes auratus_Northern Flicker",
+          "q": 0.7327,
+          "rt": 1.0
+        },
+        {
+          "label": "Junco hyemalis_Dark-eyed Junco",
+          "q": 0.5776,
+          "rt": 1.0
+        },
+        {
+          "label": "Sturnus vulgaris_Common Starling",
+          "q": 0.5083,
+          "rt": 1.0
+        },
+        {
+          "label": "Spinus pinus_Pine Siskin",
+          "q": 0.4175,
+          "rt": 1.0
+        },
+        {
+          "label": "Empidonax traillii_Willow Flycatcher",
+          "q": 0.3513,
+          "rt": 0.001
+        },
+        {
+          "label": "Anas crecca_Green-winged Teal",
+          "q": 0.3351,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 8
+    },
+    {
+      "case_id": "BL11",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 13,
+      "truth": {
+        "lat": 37.8224,
+        "lon": -122.1382,
+        "cell_index": 5339,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 115.7,
+      "baseline_error_km": 2000.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5013,
+          "area_km2": 135604,
+          "share_of_conus": 0.0173,
+          "n_cells": 241
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 499992,
+          "share_of_conus": 0.0639,
+          "n_cells": 891
+        }
+      },
+      "u": 0.1098,
+      "area_rank": 0.0036,
+      "percentile": 0.36,
+      "cells_denser": 0,
+      "cells_tied": 104,
+      "n_cells": 13566,
+      "p_true_cell": 0.00237347,
+      "log_score_bits": 4.929,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Sayornis nigricans_Black Phoebe",
+          "q": 0.9072,
+          "rt": 1.0
+        },
+        {
+          "label": "Chamaea fasciata_Wrentit",
+          "q": 0.904,
+          "rt": 1.0
+        },
+        {
+          "label": "Zonotrichia atricapilla_Golden-crowned Sparrow",
+          "q": 0.8951,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus brachyrhynchos_American Crow",
+          "q": 0.8932,
+          "rt": 1.0
+        },
+        {
+          "label": "Zonotrichia leucophrys_White-crowned Sparrow",
+          "q": 0.885,
+          "rt": 1.0
+        },
+        {
+          "label": "Melozone crissalis_California Towhee",
+          "q": 0.8537,
+          "rt": 1.0
+        },
+        {
+          "label": "Thryomanes bewickii_Bewick's Wren",
+          "q": 0.7406,
+          "rt": 1.0
+        },
+        {
+          "label": "Pipilo maculatus_Spotted Towhee",
+          "q": 0.7104,
+          "rt": 1.0
+        },
+        {
+          "label": "Fulica americana_American Coot",
+          "q": 0.5972,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus corax_Northern Raven",
+          "q": 0.5492,
+          "rt": 1.0
+        },
+        {
+          "label": "Melanerpes formicivorus_Acorn Woodpecker",
+          "q": 0.4874,
+          "rt": 1.0
+        },
+        {
+          "label": "Junco hyemalis_Dark-eyed Junco",
+          "q": 0.4862,
+          "rt": 1.0
+        },
+        {
+          "label": "Toxostoma redivivum_California Thrasher",
+          "q": 0.4531,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 9
+    },
+    {
+      "case_id": "BL12",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 5,
+      "truth": {
+        "lat": 48.0229,
+        "lon": -122.8014,
+        "cell_index": 13063,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 815.7,
+      "baseline_error_km": 2104.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5,
+          "area_km2": 880038,
+          "share_of_conus": 0.1124,
+          "n_cells": 1659
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 3864393,
+          "share_of_conus": 0.4936,
+          "n_cells": 7061
+        }
+      },
+      "u": 0.055,
+      "area_rank": 0.0076,
+      "percentile": 0.76,
+      "cells_denser": 121,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000227742,
+      "log_score_bits": 2.848,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Regulus satrapa_Golden-crowned Kinglet",
+          "q": 0.9047,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile rufescens_Chestnut-backed Chickadee",
+          "q": 0.8819,
+          "rt": 1.0
+        },
+        {
+          "label": "Corvus corax_Northern Raven",
+          "q": 0.8388,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile atricapillus_Black-capped Chickadee",
+          "q": 0.8208,
+          "rt": 1.0
+        },
+        {
+          "label": "Regulus regulus_Goldcrest",
+          "q": 0.3327,
+          "rt": 0.004
+        }
+      ],
+      "cluster": 10
+    },
+    {
+      "case_id": "BL13",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "no_usable_bird_cue",
+      "n_species_used": 4,
+      "truth": {
+        "lat": 47.8322,
+        "lon": -123.9819,
+        "cell_index": 12916,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1953.1,
+      "baseline_error_km": 2183.2,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 2388984,
+          "share_of_conus": 0.3051,
+          "n_cells": 4476
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 6048227,
+          "share_of_conus": 0.7725,
+          "n_cells": 10655
+        }
+      },
+      "u": 0.0301,
+      "area_rank": 0.0114,
+      "percentile": 1.14,
+      "cells_denser": 0,
+      "cells_tied": 357,
+      "n_cells": 13566,
+      "p_true_cell": 0.000173948,
+      "log_score_bits": 1.394,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Corvus corax_Northern Raven",
+          "q": 0.7247,
+          "rt": 1.0
+        },
+        {
+          "label": "Branta canadensis_Canada Goose",
+          "q": 0.6464,
+          "rt": 1.0
+        },
+        {
+          "label": "Strix varia_Barred Owl",
+          "q": 0.4598,
+          "rt": 1.0
+        },
+        {
+          "label": "Poecile rufescens_Chestnut-backed Chickadee",
+          "q": 0.4086,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 10
+    },
+    {
+      "case_id": "BL14",
+      "status": "ok",
+      "error": null,
+      "mode": "date_known",
+      "verdict": "region",
+      "n_species_used": 9,
+      "truth": {
+        "lat": 36.6502,
+        "lon": -96.449,
+        "cell_index": 4507,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 250.2,
+      "baseline_error_km": 405.2,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5003,
+          "area_km2": 447687,
+          "share_of_conus": 0.0572,
+          "n_cells": 748
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2335597,
+          "share_of_conus": 0.2983,
+          "n_cells": 3989
+        }
+      },
+      "u": 0.4511,
+      "area_rank": 0.0463,
+      "percentile": 4.63,
+      "cells_denser": 604,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000397919,
+      "log_score_bits": 2.329,
+      "week": null,
+      "species_at_truth": [
+        {
+          "label": "Spiza americana_Dickcissel",
+          "q": 0.9411,
+          "rt": 1.0
+        },
+        {
+          "label": "Sturnella magna_Eastern Meadowlark",
+          "q": 0.9378,
+          "rt": 1.0
+        },
+        {
+          "label": "Tympanuchus cupido_Greater Prairie Chicken",
+          "q": 0.9178,
+          "rt": 0.101
+        },
+        {
+          "label": "Ammodramus savannarum_Grasshopper Sparrow",
+          "q": 0.8726,
+          "rt": 1.0
+        },
+        {
+          "label": "Passerculus sandwichensis_Savannah Sparrow",
+          "q": 0.8093,
+          "rt": 0.937
+        },
+        {
+          "label": "Agelaius phoeniceus_Red-winged Blackbird",
+          "q": 0.7439,
+          "rt": 1.0
+        },
+        {
+          "label": "Tyrannus forficatus_Scissor-tailed Flycatcher",
+          "q": 0.694,
+          "rt": 1.0
+        },
+        {
+          "label": "Sturnella neglecta_Western Meadowlark",
+          "q": 0.6935,
+          "rt": 0.934
+        },
+        {
+          "label": "Corvus brachyrhynchos_American Crow",
+          "q": 0.5206,
+          "rt": 1.0
+        }
+      ],
+      "cluster": 11
+    }
+  ]
+}

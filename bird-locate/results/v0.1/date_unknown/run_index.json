@@ -1,0 +1,109 @@
+{
+  "schema": "birdloc.run_index/1",
+  "created_utc": "2026-11-29T05:37:41Z",
+  "version": "0.1",
+  "config_sha256": "29e77938847fedf39f28fb3697976b8fed0f6f6f6da3423a4e78e7022a96e0b4",
+  "code_commit": "21b59c9d9e062a92a180b08cb45c00c45dd1b86e",
+  "code_dirty": false,
+  "mode": "date_unknown",
+  "cases": [
+    {
+      "id": "BL01",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 108.1
+    },
+    {
+      "id": "BL02",
+      "status": "ok",
+      "verdict": "no_usable_bird_cue",
+      "error": null,
+      "seconds": 59.1
+    },
+    {
+      "id": "BL03",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 83.8
+    },
+    {
+      "id": "BL04",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 64.1
+    },
+    {
+      "id": "BL05",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 67.4
+    },
+    {
+      "id": "BL06",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 64.7
+    },
+    {
+      "id": "BL07",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 57.3
+    },
+    {
+      "id": "BL08",
+      "status": "ok",
+      "verdict": "no_usable_bird_cue",
+      "error": null,
+      "seconds": 18.2
+    },
+    {
+      "id": "BL09",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 66.9
+    },
+    {
+      "id": "BL10",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 65.1
+    },
+    {
+      "id": "BL11",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 60.1
+    },
+    {
+      "id": "BL12",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 56.2
+    },
+    {
+      "id": "BL13",
+      "status": "ok",
+      "verdict": "no_usable_bird_cue",
+      "error": null,
+      "seconds": 60.4
+    },
+    {
+      "id": "BL14",
+      "status": "ok",
+      "verdict": "region",
+      "error": null,
+      "seconds": 67.4
+    }
+  ]
+}
