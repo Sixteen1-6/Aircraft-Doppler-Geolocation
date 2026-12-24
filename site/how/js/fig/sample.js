@@ -17,14 +17,14 @@ const where = (f, goal) => {                                   // the rate at wh
 };
 // Clopper and Pearson's interval: below it so many right ones are too rare, above it so few are.
 const interval = (r, n) => [r ? where(p => sum(r, n, n, p), .025) : 0, r < n ? where(p => 1 - sum(0, r, n, p), .975) : 1];
-const TESTS = {start: {r: 5, n: 20}, date: {r: 1, n: 10}};
+const TESTS = {start: {r: 2, n: 14}, date: {r: 1, n: 10}};           // start: without the six recordings the program was tuned on
 for (const t of Object.values(TESTS)) t.sure = interval(t.r, t.n);
 
 const pct = p => `${(p * 100).toFixed(p < .01 ? 1 : 0)}\u00a0%`;
 const often = x => x * 100 < .5 ? 'almost none' : x * 100 > 99.5 ? 'almost all' : `${Math.round(x * 100)} of 100`;
 
 export default function mount(root) {
-  let now = TESTS.start, p = .25, one = [], made = [], left = 0, goal = 0, B = null, seed = 11;
+  let now = TESTS.start, p = 1 / 7, one = [], made = [], left = 0, goal = 0, B = null, seed = 11;
   const box = h('div');
   root.classList.add('hold');
   root.append(box);
@@ -53,11 +53,11 @@ export default function mount(root) {
       g.fillStyle = is ? C.you : C.youDim;
       g.beginPath(); g.roundRect(X(r) - bar / 2, foot - y, bar, y, [4, 4, 0, 0]); g.fill();
       for (let k = 0; k < tally[r]; k++) dot(g, X(r), foot - (k + .5) * unit, Math.min(4, unit * .42), C.ink);
-      if (!(small && now.n > 10 && r % 5)) text(g, String(r), X(r), foot + 17, {size: is ? 15 : 13, bold: is, align: 'center', color: is ? C.ink : C.soft});
+      if (bw > 19 || r % 5 === 0 || is) text(g, String(r), X(r), foot + 17, {size: is ? 15 : 13, bold: is, align: 'center', color: is ? C.ink : C.soft});
     });
     all.forEach((q, r) => {                                   // the number on top of each bar, above its dots and, where bars are thin, its neighbours'
-      const is = r === now.r, near = bw < 22 ? [r - 1, r, r + 1] : [r];
-      if (q < .005 || (small && now.n > 10 && !is)) return;
+      const is = r === now.r, near = bw < 18 ? [r - 1, r, r + 1] : [r];
+      if (q < .005 || (bw <= 19 && !is)) return;
       const up = Math.max(q * 100, ...near.map(i => tally[i] || 0)) * unit;
       text(g, String(Math.round(q * 100)), X(r), foot - up - 7, {size: is ? 15 : 12, bold: is, color: is ? C.ink : C.soft, align: 'center', halo: C.bg});
     });
@@ -83,10 +83,10 @@ export default function mount(root) {
   }
   const next = random(seed), invent = () => Array.from({length: now.n}, () => next() < p);
 
-  const which = choice({label: 'Our result', value: 'start', options: [['start', '5 of 20'], ['date', '1 of 10']], change: k => { now = TESTS[k]; clear(); }});
+  const which = choice({label: 'Our result', value: 'start', options: [['start', '2 of 14'], ['date', '1 of 10']], change: k => { now = TESTS[k]; clear(); }});
   const say = says(), exact = readout('', 'you'), fewer = readout(''), more = readout('');
   root.append(tells(say, exact, fewer, more), row(which, button('One invented test', () => run(1)), button('100 invented tests', () => run(100))),
-    tries([['Right half the time', () => to(.5)], ['Right one time in ten', () => to(.1)], ['Right one time in four', () => to(.25)]]));
+    tries([['Right half the time', () => to(.5)], ['Right one time in 100', () => to(.01)], ['Right one time in seven', () => to(1 / 7)]]));
 
   function run(k) {
     if (k > 1 || made.length > 99) made = [];

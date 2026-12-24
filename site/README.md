@@ -57,5 +57,5 @@ Its data files are in `how/data/`:
 
 When the program changes, these places have to follow: the "In the program" lines, the chapters `country`, `quiet`,
 `score`, `luck` and `exact` with the numbers of the Oyster Bay run (4,299 places, then 3,044, 25 and 2), and the results
-in `tests`. Chapter `hum` says what the hum clock and the birds did on 24 recordings, and that the program doesn't use
-them yet.
+in `tests`. There, how often the program is right comes only from recordings it was never tuned on. Chapter `hum` says
+what the hum clock and the birds did on 24 recordings, and that the program doesn't use them yet.

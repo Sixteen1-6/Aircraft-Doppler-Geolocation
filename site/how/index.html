@@ -989,7 +989,7 @@
   <figure class="fig" data-fig="results"><p class="wait">Loading the picture…</p></figure>
   <div class="under flow">
     <p>Located and wrong is the worst outcome, because it looks like a good answer. So an answer from this program is a lead, not proof. Check it another way before you rely on it.</p>
-    <p>Twenty recordings are few. With the start time given, the true rate could be anything from about 1 in 10 to 1 in 2.</p>
+    <p>Ten or twenty recordings are few, and six of the twenty had helped to tune the program. Of the other fourteen it got two right. So with the start time given, the true rate could be anything from about 1 in 50 to 2 in 5.</p>
     <p>Knowing when a recording started helps, because only the flights at that moment have to be compared. With nothing but the date, a whole day of flights over a whole country gets a chance to fit by accident.</p>
   </div>
 
@@ -1048,10 +1048,10 @@
   </div>
 
   <details class="more">
-    <summary>What twenty recordings can and can’t tell <span>the numbers behind “5 of 20”</span></summary>
+    <summary>What so few recordings can and can’t tell <span>the numbers behind “2 of 14”</span></summary>
     <div>
       <div class="cols">
-        <p>Test the same program on twenty other recordings and you would not get exactly 5 again, just as twenty coins don’t always show ten heads. So how often is it right in the long run?</p>
+        <p>Six of the twenty recordings had helped to tune the program. Being right on those proves little, so the fair number is the one for the rest: 2 of 14. Test it on fourteen new ones and you would not get exactly 2 again, just as fourteen coins don’t always show seven heads. So how often is it right in the long run?</p>
         <p>Nobody knows that number, so try some. Pull the pink point to a rate, and the bars show what 100 tests like ours would give if that rate were the true one. Then run 100 invented tests and watch them pile up.</p>
       </div>
       <figure class="fig" data-fig="sample"><p class="wait">Loading the picture…</p></figure>
@@ -1060,12 +1060,12 @@
           <h4>One formula for all the bars</h4>
           <p>Suppose the program finds the right place with chance <var data-s="hit">p</var> on each recording. Then the chance of exactly <var data-s="hits">r</var> right ones among <var data-s="n">n</var> recordings is</p>
           <div class="eq"><math display="block"><mrow><mi>P</mi><mo>(</mo><mi data-s="hits">r</mi><mo>)</mo><mo>=</mo><mrow><mo>(</mo><mfrac linethickness="0"><mi data-s="n">n</mi><mi data-s="hits">r</mi></mfrac><mo>)</mo></mrow><mspace width=".3em"/><msup><mi data-s="hit">p</mi><mi data-s="hits">r</mi></msup><mspace width=".2em"/><msup><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mi data-s="hit">p</mi><mo>)</mo></mrow><mrow><mi data-s="n">n</mi><mo>−</mo><mi data-s="hits">r</mi></mrow></msup></mrow></math></div>
-          <p>Read it from the right. All the others go wrong: (1 − <var data-s="hit">p</var>) once for each of them. <var data-s="hits">r</var> recordings come out right: <var data-s="hit">p</var> once for each. The tall bracket counts in how many ways those <var data-s="hits">r</var> can be spread over the <var data-s="n">n</var> recordings. For 5 of 20 there are 15,504 ways.</p>
+          <p>Read it from the right. All the others go wrong: (1 − <var data-s="hit">p</var>) once for each of them. <var data-s="hits">r</var> recordings come out right: <var data-s="hit">p</var> once for each. The tall bracket counts in how many ways those <var data-s="hits">r</var> can be spread over the <var data-s="n">n</var> recordings. For 2 of 14 there are 91 ways.</p>
         </div>
         <div>
           <h4>Which rates are still possible?</h4>
-          <p>Now turn the question around. Go down with <var data-s="hit">p</var> until “5 or more” would happen in only 2.5 tests out of 100: that is at 8.7&nbsp;%. Go up until “5 or fewer” is that rare: that is at 49.1&nbsp;%. Our result can’t rule out any rate between the two.</p>
-          <p>This is called the exact 95&nbsp;% interval, after Clopper and Pearson. For 5 of 20 it runs from 9&nbsp;% to 49&nbsp;%, and for 1 of 10 from 0.3&nbsp;% to 45&nbsp;%. So the two results don’t contradict each other. That is all so few recordings can say.</p>
+          <p>Now turn the question around. Go down with <var data-s="hit">p</var> until “2 or more” would happen in only 2.5 tests out of 100: that is at 1.8&nbsp;%. Go up until “2 or fewer” is that rare: that is at 42.8&nbsp;%. Our result can’t rule out any rate between the two.</p>
+          <p>This is called the exact 95&nbsp;% interval, after Clopper and Pearson. For 2 of 14 it runs from 2&nbsp;% to 43&nbsp;%, and for 1 of 10, with only the date, from 0.3&nbsp;% to 45&nbsp;%. So the two results don’t contradict each other. That is all so few recordings can say.</p>
           <p>And it holds only for recordings like these. A longer one, or one with more planes in it, may do better.</p>
         </div>
       </div>
@@ -1084,7 +1084,7 @@
   <div class="cols">
     <h2 id="h-hum">The hum of the power grid tells the time</h2>
     <div>
-      <p>Told when a recording began, the program found the right place for 5 recordings out of 20. With only the date it was 1 out of 10. So the start time helps, but few people write it down. The recording may know it by itself.</p>
+      <p>Tell the program when a recording began, and it only has to compare the flights at that moment, not a whole day of them. But few people write the time down. The recording may know it by itself.</p>
       <p>Lamps, transformers and air conditioners hum along with the power grid, and a microphone near a house picks that up, often too faintly for our ears. The pitch is 60&nbsp;hertz, but it wanders by a few hundredths, the same way at every socket of one grid, and never repeats. So the hum is like a strip torn from a long roll of paper. Slide it along the whole day until it fits, and you know when the recording was made.</p>
     </div>
   </div>
