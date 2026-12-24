@@ -20,7 +20,24 @@ year: `flights-2025` and `flights-2026`. They can't be in the folder itself, bec
 and recommends keeping a whole repository under 5 GB. [`index.csv`](index.csv) lists every stored day with its size, its
 SHA-256 and its address. `days/` is where they land on your computer; git ignores it, and you can delete it at any time.
 
-6 May 2026 is missing, because adsb.lol has no archive of that day.
+## Holes in the data
+
+On some days adsb.lol itself recorded nothing for hours. A recording from such a stretch can't be located, with these
+files or with the whole archive. Every stored day was compared with the days around it, ten minutes at a time (UTC):
+
+| When | What is there |
+| --- | --- |
+| 2026-05-04 22:40 to 2026-05-07 18:10 | almost nothing; 6 May isn't stored at all, because it has no usable archive |
+| 2026-08-01 15:40 to 2026-08-02 02:30 | almost nothing |
+| 2026-08-12 20:30 to 2026-08-13 07:20 | almost nothing |
+| 2026-08-09 12:20 to 18:00 | almost nothing |
+| 2026-01-23 23:00 to 24:00, 2026-03-07 14:30 to 15:30, 2026-08-19 14:30 to 15:30 | nothing |
+| 2026-07-11 17:50 to 18:20 | nothing |
+| 20 minutes from 2025-12-02 11:00, 2026-05-15 08:10, 2026-10-18 11:20, 2026-11-21 00:20 | nothing |
+| 2026-04-30 and 2026-06-11, all day | less than half and about a quarter of the usual flights |
+
+1 and 2 April 2026 are thinner than usual in places too, even in the fullest archive there is. Holidays such as
+Christmas and Thanksgiving have few flights, but no holes.
 
 ## What is in a file
 
@@ -48,8 +65,9 @@ aircraft["reg"][k], aircraft["type"][k], points[first:first + n]
 
 The workflow [`flight-data.yml`](../.github/workflows/flight-data.yml) packs days on GitHub's machines and stores them.
 Under Actions choose *flight-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
-already, so after a failure just start it again; tick *again* to replace stored days instead. adsb.lol publishes a day one or two days later. Afterwards
-`python flight-data/build.py index` brings `index.csv` up to date.
+already, so after a failure just start it again. To store a day again, in place of the file that is there, give it under
+*days* instead. adsb.lol publishes a day one or two days later. Afterwards `python flight-data/build.py index` brings
+`index.csv` up to date.
 
 If the files ever have to move, change `HOME` in [`packed.py`](../flyover-locate/flyloc/packed.py): it is the only place
 in the code that says where they are.

@@ -29,6 +29,9 @@ from flyloc.doppler import Track
 
 TYPES_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/icao_aircraft_types2.js"
 UA = {"User-Agent": "flyover-locate/0.1"}
+# Days of 2025 and 2026 whose usual archive lacks hours of flights that another archive of adsb.lol's has
+FULLER = {"2025-06-11": "prod-0tmp", "2026-03-24": "staging-0", "2026-04-01": "staging-0",
+          "2026-04-02": "staging-0"}
 
 
 def tag_for(date, variant="prod"):
@@ -38,12 +41,11 @@ def tag_for(date, variant="prod"):
 
 def releases_for(date, variant="prod"):
     """Where a day's archive can be, best first. Nearly always tag_for(date); the last day of a year is in the next
-    year's repository, and 28 May to 11 June 2025 are under a tag that ends in "tmp" (of 11 June the plain one has
-    only the last five hours)."""
+    year's repository, and 28 May to 10 June 2025 are under a tag that ends in "tmp"."""
     repo, tag = tag_for(date, variant)
     places = [(repo, tag), (repo, f"{tag}tmp")]
-    if date == "2025-06-11":
-        places.reverse()
+    if variant == "prod" and date in FULLER:
+        places.insert(0, (repo, tag.replace("prod-0", FULLER[date])))
     return places + ([(f"globe_history_{int(date[:4]) + 1}", tag)] if date[5:] == "12-31" else [])
 
 

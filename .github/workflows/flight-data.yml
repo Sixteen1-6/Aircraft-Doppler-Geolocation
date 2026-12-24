@@ -1,6 +1,6 @@
 # Packs days of flight data and stores them in this repository's Releases (flight-data/README.md). Start it by hand
-# under Actions, with the first and the last day. Days that are stored already are skipped, so after a failure or a
-# stop just start it again; to add new days, start it with a later last day. "again" replaces stored days.
+# under Actions. With a first and a last day it stores the days between them that aren't stored yet, so after a failure
+# or a stop just start it again. "days" stores exactly those days, in place of the files that are there.
 name: flight-data
 
 on:
@@ -8,14 +8,10 @@ on:
     inputs:
       first:
         description: First day (YYYY-MM-DD)
-        required: true
       last:
         description: Last day (YYYY-MM-DD)
-        required: true
-      again:
-        description: Store these days again, in place of the files that are there
-        type: boolean
-        default: false
+      days:
+        description: Or these days, again (YYYY-MM-DD YYYY-MM-DD ...)
 
 permissions:
   contents: write                       # the Releases
@@ -26,26 +22,27 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
-      groups: ${{ steps.missing.outputs.groups }}
+      groups: ${{ steps.groups.outputs.groups }}
     env:
       GH_TOKEN: ${{ github.token }}
       FIRST: ${{ inputs.first }}
       LAST: ${{ inputs.last }}
-      AGAIN: ${{ inputs.again && '--again' || '' }}
+      DAYS: ${{ inputs.days }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install "numpy>=1.26"
       - name: One release per year
         run: |
-          for year in $(seq "${FIRST%%-*}" "${LAST%%-*}"); do
+          years=$(printf '%s\n' $DAYS $FIRST $LAST | cut -d- -f1 | sort -u)
+          for year in $(seq $(echo "$years" | head -1) $(echo "$years" | tail -1)); do
             gh release view "flights-$year" > /dev/null 2>&1 || gh release create "flights-$year" --latest=false \
               --target main --title "Flight data $year" --notes-file flight-data/RELEASE.md
           done
-      - id: missing
+      - id: groups
         run: |
-          groups=$(python flight-data/build.py missing "$FIRST" "$LAST" $AGAIN)
-          echo "$groups"
-          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+          if [ -n "$DAYS" ]; then groups=$(jq -cn --arg days "$DAYS" '[$days]')
+          else groups=$(python flight-data/build.py missing "$FIRST" "$LAST"); fi
+          echo "groups=$groups" | tee -a "$GITHUB_OUTPUT"
 
   pack:
     needs: plan
@@ -63,5 +60,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get install -y aria2 && pip install "numpy>=1.26"
-      - run: df -h / && free -g
       - run: python flight-data/build.py make $DAYS --upload

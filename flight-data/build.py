@@ -2,7 +2,6 @@
 machines; the days that are stored already are left alone, so it can be stopped and started again at any time.
 
     python flight-data/build.py missing 2025-01-01 2025-12-31 [--per-job 8]    the days not stored yet, as JSON
-                                                                               (with --again the stored ones too)
     python flight-data/build.py make 2025-07-12 ... [--upload]                 pack days, and store them
     python flight-data/build.py index                                          write index.csv from what is stored
 
@@ -46,10 +45,10 @@ def stored(year):
     return out
 
 
-def missing(first, last, per_job, again=False):
-    """The days from first to last that aren't stored (again: all of them), in groups of per_job."""
+def missing(first, last, per_job):
+    """The days from first to last that aren't stored, in groups of per_job."""
     first, last = dt.date.fromisoformat(first), dt.date.fromisoformat(last)
-    have = set() if again else {name for year in range(first.year, last.year + 1) for name in stored(year)}
+    have = {name for year in range(first.year, last.year + 1) for name in stored(year)}
     days = [(first + dt.timedelta(days=k)).isoformat() for k in range((last - first).days + 1)]
     days = [d for d in days if f"{d}.zip" not in have]
     return [" ".join(days[i:i + per_job]) for i in range(0, len(days), per_job)]
@@ -90,14 +89,13 @@ def main():
     p.add_argument("first")
     p.add_argument("last")
     p.add_argument("--per-job", type=int, default=8)
-    p.add_argument("--again", action="store_true")
     p = sub.add_parser("make")
     p.add_argument("dates", nargs="+")
     p.add_argument("--upload", action="store_true")
     sub.add_parser("index")
     a = ap.parse_args()
     if a.do == "missing":
-        print(json.dumps(missing(a.first, a.last, a.per_job, a.again)))
+        print(json.dumps(missing(a.first, a.last, a.per_job)))
     elif a.do == "index":
         index()
     else:
