@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where was your recording made?</title>
+<meta name="description" content="Send a sound recording and its date, and get back where it was made, worked out from the planes that flew past.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=Jost:wght@500;600&display=swap">
+<link rel="stylesheet" href="../how/style.css">
+<link rel="stylesheet" href="page.css">
+<link rel="modulepreload" href="page.js">
+<link rel="modulepreload" href="sky.js">
+<link rel="preload" href="../how/data/us.json" as="fetch" crossorigin>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="band top">
+  <a class="mark" href="../">Aircraft Doppler<span> geolocation</span></a>
+  <ol id="flight" aria-label="Steps">
+    <li><a href="#recording"><b>Sound</b></a></li>
+    <li><a href="#when"><b>Day</b></a></li>
+    <li><a href="#who"><b>Privacy</b></a></li>
+    <li><a href="#send"><b>Send</b></a></li>
+  </ol>
+</header>
+
+<main id="main">
+<div id="ask" hidden>
+  <section class="hero" aria-labelledby="h1">
+    <div id="sky" class="sky"></div>
+    <div class="say">
+      <h1 id="h1">Where was your recording made?</h1>
+      <p class="lead">Every plane that passes leaves its own curve in the sound. Give this page a recording and its date. It compares what it hears with every flight of that day, and finds the spot.</p>
+      <div class="row"><label class="btn main" for="file">Choose a recording</label><a class="btn" href="#example">See a real answer</a></div>
+      <p class="small">Only for the lower 48 states, and best with 40 to 60 minutes of sound. Nothing leaves your device until you send it yourself.</p>
+    </div>
+    <p class="small cap">Moving lights: one flight in six of 8 September 2026. White ones are the propeller planes and helicopters that help.</p>
+  </section>
+
+  <section class="deep band needs" aria-label="What it needs">
+    <ul>
+      <li><svg viewBox="0 0 975 610" aria-hidden="true"><path id="usa"/></svg><span><b>Lower 48 states only</b> Not Alaska, Hawaii or another country.</span></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path class="on" d="M24 24V5A19 19 0 0 1 24 43A19 19 0 0 1 5 24Z"/></svg><span><b>40 to 60 minutes</b> 15 is the least, and short ones are found less often.</span></li>
+      <li><svg viewBox="-16 -16 32 32" aria-hidden="true"><path class="on" d="M0-13L2.4-8V-4L14 0V3L2.2 2 1.6 8 6 11V13L0 12-6 13V11L-1.6 8-2.2 2-14 3V0L-2.4-4V-8Z"/></svg><span><b>Propeller planes passing</b> Two at the least. Jets don't help.</span></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 21V15a9 9 0 0 1 18 0V21"/><rect class="on" x="9" y="21" width="30" height="22" rx="4"/></svg><span><b>Locked before it is sent</b> Only your private link opens the answer. <a href="#who">Who sees what</a></span></li>
+    </ul>
+  </section>
+  <p id="closed" class="band notice" hidden><b>Sending isn't open yet.</b> You can try everything on this page, and nothing leaves your device.</p>
+
+  <form id="form" novalidate>
+    <input id="file" class="sr" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.wav,.mp3,.m4a,.flac,.ogg,.opus,.aac,.webm">
+    <section id="recording" class="band" aria-labelledby="h2r">
+      <h2 id="h2r">Your recording, as a picture</h2>
+      <p id="file-about">This is an hour from Oyster Bay, New York. Each falling line is a plane that passed. Choose your own recording, or drop it anywhere on this page, and it is drawn here on your device.</p>
+      <div id="strip"></div>
+      <p id="file-note" class="says" aria-live="polite"></p>
+      <progress id="reading" max="1" hidden></progress>
+      <div class="row"><label id="choose" class="btn main" for="file">Choose a recording</label><button id="listen" type="button" class="listen" hidden>Hear it 8 times faster</button></div>
+    </section>
+
+    <section id="when" class="band tint" aria-labelledby="h2w">
+      <h2 id="h2w">When did it start?</h2>
+      <p>The date is needed. The time is optional, but even a rough one helps a lot. The time stamp of a file is often when the recording ended.</p>
+      <div class="fields">
+        <label>Date it started <input id="date" type="date" min="2023-03-10" required></label>
+        <label>Time zone there <select id="zone"></select></label>
+        <label><span>Start time <i>(optional)</i></span> <input id="time" type="time" step="1"></label>
+      </div>
+      <div id="ribbon"></div>
+      <div id="tol"></div>
+      <p id="when-note" class="says" aria-live="polite"></p>
+    </section>
+
+    <section id="who" class="band" aria-labelledby="h2p">
+      <h2 id="h2p">Who will see it?</h2>
+      <div class="see">
+        <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>Everyone sees this</h3><p>The locked file, and that your GitHub account sent it. Requests are public and stay on GitHub.</p></div>
+        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key: the sound below 1,150&nbsp;Hz, the date and the time you gave.</p></div>
+        <div><canvas id="see-you" role="img" aria-label="A pin on the map"></canvas><h3>Only you get the answer</h3><p>It opens with your private link and nothing else. It is taken down after 30 days, when a later answer is published.</p></div>
+      </div>
+      <p class="small">Your browser cuts everything above 1,150&nbsp;Hz. That muffles speech but doesn't remove it. The file's name and whatever else is stored in it are left out.</p>
+    </section>
+
+    <section id="send" class="deep band" aria-labelledby="h2s">
+      <h2 id="h2s">Ready to send?</h2>
+      <label class="check"><input id="us" type="checkbox"> <span>It was recorded in the lower 48 states of the USA. Anywhere else, the answer can only be wrong or empty.</span></label>
+      <label class="check"><input id="mine" type="checkbox"> <span>It is my recording, or I may use it, and I am not trying to find out where someone else is.</span></label>
+      <div class="row"><button id="lock" class="main" type="submit">Lock my recording</button></div>
+      <p id="lock-note" class="says" aria-live="polite"></p>
+    </section>
+  </form>
+
+  <section id="ticket" class="deep band" aria-labelledby="h2t" hidden>
+    <div class="ticket">
+      <div id="sealed"></div>
+      <h2 id="h2t" tabindex="-1">Locked. Two things left</h2>
+      <ol class="todo">
+        <li>
+          <h3>Keep your private link</h3>
+          <p>It is the only way to open the answer. We can't send it to you again.</p>
+          <div class="link"><input id="link" readonly aria-label="Your private link"><button id="copy" type="button">Copy</button></div>
+        </li>
+        <li>
+          <h3>Send the locked file</h3>
+          <p id="saved">It is in your downloads as <b id="name"></b>. <a id="again" href="#">Save it again</a></p>
+          <p>Attach it to a request on GitHub and submit. You need a free GitHub account for this.</p>
+          <p><a id="open" class="btn main" target="_blank" rel="noopener">Open the request form</a></p>
+        </li>
+      </ol>
+      <p class="small">We look at each request and start it by hand, at most 4 a day. The search usually takes about 10 minutes, and GitHub writes to you when it is done.</p>
+    </div>
+  </section>
+
+  <section id="earlier" class="tint band" aria-labelledby="h2e" hidden>
+    <h2 id="h2e">Your requests in this browser</h2>
+    <ul id="list"></ul>
+  </section>
+</div>
+
+<section id="wait" class="hero" aria-labelledby="wait-h" hidden>
+  <div id="wait-sky" class="sky"></div>
+  <div class="say">
+    <h1 id="wait-h" tabindex="-1">Looking for your answer</h1>
+    <p id="wait-p" class="lead" aria-live="polite"></p>
+    <div class="row"><a class="btn" href="#">Back to the start</a></div>
+  </div>
+</section>
+<p id="shown" class="band notice" hidden></p>
+<div id="answer" hidden></div>
+</main>
+
+<footer class="deep band"><p class="small">Flight data: <a href="https://www.adsb.lol/docs/open-data/historical/">adsb.lol</a> contributors, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. A result is a lead, not proof. <a href="../#limits">Where it stops working</a></p></footer>
+<script type="module" src="page.js"></script>
+</body>
+</html>
