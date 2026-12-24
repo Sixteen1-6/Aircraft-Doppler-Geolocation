@@ -13,6 +13,7 @@ All of this needs wrong places to learn from. A few minutes of allowed starts or
 Then run.Search.answer() looks further, at the hours around and at the whole country. If even that leaves only a
 handful, nobody can tell how far luck gets, and the answer is at most "ambiguous".
 """
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -99,12 +100,13 @@ def decide(search, places: Places, need=2, around: Places = None, part=1.0):
     heard = f"{len(passes)} fly-overs fit the flights that passed there"
     if luck > MAYBE:
         return say(NOT_LOCATED, "no place fits better than luck does")
+    if len(wrong) < FEWEST:
+        luck = float("nan")
     if len(passes) < 2:
         return say(AMBIGUOUS, "one fly-over fits a flight there, and one is too few to be sure")
     if aircraft < 2:
         return say(AMBIGUOUS, f"{len(passes)} fly-overs fit there, but all by one plane, and one is too few to be sure")
-    if len(wrong) < FEWEST:
-        luck = float("nan")
+    if math.isnan(luck):
         return say(AMBIGUOUS, f"{heard}, but there are too few other places to tell how far luck gets")
     if luck > SURE:
         return say(AMBIGUOUS, f"{heard}, but luck does this well in {_one_in(luck)}")

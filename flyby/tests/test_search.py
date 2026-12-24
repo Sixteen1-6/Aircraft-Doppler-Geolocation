@@ -120,9 +120,12 @@ def test_places_that_explain_one_line_do_not_hide_luck(search):
 
 
 def test_one_plane_is_never_enough(search):
-    first = search.day.first
-    v = verdict.decide(search, fake([30, 2], [1e6, 1.1e6], [[first[0], -1], [first[1], -1]]))
+    """However unlikely luck is. With too few other places to tell, no number is given for it either."""
+    first, n = search.day.first, np.arange(1, 20)
+    places = fake([30, *(5 - 0.1 * n)], 1e6 + 1e5 * np.arange(20), [[first[i], -1] for i in range(20)])
+    v, few = verdict.decide(search, places), verdict.decide(search, places.take(np.arange(verdict.FEWEST)))
     assert v.luck < 0.001 and v.lead > 20 and v.outcome == verdict.AMBIGUOUS and "one fly-over" in v.reason
+    assert np.isnan(few.luck) and few.outcome == verdict.AMBIGUOUS and few.reason == v.reason
 
 
 def test_one_plane_that_passes_twice_is_one_plane(search):
