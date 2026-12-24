@@ -45,9 +45,9 @@ test("without a time: from local midnight to the end of the UTC day", () => {
 });
 
 test("days without flight records are refused before anything is sent", () => {
-  for (const [date, why] of [["2022-05-01", /begin on/], ["2025-06-02", /missing/], ["2024-12-31", /missing/],
+  for (const [date, why] of [["2022-05-01", /begin on/], ["2026-05-06", /missing/],
     ["2026-12-23", /published/], ["2027-02-01", /future/], ["", /date/]]) assert.match(ask({date}).problem, why);
-  assert.ok(ask({date: "2026-12-20"}).request);
+  for (const date of ["2026-12-20", "2025-06-02", "2024-12-31", "2023-03-10"]) assert.ok(ask({date}).request);
 });
 
 test("times when the flight records have almost nothing", () => {
