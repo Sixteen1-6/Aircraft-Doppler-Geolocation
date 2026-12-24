@@ -118,11 +118,16 @@ before anyone runs the pipeline on them:
 
 ### How TS21 to TS71 were made
 
-They come from 37 recorders of Eclipse Soundscapes, none of them the source of TS01 to TS10 (TS11 to TS20 could not be
+They come from 36 recorders of Eclipse Soundscapes, none of them the source of TS01 to TS10 (TS11 to TS20 could not be
 compared, because their sources are not kept here). The lots came first, before any window was chosen or any sound was
 heard: recorders less than 10 km apart went to the same set, and each set got its own dates. So the two sets share no
 place, no day and no flight. The windows start at a random time in daylight (12 to 24 UTC). A clip is 40 minutes long,
-or 25 to 35 where two windows of a recorder overlapped, so that no minute is in two clips.
+or 25 to 35 where two windows of a recorder overlapped, so that no minute should be in two clips.
+
+**One overlap slipped through: two sealed clips share 37 minutes.** Eclipse Soundscapes had published one recording
+twice, under two record numbers, so it was taken for two recorders. The grader found it while grading the sealed run
+on 2026-12-24. Both clips stay, because the set was fixed before the run, but the 27 sealed clips count as
+26 different ones. Every pair of the 71 clips was then compared by sound: no other two share a minute or more.
 
 - **77 windows with two or more usable fly-overs were cut and checked, and 40 are in the suite.** 33 failed the check,
   most because fewer than two of their planes can be heard. Four were left out because people may be talking in them.
