@@ -54,7 +54,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
       p.place();
       if (now - p.told > 500 && !(s.playing && p.el === document.activeElement)) { p.told = now; p.read(); }   // no chatter while it plays
     }
-    if (s.playing && seen) queued = requestAnimationFrame(frame);
+    if (s.playing && seen && !queued) queued = requestAnimationFrame(frame);
   };
   s.redraw = () => { if (!queued) queued = requestAnimationFrame(frame); };
   s.play = () => { if (s.playing) return; s.playing = true; last = 0; s.redraw(); s.changed?.(); };
@@ -80,6 +80,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
   watch(host, 1200, on => { kept = on; if (on) size(); else canvas.width = canvas.height = 0; });
   addEventListener('beforeprint', () => { kept = true; s.w = 0; size(); cancelAnimationFrame(queued); frame(performance.now()); });
   document.fonts?.ready.then(s.redraw);
+  document.fonts?.addEventListener('loadingdone', s.redraw);         // a face first used on a canvas arrives later
   size();
   if (auto && !calm.matches) s.play();
 
@@ -139,7 +140,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
   s.hover = f => {
     canvas.addEventListener('pointermove', e => { f(...point(e)); s.redraw(); });
     canvas.addEventListener('pointerdown', e => { f(...point(e)); s.redraw(); });
-    canvas.addEventListener('pointerleave', () => { f(null); s.redraw(); });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { f(null); s.redraw(); } });       // what a finger tapped stays
   };
   /** Sliding along the picture with the button or a finger down: f(x, y, 'start' | 'move' | 'end'). A swipe up or down
    *  still scrolls the page. */

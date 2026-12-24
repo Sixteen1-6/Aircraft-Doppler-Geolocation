@@ -1,6 +1,6 @@
 // An invented recording (two small planes, birds, hiss), its picture, and a line below which everything is taken out.
 import {stage, C, FONT, text, line, lut} from '../lib/stage.js';
-import {row, slider, tries, h} from '../lib/ui.js';
+import {row, slider, tries, readout, says, tells, h} from '../lib/ui.js';
 import {pass, random, clamp, mix, ease} from '../lib/physics.js';
 import {fft, spectrogram} from '../lib/dsp.js';
 import {play, listen} from '../lib/sound.js';
@@ -87,15 +87,18 @@ export default function mount(root) {
     const cv = document.createElement('canvas');
     cv.width = cols; cv.height = ROWS;
     const g = cv.getContext('2d'), im = g.createImageData(cols, ROWS);
-    grid.forEach((c, i) => c.forEach((v, y) => { const k = Math.round(clamp((v - 3) / 21, 0, 1) ** .8 * 255) * 4; for (let q = 0; q < 4; q++) im.data[(y * cols + i) * 4 + q] = table[k + q]; }));
+    grid.forEach((c, i) => c.forEach((v, y) => {
+      const k = Math.round(clamp((v - 3) / 21, 0, 1) ** .8 * 255) * 4;
+      for (let q = 0; q < 4; q++) im.data[(y * cols + i) * 4 + q] = table[k + q];
+    }));
     g.putImageData(im, 0, 0);
     return cv;
   }
   function measure() {                                         // every line a plane draws: where it runs, how far it stands out
     lines = PLANES.flatMap((p, plane) => PARTS.map((_, k) => {
       const pts = grid.map((c, i) => { const t = WIN / 2 + i * HOP; return [t, (k + 1) * heard(p, t).f]; }).filter(([t]) => Math.abs(t - p.tc - p.d / 343) < 7);
-      const level = pts.reduce((sum, [t, f]) => { const c = grid[Math.round((t - WIN / 2) / HOP)], y = Math.floor(rowOf(f)); return sum + Math.max(c[y - 1] ?? 0, c[y] ?? 0, c[y + 1] ?? 0); }, 0) / pts.length;
-      return {plane, k: k + 1, pts, level};
+      const bright = ([t, f]) => { const c = grid[Math.round((t - WIN / 2) / HOP)], y = Math.floor(rowOf(f)); return Math.max(...[y - 1, y, y + 1].map(j => c[j] ?? 0)); };
+      return {plane, k: k + 1, pts, level: pts.reduce((sum, at) => sum + bright(at), 0) / pts.length};
     }));
     whole.disabled = rest.disabled = false;
     show();
@@ -115,7 +118,9 @@ export default function mount(root) {
       g.drawImage(picture, X0, L.y, W, L.h);
       g.restore();
     } else text(g, 'Making the recording…', w / 2, h / 2, {align: 'center', color: C.soft});
-    for (const f of [50, 100, 200, 400, 600, 1000, 2000, 3000]) text(g, `${f}`, L.x - 7, Y(f), {size: 12, color: f === 600 ? C.ink : C.soft, bold: f === 600, align: 'right', base: 'middle'});
+    for (const f of [50, 100, 200, 400, 600, 1000, 2000, 3000]) {
+      text(g, `${f}`, L.x - 7, Y(f), {size: 12, color: f === 600 ? C.ink : C.soft, bold: f === 600, align: 'right', base: 'middle'});
+    }
     for (const t of [0, 10, 20, 30]) text(g, `${t} s`, X(t), L.y + L.h + 8, {size: 12, color: C.soft, base: 'top', align: t ? t === 30 ? 'right' : 'center' : 'left'});
     text(g, 'Hz', L.x - 7, L.y - 7, {size: 12, color: C.soft, align: 'right', base: 'middle'});
     line(g, [[L.x, Y(600)], [right, Y(600)]], {width: 1.2, dash: [6, 6], alpha: .75});
@@ -154,9 +159,11 @@ export default function mount(root) {
 
   const knife = slider({label: 'Remove everything below', min: 0, max: 1000, step: 10, value: cut, write: v => v ? `${v} Hz` : 'nothing', change: v => set(v)});
   const whole = listen('Hear it whole', () => play(x, FS, {volume: 2.2})), rest = listen('Hear what is left', () => play(sound(), FS, {volume: 2.2}));
-  const said = h('p', {class: 'verdict', 'aria-live': 'polite'}), more = h('figcaption');
+  const say = says(), left = [1, 2].map(n => readout(`Plane ${n}`, 'hear'));
   whole.disabled = rest.disabled = true;                      // until the recording is made
-  root.append(said, row(knife, whole, rest), tries([['Cut only the lowest hum', () => to(150)], ['Cut below 600 Hz', () => to(600)], ['Put everything back', () => to(0)]]), more);
+  root.append(tells(say, ...left), row(knife, whole, rest),
+    tries([['Cut only the lowest hum', () => to(150)], ['Cut below 600 Hz', () => to(600)], ['Put everything back', () => to(0)]]),
+    h('figcaption', {}, 'The recording is invented, and made on this page. ×2 marks the line at twice a plane’s own note, ×3 the one at three times, and so on.'));
 
   function set(v) { cut = clamp(v, 0, 1000); show(); }
   function to(goal) {
@@ -169,14 +176,15 @@ export default function mount(root) {
     knife.value = Math.round(cut / 10) * 10;
     s.redraw();
     if (!lines.length) return;
-    const [a, b] = [0, 1].map(p => lines.filter(l => l.plane === p && usable(l)).length), higher = lines.some(l => usable(l, HI));
-    const words = a && b ? 'Both planes can still be traced.' : a || b ? 'Only one plane is left. One is not enough for a place.' : higher ? 'This program has nothing left to trace.' : 'Nothing left to trace.';
-    if (said.textContent !== words) said.textContent = words;
-    more.textContent = a && b ? `Between 18 and 600 Hz, ${a} line${a > 1 ? 's' : ''} of plane 1 and ${b} of plane 2 can be followed. Any one of them shows the whole curve.`
-      : a || b ? 'With one plane there is a whole line of possible places, and nothing to choose between them.'
-        : higher ? 'The lines that are left are higher multiples. This program doesn’t look there, but another one might. Pull on to take them out too.'
+    const counts = [0, 1].map(p => lines.filter(l => l.plane === p && usable(l)).length), higher = lines.some(l => usable(l, HI));
+    const words = counts.every(n => n) ? 'Both planes can still be traced. Any one of these lines shows the whole curve.'
+      : counts.some(n => n) ? 'Only one plane is left. With one plane there is a whole line of possible places, and nothing to choose between them.'
+        : higher ? 'This program has nothing left to trace. Another one might still find the higher multiples. Pull on to take them out too.'
           : 'No line of a plane is left. The birds are all still there.';
-    s.say(`Picture of an invented recording: birds above 2000 Hz and two planes, each with its note and its multiples from about 80 to 1000 Hz. Everything below ${Math.round(cut)} Hz is taken out. ${words}`);
+    say.set(words);
+    left.forEach((r, p) => r.set(counts[p] ? `${counts[p]} line${counts[p] > 1 ? 's' : ''}` : 'no line', 'left to trace'));
+    s.say('Picture of an invented recording: birds above 2000 Hz and two planes, each with its note and its multiples from about 80 to 1000 Hz. '
+      + `Everything below ${Math.round(cut)} Hz is taken out. ${words}`);
   }
   s.handle({at: () => B ? B.grip : [0, 0], label: 'Remove everything below', hint: true, cursor: 'ns-resize', value: () => `${Math.round(cut)} Hz`,
     move: (px, py) => set(py > B.L.y + B.L.h - 2 ? 0 : B.F(py)), nudge: (dx, dy, big) => set(cut + (dx - dy) * (big ? 100 : 10))});

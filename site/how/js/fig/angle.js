@@ -40,7 +40,7 @@ export default function mount(root) {
     text(g, `R = ${(n / 1000).toFixed(1)} km`, (px + X(0)) / 2 + 14 * side, (y0 + my) / 2 + 16, {color: C.you, bold: true, align: side < 0 ? 'right' : 'left', halo: C.bg});
     text(g, 'Drag the plane', 14, h - 14, {size: 12, color: C.soft});
   }
-  const growing = readout('The distance is', 'you'), note = readout('So you hear', 'hear');
+  const growing = readout('The distance is', 'you'), note = readout('Its sound arrives with', 'hear');
   root.append(h('div', {class: 'readouts'}, growing, note));
   const show = () => {
     const rate = SPEED * along / Math.hypot(along, FAR), pitch = 1 / (1 + rate / SOUND);

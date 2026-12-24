@@ -1,18 +1,18 @@
 // The results of the two tests, one mark for each recording. The marks stand for the numbers only: on every switch they
 // go back to the shelf and are dealt out anew, so nothing here says how a particular recording came out.
 import {stage, C, calm, text, line, dot, pin} from '../lib/stage.js';
-import {row, choice, button, readout, h} from '../lib/ui.js';
+import {row, choice, readout, says, tells, h} from '../lib/ui.js';
 import {random, clamp, mix, ease} from '../lib/physics.js';
 
 const KINDS = ['right', 'wrong', 'several', 'none'];
 const NAMES = {right: 'Located, right', wrong: 'Located, wrong', several: 'Ambiguous', none: 'No answer'};
 const TESTS = {
-  start: {n: 20, counts: {right: 5, wrong: 0, several: 6, none: 9}, title: '20 recordings, 40 minutes each',
-    facts: {right: 'all within 400 m', wrong: 'no wrong place', several: 'it can’t decide', none: 'it won’t guess'},
-    words: 'With the start time given, it located 5 of 20 recordings, and all five places were right, within 400 m.'},
-  date: {n: 10, counts: {right: 1, wrong: 1, several: 4, none: 4}, title: '10 of the recordings, and only their date',
-    facts: {right: 'about 400 m off', wrong: 'about 70 km off', several: 'none of its places was right', none: 'it won’t guess'},
-    words: 'In a blind test on ten of the recordings, it found the right place once, about 400 m off. The other “located” answer was wrong by about 70 km, and none of the places it offered as “ambiguous” was right.'},
+  date: {n: 10, counts: {right: 1, wrong: 1, several: 4, none: 4}, title: 'Only the date: 10 of the recordings',
+    facts: {right: 'about 400 m off', wrong: 'about 70 km off', several: 'none of its places was right', none: '“not located”'},
+    words: 'It found the right place once, about 400\u00a0m off. The other “located” answer was wrong by about 70\u00a0km, and none of the places it offered as “ambiguous” was right.'},
+  start: {n: 20, counts: {right: 5, wrong: 0, several: 6, none: 9}, title: 'Date and start time: all 20 recordings',
+    facts: {right: 'all within 400 m', wrong: 'no wrong place', several: 'it can’t decide', none: '“not located”'},
+    words: 'It located 5 of 20 recordings, and all five places were right, within 400\u00a0m.'},
 };
 const LIFT = .55, SPREAD = 2.2, FALL = .75;                   // seconds: back to the shelf, first to last mark, one fall
 
@@ -47,7 +47,7 @@ const put = (g, glyph, x, y, size, alpha) => {
 };
 
 export default function mount(root) {
-  let test = 'start', before = null, marks = deal(TESTS.start, 5), old = [], t0 = 0, turn = 5, hot = null, bins = [];
+  let test = 'date', before = null, marks = deal(TESTS.date, 5), old = [], t0 = 0, turn = 5;
   const box = h('div');
   root.append(box);
   const s = stage(box, {ratio: 2.5, narrow: .77, draw, label: ''});
@@ -82,12 +82,11 @@ export default function mount(root) {
 
   function draw(g, w, h, t) {
     const L = layout(w, h), now = TESTS[test], e = calm.matches ? 1e9 : t - t0, wait = before ? LIFT + .15 : .5;
-    bins = L.bins;
+    const {bins} = L;
     text(g, now.title, ...L.title, {size: L.type[0], color: C.hear, bold: true});
     for (const b of bins) {
-      const on = hot === b.k;
-      g.fillStyle = on ? '#ffffff1c' : C.lift;
-      g.globalAlpha = on ? 1 : .55;
+      g.fillStyle = C.lift;
+      g.globalAlpha = .55;
       g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 6); g.fill();
       g.globalAlpha = 1;
     }
@@ -109,15 +108,13 @@ export default function mount(root) {
       const x = mix(a[0], b[0], ease(u)), y = mix(a[1], b[1], u * u), turned = clamp((u - .35) / .4, 0, 1);
       if (u === 1) down[m.kind]++;
       if (turned < 1) put(g, q => recording(q, i), x, y, L.lying, 1 - turned);
-      if (turned) put(g, OUTCOME[m.kind], x, y, mix(L.lying, L.size, turned), turned * (hot && hot !== m.kind ? .45 : 1));
+      if (turned) put(g, OUTCOME[m.kind], x, y, mix(L.lying, L.size, turned), turned);
     });
     for (const b of bins) {
-      const p = L.words(b), dim = hot && hot !== b.k ? .6 : 1;
-      g.globalAlpha = dim;
+      const p = L.words(b);
       text(g, String(down[b.k]), p.n[0], p.n[1], {size: p.n[2], head: true});
       text(g, NAMES[b.k], ...p.name, {size: L.type[1], bold: true});
       wrapped(g, now.facts[b.k], ...p.fact, p.wrap, L.type[2]);
-      g.globalAlpha = 1;
     }
     if (e > wait + SPREAD + FALL + .1) s.pause();
   }
@@ -130,11 +127,10 @@ export default function mount(root) {
     text(g, row, x, y, {size, color: C.soft});
   }
 
-  const which = choice({label: 'What the program was told', value: 'start', options: [['start', 'The start time and the date'], ['date', 'Only the date']], change: to});
-  const right = readout('Right place found', 'you'), wrong = readout('Wrong place claimed'), said = h('p', {'aria-live': 'polite'});
-  root.append(row(which, button('Sort them again', () => to(test))), h('div', {class: 'readouts'}, right, wrong),
-    h('figcaption', {}, said, h('p', {}, 'All of these recordings are 40 minutes long, from volunteers of the Eclipse Soundscapes project. '
-      + 'The marks stand for the numbers, not for particular recordings.')));
+  const say = says(), right = readout('Right place found', 'you'), wrong = readout('Wrong place claimed');
+  root.append(tells(say, right, wrong),
+    row(choice({label: 'What the program was told', value: test, options: [['date', 'Only the date'], ['start', 'Date and start time']], change: to})),
+    h('figcaption', {}, 'All of these recordings are 40 minutes long, from volunteers of the Eclipse Soundscapes project. The marks stand for the numbers, not for particular recordings.'));
 
   function to(name) {
     before = test; old = marks;
@@ -147,15 +143,9 @@ export default function mount(root) {
     const {n, counts: c, words} = TESTS[test];
     right.set(`${c.right} of ${n}`);
     wrong.set(c.wrong ? `${c.wrong} of ${n}` : 'none');
-    said.textContent = words;
+    say.set(words);
     s.say(`${n} recordings sorted into four outcomes: ${KINDS.map(k => `${NAMES[k].toLowerCase()} ${c[k]}`).join(', ')}.`);
   }
-
-  // Pointing at a tray lights up its words below the picture, and the other way round.
-  const notes = [...(root.closest('.chap') || document).querySelectorAll('[data-kind]')];
-  const heat = k => { if (k !== hot) { hot = k; for (const el of notes) el.classList.toggle('on', el.dataset.kind === k); s.redraw(); } };
-  s.hover((x, y) => heat(x === null ? null : bins.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h + (s.w < 900 ? 0 : 90))?.k ?? null));
-  for (const el of notes) { el.addEventListener('pointerenter', () => heat(el.dataset.kind)); el.addEventListener('pointerleave', () => heat(null)); }
 
   show();
   if (!calm.matches) new IntersectionObserver((all, me) => { if (all.some(e => e.isIntersecting)) { me.disconnect(); t0 = s.t; s.play(); } }, {threshold: .35}).observe(box);

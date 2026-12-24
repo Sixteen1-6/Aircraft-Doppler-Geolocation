@@ -34,7 +34,7 @@ export function slider({label, min, max, step = 'any', value, write = v => Strin
   const show = () => {
     out.textContent = write(+input.value);
     input.setAttribute('aria-valuetext', out.textContent);
-    input.style.setProperty('--at', `${(input.value - min) / (max - min) * 100}%`);
+    input.style.setProperty('--at', `${(input.value - input.min) / (input.max - input.min) * 100}%`);
   };
   input.addEventListener('input', () => { show(); change(+input.value); });
   const el = h('div', {class: 'slider'}, h('label', {for: id}, label), out, input);
@@ -77,6 +77,16 @@ export function readout(label, kind = '') {
   el.set = (v, words = '') => { if (b.textContent !== v) b.textContent = v; if (more.textContent !== words) more.textContent = words; };
   return el;
 }
+
+/** What a picture says at this moment, in words: say.set('…') writes only new words, so that nobody hears them twice. */
+export function says(first = '') {
+  const p = h('p', {class: 'says', 'aria-live': 'polite'}, first);
+  p.set = words => { if (p.textContent !== words) p.textContent = words; };
+  return p;
+}
+
+/** The line right under a picture: says() and, beside it, up to three readouts. */
+export const tells = (say, ...numbers) => h('div', {class: 'tells'}, say, ...numbers.length ? [h('div', {class: 'readouts'}, ...numbers)] : []);
 
 /** Words that change with the picture. In the text: <output data-live="speed">104 m/s</output>.
  *  live(root, {speed: '90 m/s'}) fills every one with that name in the chapter that holds root. Screen readers read the

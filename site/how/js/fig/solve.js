@@ -28,7 +28,10 @@ export default async function mount(root) {
     const ink = [], dots = [], words = [];                     // what words should keep clear of, as boxes: points along the lines and the dotted lines, other words
     const trace = (list, x0, y0, x1, y1) => {
       const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6) || 1;
-      for (let i = 0; i <= steps; i++) { const p = x0 + (x1 - x0) * i / steps, q = y0 + (y1 - y0) * i / steps; if (p > -9 && p < w + 9 && q > -9 && q < h + 9) list.push([p, q, p, q]); }
+      for (let i = 0; i <= steps; i++) {
+        const p = x0 + (x1 - x0) * i / steps, q = y0 + (y1 - y0) * i / steps;
+        if (p > -9 && p < w + 9 && q > -9 && q < h + 9) list.push([p, q, p, q]);
+      }
     };
     for (const {x, y, e, n} of both) { trace(ink, x - n * 2000, y + e * 2000, x + n * 2000, y - e * 2000); trace(ink, x - e * 16, y - n * 16, x + e * arm, y + n * arm); }
     if (inside) { trace(dots, x, y, x, h - FOOT); trace(dots, SIDE, y, x, y); }
@@ -139,7 +142,7 @@ export default async function mount(root) {
     live(root, {
       a1s: sign(a1, true), a1: num(Math.abs(a1)), b1s: sign(b1), b1: num(Math.abs(b1)), p1: num(p),
       a2s: sign(a2, true), a2: num(Math.abs(a2)), b2s: sign(b2), b2: num(Math.abs(b2)), p2: num(q),
-      u1n: num(b1), u2n: num(b2), u1e: num(a1), u2e: num(a2), D: num(D), Dx: num(p * b2 - q * b1), Dy: num(a1 * q - a2 * p),
+      D: num(D), Dx: num(p * b2 - q * b1), Dy: num(a1 * q - a2 * p),
       east: cross ? num((p * b2 - q * b1) / D, 1) : '?', north: cross ? num((a1 * q - a2 * p) / D, 1) : '?', theta: `${angle().toFixed(0)}°`, sin: num(Math.abs(D)),
     });
   }

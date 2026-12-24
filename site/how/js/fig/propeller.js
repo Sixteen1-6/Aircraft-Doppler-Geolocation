@@ -65,7 +65,7 @@ export default function mount(root) {
   const turns = slider({label: 'Turns a minute', min: 1000, max: 2800, step: 5, value: now.turns, kind: 'know', write: a => a.toLocaleString('en-GB'), change: a => set({turns: a})});
   const hear = listen('Hear it', () => { tone = hold({done: () => { tone = null; }}); tone.set(note()); });
   const sum = readout('The note', 'hear');
-  root.append(row(which, hear, pausing(s)), row(blades, turns), h('div', {class: 'readouts'}, sum));
+  root.append(h('div', {class: 'readouts'}, sum), row(which, hear, pausing(s)), row(blades, turns));
 
   function set(change) {
     Object.assign(now, change);

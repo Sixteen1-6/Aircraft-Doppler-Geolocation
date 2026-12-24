@@ -1,6 +1,6 @@
 // What one silent plane is worth: two places that were equally likely, before and after. All numbers here are invented.
 import {stage, C, text, plane} from '../lib/stage.js';
-import {row, slider, readout, h} from '../lib/ui.js';
+import {row, slider, says, tells, h} from '../lib/ui.js';
 
 export default function mount(root) {
   const now = {heard: 95, n: 1}, shown = {a: .5, b: .5};
@@ -29,11 +29,12 @@ export default function mount(root) {
     change: v => { now.heard = v; show(); }});
   const n = slider({label: 'Unheard planes at A', min: 0, max: 3, step: 1, value: 1, change: v => { now.n = v; show(); }, kind: 'know'});
   heard.style.flexBasis = n.style.flexBasis = '260px';         // under each other on a phone
-  const ratio = readout('Place A is now', 'you');
-  root.append(row(heard, n), h('div', {class: 'readouts'}, ratio), h('figcaption', {}, 'Both places started equal, 50 to 50. The numbers are invented and round.'));
+  const say = says();
+  root.append(tells(say), row(heard, n), h('figcaption', {}, 'Both places started equal, 50 to 50. The numbers are invented and round.'));
   function show() {
     const times = 1 / (1 - now.heard / 100) ** now.n, words = times < 10 ? times.toFixed(1).replace('.0', '') : Math.round(times).toLocaleString('en-GB');
-    if (times < 1.01) ratio.set('as likely as B'); else ratio.set(`${words} times less likely`, 'than place B');
+    say.set(times < 1.01 ? 'Place A is as likely as place B.'
+      : `Place A is now ${words} times less likely than place B.${times < 2 ? ' Where silence is normal, it says next to nothing.' : ''}`);
     s.say(`Place A has ${(share() * 100).toFixed(1)} percent of the chance, place B the rest.`);
     s.redraw();
   }

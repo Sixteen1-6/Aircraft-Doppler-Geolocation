@@ -1,6 +1,6 @@
 // Why coincidences are so many: invented planes at random places, and how many pairs of them match by luck.
 import {stage, C, text, line, dot, axes} from '../lib/stage.js';
-import {row, button, slider, live, pull, h} from '../lib/ui.js';
+import {row, button, slider, says, tells, live, pull, h} from '../lib/ui.js';
 import {clamp, random} from '../lib/physics.js';
 
 const MOST = 200, TOP = 250;                                  // planes at most, and matches at the top of the chart
@@ -57,14 +57,15 @@ export default async function mount(root) {
   const many = slider({label: 'Number of planes', min: 2, max: MOST, step: 1, value: n, kind: 'know', change: set});
   const wide = slider({label: 'A match is closer than', min: 1, max: 6, step: .5, value: r * 100, write: v => `${v} % of the side`,
     change: v => { r = v / 100; earlier = []; found = stairs(); tell(); s.redraw(); }});
-  const say = h('p', {class: 'small', 'aria-live': 'polite', style: 'margin-top:14px;max-width:none'});
+  const say = says();
   const tell = () => {
     const luck = pairs(n) * chance(r);
-    say.textContent = `${n} planes make ${thousands(pairs(n))} pair${n > 2 ? 's' : ''}. One pair in ${thousands(Math.round(1 / chance(r)))} matches by luck, `
-      + `so expect ${luck < 10 ? luck.toFixed(1) : Math.round(luck)} matches. In the picture there are ${found[n]}.`;
+    say.set(`${n} planes make ${thousands(pairs(n))} pair${n > 2 ? 's' : ''}. One pair in ${thousands(Math.round(1 / chance(r)))} matches by luck, `
+      + `so expect ${luck < .05 ? 'almost none' : `${luck < 10 ? luck.toFixed(1) : Math.round(luck)} matches`}. `
+      + `In the picture there ${found[n] === 1 ? 'is' : 'are'} ${found[n] || 'none'}.`);
   };
   shuffle(); tell();
-  root.append(row(many, wide, button('New random planes', () => { shuffle(); tell(); s.redraw(); }, {main: true})), say,
+  root.append(tells(say), row(many, wide, button('New random planes', () => { shuffle(); tell(); s.redraw(); }, {main: true})),
     h('figcaption', {}, 'Invented planes. Two of them match when their discs touch. Dotted: what the formula expects. '
       + 'Pink: what this set of random planes gives, and faint, the sets before it.'));
 

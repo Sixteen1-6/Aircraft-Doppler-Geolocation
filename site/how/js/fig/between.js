@@ -14,7 +14,7 @@ export default async function mount(root) {
   let gap = 20, T = 33, L = null;
   const box = h('div');
   root.append(box);
-  const s = stage(box, {ratio: 2.7, narrow: 1.7, auto: true, draw, label: 'The curved way of a plane, a few received positions on it, and straight lines between them.'});
+  const s = stage(box, {ratio: 2.7, narrow: 1.6, auto: true, draw, label: 'The curved way of a plane, a few received positions on it, and straight lines between them.'});
 
   /** The gap that holds time t: its two times, the two positions, how far through it we are, and the place on the straight line. */
   function between(t) {
@@ -23,11 +23,12 @@ export default async function mount(root) {
   }
 
   function draw(g, w, hh, t, dt) {
-    const small = w < 560, side = small ? 20 : 54, top = small ? 92 : 80, k = Math.min((w - 2 * side) / WIDE, (hh - top - 40) / HIGH);
+    const small = w < 560, side = small ? 20 : 54, top = small ? 106 : 80, k = Math.min((w - 2 * side) / WIDE, (hh - top - 40) / HIGH);
     const x0 = (w - WIDE * k) / 2, y0 = top + (hh - top - 40 + HIGH * k) / 2, X = e => x0 + e * k, Y = n => y0 - n * k;
     L = {X, Y};
     if (!knob.held) T = (T + dt * 7) % END;
     const m = between(T), real = truly(T), off = Math.hypot(real[0] - m.at[0], real[1] - m.at[1]);
+    const course = Math.atan2(m.Q[0] - m.P[0], m.Q[1] - m.P[1]), turned = Math.round(Math.abs(heading(T) - course) * 180 / Math.PI);
 
     line(g, path, {X, Y, color: C.know, width: small ? 7 : 11, alpha: .16});
     for (let a = 0; a < END - 1e-6; a += gap) line(g, [truly(a), truly(Math.min(a + gap, END))], {X, Y, width: 1.5, dash: [2, 6], alpha: .8});
@@ -40,10 +41,11 @@ export default async function mount(root) {
     text(g, 'position 2', qx - far, qy - far - 6, {...name, align: 'right'});
     if (off * k > 3) line(g, [real, m.at], {X, Y, color: C.soft, width: 1.5});
     plane(g, X(real[0]), Y(real[1]), heading(T), {size: small ? 20 : 30, alpha: .35});
-    plane(g, X(m.at[0]), Y(m.at[1]), Math.atan2(qx - px, py - qy), {size: small ? 20 : 30});
+    plane(g, X(m.at[0]), Y(m.at[1]), course, {size: small ? 20 : 30});
 
     text(g, `${Math.round(m.u * 100)} % of the way from position 1 to position 2`, small ? 16 : 26, small ? 28 : 38, {size: small ? 13 : 18, bold: true});
-    text(g, `${off < .5 ? 'exactly right' : `${Math.round(off)} metres from where it truly was`}`, small ? 16 : 26, small ? 50 : 64, {size: small ? 13 : 16, color: C.soft});
+    const wrong = off < .5 && !turned ? ['exactly right'] : [`${Math.round(off)} metres from where it truly was`, `its heading ${turned} degree${turned === 1 ? '' : 's'} off`];
+    (small ? wrong : [wrong.join(', ')]).forEach((words, i) => text(g, words, small ? 16 : 26, (small ? 48 : 64) + 19 * i, {size: small ? 13 : 16, color: C.soft}));
   }
 
   const knob = s.handle({at: () => { const [e, n] = between(T).at; return L ? [L.X(e), L.Y(n)] : [0, 0]; }, label: 'Time', hint: true, value: () => { const [a, b] = between(T).at, [c, d] = truly(T); return `${T.toFixed(0)} seconds, ${Math.round(Math.hypot(a - c, b - d))} metres from where it truly was`; },

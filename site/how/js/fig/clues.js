@@ -1,7 +1,7 @@
 // Wrong places, and luck: each has the same small chance to match an extra plane. How many are left after one, two,
 // three planes, and how much evidence that takes when many places are tried.
 import {stage, C, text, line, dot} from '../lib/stage.js';
-import {row, slider, button, tries, readout, h} from '../lib/ui.js';
+import {row, slider, button, tries, says, tells, readout, h} from '../lib/ui.js';
 import {random} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 
@@ -69,7 +69,7 @@ export default async function mount(root) {
     line(g, [[T.x - 7, Y(need)], [Math.min(right, T.x + T.w + 74), Y(need)]], {color: C.you, width: 3});
     text(g, 'needed', T.x + T.w + (small ? 7 : 10), Y(need) - 8, {size: 12, color: C.you, bold: true});
     text(g, need.toFixed(1), T.x + T.w + (small ? 7 : 10), Y(need) + 19, {size: small ? 14 : 16, color: C.you, bold: true});
-    text(g, `${total.toFixed(1)} is ${total >= need ? '' : 'not '}enough`, T.x, base + 24, {bold: true, size: small ? 12 : 13});
+    text(g, `${total.toFixed(now.m > 1 ? 1 : 2)} is ${total >= need ? '' : 'not '}enough`, T.x, base + 24, {bold: true, size: small ? 12 : 13});
   }
 
   const num = v => v.toLocaleString('en-GB');
@@ -77,13 +77,13 @@ export default async function mount(root) {
   const p = slider({label: 'One match by luck', min: Math.log10(2), max: 3, step: .01, value: Math.log10(now.one),
     write: () => `1 in ${num(Math.round(now.one))}`, change: v => set({one: 10 ** v})});
   const m = slider({label: 'Extra planes that must match', min: 1, max: PLANES, step: 1, value: 1, write: v => String(v), change: v => set({m: v})});
-  const mean = readout('Lucky ones expected', 'you'), some = readout('At least one'), note = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(n, p, m), h('div', {class: 'readouts'}, mean, some), row(button('Roll again', () => again(1), {main: true}), button('Roll 100 times', () => again(100))), tries([
+  const say = says(), mean = readout('Lucky ones expected', 'you'), some = readout('At least one');
+  root.append(tells(say, mean, some), row(n, p, m), row(button('Roll again', () => again(1), {main: true}), button('Roll 100 times', () => again(100))), tries([
     ['Our run: one plane', () => set({n: spots.length - 1, one: 1 / chance, m: 1})],
     ['A second plane', () => set({n: spots.length - 1, one: 1 / chance, m: 2})],
     ['The same, 3,000 places', () => set({n: 3000, one: 1 / chance, m: 2})],
     ['One clue that luck rarely passes', () => set({n: spots.length - 1, one: 1000, m: 1})],
-  ]), note);
+  ]), h('figcaption', {}, 'The dice are made up. The numbers to start with are those of our run.'));
 
   function set(change) {
     Object.assign(now, change);
@@ -100,8 +100,8 @@ export default async function mount(root) {
     mean.set(e >= 10 ? num(Math.round(e)) : e >= .995 ? e.toFixed(1) : e >= .01 ? e.toFixed(2) : 'under 0.01', 'on average');
     some.set(any() > .995 ? 'over 99 %' : any() < .01 ? 'under 1 %' : `${(any() * 100).toFixed(0)} %`, 'of all rolls');
     const words = `${k ? `${num(k)} of ${num(now.n)} wrong places match${k > 1 ? '' : 'es'}` : 'No wrong place matches'} ${what} in this roll.`
-      + (tally.rolls > 1 ? ` At least one did in ${tally.hit} of your ${tally.rolls} rolls.` : ' The dice are made up. The numbers to start with are those of our run.');
-    if (note.textContent !== words) note.textContent = words;
+      + (tally.rolls > 1 ? ` At least one did in ${tally.hit} of your ${tally.rolls} rolls.` : '');
+    say.set(words);
     s.say(`${now.n} wrong places as dots. ${words}`);
     s.redraw();
   }

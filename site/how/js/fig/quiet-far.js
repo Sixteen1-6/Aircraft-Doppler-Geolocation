@@ -1,7 +1,7 @@
 // How a plane's line sinks into the noise with distance. Left: the four planes we heard, and what they would be at other
 // distances. Right: an invented picture of a line that loud.
 import {stage, C, FONT, text, line, dot, plane, axes, colour} from '../lib/stage.js';
-import {row, choice, readout, h} from '../lib/ui.js';
+import {row, choice, readout, says, tells, h} from '../lib/ui.js';
 import {pass, random, clamp, km} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 
@@ -56,17 +56,17 @@ export default async function mount(root) {
     if (picture) { g.imageSmoothingEnabled = true; g.drawImage(picture, Q.x, Q.y, Q.w, Q.h); }
     text(g, `Invented picture: a plane ${km(d)} away`, Q.x, Q.y - 9, {size: 12, color: C.soft});
   }
-  const which = choice({label: 'As loud as', value: '1', options: [['0', 'Plane 1'], ['1', 'Plane 2, the quietest'], ['2', 'Plane 3'], ['3', 'The Caravan']],
+  const which = choice({label: 'A plane as loud as', value: '1', options: [['0', 'Plane 1'], ['1', 'Plane 2, the quietest'], ['2', 'Plane 3'], ['3', 'The Caravan']],
     change: v => { who = +v; show(); }});
-  const level = readout('Above the noise by', 'hear'), words = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(which, level), words);
+  const say = says(), level = readout('Above the noise by', 'hear');
+  root.append(tells(say, level), row(which), h('figcaption', {}, 'Drag the plane to another distance. Even plane 2, the quietest of the four, would stand '
+    + `${loud(1, limit).toFixed(0)} dB above the noise at ${km(limit, 0)}. The six rings are planes that passed places on our list, and nobody heard them.`));
   function show() {
-    const dB = loud(who, d);
+    const dB = loud(who, d), name = HEARD[who][0].replace(/^[PT]/, a => a.toLowerCase());
     paint();
-    level.set(`${dB.toFixed(0)} dB`, dB > 12 ? 'Impossible to miss.' : dB > 6 ? 'Easy to see.' : dB > LOST ? 'Hard to see.' : 'Gone.');
-    words.textContent = `Drag the plane. ${HEARD[who][0]} at ${km(d)} would stand ${dB.toFixed(0)} dB above the noise. Even the quietest of the four would stand out by `
-      + `${loud(1, limit).toFixed(0)} dB at ${km(limit, 0)}. The six rings are the planes from the picture above that nobody heard.`;
-    s.say(words.textContent);
+    level.set(`${dB.toFixed(0)} dB`);
+    say.set(`From ${km(d)} away, ${name} would be ${dB > 12 ? 'impossible to miss' : dB > 6 ? 'easy to see' : dB > LOST ? 'hard to see' : 'lost in the noise'}.`);
+    s.say(`How far a plane’s line stands above the noise, against its distance. ${say.textContent}`);
     s.redraw();
   }
   s.handle({

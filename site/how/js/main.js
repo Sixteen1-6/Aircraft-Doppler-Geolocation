@@ -26,7 +26,7 @@ for (const el of document.querySelectorAll('.fig[data-fig]')) {
 }
 
 // ---- all the maths, open or closed (one switch at the top, on phones one in the contents)
-const more = [...document.querySelectorAll('.more')], switches = [...document.querySelectorAll('.allmaths')];
+const more = [...document.querySelectorAll('.more:not(.prog)')], switches = [...document.querySelectorAll('.allmaths')];
 for (const box of switches) box.addEventListener('change', () => {
   const top = chaps.find(c => c.getBoundingClientRect().bottom > 90), y = top?.getBoundingClientRect().top;
   for (const b of switches) b.checked = box.checked;
@@ -55,8 +55,9 @@ const show = (el, ...words) => {
   card.replaceChildren(...words);
   card.hidden = false;
   const r = el.getBoundingClientRect(), w = card.offsetWidth, tall = card.offsetHeight;
+  const f = matchMedia('(hover: none)').matches && el.closest('.eq')?.getBoundingClientRect() || r;       // a finger: clear of the whole formula
   card.style.left = `${x + clamp(r.left + r.width / 2 - w / 2, 10, document.documentElement.clientWidth - w - 10)}px`;
-  card.style.top = `${y + (r.top > tall + 70 ? r.top - tall - 9 : r.bottom + 9)}px`;
+  card.style.top = `${y + (f.top > tall + 70 ? f.top - tall - 9 : f.bottom + 9)}px`;
 };
 
 // ---- formulas: point at a symbol, or tap it, to read what it means; the same symbol lights up all over the chapter

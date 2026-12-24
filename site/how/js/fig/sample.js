@@ -1,7 +1,7 @@
 // What a test of n recordings can say about the true rate. Bars: how 100 such tests would come out if the rate under
 // the pink point were the true one (binomial, computed). White dots: 100 invented tests. The band: the exact 95 % interval.
 import {stage, C, calm, text, line, dot} from '../lib/stage.js';
-import {row, choice, button, tries, readout, h} from '../lib/ui.js';
+import {row, choice, button, tries, readout, says, tells, h} from '../lib/ui.js';
 import {random, clamp, mix, ease} from '../lib/physics.js';
 
 const chance = (r, n, p) => {                                  // exactly r right ones among n
@@ -20,8 +20,8 @@ const interval = (r, n) => [r ? where(p => sum(r, n, n, p), .025) : 0, r < n ? w
 const TESTS = {start: {r: 5, n: 20}, date: {r: 1, n: 10}};
 for (const t of Object.values(TESTS)) t.sure = interval(t.r, t.n);
 
-const pct = p => `${(p * 100).toFixed(p < .01 ? 1 : 0)} %`;
-const often = x => x * 100 < .5 ? 'almost never' : x * 100 > 99.5 ? 'nearly always' : `${Math.round(x * 100)} times in 100`;
+const pct = p => `${(p * 100).toFixed(p < .01 ? 1 : 0)}\u00a0%`;
+const often = x => x * 100 < .5 ? 'almost none' : x * 100 > 99.5 ? 'almost all' : `${Math.round(x * 100)} of 100`;
 
 export default function mount(root) {
   let now = TESTS.start, p = .25, one = [], made = [], left = 0, goal = 0, B = null, seed = 11;
@@ -84,10 +84,9 @@ export default function mount(root) {
   const next = random(seed), invent = () => Array.from({length: now.n}, () => next() < p);
 
   const which = choice({label: 'Our result', value: 'start', options: [['start', '5 of 20'], ['date', '1 of 10']], change: k => { now = TESTS[k]; clear(); }});
-  const exact = readout('Exactly our result', 'you'), fewer = readout('That or fewer'), more = readout('That or more'), said = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(which, button('One invented test', () => run(1)), button('100 invented tests', () => run(100))),
-    h('div', {class: 'readouts'}, exact, fewer, more),
-    tries([['Right half the time', () => to(.5)], ['Right one time in ten', () => to(.1)], ['Right one time in four', () => to(.25)]]), said);
+  const say = says(), exact = readout('', 'you'), fewer = readout(''), more = readout('');
+  root.append(tells(say, exact, fewer, more), row(which, button('One invented test', () => run(1)), button('100 invented tests', () => run(100))),
+    tries([['Right half the time', () => to(.5)], ['Right one time in ten', () => to(.1)], ['Right one time in four', () => to(.25)]]));
 
   function run(k) {
     if (k > 1 || made.length > 99) made = [];
@@ -98,17 +97,23 @@ export default function mount(root) {
   function set(q) { p = clamp(q, .002, .998); clear(); }
   function to(q) {                                             // slide there, so the eye can follow the bars
     const from = p, t0 = performance.now();
-    const step = t => { const u = calm.matches ? 1 : clamp((t - t0) / 700, 0, 1); set(mix(from, q, ease(u))); if (u < 1) requestAnimationFrame(step); };
+    const step = t => {
+      const u = calm.matches ? 1 : clamp((t - t0) / 700, 0, 1);
+      say.setAttribute('aria-live', u < 1 ? 'off' : 'polite');  // only the last words are read out
+      set(mix(from, q, ease(u)));
+      if (u < 1) requestAnimationFrame(step);
+    };
     requestAnimationFrame(step);
   }
   function show() {
     const {r, n, sure: [a, b]} = now, low = sum(0, r, n, p), high = sum(r, n, n, p);
-    exact.set(often(chance(r, n, p)), `${r} of ${n}`);
-    fewer.set(often(low), `${r} or fewer`);
-    more.set(often(high), `${r} or more`);
-    said.textContent = p < a ? `If the program were right only ${pct(p)} of the time, ${r} of ${n} would be a surprise: so many right ones hardly ever happen.`
+    for (const [out, name, x] of [[exact, `Exactly ${r} right`, chance(r, n, p)], [fewer, `${r} or fewer`, low], [more, `${r} or more`, high]]) {
+      out.firstChild.textContent = name;
+      out.set(often(x), 'tests');
+    }
+    say.set(p < a ? `If the program were right only ${pct(p)} of the time, ${r} of ${n} would be a surprise: so many right ones hardly ever happen.`
       : p > b ? `If the program were right ${pct(p)} of the time, ${r} of ${n} would be a surprise: so few right ones hardly ever happen.`
-        : `Our result, ${r} of ${n}, fits a true rate of ${pct(p)}. It fits every other rate on the pink band too, from ${pct(a)} to ${pct(b)}.`;
+        : `Our result, ${r} of ${n}, fits a true rate of ${pct(p)}. It fits every other rate on the pink band too, from ${pct(a)} to ${pct(b)}.`);
     s.say(`Bars for 0 to ${n} right recordings, if the true rate were ${pct(p)}. Our result was ${r}.`);
   }
   s.handle({at: () => B ? [B.P(p), B.y] : [0, 0], label: 'The true rate', hint: true, cursor: 'ew-resize', value: () => pct(p),

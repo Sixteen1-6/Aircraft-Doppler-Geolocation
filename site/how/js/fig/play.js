@@ -61,8 +61,8 @@ export default async function mount(root) {
   whole.after(pausing(s));
   s.tap((x, y) => { if (run.phase === 'idle' && y < layout(s.w, s.h).map.h) put(x, y); });
   function put(x, y) {
-    const {map} = layout(s.w, s.h);
-    run.pin = {x: run.view.E(clamp(x, 14, map.w - 14)), y: run.view.N(clamp(y, 40, map.h - 14))};
+    const {map} = layout(s.w, s.h), [w, , e] = WORLD.box, {X, E, N} = run.view;                // all of the pin on the map, and the map ends where the sky does
+    run.pin = {x: E(clamp(x, Math.max(0, X(w)) + 14, Math.min(map.w, X(e)) - 14)), y: N(clamp(y, 40, map.h - 14))};
   }
   function draw(g, w, high, t, dt) {
     const l = layout(w, high);

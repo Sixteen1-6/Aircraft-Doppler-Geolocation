@@ -1,13 +1,13 @@
 // The real hour, before and after the cleaning, with a wipe between the two, and a hunt for the planes in it.
-import {stage, calm, C, text, line, dot, axes, tip, colour} from '../lib/stage.js';
-import {row, choice, button, h} from '../lib/ui.js';
+import {stage, calm, C, text, line, dot, plane, axes, tip, colour} from '../lib/stage.js';
+import {row, choice, button, says, tells, h} from '../lib/ui.js';
 import {hear, at, clamp, mix, ease, clock} from '../lib/physics.js';
 import {json, picture} from '../lib/data.js';
 
 const MIC = [0, 0, 5], MARK = '#193f7a', WORDS = {flat: 'background taken off', clean: 'cleaned'};
 const STEP = {
   flat: 'From every pitch we take away its own usual level, and from every moment its own hiss. The humming lines and the upright stripes fade.',
-  clean: 'Then we also take out every note that holds still for longer than about ten seconds. What is left has to move, and a passing plane does.',
+  clean: 'The background is taken off, and so is every note that holds still for longer than about ten seconds. What is left has to move, and a passing plane does.',
 };
 // Other things in this hour that draw a line: [from s, to s, from Hz, to Hz, name, what gives it away].
 const OTHERS = [
@@ -44,7 +44,7 @@ export default async function mount(root) {
   const SAY = [
     'Plane 1. One smooth fall, by more than an octave.', 'Plane 2. It comes right after the engine of a boat.',
     'Plane 3, faint and low. It was turning as it came by, which gives its line a small hump.',
-    'A fourth plane. Nobody told the program about this one. It has its own story, further down.',
+    'A fourth plane. The search on this page didn’t use it. It has its own story, further down.',
   ];
 
   let side = 'clean', was = 'clean', fade = 1, u = .44, view = [1840, 2480], hint = null, tapped = null, glass = null, A = null;
@@ -55,8 +55,8 @@ export default async function mount(root) {
 
   function layout(w, hh) {
     const small = w < 560;
-    return small ? {small, O: {x: 34, y: 28, w: w - 46, h: hh * .17}, P: {x: 34, y: 28 + hh * .17 + 44, w: w - 46, h: hh * .83 - 108}}
-      : {small, P: {x: 48, y: 44, w: w - 76, h: hh - 88}};
+    return small ? {small, O: {x: 34, y: 62, w: w - 46, h: hh * .16}, P: {x: 34, y: 106 + hh * .16, w: w - 46, h: hh * .84 - 142}}
+      : {small, P: {x: 48, y: 76, w: w - 76, h: hh - 120}};
   }
   const show = (g, name, P, t0, t1, x0, x1, alpha = 1) => {   // one of the three pictures, between two pixels
     if (x1 <= x0) return;
@@ -71,7 +71,11 @@ export default async function mount(root) {
 
   function draw(g, w, hh) {
     A = layout(w, hh);
-    const {small, P, O} = A, V = small ? view : [0, END], cut = P.x + u * P.w;
+    const {small, P, O} = A, V = small ? view : [0, END], cut = P.x + u * P.w, right = P.x + P.w, done = planes.filter(p => p.found).length;
+    const each = w < 345 ? 20 : small ? 23 : 30;              // the game, and how far it is
+    text(g, 'Find the four planes', small ? 14 : P.x, small ? 28 : 33, {size: w < 345 ? 17 : small ? 19 : 23, head: true});
+    for (let i = 0; i < 4; i++) plane(g, right - 11 - (3 - i) * each, small ? 21 : 25, Math.PI / 2, {size: .8 * each, alpha: i < done ? 1 : .28});
+    text(g, `${done} of 4`, right - 4 * each - 7, small ? 27 : 31, {align: 'right', color: C.soft, size: small ? 13 : 14});
     show(g, 'raw', P, ...V, P.x, cut);
     if (fade < 1) show(g, was, P, ...V, cut, P.x + P.w);
     show(g, side, P, ...V, cut, P.x + P.w, fade);
@@ -170,25 +174,25 @@ export default async function mount(root) {
     let best = {d: A.small ? 26 : 22};
     planes.forEach((p, i) => { for (const [a, b] of p.pts) for (const k of [1, 2]) { const d = Math.hypot(A.X(a) - A.X(t), A.Y(k * b) - A.Y(f)); if (d < best.d) best = {d, i, k}; } });
     if (best.i !== undefined) {
-      const p = planes[best.i];
+      const p = planes[best.i], again = p.found;
       p.found = true;
       if (hint === p) hint = null;
       tapped = null;
-      tell(best.k === 2 ? `${p.name}. You found its second line: the same plane also sounds at twice its note.` : SAY[best.i]);
+      const left = planes.filter(q => !q.found).length, more = again ? '' : left ? ` ${['One', 'Two', 'Three'][left - 1]} to go.` : ' That was the last one.';
+      say.set((best.k === 2 ? `${p.name}. You found its second line: the same plane also sounds at twice its note.` : SAY[best.i]) + more);
     } else {
       const other = OTHERS.find(o => t >= o[0] && t <= o[1] && f >= o[2] && f <= o[3]);
       const before = x < A.P.x + u * A.P.w, hum = before && HUMS.some(q => Math.abs(q - f) < 2.2);
       const stripe = before && loud[clamp(Math.floor(t / END * raw.w), 0, raw.w - 1)] > usual + 20;
       tapped = {t, f, name: other?.[4] || (hum ? 'a hum' : stripe ? 'a short noise' : 'hiss')};
-      tell(other?.[5] || (hum ? 'This line holds still for most of the hour: some machine that hums. The note of a passing plane falls.'
+      say.set(other?.[5] || (hum ? 'This line holds still for most of the hour: some machine that hums. The note of a passing plane falls.'
         : stripe ? 'An upright stripe is a short noise with every pitch in it at once: wind, a bump, a voice.'
           : `Only hiss here.${planes.every(p => p.found) ? '' : ' Look for a smooth line that falls, like a stretched S.'}`));
     }
     s.redraw();
     return best.i !== undefined;
   }
-  const count = h('b'), words = h('span'), say = h('figcaption', {'aria-live': 'polite'}, count, ' ', words), step = h('figcaption', {});
-  const tell = str => { count.textContent = `${planes.filter(p => p.found).length} of 4 found.`; words.textContent = str; };
+  const say = says(), step = h('figcaption', {}, STEP.clean);
   const which = choice({label: 'What the right side shows', value: 'clean', options: [['flat', 'Background taken off'], ['clean', 'Steady notes taken out too']], change: v => {
     was = side; side = v; step.textContent = STEP[v];
     const t0 = performance.now(), go = t => { fade = calm.matches ? 1 : clamp((t - t0) / 450, 0, 1); s.redraw(); if (fade < 1) requestAnimationFrame(go); };
@@ -211,15 +215,14 @@ export default async function mount(root) {
     if (!p) return;
     hint = p; tapped = null;
     slide(A.small ? .08 : Math.min(u, p.pts[0][0] / END - .04), p);
-    tell('One of them is in the dashed box. Tap its line.');
+    say.set('One of them is in the dashed box. Tap its line.');
   });
   const all = button('Show all four', () => {
     for (const p of planes) p.found = true;
     hint = tapped = null;
     slide(.08);
-    tell(`Each is one smooth fall, and nothing else in the hour looks like that.${A.small ? ' Slide the box above to see them up close.' : ''}`);
+    say.set(`Here are all four. Each slides down and stays down. An engine that slows down falls in steps, or climbs again.${A.small ? ' Slide the box above to see them up close.' : ''}`);
   }, {main: true});
-  root.append(row(which, help, all), say, step);
-  step.textContent = STEP.clean;
-  tell('Four planes are hiding in this hour. Drag the border to the left to clean the picture, then tap or click where you see one.');
+  root.append(tells(say), row(which, help, all), step);
+  say.set('Drag the border to the left to clean more of the picture. Then tap or click where you see a smooth line that falls.');
 }

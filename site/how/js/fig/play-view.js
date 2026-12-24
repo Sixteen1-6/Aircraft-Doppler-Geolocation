@@ -5,7 +5,7 @@ import {view} from '../lib/maps.js';
 import {WORLD} from './play-world.js';
 
 const [W, S, E, N] = WORLD.box;
-export const FULL = {x: (W + E) / 2, y: (S + N) / 2, r: (E - W) / 2}, LONG = WORLD.minutes * 60;
+export const LONG = WORLD.minutes * 60;
 export const soft = u => ease(clamp(u, 0, 1));
 export const isOver = run => run.phase === 'reveal' || run.phase === 'done';
 export const isFound = run => run.verdict === 'Located';
@@ -17,6 +17,8 @@ export function layout(w, h) {
   const small = w < 560, mh = Math.round(Math.min(w * (N - S) / (E - W), h - (small ? 150 : 176))), left = small ? 34 : 44;
   return {small, map: {w, h: mh}, strip: {x: left, y: mh + 32, w: w - left - 12, h: h - mh - 32 - 28}};
 }
+/** The view of the whole sky. On a low, wide map it is limited by the height, and leaves something free at both sides. */
+const full = ({w, h}) => ({x: (W + E) / 2, y: (S + N) / 2, r: Math.max((E - W) / 2, (N - S) / 2 * w / h)});
 /** cam: the middle of the view and half its width, in metres. */
 export const frame = (cam, {w, h}) => view([cam.x - cam.r, cam.y - cam.r * h / w, cam.x + cam.r, cam.y + cam.r * h / w], w, h, {cover: false});
 
@@ -43,15 +45,15 @@ function toward(a, b, u) {
   const r = a.r * (b.r / a.r) ** u, k = a.r === b.r ? 1 - u : (r - b.r) / (a.r - b.r);
   return {x: mix(b.x, a.x, k), y: mix(b.y, a.y, k), r};
 }
-export function camera(run) {
-  const {phase, u, spot, pin, error} = run, out = far(run);
-  if (out === 1) return FULL;
+export function camera(run, map) {
+  const {phase, u, spot, pin, error} = run, out = far(run), whole = full(map);
+  if (out === 1) return whole;
   let near = {x: spot.x, y: spot.y, r: 2600};
   if (isOver(run) && isFound(run)) {                         // on to the real pin, as close as the error asks for
-    const end = error > 3500 ? FULL : {x: (spot.x + pin.x) / 2, y: (spot.y + pin.y) / 2, r: Math.max(error * 9, 650)};
+    const end = error > 3500 ? whole : {x: (spot.x + pin.x) / 2, y: (spot.y + pin.y) / 2, r: Math.max(error * 9, 650)};
     near = toward(near, end, phase === 'done' ? 1 : soft(u * 1.7));
   }
-  return toward(near, FULL, out);
+  return toward(near, whole, out);
 }
 
 /** The way from the best square up to the found spot, and where the climb is now. */

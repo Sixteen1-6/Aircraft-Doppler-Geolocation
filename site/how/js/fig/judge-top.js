@@ -27,10 +27,9 @@ export default async function mount(root) {
       if (!small) text(g, far, X(i), y0 + 18, {size: 12, align: 'center', ...i === real ? {color: C.you, bold: true} : {color: C.soft}});
     });
     const y = Y(top[0].score);
-    const best = [`Best by sound: ${top[0].score.toFixed(2)} dB,`, `${away(top[0])} from the microphone`], cut = w < 350;
-    (cut ? best : [best.join(' ')]).forEach((words, i) => text(g, words, x0, y - (cut ? 54 - 16 * i : 38), {size}));
+    text(g, `Best by sound, ${away(top[0])} from the microphone`, x0, y - 38, {size});
     g.fillStyle = C.ink; g.fillRect(X(0) - .5, y - 30, 1, 26);
-    text(g, `The real place: ${top[real].score.toFixed(2)} dB`, X(real) - step * .38, y - 12, {size, color: C.you, bold: true});
+    text(g, `The real place, ${(top[0].score - top[real].score).toFixed(1)} dB behind`, X(real) - step * .38, y - 12, {size, color: C.you, bold: true});
     if (small) {
       text(g, '1st', X(0) - step / 2, y0 + 18, {size: 12, color: C.soft});
       text(g, `${count}th`, X(count - 1) + step / 2, y0 + 18, {size: 12, color: C.soft, align: 'right'});
@@ -39,4 +38,5 @@ export default async function mount(root) {
   }
   const point = x => { on = x === null ? -1 : clamp(Math.floor((x - x0) / step), 0, count - 1); };
   s.hover(point); s.tap(point);                               // a tap leaves the words standing when the finger is lifted
+  root.append(h('figcaption', {}, 'Point at or tap a bar to read it.'));
 }

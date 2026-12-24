@@ -1,7 +1,7 @@
 // A plane seen from above, its waves as rings, and a microphone to move. Real distances and speeds: only the number of
 // rings is thinned out, one for each second of sound. x runs along the flight path, y away from it, both in metres.
 import {stage, watch, C, text, line, dot, plane, pin, axes, ticks} from '../lib/stage.js';
-import {h, row, slider, button, tries, readout} from '../lib/ui.js';
+import {h, row, slider, pausing, tries, readout, says, tells} from '../lib/ui.js';
 import {pass, limits, clamp, mix, ease, SOUND} from '../lib/physics.js';
 import {hold, listen, stop} from '../lib/sound.js';
 
@@ -95,7 +95,8 @@ export default function mount(root) {
   function words(g, now, px, py, gx, small, fade) {
     const up = mic.y > 0, b = V.y0 + (up ? -46 : 44), say = (str, a, y, color) => text(g, str, a, y, {size: 12, color, align: 'center', halo: C.sea});
     const beside = py + 19 > V.H - 40 && px < 1000 * V.k + 72;                                  // the scale is under the pin
-    text(g, 'the microphone', beside ? px + 20 : clamp(px, 56, V.W - 56), beside ? py - 22 : Math.min(V.H - 8, py + 19), {color: C.you, bold: true, align: beside ? 'left' : 'center', halo: C.sea});
+    text(g, 'the microphone', beside ? px + 20 : clamp(px, 56, V.W - 56), beside ? py - 22 : Math.min(V.H - 8, py + 19),
+      {color: C.you, bold: true, align: beside ? 'left' : 'center', halo: C.sea});
     if (still() || fade < 1) return;                         // the other words stay on the far side of the path
     if (gx > 0 && gx < V.W) {
       const a = clamp(gx, 80, V.W - 80);
@@ -176,18 +177,15 @@ export default function mount(root) {
     label: 'Plane’s speed', min: 0, max: 275, step: 5, value: v, kind: 'know', write: a => a ? `${a} m/s, ${Math.round(a * 3.6)} km/h` : 'standing still',
     change: a => {                                           // the same moment, at another speed
       cancelAnimationFrame(tween);
-      const there = still() ? x : mic.x + (x - mic.x) * a / v;
+      const there = still() ? x : mic.x + (x - mic.x) * a / v, edge = (V ? V.half : 4000) * .8;
       v = a;
-      if (!still()) x = Math.max(there, ends()[0]);
+      x = still() ? clamp(x, -edge, edge) : Math.max(there, ends()[0]);
       said(); s.redraw();
     },
   });
-  const hear = listen('Hear it', () => { run(true); note = hold({done: () => { note = null; }}); });
-  const pause = button('Pause', () => run(!s.playing));
-  function run(on) {
-    if (on) s.play(); else { s.pause(); stop(); }
-    pause.textContent = on ? 'Pause' : 'Play';
-  }
+  const hear = listen('Hear it', () => { s.play(); note = hold({done: () => { note = null; }}); });
+  const pause = pausing(s);
+  pause.addEventListener('click', () => { if (!s.playing) stop(); });
   function go(to, ms = 900) {                                 // slide over, so the eye can follow
     cancelAnimationFrame(tween);
     const a = {v, x: mic.x, y: mic.y}, t0 = performance.now(), b = {...a, ...to};
@@ -205,35 +203,36 @@ export default function mount(root) {
     ['Stop the plane', () => { if (Math.abs(x) > V.half * .7) x = -V.half * .4; go({v: 0}); }],
     ['Stand right under its path', () => { x = Math.min(x, mic.x - 1500); go({v: Math.max(v, START.v), y: 0}); }],
     ['Stand far away', () => { x = Math.min(x, mic.x - 2000); go({v: Math.max(v, START.v), y: 1e5}); }],
-    ['Fly at 0.8 of the speed of sound', () => { x = ends()[0]; go({v: 275, x: START.x, y: START.y}); }],
     ['Start again', () => go(START)],
   ]);
-  const front = readout('Rings in front are', 'hear'), back = readout('Rings behind are', 'hear'), old = readout('What you hear is', 'hear');
-  const says = h('p', {class: 'says', 'aria-live': 'polite'});
-  root.append(row(speed, hear, pause), h('div', {class: 'readouts'}, front, back, old), ideas, says, h('figcaption', {},
-    `One ring stands for one second of sound. The real waves are only ${(SOUND / F0).toFixed(0)} metres apart, ${F0} of them for every ring you see. `,
-    'The picture runs three times faster than life and “Hear it” plays the note an octave higher. The plane is invented, and its height is left out.'));
+  const say = says(), front = readout('Rings in front are', 'hear'), back = readout('Rings behind are', 'hear');
+  root.append(tells(say, front, back), row(speed, hear, pause), ideas, h('figcaption', {},
+    `Real waves are about ${(SOUND / F0).toFixed(0)} metres apart, too close together to draw. Each ring here stands for one second of sound, which is ${F0} waves. `,
+    'The picture runs three times faster than life, and “Hear it” plays the note an octave higher. The plane is invented, and its height is left out.'));
 
   function numbers(now) {
-    front.set(`${Math.round(SOUND - v)} m apart`, still() ? '' : 'crowded, the plane flies after them');
-    back.set(`${Math.round(SOUND + v)} m apart`, still() ? '' : 'stretched, it flies away from them');
-    const age = now.r / SOUND;
-    old.set(`${age.toFixed(0)} s old`, still() ? '' : `the plane has flown on ${(v * age / 1000).toFixed(1)} km since`);
+    front.set(`${Math.round(SOUND - v)} m apart`, still() ? 'the same on all sides' : 'the plane follows them');
+    back.set(`${Math.round(SOUND + v)} m apart`, still() ? 'the same on all sides' : 'it flies away from them');
+    tell(now);
   }
-  function said() {                                           // the point of the picture, in words
-    const [hi, lo] = limits({v, f0: F0}), d = Math.abs(mic.y);
+  function tell(now) {                                         // what is happening, in words
+    const [hi, lo] = limits({v, f0: F0}), d = Math.abs(mic.y), part = now.rate / Math.max(v, 1);     // from -1, coming, to 1, leaving
     const what = still() ? `The plane stands still. All rings have the same centre and arrive evenly, so you hear its own note, ${F0} Hz, all the time.`
-      : v > 240 ? `At ${(v / SOUND).toFixed(1)} of the speed of sound the rings crowd together in front of the plane. The note comes in at up to ${hi.toFixed(0)} Hz and leaves at ${lo.toFixed(0)}.`
+      : v > 240 ? `At ${(v / SOUND).toFixed(1)} of the speed of sound the rings crowd together in front. The note falls from ${hi.toFixed(0)} to ${lo.toFixed(0)} Hz.`
         : d < 150 ? 'Right under the path the plane comes straight at you and then straight away from you. The note drops in one step.'
-          : d > 2600 ? 'From far away the distance changes slowly, so the note slides down gently. How far it falls in the end depends only on the speed.'
-            : 'Watch the ticks: close together while the plane is coming, wider apart once it has passed.';
-    if (says.textContent !== what) says.textContent = what;
-    const falls = still() ? `The note stays at ${F0} hertz.` : `The note falls from about ${hi.toFixed(0)} to ${lo.toFixed(0)} hertz.`;
-    s.say(`Seen from above, a plane sends out rings of sound and a microphone ${(d / 1000).toFixed(1)} km from its path hears them. ${falls}`);
+          : d > 2300 ? 'From far away the plane takes longer to go past, so the note slides down gently. In the end it falls just as far.' : null;
+    say.setAttribute('aria-live', what ? 'polite' : 'off');    // the words below change by themselves, too often to be read out
+    say.set(what || (part < -.7 ? 'The plane is coming. Each ring starts closer to you than the last, so they arrive close together, and the note is high.'
+      : part < .7 ? 'The plane is going past. The gaps between the rings grow, and the note falls.'
+        : 'The plane is leaving. Each ring starts further away than the last, so they arrive far apart, and the note is low.'));
+  }
+  function said() {
+    const [hi, lo] = limits({v, f0: F0}), falls = still() ? `The note stays at ${F0} hertz.` : `The note falls from about ${hi.toFixed(0)} to ${lo.toFixed(0)} hertz.`;
+    s.say(`Seen from above, a plane sends out rings of sound and a microphone ${(Math.abs(mic.y) / 1000).toFixed(1)} km from its path hears them. ${falls}`);
   }
   said();
   numbers(heard());
-  if (!s.playing) { x = 900; pause.textContent = 'Play'; s.redraw(); }        // less motion wanted: a telling moment, standing still
+  if (!s.playing) { x = 900; s.redraw(); }                    // less motion wanted: a telling moment, standing still
   watch(box, 0, on => { if (!on) note?.stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) note?.stop(); });
 }

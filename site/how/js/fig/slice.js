@@ -1,7 +1,7 @@
 // How a picture of sound is made: take a short piece, measure how much of each pitch is in it, paint that as one column,
 // move on. The sound is invented (hiss, two hums, two knocks and a passing plane), the measuring is real.
 import {stage, calm, C, text, line, axes, lut} from '../lib/stage.js';
-import {row, slider, button, tries, h} from '../lib/ui.js';
+import {row, slider, button, tries, says, tells, h} from '../lib/ui.js';
 import {pass, random, clamp, mix, ease} from '../lib/physics.js';
 import {addTone, spectrogram} from '../lib/dsp.js';
 import {listen, play, stop} from '../lib/sound.js';
@@ -146,8 +146,7 @@ export default function mount(root) {
     g.fillStyle = C.hear; g.fill();
     line(g, [[bx, B.y], [bx, B.y + B.h]], {color: C.line, width: 1});
     for (const [name, f, off] of [['the plane', pass(pos, PLANE).f, small ? -11 : -15], ['the hum', (HUMS[0] + HUMS[1]) / 2, small ? 18 : 22]]) {
-      const near = now.subarray(Math.max(0, Math.floor((f - 3 - LO) / (HI - LO) * NF)), Math.floor((f + 3 - LO) / (HI - LO) * NF)), top = Math.max(...near);
-      if (top > 7.5) text(g, small ? name.slice(4) : `${name}, ${f.toFixed(0)} Hz`, B.x + B.w, Y(f) + off, {size: 12, align: 'right', halo: C.bg});
+      if (loud(f) > 7.5) text(g, small ? name.slice(4) : `${name}, ${f.toFixed(0)} Hz`, B.x + B.w, Y(f) + off, {size: 12, align: 'right', halo: C.bg});
     }
 
     const label = (words, bx0, y) => text(g, words, bx0, y, {size: small ? 12 : 13, color: C.soft});
@@ -160,30 +159,46 @@ export default function mount(root) {
     note(small ? 'hum' : 'a hum', 24, HUMS[1], -13);
     note(small ? 'knock' : 'a knock', 6, 214, 12);
   }
+
+  // ---- in words: what happens while it paints, what the length of the window does, and what the window holds
+  const PAINTING = 'The window moves along the sound. How much of each pitch is in it becomes one column of the picture, bright where there is a lot.';
+  const say = says(PAINTING);
+  const ofLength = () => win > 1.7 ? 'A long window tells pitches apart very finely: the hum turns out to be two hums. But the knock becomes a broad stripe, and the steep part of the fall washes out.'
+    : win < .45 ? 'A short window tells exactly when something happens: the knock turns out to be two knocks. But the line of the plane is smeared over many pitches.'
+      : 'About a second is a good middle: the line of the plane is thin, and you can still see when things happen.';
+  const loud = f => Math.max(...now.subarray(Math.max(0, Math.floor((f - 3 - LO) / (HI - LO) * NF)), Math.floor((f + 3 - LO) / (HI - LO) * NF)));
+  const inside = () => {
+    if (KNOCKS.some(k => Math.abs(k - pos) < win / 2)) return 'In the window now: a knock. It holds every pitch at once, so the whole column lights up.';
+    const f = pass(pos, PLANE).f, plane = loud(f) > 7.5 ? `the plane at ${f.toFixed(0)}\u00a0Hz` : 'the plane, smeared over many pitches';
+    return `In the window now: ${plane}, the hum at ${(HUMS[0] + HUMS[1]) / 2}\u00a0Hz, and hiss, which has a little of every pitch.`;
+  };
+
+  // ---- the window by hand
+  const take = to => { halt(); go(to); say.set(inside()); };
   s.handle({
     at: () => A ? [clamp(A.wave.x + pos / SECS * A.wave.w, 0, s.w), A.wave.y + A.wave.h / 2] : [0, 0], label: 'The window on the sound', hint: true, cursor: 'ew-resize',
     value: () => `${pos.toFixed(1)} seconds`,
-    move: px => { halt(); go((px - A.wave.x) / A.wave.w * SECS); },
-    nudge: (dx, dy, big) => { halt(); go(pos + (dx || -dy) * (big ? 2 : .2)); },
+    move: px => take((px - A.wave.x) / A.wave.w * SECS),
+    nudge: (dx, dy, big) => take(pos + (dx || -dy) * (big ? 2 : .2)),
   });
-  s.scrub((px, py, phase) => { if (phase !== 'end' && px < A.wave.x + A.wave.w + 12) { halt(); go((px - A.wave.x) / A.wave.w * SECS); } });
+  s.scrub((px, py, phase) => { if (phase !== 'end' && px < A.wave.x + A.wave.w + 12) take((px - A.wave.x) / A.wave.w * SECS); });
 
   // ---- controls
   const words = v => v < .995 ? `${v.toFixed(2)} s` : `${v.toFixed(1)} s`;
   const start = button('Paint it again', () => {
-    if (sweep) { stop(); halt(); return; }
+    if (sweep) { stop(); halt(); say.set(ofLength()); return; }
     stop();
     begin(2.4);
   }, {main: true});
   function begin(speed) {
     seen.fill(0); pen.clearRect(0, 0, NT, NF);
     pos = 0; rate = speed; sweep = true;
-    start.textContent = 'Stop';
+    start.textContent = 'Stop'; say.set(PAINTING);
     s.play(); s.redraw();
   }
   function halt() { sweep = false; start.textContent = 'Paint it again'; s.pause(); }
   function finish() {                                         // back to the middle of the fall, where there is something to see
-    halt();
+    halt(); say.set(ofLength());
     const from = pos, t0 = performance.now(), step = t => {
       if (sweep) return;
       const u = ease(clamp((t - t0) / 1100, 0, 1));
@@ -193,18 +208,12 @@ export default function mount(root) {
     requestAnimationFrame(step);
   }
   const length = slider({label: 'Length of the window', min: Math.log2(.1), max: 2, step: .01, value: 0, write: v => words(2 ** v), change: v => set(2 ** v), kind: 'know'});
-  const say = h('figcaption', {'aria-live': 'polite'});
   function set(v) {
     win = v; length.value = Math.log2(v);
     for (let i = 0; i < NT; i++) if (seen[i] === 1) seen[i] = 2;
     now = measure(pos); tip.putImageData(column(now), 0, 0);
     repaint();
-    const all = v > 1.7 ? 'A long window tells pitches apart very finely: the hum turns out to be two hums. '
-        + 'But everything that happens within the window is mixed up, so the knock becomes a broad stripe and the steep part of the fall washes out.'
-      : v < .45 ? 'A short window tells exactly when something happens: the knock turns out to be two knocks. '
-        + 'But it hardly tells pitches apart, so the line of the plane is smeared over many notes.'
-        : 'About a second is a good middle: the line of the plane is thin, and you can still see when things happen.';
-    if (say.textContent !== all) say.textContent = all;
+    say.set(ofLength());
   }
   const aloud = () => {                                       // finer samples, played twice as fast, while the window runs along
     speaker ||= finer(x.slice(Math.round(PAD * FS), Math.round((PAD + SECS) * FS)).map(v => clamp(v, -6, 6)), 5);
@@ -213,10 +222,10 @@ export default function mount(root) {
   };
   const whole = () => { if (!sweep) { for (let i = 0; i < NT; i++) if (!seen[i]) seen[i] = 2; } };      // the tries need the whole picture
   root.append(
-    row(start, listen('Hear it', aloud), length),
+    tells(say), row(start, listen('Hear it', aloud), length),
     tries([['A very short window', () => { whole(); set(.1); }], ['A very long one', () => { whole(); set(4); }], ['One second', () => { whole(); set(1); }]]),
-    say, h('figcaption', {}, 'An invented sound: hiss, a hum, a knock and a passing plane. “Hear it” plays it twice as fast, so everything is an octave higher.'));
+    h('figcaption', {}, 'An invented sound: hiss, a hum, a knock and a passing plane. “Hear it” plays it twice as fast, so everything is an octave higher.'));
   if (calm.matches) { seen.fill(2); repaint(); } else { start.textContent = 'Stop'; seen.fill(2, 0, index(pos) + 1); repaint(); }
-  tip.putImageData(column(now), 0, 0);
   set(1);
+  if (sweep) say.set(PAINTING);
 }

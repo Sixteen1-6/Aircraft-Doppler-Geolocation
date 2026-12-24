@@ -1,13 +1,13 @@
 // The opening: a real flight over Long Island Sound, its sound spreading over the water, and the note one microphone
 // hears of it. A small program on the graphics chip works out, for every pixel, when the sound arriving there now was sent.
-import {stage, watch, calm, C, FONT, HEAD, text, line, dot, plane, pin} from '../lib/stage.js';
-import {h, button} from '../lib/ui.js';
-import {hear, at, where, nearest, clamp, SOUND} from '../lib/physics.js';
+import {stage, watch, calm, C, FONT, text, line, dot, plane, pin} from '../lib/stage.js';
+import {h, pausing} from '../lib/ui.js';
+import {hear, at, where, nearest, clamp, mix, SOUND} from '../lib/physics.js';
 import {hold, listen, stop} from '../lib/sound.js';
 import {json} from '../lib/data.js';
 
 const SPEED = 12, BEFORE = 135, AFTER = 140, GAP = 28;       // times faster than life; seconds shown; pixels between two rings
-const LOW = 84, HIGH = 192;                                  // the notes that fit in the strip, Hz
+const LOW = 88, HIGH = 198;                                  // the notes that fit in the strip, Hz: 94 to 197 are heard on this map
 
 const VERTEX = `#version 300 es
 void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(p, 0., 1.); }`;
@@ -38,19 +38,34 @@ void main() {
   float loud = 1. / (1. + R / 5.5) * fade * smoothstep(0., 6., s);
   vec3 c = texture(chart, px / size).rgb;
   c += (vec3(.20, .44, .80) * tail + vec3(.55, .74, .95) * front) * loud + vec3(.25, .42, .62) * exp(-R / 1.1) * fade;
-  c *= mix(1. - shade * .72, 1., smoothstep(.2, .6, px.x / size.x));      // darker behind the words
+  c *= mix(1. - shade * .74, 1., smoothstep(.28, .64, px.x / size.x));     // darker behind the words
   color = vec4(c, 1.);
 }`;
+
+// The coast in the data is a chain of straight pieces. Its corners are cut off by 350 metres at most, twice: that makes
+// it a coast again.
+function round(ring) {
+  let pts = ring.slice(String(ring[0]) === String(ring.at(-1)) ? 1 : 0);
+  for (let n = 0; n < 2; n++) pts = pts.flatMap(([x, y], i) => {
+    const [a, b] = pts[(i + 1) % pts.length], u = Math.min(.25, 350 / Math.hypot(a - x, b - y));
+    return [[mix(x, a, u), mix(y, b, u)], [mix(x, a, 1 - u), mix(y, b, 1 - u)]];
+  });
+  return pts;
+}
 
 export default async function mount(root) {
   const {planes, land, origin} = await json('planes.json');
   const home = root.closest('section'), king = planes[1], track = king.track, t0 = track[0][0], from = king.closest - BEFORE, to = king.closest + AFTER;
-  const mic = {x: 0, y: 0, heard: null, rings: []};
+  const shores = land.map(round), mic = {x: 0, y: 0, d: 0, heard: null, rings: []};
   let v = null, every = 3, start = calm.matches ? BEFORE + 9 : BEFORE - 62, held = null;
+  let before = null, busy = false, touched = 0;               // what was heard where the microphone stood before; is it being moved?
 
   const box = h('div');
   root.append(box);
-  const s = stage(box, {draw, auto: true, ratio: 2, narrow: .8, label: 'Night map of Long Island Sound. A plane flies past a microphone, its sound spreads in rings, and the note at the microphone falls.'});
+  const s = stage(box, {
+    draw, auto: true, ratio: 2, narrow: .8,
+    label: 'Night map of Long Island Sound. A plane flies past a microphone, its sound spreads in rings, and the note at the microphone falls.',
+  });
   const chart = document.createElement('canvas');
   let sea = null;                                             // the graphics chip's part, or null: then rings are drawn one by one
 
@@ -60,32 +75,33 @@ export default async function mount(root) {
   function listenAt(x, y) {
     mic.x = x; mic.y = y;
     mic.heard = hear(track, [x, y, 5]);
+    mic.d = nearest(track, [x, y, 5]).d;
     mic.rings = [];
     for (let j = 0, t; (t = t0 + j * every) < track.at(-1)[0]; j++) {
       const [a, b, z] = where(track, t);
       mic.rings.push(t + Math.hypot(a - x, b - y, z - 5) / SOUND);
     }
   }
-  const note = t => king.f0 * at(mic.heard, t);
+  const note = (t, heard = mic.heard) => king.f0 * at(heard, t);
 
-  // ---- the map: the same place in every size, with the flight in the open part of the picture
+  // ---- the map: the same place in every size, with the flight in the open part of the picture. Under it the strip.
   function layout(w, h) {
     const wide = w > 960, km = wide ? 52 : clamp(w / 24, 21, 32), k = w / km / 1000, strip = wide && h > 610 ? 172 : 138;
-    const east = wide ? -6000 : -1200, north = (h - strip) * (wide ? .57 : .55) / k;
+    const east = wide ? -6000 : 1400, north = (h - strip) * (wide ? .57 : .55) / k, top = h - strip + (wide ? 54 : 49), foot = h - (strip > 150 ? 32 : 35);
     v = {w, h, k, strip, wide, gut: Math.max(w * .05, 16, wide ? w / 2 - 620 : 0),
-      X: x => w / 2 + (x - east) * k, Y: y => (north - y) * k, E: a => east + (a - w / 2) / k, N: b => north - b / k};
+      X: x => w / 2 + (x - east) * k, Y: y => (north - y) * k, E: a => east + (a - w / 2) / k, N: b => north - b / k,
+      T: t => (t - from) / (to - from) * w, F: f => mix(foot, top, (f - LOW) / (HIGH - LOW))};
     every = GAP / (k * SOUND);
     measure();
     paint();
     listenAt(mic.x, mic.y);
-    home.querySelector('.waves').textContent = `about ${Math.round(every * king.f0 / 10) * 10}`;
     home.style.setProperty('--strip', `${strip}px`);
   }
   // How far the words reach that stand on the picture on wide screens: the pin stays out from under them.
   function measure() {
     const {left, top} = box.getBoundingClientRect(), r = document.createRange();
     v.words = [0, 0];
-    for (const e of v.wide ? home.querySelectorAll('.say > :not(.fine)') : []) {
+    for (const e of v.wide ? home.querySelectorAll('.say > *') : []) {
       r.selectNodeContents(e);
       const {right, bottom} = r.getBoundingClientRect();
       v.words = [Math.max(v.words[0], right - left), Math.max(v.words[1], bottom - top)];
@@ -99,7 +115,7 @@ export default async function mount(root) {
     deep.addColorStop(0, '#0a2a55'); deep.addColorStop(1, '#05152d');
     g.fillStyle = deep; g.fillRect(0, 0, w, h);
     const shore = new Path2D();
-    for (const ring of land) { ring.forEach(([x, y], i) => i ? shore.lineTo(X(x), Y(y)) : shore.moveTo(X(x), Y(y))); shore.closePath(); }
+    for (const ring of shores) { ring.forEach(([x, y], i) => i ? shore.lineTo(X(x), Y(y)) : shore.moveTo(X(x), Y(y))); shore.closePath(); }
     g.lineJoin = 'round';
     for (const [width, alpha] of [[46, .05], [30, .06], [17, .08], [8, .11]]) { g.strokeStyle = `rgba(125, 184, 255, ${alpha})`; g.lineWidth = width; g.stroke(shore); }
     const ground = g.createLinearGradient(0, 0, 0, h);
@@ -120,6 +136,8 @@ export default async function mount(root) {
   let last = 0, slow = 0, seen = 0;
   function draw(g, w, h, t, dt) {
     if (!v || v.w !== w || v.h !== h) layout(w, h);
+    if (knob.held) start -= dt * SPEED;                       // the clock waits while you hold it
+    if (busy && !hand.held && performance.now() - touched > 900) busy = false;
     const T = time(), edge = Math.min(1, (T - from) / 9, (to - T) / 9), {X, Y} = v;
     if (sea) {
       const clock = performance.now();
@@ -128,11 +146,9 @@ export default async function mount(root) {
       last = dt ? clock : 0;
     } else rings(g, T, edge);
 
-    g.save();
-    g.translate(X(v.wide ? -8600 : -7300), Y(v.wide ? 8300 : 7900)); g.rotate(-.42);
-    g.font = `italic ${v.wide ? 17 : 14}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d6e6fcb8';
-    g.fillText('Long Island Sound', 0, 0);
-    g.restore();
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#d6e6fcb8';
+    g.font = `italic ${v.wide ? 16 : 13}px ${FONT}`; g.fillText('Long Island Sound', X(v.wide ? 13900 : 7600), v.wide ? 40 : 28);
+    g.font = `${v.wide ? 18 : 14}px ${FONT}`; g.fillText('Long Island', X(v.wide ? 11900 : 5600), Y(-4200));
     g.save();                                                 // the flight: flown, and still to come
     g.globalAlpha = .75 * edge;
     line(g, track.filter(p => p[0] <= T).map(p => [X(p[1]), Y(p[2])]), {width: 1.2, alpha: .55});
@@ -146,8 +162,7 @@ export default async function mount(root) {
     }
     g.globalAlpha = 1;
     pin(g, mx, my, {size: v.wide ? 1.35 : 1.15});
-    const right = mx < w - 130;
-    number(g, f, mx + (right ? 24 : -24), my - (v.wide ? 34 : 28), right);
+    tag(g, f, mx, my - (v.wide ? 34 : 28));
 
     const [a, b] = where(track, T), [a1, b1] = where(track, T + 2);
     plane(g, X(a), Y(b), Math.atan2(a1 - a, b1 - b), {size: v.wide ? 46 : 36, alpha: Math.max(0, edge)});
@@ -155,13 +170,17 @@ export default async function mount(root) {
     if (held?.on) held.set(2 * f, Math.max(0, edge) * clamp(4500 / Math.hypot(a - mic.x, b - mic.y, 1000), .12, 1));
   }
 
-  function number(g, f, x, y, right) {
-    const words = `${f.toFixed(0)} Hz`, size = v.wide ? 22 : 18;
-    g.font = `600 ${size}px ${HEAD}`;
-    const w = g.measureText('188 Hz').width + 18;
-    g.fillStyle = '#05152dd9';
-    g.beginPath(); g.roundRect(right ? x : x - w, y - size * .72, w, size * 1.44, size * .72); g.fill();
-    text(g, words, right ? x + 9 : x - 9, y + size * .06, {size, head: true, color: C.hear, align: right ? 'left' : 'right', base: 'middle'});
+  // Beside the pin: the note it hears now, and what to do. Once that is done, how near the plane comes there.
+  function tag(g, f, x, y) {
+    const words = before ? ['plane passes', `${(mic.d / 1000).toFixed(1)} km away`] : ['Drag the', 'microphone'], lines = v.wide ? [words.join(' ')] : words;
+    const big = v.wide ? 23 : 19, small = v.wide ? 14 : 13;
+    g.font = `400 ${small}px ${FONT}`;
+    const w = Math.max(...lines.map(l => g.measureText(l).width)) + 26, tall = big + lines.length * (small + 4) + 18;
+    const a = x + 24 + w < v.w - 8 ? x + 24 : x - 24 - w, b = y - big * .7 - 6;
+    g.fillStyle = '#071b38f0';
+    g.beginPath(); g.roundRect(a, b, w, tall, 12); g.fill();
+    text(g, `${f.toFixed(0)} Hz`, a + 13, b + 8, {size: big, head: true, color: C.hear, base: 'top'});
+    lines.forEach((l, i) => text(g, l, a + 13, b + big + 13 + i * (small + 4), {size: small, base: 'top'}));
   }
 
   // Without the graphics chip: every ring is a circle around the place where the plane was when it sent it.
@@ -180,73 +199,85 @@ export default async function mount(root) {
     }
     g.globalAlpha = 1;
     if (v.wide) {                                             // darker behind the words
-      const shade = g.createLinearGradient(v.w * .2, 0, v.w * .6, 0);
-      shade.addColorStop(0, '#05152db8'); shade.addColorStop(1, '#05152d00');
+      const shade = g.createLinearGradient(v.w * .28, 0, v.w * .64, 0);
+      shade.addColorStop(0, '#05152dbd'); shade.addColorStop(1, '#05152d00');
       g.fillStyle = shade; g.fillRect(0, 0, v.w, v.h);
     }
     g.restore();
   }
 
-  // The strip along the bottom: the note over time, and one tick for every ring as it arrives.
+  // The strip along the bottom: the note over time, here and where the microphone stood before, and one tick for every
+  // ring as it arrives.
+  const curve = heard => Array.from({length: 161}, (_, i) => { const t = mix(from, to, i / 160); return [v.T(t), v.F(note(t, heard))]; });
   function strip(g, w, h, T, f) {
-    const top = h - v.strip, pad = v.wide ? 54 : 49, foot = 30, x = t => (t - from) / (to - from) * w;
-    const y = n => top + pad + (HIGH - n) / (HIGH - LOW) * (v.strip - pad - foot);
+    const top = h - v.strip, x = v.T(T), y = v.F(f), halo = '#05152d', size = v.wide ? 14 : 13;
     const shade = g.createLinearGradient(0, top - 26, 0, top + 34);
     shade.addColorStop(0, '#05152d00'); shade.addColorStop(1, '#05152de0');
     g.fillStyle = shade; g.fillRect(0, top - 26, w, v.strip + 26);
-    const curve = [];
-    for (let i = 0; i <= 160; i++) { const t = from + (to - from) * i / 160; curve.push([x(t), y(note(t))]); }
-    line(g, curve, {color: C.hear, width: 2, alpha: .38});
-    const n = curve.findIndex(p => p[0] > x(T));
-    line(g, [...curve.slice(0, n < 0 ? curve.length : n), [x(T), y(f)]], {color: C.hear, width: 3.5});
+    const now = curve(mic.heard), n = now.findIndex(p => p[0] > x);
+    if (before) line(g, curve(before), {width: 1.4, dash: [2, 5], alpha: .7});
+    line(g, now, {color: C.hear, width: 2, alpha: .38});
+    line(g, [...now.slice(0, n < 0 ? now.length : n), [x, y]], {color: C.hear, width: 3.5});
     g.lineWidth = 1.5; g.strokeStyle = C.hear;
     for (const pass of [false, true]) {
       g.globalAlpha = pass ? .95 : .35;
       g.beginPath();
-      for (const r of mic.rings) if (r > from && r < to && r <= T === pass) { g.moveTo(x(r), h - 19); g.lineTo(x(r), h - 8); }
+      for (const r of mic.rings) if (r > from && r < to && r <= T === pass) { g.moveTo(v.T(r), h - 19); g.lineTo(v.T(r), h - 8); }
       g.stroke();
     }
     g.globalAlpha = 1;
-    dot(g, x(T), y(f), 6.5, C.hear, C.ink);
-    const late = x(T) > w - 86;
-    text(g, `${f.toFixed(0)} Hz`, x(T) + (late ? -10 : 10), y(f) - 12, {size: v.wide ? 19 : 16, head: true, color: C.hear, halo: '#05152d', align: late ? 'right' : 'left'});
-    text(g, 'The note at the microphone', v.gut, top + 18, {size: v.wide ? 14 : 13, color: C.ink, halo: '#05152d99'});
-    if (v.wide) text(g, 'one tick for each ring that arrives', w - v.gut, h - 27, {size: 12, color: C.soft, align: 'right', halo: '#05152d'});
+    text(g, `${note(from).toFixed(0)} Hz`, v.gut, now[0][1] - 11, {size, color: C.hear, halo});
+    text(g, `${note(to).toFixed(0)} Hz`, w - v.gut, now[160][1] - 11, {size, color: C.hear, halo, align: 'right'});
+    dot(g, x, y, 6.5, C.hear, C.ink);
+    const end = v.gut + text(g, before ? 'The note here' : 'The note at the microphone', v.gut, top + 18, {size, halo: '#05152d99'});
+    if (before) {
+      line(g, [[end + 14, top + 13], [end + 40, top + 13]], {width: 1.4, dash: [2, 5], alpha: .7});
+      text(g, 'where it stood before', end + 48, top + 18, {size, color: C.soft, halo: '#05152d99'});
+    }
+    text(g, 'one tick for each ring that arrives', w - v.gut, h - 27, {size: 12, color: C.soft, align: 'right', halo});
   }
 
   // ---- hands on
   function place(x, y) {
+    if (!busy) before = mic.heard;
+    busy = true;
+    touched = performance.now();
     const right = v.words[0] + 26, bottom = v.words[1] + 66;
     if (x < right && y < bottom) { if (right - x < bottom - y) x = right; else y = bottom; }
     listenAt(v.E(clamp(x, 18, v.w - 18)), v.N(clamp(y, v.wide ? 56 : 48, v.h - v.strip - 6)));
+    clearTimeout(tell.later);
+    tell.later = setTimeout(tell, 700);
   }
   const told = h('p', {class: 'sr', 'aria-live': 'polite'});
   const tell = () => {
-    const near = nearest(track, [mic.x, mic.y, 5]);
-    told.textContent = `At this place the note falls from ${note(near.heard - 45).toFixed(0)} to ${note(near.heard + 45).toFixed(0)} hertz, and the plane comes as close as ${(near.d / 1000).toFixed(1)} kilometres.`;
+    const mid = nearest(track, [mic.x, mic.y, 5]).heard;
+    told.textContent = `At this place the note falls from ${note(mid - 45).toFixed(0)} to ${note(mid + 45).toFixed(0)} hertz, `
+      + `and the plane comes as close as ${(mic.d / 1000).toFixed(1)} kilometres.`;
   };
-  s.handle({
+  const seek = x => { start += mix(from, to, clamp(x / v.w, 0, .999)) - time(); };
+  const hand = s.handle({
     label: 'Microphone', hint: true, size: 60,
     at: () => v ? [v.X(mic.x), v.Y(mic.y) - 20] : [0, 0],
-    value: () => v ? `${note(time()).toFixed(0)} hertz now, plane at its closest ${(nearest(track, [mic.x, mic.y, 5]).d / 1000).toFixed(1)} kilometres away` : undefined,
-    move: (x, y) => { place(x, y + 20); clearTimeout(tell.later); tell.later = setTimeout(tell, 700); },
+    value: () => v ? `${note(time()).toFixed(0)} hertz now, plane at its closest ${(mic.d / 1000).toFixed(1)} kilometres away` : undefined,
+    move: (x, y) => place(x, y + 20),
   });
-  s.tap((x, y) => {
-    if (y > v.h - v.strip) start += from + x / v.w * (to - from) - time();       // on the strip: go to that moment
-    else { place(x, y); tell(); }
+  const knob = s.handle({
+    label: 'Moment', cursor: 'ew-resize',
+    at: () => v ? [v.T(time()), v.F(note(time()))] : [0, 0],
+    value: () => v ? `${note(time()).toFixed(0)} hertz` : undefined,
+    move: seek,
   });
+  s.tap((x, y) => { if (y > v.h - v.strip) seek(x); else place(x, y); });
 
-  const bar = home.querySelector('.go');
-  const hear1 = listen('Hear the note', () => {
-    if (calm.matches) s.play();
-    held = hold({done: () => { held = null; if (calm.matches) s.pause(); }});
+  const sound = listen('Hear the note', () => {
+    const still = !s.playing;
+    s.play();
+    held = hold({done: () => { held = null; if (still) s.pause(); }});
   });
-  const pause = button(calm.matches ? 'Play' : 'Pause', () => {
-    if (s.playing) { s.pause(); stop(); } else s.play();
-    pause.textContent = s.playing ? 'Pause' : 'Play';
-  });
-  bar.append(h('div', {class: 'play'}, hear1, pause));
-  root.append(told);
+  const pause = pausing(s);
+  pause.addEventListener('click', () => { if (!s.playing) stop(); });
+  root.append(h('div', {class: 'play'}, sound, pause), h('figcaption', {},
+    'A real flight, 12 times faster than life. The sound is made from numbers and plays an octave higher. The recording itself isn’t ours to share.'), told);
   watch(box, 0, on => { if (!on && held) stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && held) stop(); });
 
@@ -258,7 +289,10 @@ export default async function mount(root) {
     let u, res = 0, gone = false, fine = 1;
     const make = () => {
       const prog = gl.createProgram();
-      for (const [kind, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const x = gl.createShader(kind); gl.shaderSource(x, code); gl.compileShader(x); gl.attachShader(prog, x); }
+      for (const [kind, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+        const x = gl.createShader(kind);
+        gl.shaderSource(x, code); gl.compileShader(x); gl.attachShader(prog, x);
+      }
       gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
       gl.useProgram(prog);
@@ -268,7 +302,8 @@ export default async function mount(root) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, track.length, 1, 0, gl.RGBA, gl.FLOAT, points);
       for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
       gl.uniform1i(u.way, 1); gl.uniform1i(u.chart, 0); gl.uniform1f(u.points, track.length);
       return true;
     };

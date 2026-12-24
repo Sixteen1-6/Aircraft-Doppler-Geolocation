@@ -1,7 +1,7 @@
 // Two planes, each with a small error in its moment and its distance. How big and how long is the spot that is left?
 // The ellipse comes from the least squares the text derives, and a cloud of made-up answers checks it.
 import {stage, calm, C, text, line, dot, plane, pin} from '../lib/stage.js';
-import {row, slider, choice, tries, readout, h} from '../lib/ui.js';
+import {row, slider, choice, tries, says, tells, readout, h} from '../lib/ui.js';
 import {clamp, random, solve, nearest, ease, mix} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
@@ -146,20 +146,16 @@ export default async function mount(root) {
   }
 
   // ---- controls
-  const which = choice({label: 'The planes', value: 'no', options: [['no', 'Invented'], ['yes', 'The two real ones']],
-    change: v => set({real: v === 'yes', start: v === 'yes' ? 'open' : 'known'})});
   const start = choice({label: 'The start of the recording', value: 'known', options: [['known', 'is known'], ['open', 'has to be found too']], change: v => set({start: v})});
   const time = slider({label: 'Error in the moment', min: .1, max: 2.5, step: .1, value: now.time, write: v => `${v.toFixed(1)} s`, change: v => set({time: v}), kind: 'hear'});
   const far = slider({label: 'Error in the distance', min: 50, max: 1500, step: 50, value: now.far, write: v => `${v} m`, change: v => set({far: v}), kind: 'hear'});
-  const size = readout('The spot', 'you'), move = readout('The time error moves a line by', 'hear'), more = readout('Stretched by the angle', 'you');
-  const found = readout('The start comes out within', 'you');
-  const note = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(which, start), row(time, far), h('div', {class: 'readouts'}, size, move, more, found), tries([
-    ['Cross at a right angle', () => turn(90)],
-    ['Nearly side by side', () => turn(10)],
-    ['A sloppy clock', () => set({time: 2})],
-    ['The real case', () => set({real: true, start: 'open', time: .5, far: 300})],
-  ]), note);
+  const say = says(), size = readout('The spot', 'you'), move = readout('A line is off by', 'hear'), found = readout('The start is off by', 'you');
+  root.append(tells(say, size, move, found), row(start, time, far), tries([
+    ['Cross at a right angle', () => go()],
+    ['Nearly side by side', () => go({bearing: 10})],
+    ['A sloppy clock', () => go({time: 2})],
+    ['Our two real planes', () => go({real: true, start: 'open'})],
+  ]), h('figcaption', {}, 'How large the errors are is our assumption. Each dot is worked out from its own random errors. The white line comes from the formulas further down, which say that it holds 19 of 20 dots.'));
 
   const grip = s.handle({
     at: () => map && !now.real ? invented('', now.bearing).at.map((x, i) => (i ? map.Y : map.X)(x)) : [0, 0],
@@ -167,44 +163,45 @@ export default async function mount(root) {
     value: () => `the lines cross at ${crossing(pair()).toFixed(0)} degrees`,
     move: (x, y) => set({bearing: Math.atan2(map.E(x), map.N(y)) / DEG}), nudge: (dx, dy, big) => set({bearing: now.bearing + (dx || dy) * (big ? 15 : 2)}),
   });
-  function turn(goal) {                                       // flies plane B round to a new place
-    cancelAnimationFrame(tween);
-    const from = now.real ? 90 : (now.bearing % 360 + 360) % 360, t0 = performance.now(), step = t => {
-      const u = calm.matches ? 1 : ease(clamp((t - t0) / 900, 0, 1));
-      Object.assign(now, {real: false, bearing: mix(from, goal, u)});
-      show();
-      if (u < 1) tween = requestAnimationFrame(step);
-    };
-    tween = requestAnimationFrame(step);
-  }
   function set(change) {
     cancelAnimationFrame(tween);
     Object.assign(now, change);
     show();
   }
+  function go({real = false, start = 'known', ...change} = {}) {      // sets every control: the numbers slide to their places, and plane B flies round
+    const from = {...now, bearing: now.real ? 90 : (now.bearing % 360 + 360) % 360}, to = {bearing: 90, time: .5, far: 300, ...change}, t0 = performance.now();
+    const step = t => {
+      const u = calm.matches ? 1 : ease(clamp((t - t0) / 900, 0, 1));
+      for (const k in to) now[k] = mix(from[k], to[k], u);
+      show();
+      if (u < 1) tween = requestAnimationFrame(step);
+    };
+    set({real, start});
+    tween = requestAnimationFrame(step);
+  }
 
   const round = x => (Math.round(x / 10) * 10).toLocaleString('en-GB');
-  function words(th) {
-    const date = now.start === 'known' ? 'The program had to find the start as well, which makes it longer still.'
-      : 'The program had only the date, so it had to find the start as well.';
-    if (now.real) return `The real lines cross at only ${th.toFixed(0)} degrees, so the spot is a needle. ${date}`
-      + ' Its answer is 110 m from the microphone, mostly along the needle. How large the errors are is our assumption.';
-    if (now.start !== 'known') return 'With no start time, only the time between the two planes is sharp. It leaves one narrow band, and the distances have to say where along it.';
-    if (th > 60) return 'The lines cross well, so the errors stay small in every direction.';
-    if (th > 25) return 'The flatter the crossing, the longer the spot.';
-    return 'Two planes flying almost the same way say almost the same thing. Along the needle, only the distances hold the place.';
+  function words(th) {                                        // goes by the spot that is drawn, not by the angle alone
+    const two = pair(), off = (two[0].v + two[1].v) / 2 * now.time, open = now.start !== 'known', deg = th.toFixed(0);
+    if (open && !now.real) return now.far < off ? 'Here the distances are so sharp that they find the place almost alone.'
+      : 'Now only the time between the planes is sharp. It leaves one band, and the distances must say where along it.';
+    if (th > 60) return 2 * spot.long < 500 ? 'The lines cross well, so the errors stay small in every direction.'
+      : `The lines cross well, so the spot stays round. But each line can be ${off.toFixed(0)} m off, so it is large.`;
+    if (spot.long < 1.5 * spot.wide) return `The lines cross at only ${deg} degrees, but the distances are as sharp as the lines here, and keep the spot nearly round.`;
+    if (now.far < off) return 'Here the distances are sharper than the lines, so the spot is long the other way, along the flights.';
+    if (now.real) return `The real lines cross at only ${deg} degrees, so the spot is a needle. ${open ? 'The program’s answer is 110 m off, mostly along it.' : 'Not knowing the start makes it even longer.'}`;
+    return th > 25 ? 'The flatter the crossing, the longer the spot.' : 'Two planes that fly almost the same way say almost the same thing, so the spot becomes a long needle.';
   }
   function show() {
     const two = pair(), th = crossing(two), open = now.start !== 'known', all = f => [...new Set(two.map(p => f(p).toFixed(0)))].join(' and ');
     spot = spotOf(two, now.time, now.far, open, dice);
-    which.value = now.real ? 'yes' : 'no'; start.value = now.start; time.value = now.time; far.value = now.far;
+    start.value = now.start; time.value = now.time; far.value = now.far;
     grip.el.hidden = now.real;
     size.set(`${round(2 * spot.long)} by ${round(2 * spot.wide)} m`, 'holds 19 answers of 20');
-    move.set(`${all(p => p.v * now.time)} m`, `${now.time.toFixed(1)} s at ${all(p => p.v)} m/s`);
-    more.set(`${th < 2 ? 'over 28' : (1 / Math.sin(th * DEG)).toFixed(1)} times`, `1 divided by sin ${th.toFixed(0)}°`);
+    move.set(`${all(p => p.v * now.time)} m`, `${now.time.toFixed(1)} s ${now.real ? 'of flight' : `at ${all(p => p.v)} m/s`}`);
     found.set(`${spot.start.toFixed(1)} s`, 'a typical error');
-    more.hidden = open; found.hidden = !open;
-    if (note.textContent !== words(th)) note.textContent = words(th);
+    move.hidden = open; found.hidden = !open;
+    say.set(words(th));
     s.say(`Two lines cross at ${th.toFixed(0)} degrees. The microphone is within a spot ${round(2 * spot.long)} by ${round(2 * spot.wide)} metres.`);
     s.redraw();
   }

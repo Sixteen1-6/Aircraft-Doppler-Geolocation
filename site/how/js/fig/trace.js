@@ -1,7 +1,7 @@
 // A contest on the real recording: who follows the falling line more closely, you or the computer? The plane's real
 // flight is the judge. A line is one pitch for every column of the picture between the two marks.
 import {stage, C, calm, text, line, dot, axes, colour} from '../lib/stage.js';
-import {row, button, choice, toggle, tries, readout, h, live} from '../lib/ui.js';
+import {row, button, choice, tries, readout, says, tells, h, live} from '../lib/ui.js';
 import {hear, at, fitPass, clamp, mix, ease, clock} from '../lib/physics.js';
 import {ridge} from '../lib/dsp.js';
 import {json, picture} from '../lib/data.js';
@@ -48,9 +48,10 @@ async function read(i) {
     for (let j = lo; j < hi; j++) if (S.v[(from + k) * S.nf + j] > S.v[(from + k) * S.nf + top]) top = j;
     return S.f0 + top * df;
   });
+  const on = brightest.reduce((sum, f, k) => sum + (Math.abs(f - flight[k]) < 2), 0) / n;                 // the share of them on the plane's line
   const best = to => Float32Array.from(ridge(S, {...RULES, from, to: from + to, lo, hi}).path, j => S.f0 + j * df);     // the best line up to column to
   const t0 = performance.now(), machine = best(n), ms = performance.now() - t0;
-  return {i, p, q, ax, S, n, T, flight, brightest, best, machine, ms, digits: digits(hi - lo, n),
+  return {i, p, q, ax, S, n, T, flight, brightest, on, best, machine, ms, digits: digits(hi - lo, n),
     picture: colour(grey, ax.w, ax.h), tr: q.t.map(t => p.closest + t), mine: new Float32Array(n).fill(NaN)};
 }
 const drawn = v => v.reduce((s, f) => s + (f === f), 0) / v.length;                             // the share of a line that is there
@@ -60,8 +61,8 @@ const miss = (d, v) => { let s = 0, m = 0; v.forEach((f, k) => { if (f === f) { 
 export default async function mount(root) {
   const kept = [], best = [];
   const get = async i => kept[i] ||= await read(i);
-  let d = await get(1), step = 0, sweep = 0, show = 0, soFar = null, B = null, tip = null, anchor = null, headline = ['', C.ink];
-  // step: 0 you draw, 1 the computer follows (sweep: how far it is), 2 the flight's own line is laid over (show)
+  let d = await get(1), step = 0, sweep = 0, show = 0, dots = false, soFar = null, B = null, tip = null, anchor = null, headline = ['', C.ink];
+  // step: 0 you draw, 1 the computer follows (sweep: how far it is), 2 the flight's own line is laid over (show). dots: the brightest points are shown
 
   const box = h('div');
   root.append(box);
@@ -70,10 +71,12 @@ export default async function mount(root) {
   // ---- the pencil: its point is at column k and pitch f
   const home = () => { tip = {k: 0, f: d.flight[0]}; anchor = {...tip}; };
   home();
+  const away = () => dots || step === 1 && sweep < 1 || step === 2 && (show < 1 || !drawn(d.mine));      // out of the way while there is something to look at
   const put = (k, f, from = tip) => {                          // the point goes there in a straight line from the last place
     k = clamp(Math.round(k), 0, d.n - 1); f = clamp(f, ...d.q.f);
     for (let j = Math.min(from.k, k); j <= Math.max(from.k, k); j++) d.mine[j] = j === k ? f : mix(from.f, f, (j - from.k) / (k - from.k));
     tip = {k, f};
+    if (dots) { dots = false; say(); }
     changed();
   };
   const col = x => (B.T(x) - d.T(0)) / d.S.dt, HOLD = matchMedia('(pointer: coarse)').matches ? 34 : 20;     // the hand is this far right of and above the point
@@ -121,8 +124,8 @@ export default async function mount(root) {
     const a = B.X(d.T(0)), b = B.X(d.T(n - 1));
     g.fillStyle = '#071e3fb0';                                // outside the marks nothing counts
     g.fillRect(P.x + 1, P.y, a - P.x - 1, P.h); g.fillRect(b, P.y, P.x + P.w - b, P.h);
-    if (step || points.on) { g.fillStyle = '#0a285066'; g.fillRect(a, P.y, b - a, P.h); }
-    if (points.on) {
+    if (step || dots) { g.fillStyle = '#0a285066'; g.fillRect(a, P.y, b - a, P.h); }
+    if (dots) {
       line(g, Array.from(d.brightest, (f, k) => [d.T(k), f]), {X: B.X, Y: B.Y, color: C.hear, width: 1, alpha: .6});
       const r = small ? 2 : 2.6;                               // first all the dark rims, so that none lies on its neighbour
       for (const [size, c] of [[r + 1.2, C.deep], [r, C.hear]]) d.brightest.forEach((f, k) => dot(g, B.X(d.T(k)), B.Y(f), size, c));
@@ -149,7 +152,7 @@ export default async function mount(root) {
       if (step === 2 && show >= 1) name(small ? 'flight' : 'the flight', d.flight, .6, C.know, d.mine);
     }
     if (O) offPanel(g, O, small);
-    if (!s.playing) pencil(g, B.X(d.T(tip.k)), B.Y(tip.f), HOLD);
+    if (!away()) pencil(g, B.X(d.T(tip.k)), B.Y(tip.f), HOLD);
   }
   /** The distance from the flight's line, enlarged: the straight white line is the flight. */
   function offPanel(g, p, small) {
@@ -174,6 +177,7 @@ export default async function mount(root) {
     } else if (step === 2 && show < 1 && (show = Math.min(1, show + dt / 1.6)) >= 1) { s.pause(); say(); }
   }
   const main = button('', () => {
+    dots = false;
     if (step === 0) { step = 1; sweep = calm.matches ? 1 : 0; soFar = calm.matches ? d.machine : null; }
     else if (step === 1) {
       step = 2; sweep = 1; show = calm.matches ? 1 : 0;
@@ -184,16 +188,14 @@ export default async function mount(root) {
     s.redraw();
   }, {main: true});
   const again = button('Start again', () => { reset(); say(); });
-  const points = toggle({label: 'Brightest point of every moment', change: () => { say(); s.redraw(); }});
   const which = choice({label: 'Which plane', value: '1', options: SHOW.map((q, i) => [String(i), q.words]), change: i => pick(+i)});
-  const you = readout('Your line', 'you'), machine = readout('The computer’s line', 'hear');
-  const dots = readout('The brightest points', 'hear'), real = readout('The real flight', 'know');
-  const note = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(main, again, points), h('div', {class: 'readouts'}, you, machine, dots, real), row(which), tries([
+  const you = readout('Your line', 'you'), machine = readout('The computer’s line', 'hear'), real = readout('The real flight', 'know'), tale = says();
+  root.append(tells(tale, you, machine, real), row(main, again, which), tries([
     ['Let the computer go first', () => { reset(); main.click(); }],
-    ['Trust only the brightest points', () => { points.on = true; say(); s.redraw(); }],
+    ['Trust only the brightest points', () => { dots = !dots; say(); s.redraw(); }],
     ['Follow the faint one', () => pick(2)],
-  ]), note);
+  ]), h('figcaption', {}, 'Bright means loud. The computer’s line may fall by up to 10 hertz a second and creep up a little, but it may not jump. '
+    + 'The white line comes from the plane’s real flight. Only its height was measured in the recording, because no flight data holds a plane’s own note.'));
 
   async function pick(i) {
     which.value = String(i);
@@ -203,7 +205,7 @@ export default async function mount(root) {
   }
   function reset() {
     s.pause();
-    step = 0; sweep = show = 0; soFar = null;
+    step = 0; sweep = show = 0; soFar = null; dots = false;
     d.mine.fill(NaN);
     home();
     s.redraw();
@@ -220,37 +222,35 @@ export default async function mount(root) {
     const fit = fitPass(pts, {v: 110, d: 4000, f0: (pts[0][1] + pts.at(-1)[1]) / 2, tc: -12});
     return fit.rms > 6 || fit.v > 250 || fit.v < 25 ? 'no plane flies like that' : `reads as ${fit.v.toFixed(0)}\u00a0m/s, ${(fit.d / 1000).toFixed(1)}\u00a0km\u00a0away`;
   }
-  /** The headline above the picture, its colour, and the caption, for every state of play. */
+  /** The headline in the picture, its colour, and the answer under it, for every state of play. */
   function story(part, a, b) {
-    if (step === 0 && points.on) return ['The brightest points alone', C.hear, 'These are the brightest points of each moment, one by one. '
-      + 'Some lie on the plane’s line, many are noise, a boat or a pump, and nothing holds them together.'];
+    if (dots) return ['The brightest points alone', C.hear, `The brightest point of every moment: ${Math.round(100 * d.on)}\u00a0% of them lie on the plane’s line. `
+      + `The rest are noise, a boat or a pump, and nothing holds them together.${step === 2 ? ` On average they are ${hz(miss(d, d.brightest))} off.` : ''}`];
     if (step === 0 && part > .95) return ['Your line is complete', C.you, 'Your line is complete. Draw over it to correct it, or let the computer try the same stretch.'];
-    if (step === 0) return ['Draw along the falling line', C.you, `The real recording while plane ${d.i + 1}, a ${d.p.name}, flew by. Bright means loud. `
-      + 'Drag the pencil along the falling line, or draw anywhere between the marks.'];
-    const rule = 'It may fall by up to 10 hertz a second and creep up a little, but it may not jump.';
-    if (sweep < 1) return ['Looking for the brightest path', C.hear, `The computer keeps the line that has gathered the most brightness so far. ${rule} Watch it change its mind.`];
-    if (step === 1) return [part ? 'Who is closer?' : 'How close is it?', C.ink, `That is the line with the most brightness in total. ${rule} ${
+    if (step === 0) return ['Draw along the falling line', C.you, `This is the real recording while plane ${d.i + 1} flew by, a ${d.p.name}. ${
+      best[d.i] ? `Your best line so far was ${hz(best[d.i])} off.` : 'Drag the pencil along the falling line, or draw anywhere between the marks.'}`];
+    if (sweep < 1) return ['Looking for the brightest path', C.hear, 'The computer keeps the line that has gathered the most brightness so far. Watch it change its mind.'];
+    if (step === 1) return [part ? 'Who is closer?' : 'How close is it?', C.ink, `That is the line with the most brightness in total. ${
       part ? 'The plane’s real flight can tell who is closer.' : 'You can still draw yours before the plane’s real flight is shown.'}`];
     if (show < 1) return ['The real flight', C.know, 'The white line comes from the plane’s real flight.'];
-    const judge = `The white line never listened to the recording. It is worked out from the plane’s real flight alone.${
-      d.q.turning ? ' The little hump at the start is real: this plane was turning, and both the sound and the flight show it.' : ''}`;
-    if (!part) return [`The computer is ${hz(b)} off`, C.ink, `The computer’s line is ${hz(b)} off. Press “Start again” and try to do better. ${judge}`];
-    const won = a < b - .05 ? 'You win' : a < b + .4 ? 'A draw' : 'The computer wins', some = part < .9 ? ` (counting only the ${Math.round(part * 100)} % you drew)` : '';
-    return [`${won}: you ${hz(a)} off, the computer ${hz(b)}`, C.ink, `${won}. On average your line is ${hz(a)} off, the computer’s ${hz(b)}${some}. ${judge}`];
+    const hump = d.q.turning ? ' The hump at the start is real: this plane was turning.' : '';
+    if (!part) return [`The computer is ${hz(b)} off`, C.ink, `The computer’s line lies close to the white one, the real flight. Press “Start again” and try to do better.${hump}`];
+    const won = a < b - .05 ? 'You win' : a < b + .4 ? 'A draw' : 'The computer wins', some = part < .9 ? `, on the ${Math.round(part * 100)}\u00a0% that you drew` : '';
+    return [`${won}: you ${hz(a)} off, the computer ${hz(b)}`, C.ink, `${won}${some}. ${won === 'A draw' ? 'Both lines lie about equally close to the white one, the real flight.'
+      : `${won === 'You win' ? 'Your' : 'Its'} line lies closer to the white one, the real flight.`}${hump}`];
   }
   function say() {
     const part = drawn(d.mine), a = miss(d, d.mine), b = miss(d, d.machine), over = step === 2 && show >= 1;
-    main.textContent = step === 0 ? 'Now the computer' : step === 1 ? 'What the flight data says' : `Next: plane ${SHOW[(d.i + 1) % 3].words}`;
-    you.set(`${over && part ? hz(a) : '? Hz'} off`, over ? part ? flown(d.mine) : 'nothing drawn yet' : best[d.i] ? `your best so far: ${hz(best[d.i])}` : '');
-    machine.set(`${over ? hz(b) : '? Hz'} off`, over ? flown(d.machine) : '');
-    dots.hidden = !points.on;
-    dots.set(`${over ? hz(miss(d, d.brightest)) : '? Hz'} off`, 'on average, jumping about');
-    real.hidden = !over;
+    main.textContent = step === 0 ? 'Now the computer' : step === 1 ? 'Show the real flight' : `Next: plane ${SHOW[(d.i + 1) % 3].words}`;
+    you.hidden = !(over && part);
+    machine.hidden = real.hidden = !over;
+    if (part) you.set(`${hz(a)} off`, flown(d.mine));
+    if (over) machine.set(`${hz(b)} off`, flown(d.machine));
     real.set(`${d.p.speed.toFixed(0)} m/s, ${(d.p.d / 1000).toFixed(1)} km`, d.q.turning ? 'and turning as it passed' : `a ${d.p.name}`);
     const [head, color, words] = story(part, a, b), ms = Math.max(1, Math.round(d.ms));
     headline = [head, color];
-    grip.el.style.visibility = step === 1 && sweep < 1 || step === 2 && show < 1 ? 'hidden' : '';      // while the lines are on their way
-    note.textContent = words;
+    grip.el.style.visibility = away() ? 'hidden' : '';
+    tale.set(words);
     live(root, {ms: ms > 1 ? `${ms} thousandths of a second` : 'a thousandth of a second', moments: d.n, digits: d.digits, plane: `plane ${d.i + 1}`});
     s.say(`The sound of plane ${d.i + 1} as a picture: pitch against time, from ${clock(d.tr[0])} to ${clock(d.tr[1])}. `
       + `A line falls from ${d.flight[0].toFixed(0)} to ${d.flight[d.n - 1].toFixed(0)} hertz.`);

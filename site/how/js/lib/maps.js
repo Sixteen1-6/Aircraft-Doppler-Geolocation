@@ -24,7 +24,7 @@ export function coast(g, land, v, w, h, {sea = C.sea, fill = C.land, edge = C.co
 export function scale(g, v, metres, x, y, words = `${metres / 1000} km`) {
   g.save();
   g.fillStyle = C.ink; g.fillRect(x, y, metres * v.k, 2.5);
-  text(g, words, x, y - 6, {size: 12, color: C.soft});
+  text(g, words, x, y - 6, {size: 12, color: C.soft, halo: C.bg});
   g.restore();
 }
 

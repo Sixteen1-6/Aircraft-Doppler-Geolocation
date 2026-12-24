@@ -1,22 +1,25 @@
 // The recording as judge. Drag the microphone: the lines the two planes would draw there are laid over the real picture
 // of the sound, and how bright it is under them is the score. The strip below each picture is the same picture,
 // shifted column by column so that the expected line lies level.
-import {stage, C, text, line, dot, plane, pin, colour, lut} from '../lib/stage.js';
-import {row, button, tries, h} from '../lib/ui.js';
-import {nearest, at, clamp, clock, ease, mix, km} from '../lib/physics.js';
+import {stage, calm, C, text, line, dot, plane, pin, colour, lut} from '../lib/stage.js';
+import {row, button, tries, says, tells, h} from '../lib/ui.js';
+import {nearest, where, at, clamp, clock, ease, mix, km} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 import {view, coast, scale} from '../lib/maps.js';
-import {judge, climb} from './judge-score.js';
+import {judge, climb, glass} from './judge-score.js';
 
 const BOX = [-21000, -18500, 17500, 18500], MIC = 5, HALF = 75, OFF = 14;     // map, m; height, m; seconds and Hz shown
 const FOLD = .37;                                             // the map's share of a phone's screen
-const RANDOM = 5, START = [-9000, 6500], CROSSING = [-211, 425];              // what random places get, dB; the crossing step 2 found
+const RANDOM = 5, START = [-9000, 6500];                      // what random places get, dB; where the reader begins
+const CROSSING = [-211, 425], SENT = [2138, 3066];            // where the program's two lines cross; when the planes were beside it, s
+const GO = 'Start where the two lines crossed, then climb', BEAT = 300;           // ms for one round of the climb
 
 export default async function mount(root) {
   const data = await json('planes.json'), planes = data.planes.slice(0, 2), score = await judge(planes);
-  const best = score(0, 0).total;
+  const best = score.top;
   const mic = {x: START[0], y: START[1]}, trail = new Map();
-  let now = score(mic.x, mic.y), was = now.total, feel = '', walk = null, V = null, state = 'free', trip = 0;
+  let now = score(mic.x, mic.y), was = now.total, feel = '', V = null;
+  let state = 'free', trip = 0, busy = false, walk = null, cross = 0;          // what goes on; the climber; how much of the two lines is drawn
 
   const bright = lut([[0, 10, 40, 80], [.2, 20, 66, 124], [.45, 92, 158, 236], [.7, 200, 226, 255], [1, 255, 255, 255]]);
   const parts = planes.map((p, k) => {
@@ -68,11 +71,19 @@ export default async function mount(root) {
       const inside = p.track.filter(v => V.X(v[1]) > 10 && V.X(v[1]) < M.w - 10 && V.Y(v[2]) > 30 && V.Y(v[2]) < M.h - 40), q = inside[k ? 0 : inside.length - 1];
       text(g, `Plane ${k + 1}`, k ? V.X(q[1]) + 14 : M.w - 10, V.Y(q[2]) + (k ? 4 : -14), {bold: true, align: k ? 'left' : 'right', halo: C.sea});
     });
-    if (walk) for (const [x, y] of walk.around) { g.strokeStyle = C.ink; g.lineWidth = 1; g.strokeRect(V.X(x) - 3, V.Y(y) - 3, 6, 6); }
-    if (state === 'shown') { dot(g, V.X(0), V.Y(0), 7, null, C.ink); }
+    lines(g, V.X, V.Y);
+    if (state === 'shown') dot(g, V.X(0), V.Y(0), 7, null, C.ink);
     pin(g, V.X(mic.x), V.Y(mic.y), {size: small ? 1 : 1.25});
+    if (walk) glass(g, walk, V, M, small ? 50 : 88, (X, Y) => lines(g, X, Y), cross ? [0, 0] : undefined);
     scale(g, V, 5000, 14, M.h - 14);
     g.restore();
+  }
+
+  function lines(g, X, Y) {                                   // the places beside each plane, as in the chapter where they cross
+    if (cross) planes.forEach((p, k) => {
+      const [x, y] = where(p.track, SENT[k]), long = Math.hypot(CROSSING[0] - x, CROSSING[1] - y), u = cross * (long + 4500) / long;
+      line(g, [[x, y], [mix(x, CROSSING[0], u), mix(y, CROSSING[1], u)]], {X, Y, color: C.you, width: 2});
+    });
   }
 
   function ear(g, k, B, small) {
@@ -118,79 +129,83 @@ export default async function mount(root) {
   }
 
   // ---- moving
-  function put(x, y, detail = 'quick') {
+  function put(x, y, detail = 'quick', passing = false) {
     const [west, south, east, north] = V ? [V.E(16), V.N(V.h - 8), V.E(V.w - 16), V.N(46)] : BOX;             // the pin stays on the map
     mic.x = clamp(x, west, east); mic.y = clamp(y, south, north);
     now = score(mic.x, mic.y, detail);
     level(0); level(1);
     const key = `${Math.round(mic.x / 450)},${Math.round(mic.y / 450)}`, old = trail.get(key);
-    if (!old || old[2] < now.total) trail.set(key, [mic.x, mic.y, now.total]);
+    if (!passing && !(old?.[2] >= now.total)) trail.set(key, [mic.x, mic.y, now.total]);
     if (now.total > was + .35) { feel = 'Warmer.'; was = now.total; } else if (now.total < was - .35) { feel = 'Colder.'; was = now.total; }
     if (now.total > best - 1.2) feel = 'That is it.';
     s.redraw();
   }
   const show = () => { if (s.w < 560) box.scrollIntoView({block: 'nearest'}); };             // on a phone some buttons are far below the picture
-  const away = () => Math.hypot(mic.x, mic.y);
+  const away = () => { const d = Math.hypot(mic.x, mic.y); return d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : km(d); };
   function words() {
     const [a, b] = now.each.map((e, k) => e.s / score.best[k]);
-    const both = a > .85 && b > .85, one = a > .7 && b < .6, two = b > .7 && a < .6;
-    const what = state === 'stuck' ? `Stuck at ${now.total.toFixed(1)} dB: a step in any direction makes it worse. This is a small hill far from the big one, `
-      + `${km(away())} from the real microphone. That is why the search starts only where two planes fit.`
-      : both ? `Both strips hold a straight, bright bar. ${state === 'shown' ? 'This is where the recording was made.'
-        : `You are ${away() < 1000 ? `${Math.max(10, Math.round(away() / 10) * 10)} m` : km(away())} from the real microphone.`}`
-        : one ? 'The first strip is bright and level, the second is not. Plane 1 fits here, plane 2 doesn’t.'
-          : two ? 'The second strip is bright and level, the first is not. Plane 2 fits here, plane 1 doesn’t.'
-            : 'Neither line lies on the bright curves yet. Move the microphone so that both strips turn into a straight bright bar.';
-    if (say.textContent !== what) say.textContent = what;
+    const both = a > .85 && b > .85, nearly = a > .5 && b > .5, one = a > .7, two = b > .7;
+    say.set(state === 'cross' ? 'The search starts where the two pink lines cross. From there it always goes to the best of the eight places around.'
+      : state === 'climb' ? 'It looks at the eight places around, goes to the best one, and looks again.'
+        : state === 'stuck' ? `Stuck on a small hill, ${away()} from the right place. Every step leads down. So the search starts only where two planes fit.`
+          : both ? `Both strips hold a straight, bright bar. ${state === 'shown' ? 'This is where the recording was made.' : `You are ${away()} from the real microphone.`}`
+            : nearly ? 'Both lines nearly lie on the bright curves. The right place is close.'
+              : one ? 'The first strip is bright and level, the second is not. Plane 1 fits here, plane 2 doesn’t.'
+                : two ? 'The second strip is bright and level, the first is not. Plane 2 fits here, plane 1 doesn’t.'
+                  : 'Neither line lies on the bright curves yet. Move the microphone until both strips turn into a straight, bright bar.');
     grip.el.setAttribute('aria-valuetext', `${now.total.toFixed(1)} decibels`);
     s.say(`Map with a microphone you can move, and the recording around both planes. Score ${now.total.toFixed(1)} decibels. ${say.textContent}`);
   }
-  function stop() { walk = null; go.textContent = 'Let the program climb'; }
-  function glide(x, y, done = () => {}) {                     // move there so the eye can follow
-    stop(); state = 'free'; show();
-    const from = {...mic}, t0 = performance.now(), mine = ++trip;
+
+  function free() { trip++; busy = false; walk = null; state = 'free'; cross = 0; go.textContent = GO; }                 // whatever was going on ends
+  /** Calls f with 0 to 1 for so many milliseconds. False if the reader did something else meanwhile. */
+  const over = (ms, f = () => {}) => new Promise(done => {
+    const mine = trip, t0 = performance.now();
     const step = t => {
-      if (mine !== trip) return;
-      const u = ease(clamp((t - t0) / 900, 0, 1));
-      put(mix(from.x, x, u), mix(from.y, y, u), u < 1 ? 'quick' : 'fine');
-      if (u < 1) requestAnimationFrame(step); else { done(); words(); s.redraw(); }
+      if (mine !== trip) { done(false); return; }
+      const u = calm.matches ? 1 : clamp((t - t0) / ms, 0, 1);
+      f(u);
+      s.redraw();
+      if (u < 1) requestAnimationFrame(step); else done(true);
     };
     requestAnimationFrame(step);
-  }
-  function climbing() {
-    trip++;
-    if (walk) { stop(); words(); s.redraw(); return; }
-    state = 'free'; show();
+  });
+  const glide = (x, y) => {
+    const from = {...mic};
+    return over(900, u => put(mix(from.x, x, ease(u)), mix(from.y, y, ease(u)), u < 1 ? 'quick' : 'fine', u < 1));
+  };
+  async function stand(x, y, then = 'free') { free(); show(); if (await glide(x, y)) { state = then; words(); } }
+  async function up(how) {                                    // 'cross': from the crossing of the two lines; 'climb': from where the pin stands
+    free(); show();
+    busy = true; state = how; go.textContent = 'Stop';
+    words();
+    if (how === 'cross' && !(await over(900, u => { cross = u; }) && await glide(...CROSSING) && await over(400))) return;
     const w = walk = climb(score, mic.x, mic.y);
-    go.textContent = 'Stop';
-    let last = 0;
-    const step = t => {
-      if (walk !== w) return;
-      if (t - last > 130) {
-        last = t;
-        w.next();
-        put(w.x, w.y, 'fine');
-        if (w.done) { state = w.total < 15 ? 'stuck' : 'free'; if (state === 'stuck') feel = 'Stuck.'; stop(); words(); s.redraw(); return; }
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    while (!w.done) {
+      w.next();
+      put(w.x, w.y, 'fine');
+      if (!await over(BEAT)) return;
+    }
+    busy = false; state = w.made ? 'free' : 'stuck'; go.textContent = GO;
+    if (state === 'stuck') feel = 'Stuck.';
+    words();
+    s.redraw();
   }
   const grip = s.handle({
     at: () => V ? [V.X(mic.x), V.Y(mic.y) - 26] : [0, 0], label: 'Microphone', hint: true, size: 56,
     value: () => `${now.total.toFixed(1)} decibels`,
-    move: (x, y) => { trip++; stop(); state = 'free'; put(V.E(x), V.N(y + 26)); words(); },
-    nudge: (dx, dy, big) => { trip++; stop(); state = 'free'; const m = big ? 1500 : 150; put(mic.x + dx * m, mic.y - dy * m, 'fine'); words(); },
+    move: (x, y) => { free(); put(V.E(x), V.N(y + 26)); words(); },
+    nudge: (dx, dy, big) => { free(); const m = big ? 1500 : 150; put(mic.x + dx * m, mic.y - dy * m, 'fine'); words(); },
   });
-  s.tap((x, y) => { if (x < (s.w < 560 ? s.w : s.w * .47) && (s.w >= 560 || y < s.h * FOLD)) glide(V.E(x), V.N(y)); });
+  s.tap((x, y) => { if (x < (s.w < 560 ? s.w : s.w * .47) && (s.w >= 560 || y < s.h * FOLD)) stand(V.E(x), V.N(y)); });
 
-  const go = button('Let the program climb', climbing, {main: true});
-  const say = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(go, button('Show the real microphone', () => glide(0, 0, () => { state = 'shown'; }))), tries([
-    ['Start where the two lines crossed, then climb', () => glide(...CROSSING, climbing)],
-    ['Stand where only plane 1 fits', () => glide(2300, -3975)],
-    ['Stand where only plane 2 fits', () => glide(-5800, 3600)],
-  ]), say);
+  const go = button(GO, () => { if (busy) { free(); words(); s.redraw(); } else up('cross'); }, {main: true}), say = says();
+  root.append(tells(say), row(go, button('Show the real microphone', () => stand(0, 0, 'shown'))), tries([
+    ['Climb from where you stand', () => up('climb')],
+    ['Stand where only plane 1 fits', () => stand(2300, -3975)],
+    ['Stand where only plane 2 fits', () => stand(-5800, 3600)],
+  ]), h('figcaption', {}, 'When none of the eight places is better, the climb goes on with smaller steps, down to 25 metres. The round glass enlarges the map, '
+    + 'and its ring is the real microphone.'));
   put(mic.x, mic.y, 'fine');
   feel = '';
   words();

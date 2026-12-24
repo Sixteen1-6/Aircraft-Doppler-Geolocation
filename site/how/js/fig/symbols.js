@@ -1,19 +1,15 @@
 // Every symbol used in the page's formulas, with its meaning from ../symbols.js. How it looks, and the chapter that
-// explains it, are read off the page itself: the first formula that uses it.
+// explains it, are read off the page itself: the first formula that uses it. The chapter "again" repeats what others explain.
 import {h} from '../lib/ui.js';
-import {SYMBOLS} from '../symbols.js';
-
-const MATH = 'http://www.w3.org/1998/Math/MathML';
+import {SYMBOLS, glyph} from '../symbols.js';
 
 export default function mount(root) {
   const list = h('dl', {class: 'symbols'});
   for (const [key, [name, words]] of Object.entries(SYMBOLS)) {
-    const used = [...document.querySelectorAll(`.chap math [data-s="${key}"]`)].filter(el => el.closest('.chap').id !== 'words');
-    if (!used.length) continue;
-    const math = document.createElementNS(MATH, 'math'), home = used[0].closest('.chap');
-    math.append(used[0].cloneNode(true));
-    math.firstChild.classList.remove('lit');
-    list.append(h('div', {}, h('dt', {}, math), h('dd', {}, h('b', {}, name), ` ${words} `, h('a', {href: `#${home.id}`}, home.querySelector('h2').textContent))));
+    const at = `math [data-s="${key}"]`, first = document.querySelector(`.chap:not(#again, #words) ${at}`) || document.querySelector(`#again ${at}`);
+    if (!first) continue;
+    const home = first.closest('.chap'), link = h('a', {href: `#${home.id}`, 'aria-label': `Show me: ${home.querySelector('h2').textContent}`}, 'Show me');
+    list.append(h('div', {}, h('dt', {}, glyph(first)), h('dd', {}, h('b', {}, name), ` ${words} `, link)));
   }
   root.append(list);
 }

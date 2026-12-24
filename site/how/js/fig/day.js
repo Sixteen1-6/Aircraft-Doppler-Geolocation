@@ -1,6 +1,6 @@
-// A whole day of flights over the US. Every light is a real aircraft: one flight in six is drawn, the numbers count all.
+// A whole day of flights over the US. Every light is a real aircraft. The picture draws one flight in six, the numbers count all.
 import {stage, C, text, dot, calm} from '../lib/stage.js';
-import {row, button, toggle, tries, h} from '../lib/ui.js';
+import {row, button, toggle, tries, says, tells, h} from '../lib/ui.js';
 import {clamp, mix, ease} from '../lib/physics.js';
 import {json, flights} from '../lib/data.js';
 import {joined} from '../lib/maps.js';
@@ -49,7 +49,7 @@ export default async function mount(root) {
   const noted = Array.from({length: slots}, (_, i) => kinds.slice(1).reduce((s, k) => s + air[k][i], 0));
   const total = noted.map((n, i) => n + air.jet[i]), most = Math.max(...total), top = total.indexOf(most), least = total.indexOf(Math.min(...total));
 
-  let T = 10 * 3600, rate = FAST, slowTo = 0, jets = 1, L = null, jump = 0;
+  let T = calm.matches ? (FROM + TO) / 2 : 10 * 3600, rate = FAST, slowTo = 0, jets = 1, L = null, jump = 0;
   const NX = 122, NY = 76, light = sunlight(Date.parse(day.midnight), NX, NY), height = new Float32Array(NX * NY);
   const shade = document.createElement('canvas'), sg = shade.getContext('2d');
   shade.width = NX; shade.height = NY;
@@ -137,6 +137,7 @@ export default async function mount(root) {
     g.restore();
     words(g, w);
     curve(g);
+    say.set(story());
   }
 
   function planes(g, small) {
@@ -220,6 +221,9 @@ export default async function mount(root) {
     g.fillStyle = '#ffffff'; g.globalAlpha = .17 * jets; under(total); g.fill();
     g.globalAlpha = .5; under(noted); g.fill();
     g.globalAlpha = 1;
+    const noon = Math.round(17.2 * 3600 / air.step), name = (words, n, color) => text(g, words, X(17.2 * 3600), Y(n), {size: 12, color, align: 'center', base: 'middle'});
+    name('the others', noted[noon] / 2, C.deep);              // the two bands by name, where there is room for it
+    g.globalAlpha = jets; name('jets', noted[noon] + air.jet[noon] / 2, C.ink); g.globalAlpha = 1;
     g.fillStyle = `${C.hear}40`; g.fillRect(X(FROM), strip.y - 4, X(TO) - X(FROM), strip.h + 4);        // the recording
     g.fillStyle = C.hear; g.fillRect(X(FROM), foot, X(TO) - X(FROM), 3);
     text(g, small ? 'recording' : 'the recording', (X(FROM) + X(TO)) / 2, strip.y - 10, {size: small ? 12 : 13, color: C.hear, align: 'center'});
@@ -260,22 +264,34 @@ export default async function mount(root) {
     const t0 = performance.now(), step = now => { const u = clamp((now - t0) / ms, 0, 1); f(ease(u)); s.redraw(); if (u < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   };
-  const only = toggle({label: 'Only aircraft that make a steady note', change: on => { const a = jets; over(400, u => { jets = mix(a, on ? 0 : 1, u); }); note(); }});
+  const only = toggle({label: 'Only aircraft that make a steady note', change: on => { const a = jets; over(400, u => { jets = mix(a, on ? 0 : 1, u); }); }});
   const visit = (t, until) => () => {                         // go there, then let the time pass slowly for a while
     const a = T, id = ++jump;
-    over(900, u => { if (jump !== id) return; T = mix(a, t, u); if (u === 1) { jump = 0; rate = SLOW; slowTo = until; note(); if (!calm.matches) go(); } });
+    over(900, u => { if (jump !== id) return; T = mix(a, t, u); if (u === 1) { jump = 0; rate = SLOW; slowTo = until; if (!calm.matches) go(); } });
   };
-  const caption = h('figcaption');
-  root.append(row(play, only), tries([
+  // ---- what this time of day is like
+  const say = says(), moment = i => newYork((i + .5) * air.step);
+  function story() {
+    if (T >= FROM && T < TO) return 'This is the hour of the recording. Two of these aircraft are the ones we are looking for.';
+    if (only.on) return 'The jets are gone. What is left can hum a steady note, like the planes that the microphone heard.';
+    const hour = (T / 3600 + 20) % 24;                        // in New York
+    if (hour < 5.75 || hour >= 23) return `Night. At ${moment(least)} only ${total[least]} aircraft are in the air, the fewest of the day. Five in six of them are jets.`;
+    if (hour < 10) return 'Morning. The small planes take off with the daylight, first in the east, then further west.';
+    if (hour < 13) return `Midday. At ${moment(top)} the day is at its busiest, with ${most.toLocaleString('en-US')} aircraft. Only half of them are jets.`;
+    if (hour < 17) return 'Afternoon. About 7,000 aircraft are in the air, and a little more than half of them are jets.';
+    return 'Evening. The small planes land first, and most of what stays in the air are jets.';
+  }
+  root.append(tells(say), row(play, only), tries([
     ['The hour of the recording', visit(FROM, TO)],
     ['The morning rush', visit(11.5 * 3600, 15.5 * 3600)],
     ['The middle of the night', visit(7 * 3600, 9 * 3600)],
-  ]), caption);
-  const note = () => {
-    caption.textContent = 'Real flights of 8 September 2026, from adsb.lol. One flight in six is drawn; the numbers and the curve count all of them. '
-      + `Faint lines: where the drawn flights went that day. The lighter part of the country has daylight.${only.on ? ' Jets are left out: they roar, but hold no note.' : ''}`;
-    s.say('Map of the US with the aircraft of one day moving across it, and a curve of how many were in the air: '
-      + `${total[least]} at the quietest moment, ${most.toLocaleString('en-US')} at the busiest.`);
-  };
-  note();
+  ]), h('figcaption', {}, 'Real flights of 8 September 2026, from adsb.lol. The picture draws one flight in six. The numbers count all of them. '
+    + 'Faint lines: where the drawn flights went that day. The lighter part of the country has daylight.'));
+  say.set(story());
+  if (s.playing) {                                            // a picture that runs by itself keeps quiet until somebody uses it
+    say.setAttribute('aria-live', 'off');
+    root.addEventListener('click', () => say.setAttribute('aria-live', 'polite'), {once: true});
+  }
+  s.say('Map of the US with the aircraft of one day moving across it, and a curve of how many were in the air: '
+    + `${total[least]} at the quietest moment, ${most.toLocaleString('en-US')} at the busiest.`);
 }

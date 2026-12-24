@@ -61,12 +61,13 @@
 <li><a href="#luck">Could it be luck?</a></li>
 <li><a href="#exact">How sharp the answer is</a></li>
 <li><a href="#tests">How often it is right</a></li>
+<li><a href="#hum">The hum of the power grid tells the time</a></li>
 </ol>
 <h3>Your turn</h3>
 <ol>
 <li><a href="#again">Now the one line reads like a sentence</a></li>
 <li><a href="#play">Hide a microphone and let the page find it</a></li>
-<li><a href="#use">Run it, or keep your own recordings safe</a></li>
+<li><a href="#use">Keep your own recordings safe</a></li>
 <li><a href="#words">Words and symbols</a></li>
 </ol>
 </div></dialog>
@@ -76,37 +77,39 @@
 <section id="start" aria-labelledby="h-start">
   <div class="say">
     <h1 id="h-start">How a hum in the sky becomes a dot on the map</h1>
-    <p class="lead">The note of a passing propeller plane falls, and how it falls depends on where you stand. Two planes in one recording can be enough to work out where the microphone was.</p>
-    <p class="do">Drag the microphone. Every place hears its own curve.</p>
-    <div class="go"><a class="btn main" href="#wave">Start with one plane</a></div>
-    <p class="fine">A real flight, 12 times faster than life. One ring for <span class="waves">a few hundred</span> waves. The sound is an octave higher.</p>
+    <p class="lead"><span>A recording can give&nbsp;away where it was made,</span> <span>even if nobody says a word in it.</span></p>
+    <p class="how">The note of a passing propeller plane falls, and how it falls depends on where you stand. Two planes in one recording can be enough to work out where the microphone was.</p>
+    <div class="go"><a class="btn main" href="#steps">Start the tour</a><a class="btn" href="#play">Hide a microphone</a></div>
   </div>
   <figure class="fig" data-fig="sea"><p class="wait">Loading the picture…</p></figure>
 </section>
 
-<section id="steps" class="band" aria-label="The idea in five steps">
+<section id="steps" class="band" aria-labelledby="h-steps">
+  <div class="cols">
+    <h2 id="h-steps">Where was this hour recorded?</h2>
+    <p>This page follows one real recording: an hour of hiss, hums and boat engines from Oyster Bay, on Long Island near New York. Four propeller planes pass in it. We know where the microphone stood, so at every step you can see how close the program comes.</p>
+  </div>
   <figure class="fig" data-fig="story">
     <ol class="tale">
       <li><a href="#wave"><b>A plane goes by</b></a> <span>Its note falls as it passes. A microphone records it.</span></li>
       <li><a href="#picture"><b>It draws a curve</b></a> <span>An hour of sound turns into one picture, and each plane draws a falling line in it.</span></li>
       <li><a href="#sky"><b>Look up who flew</b></a> <span>Planes broadcast where they are. The record of the whole day is public.</span></li>
       <li><a href="#cross"><b>Two lines cross</b></a> <span>Each plane leaves a line of possible places. Two planes leave one spot.</span></li>
-      <li><a href="#country"><b>Rule out luck</b></a> <span>Thousands of spots fit by chance. More clues strike them out. If no spot stands alone, the program says so.</span></li>
+      <li><a href="#country"><b>Rule out luck</b></a> <span>Thousands of spots fit by chance. Planes that should be heard and aren’t, and one more plane that fits, sort them out. If no spot stands alone, the program says so.</span></li>
     </ol>
   </figure>
-</section>
-
-<section id="oneline" class="band tint" aria-labelledby="h-oneline">
-  <div class="cols">
-    <h2 id="h-oneline">The whole project in one line</h2>
-    <p>If you like formulas, here it is. If you don’t, skip it: every part of it is explained on the way, with pictures. Point at a piece of the line or of the sentence, and the matching piece lights up.</p>
-  </div>
-  <div class="eq big full"><math display="block"><mrow><mover accent="true" data-s="xhat" data-piece="answer"><mi>x</mi><mo>^</mo></mover><mo>=</mo><munder data-piece="best"><mi>arg max</mi><mi data-s="x">x</mi></munder><mspace width=".25em"/><munder data-piece="sum"><mo largeop="true" movablelimits="false">∑</mo><mi data-s="k">k</mi></munder><mspace width=".2em"/><munder data-piece="mean"><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".25em"/><mi data-s="S" data-piece="picture">S</mi><mrow><mo data-piece="picture">(</mo><mi data-s="t" data-piece="line">t</mi><mo>,</mo><mspace width=".25em"/><mfrac data-piece="line"><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn>1</mn><mo>+</mo><mrow><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac><mo data-piece="picture">)</mo></mrow></mrow></math></div>
-  <div class="eq big short"><math display="block"><mrow><mover accent="true" data-s="xhat" data-piece="answer"><mi>x</mi><mo>^</mo></mover><mo>=</mo><munder data-piece="best"><mi>arg max</mi><mi data-s="x">x</mi></munder><mspace width=".2em"/><munder data-piece="sum"><mo largeop="true" movablelimits="false">∑</mo><mi data-s="k">k</mi></munder><mspace width=".15em"/><munder data-piece="mean"><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".2em"/><mi data-s="S" data-piece="picture">S</mi><mo stretchy="false" data-piece="picture">(</mo><mi data-s="t" data-piece="line">t</mi><mo>,</mo><msub data-s="f" data-piece="line"><mi>f</mi><mi>k</mi></msub><mo stretchy="false" data-piece="picture">)</mo></mrow></math><math display="block"><mrow data-piece="line"><mtext>with</mtext><mspace width=".45em"/><msub data-s="f"><mi>f</mi><mi>k</mi></msub><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn>1</mn><mo>+</mo><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
-  <div class="split">
-    <p class="reads"><span tabindex="0" data-piece="answer">The answer</span> is <span tabindex="0" data-piece="best">the place with the highest</span> <span tabindex="0" data-piece="sum">sum, over all the planes that were heard,</span> of <span tabindex="0" data-piece="mean">the average brightness</span> in <span tabindex="0" data-piece="picture">the picture of the sound</span> along <span tabindex="0" data-piece="line">the line that plane would draw there.</span></p>
-    <figure class="fig" data-fig="oneline"><p class="wait">Loading the picture…</p></figure>
-  </div>
+  <details class="more" id="oneline">
+    <summary>The whole project in one line <span>for readers who like formulas</span></summary>
+    <div>
+      <p>Every part of it is explained on the way, with pictures. Point at or tap a piece of the line or of the sentence, and the matching piece lights up.</p>
+      <div class="eq big full"><math display="block"><mrow><mover accent="true" data-s="xhat" data-piece="answer"><mi>x</mi><mo>^</mo></mover><mo>=</mo><munder data-piece="best"><mi>arg max</mi><mi data-s="x">x</mi></munder><mspace width=".25em"/><munder data-piece="sum"><mo largeop="true" movablelimits="false">∑</mo><mi data-s="k">k</mi></munder><mspace width=".2em"/><munder data-piece="mean"><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".25em"/><mi data-s="S" data-piece="picture">S</mi><mrow><mo data-piece="picture">(</mo><mi data-s="t" data-piece="line">t</mi><mo>,</mo><mspace width=".25em"/><mfrac data-piece="line"><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn>1</mn><mo>+</mo><mrow><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac><mo data-piece="picture">)</mo></mrow></mrow></math></div>
+      <div class="eq big short"><math display="block"><mrow><mover accent="true" data-s="xhat" data-piece="answer"><mi>x</mi><mo>^</mo></mover><mo>=</mo><munder data-piece="best"><mi>arg max</mi><mi data-s="x">x</mi></munder><mspace width=".2em"/><munder data-piece="sum"><mo largeop="true" movablelimits="false">∑</mo><mi data-s="k">k</mi></munder><mspace width=".15em"/><munder data-piece="mean"><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".2em"/><mi data-s="S" data-piece="picture">S</mi><mo stretchy="false" data-piece="picture">(</mo><mi data-s="t" data-piece="line">t</mi><mo>,</mo><msub data-s="f" data-piece="line"><mi>f</mi><mi>k</mi></msub><mo stretchy="false" data-piece="picture">)</mo></mrow></math><math display="block"><mrow data-piece="line"><mtext>with</mtext><mspace width=".45em"/><msub data-s="f"><mi>f</mi><mi>k</mi></msub><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn>1</mn><mo>+</mo><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
+      <div class="split">
+        <p class="reads"><span role="button" tabindex="0" data-piece="answer">The answer</span> is <span role="button" tabindex="0" data-piece="best">the place with the highest</span> <span role="button" tabindex="0" data-piece="sum">sum, over all the planes that were heard,</span> of <span role="button" tabindex="0" data-piece="mean">the average brightness</span> in <span role="button" tabindex="0" data-piece="picture">the picture of the sound</span> along <span role="button" tabindex="0" data-piece="line">the line that plane would draw there.</span></p>
+        <figure class="fig" data-fig="oneline"><p class="wait">Loading the picture…</p></figure>
+      </div>
+    </div>
+  </details>
 </section>
 
 <section class="part deep band" aria-label="The sound">
@@ -119,43 +122,39 @@
     <h2 id="h-wave">A plane’s note falls as it passes</h2>
     <div>
       <p>You know it from an ambulance: the siren sounds higher while it comes and lower once it has gone by. Propeller planes do the same, and that falling hum is what gives a recording away.</p>
-      <p>Sound is waves in the air. The more of them reach you each second, the higher the note. In the picture a plane sends out its waves as rings. Drag the pink microphone and watch how they arrive.</p>
+      <p>Sound is waves in the air. The more of them reach you each second, the higher the note. Their number in one second is given in hertz, Hz for short. In the picture a plane sends out its waves as rings. Drag the pink microphone and watch how they arrive.</p>
     </div>
   </div>
   <figure class="fig" data-fig="wave"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Each ring grows from the spot where it was sent, always at 343 metres a second. The plane can’t push it along. But by the time it sends the next one, the plane has moved. While it comes towards you, every new wave has less far to go than the one before, so the waves arrive <b>closer together</b>. Once it flies away, every new wave has further to go, and they arrive <b>further apart</b>.</p>
-      <p>Waves a second are called hertz, or Hz for short. This plane’s propeller sends 113 of them each second, and in the cockpit it sounds the same all the time. Only from the ground does the note fall, and from every spot on the ground it falls a little differently. That is why the note can say where the microphone was.</p>
-      <p>Three colours mean the same thing on this whole page. <b class="hear">Blue</b> is what the microphone hears. <b>White</b>, or dark in the text, is what is known about the planes. <b class="you">Pink</b> is where you are. A recording doesn’t say that, and it is the one thing we want to find.</p>
-    </div>
+  <div class="under flow">
+    <p>Each ring grows from the spot where it was sent, always at 343&nbsp;metres a second. The plane can’t push it along. But by the time it sends the next one, the plane has moved. While it comes towards you, every new wave has less far to go than the one before, so the waves arrive <b>closer together</b>. Once it flies away, every new wave has further to go, and they arrive <b>further apart</b>.</p>
+    <p>This plane’s propeller sends 113&nbsp;waves each second, and in the cockpit it sounds the same all the time. Only from the ground does the note fall, and from one spot to the next it falls a little differently. So the note can say where the microphone was.</p>
+    <p>Three colours mean the same thing on this whole page. <b class="hear">Blue</b> is what the microphone hears. <b>White</b>, or dark in the text, is what is known about the planes. <b class="you">Pink</b> is where you are, and what that place would hear. A recording doesn’t say where it was made, and that is the one thing we want to find.</p>
     <div>
       <h3>Every sound you hear is old</h3>
-      <p>Sound needs about three seconds for a kilometre. So you hear a plane where it was, not where it is: that is the pale plane in the picture. One of the planes in our real recording passed 8.2 kilometres away. Its sound was 24 seconds old when it reached the microphone, and by then the plane had flown on for 1.7 kilometres.</p>
-      <aside class="prog">
-        <h3>In the program</h3>
-        <p>The speed of sound is set to 343 m/s, its value in air at 20&nbsp;°C. Wind is left out.</p>
-        <p>For every place it tests, the program takes the real flight, turns and climbs included. It works out when each bit of the plane’s sound would arrive there, and how high its note would be. It uses the formula below, not a shortcut for planes that fly straight.</p>
-      </aside>
+      <p>Sound needs about three seconds for a kilometre. So you hear a plane where it was, not where it is: that is the pale plane in the picture. One of the planes in our real recording passed 8.2&nbsp;kilometres away. Its sound was 24&nbsp;seconds old when it reached the microphone, and the plane was 1.7&nbsp;kilometres further on.</p>
     </div>
   </div>
   <details class="more">
     <summary>Why the note changes by exactly this much <span>one formula, in four steps</span></summary>
     <div>
-      <p>The picture above shows the sky. This one shows a flight like it as a diagram: time runs to the right, and higher up means further from the microphone. The white curve is the plane. It comes closer, turns around at its closest point and leaves again. Every blue line is a wave on its way down to the microphone. All of them are equally steep, because sound always travels at the same speed.</p>
+      <p>The picture above shows the sky. This one shows a flight like it as a diagram: time runs to the right, and higher up means further from the microphone. The white curve is the plane. It comes closer, turns around at its closest point and leaves again. Every blue line is a wave on its way down to the microphone. Only one wave in 113 is drawn, so there is one line for each second. All lines are equally steep, because sound always travels at the same speed.</p>
+      <p>Drag the plane along its curve to pick another second, or the pink point to move the whole flight closer or further away. The numbers in the four steps go with it.</p>
       <div class="split flip">
         <figure class="fig" data-fig="ladder"><p class="wait">Loading the picture…</p></figure>
         <div>
           <h4>When a wave arrives</h4>
           <p>A wave leaves the plane at time <var data-s="tau">τ</var>. The plane is <var data-s="R">R</var> metres away then, and sound covers <span class="nw"><var data-s="c">c</var> = 343</span> metres a second. So the wave arrives at time</p>
           <div class="eq"><math display="block"><mrow><mi data-s="t">t</mi><mo>=</mo><mi data-s="tau">τ</mi><mo>+</mo><mfrac><mrow><mi data-s="R">R</mi><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo stretchy="false">)</mo></mrow><mi data-s="c">c</mi></mfrac></mrow></math></div>
+          <p class="small">For the second you picked, with the closest point at zero: <output data-live="ladwhen" class="num"></output></p>
           <h4>The gap to the next one</h4>
           <p>The next wave leaves the plane a moment later. We call that short time <var data-s="T0">T₀</var>. The plane has moved by then, so this wave has a different way to go. Subtract the two arrival times, and the gap <var data-s="T">T</var> between them at the microphone is</p>
           <div class="eq"><math display="block"><mrow><mi data-s="T">T</mi><mo>=</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mo>+</mo><mfrac><mrow><mi data-s="R">R</mi><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo>+</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mo stretchy="false">)</mo><mo>−</mo><mi data-s="R">R</mi><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo stretchy="false">)</mo></mrow><mi data-s="c">c</mi></mfrac></mrow></math></div>
-          <p class="small">For the second you picked: <output data-live="ladgap" class="num"></output></p>
+          <p class="small">For the 113 waves of the second you picked: <output data-live="ladgap" class="num"></output></p>
           <h4>How fast the distance grows</h4>
           <p>Let <math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math>, an R with a dot, be the metres by which the distance grows each second. It is minus while the plane is coming, zero at the closest point and plus once it is leaving. Between two waves the distance then grows by <span class="nw"><math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math> × <var data-s="T0">T₀</var></span>. Put that in, and <var data-s="T0">T₀</var> can be taken out in front:</p>
           <div class="eq"><math display="block"><mrow><mi data-s="T">T</mi><mo>=</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mfrac><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mi data-s="c">c</mi></mfrac><mo>)</mo></mrow></mrow></math></div>
+          <p class="small">For the second you picked: <math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math> = <output data-live="ladrate" class="num"></output>, and <output data-live="ladtimes" class="num"></output></p>
           <h4>From gaps to notes</h4>
           <p>A note is the number of waves a second, so it is one divided by the gap. The plane’s own note is <span class="nw"><var data-s="f0">f₀</var> = 1/<var data-s="T0">T₀</var></span>, the note you hear is <span class="nw"><var data-s="f">f</var> = 1/<var data-s="T">T</var></span>. That gives</p>
           <div class="eq big"><math display="block"><mrow><mi data-s="f">f</mi><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mfrac><mrow><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo stretchy="false">)</mo></mrow><mi data-s="c">c</mi></mfrac></mrow></mfrac></mrow></math></div>
@@ -166,14 +165,14 @@
       <div class="cols" style="margin-top:30px">
         <div>
           <h4>Is it exact?</h4>
-          <p>Yes, as long as the waves follow each other quickly. In the third step we said that the rate stays the same from one wave to the next. The waves of this plane are 9 thousandths of a second apart. In that time nothing about its flight changes enough to notice.</p>
+          <p>Yes, for still air that is equally warm everywhere, and as long as the waves follow each other quickly. In the third step we said that the rate stays the same from one wave to the next. The waves of this plane are 9 thousandths of a second apart. In that time nothing about its flight changes enough to notice.</p>
           <h4>Why the rate is taken at the time of sending</h4>
           <p>The formula has the rate at time <var data-s="tau">τ</var>, when the wave left, not at time <var data-s="t">t</var>, when you hear it. Once a wave is on its way, nothing the plane does can reach it any more. So the pale plane in the first picture sets the note you hear, not the white one.</p>
         </div>
         <div>
           <h4>What cold air does</h4>
-          <p>Sound is a little faster in warm air, by about 0.6 m/s for each degree: about 331 m/s at 0&nbsp;°C and 349 at 30&nbsp;°C. In cold air, where sound is slower, a plane flies at a larger share of its speed, and the note falls further: for this plane by 94 Hz in freezing air, by 88 on a hot day.</p>
-          <p>The program doesn’t ask for the weather. We tried it out with the two planes of the real example: if the air is ten degrees warmer or colder than assumed, the answer moves by about 100 metres.</p>
+          <p>Sound is a little faster in warm air, by about 0.6&nbsp;m/s for each degree: about 331&nbsp;m/s at 0&nbsp;°C and 349 at 30&nbsp;°C. In cold air, where sound is slower, a plane flies at a larger share of its speed, and the note falls further: for this plane by 94&nbsp;Hz in freezing air, by 88 on a hot day.</p>
+          <p>The program doesn’t ask for the weather. What that does to its answer comes later, in <a href="#exact">How sharp the answer is</a>.</p>
         </div>
       </div>
     </div>
@@ -186,9 +185,16 @@
         <div class="eq"><math display="block"><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mo>=</mo><mfrac><mrow><mtext>blades</mtext><mspace width=".35em"/><mo>×</mo><mspace width=".35em"/><mtext>turns a minute</mtext></mrow><mn>60</mn></mfrac></mrow></math></div>
         <p>The push is short and sharp, and that makes more than one note. The lowest is the one we follow. On top of it sits a ladder of notes at twice, three times and four times its pitch. When the plane passes, they all fall together. <a href="#picture">In the real recording</a> you can see three steps of that ladder.</p>
         <p>The three buttons set blades and turns that would give the notes of the three planes we heard. We measured the notes. The settings are arithmetic that fits them, not something we looked up.</p>
-        <p>A jet has no such blades beating the open air. It roars: all pitches at once, and none that stays. There is no line to follow, however loud it is.</p>
+        <p>A jet’s fan is hidden in a casing and whines at about a thousand hertz or more. The air swallows most of that over a few kilometres, and the program doesn’t listen that high. What is left is a roar: all pitches at once, and none that stays. There is no line to follow, however loud it is.</p>
       </div>
       <figure class="fig" data-fig="propeller"><p class="wait">Loading the picture…</p></figure>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The speed of sound is set to 343&nbsp;m/s, its value in air at 20&nbsp;°C. Wind is left out.</p>
+      <p>For every place it tests, the program takes the real flight, turns and climbs included. It works out when each bit of the plane’s sound would arrive there, and how high its note would be. It uses the formula from the four steps above, not a shortcut for planes that fly straight.</p>
     </div>
   </details>
 </section>
@@ -197,22 +203,16 @@
   <div class="cols">
     <h2 id="h-curve">The fall says how fast and how far</h2>
     <div>
-      <p>Two things shape the curve a passing plane draws. Its <b>speed</b> sets how far the note falls in total. Its <b class="you">distance</b> sets how long the fall takes. Measure the curve, and you can read both off it.</p>
+      <p>Two things shape the curve a passing plane draws. Its <b>speed</b> sets how far the note falls. Speed and <b class="you">distance</b> together set how long the fall takes: twice as far away, or half as fast, and it takes twice as long. Measure the curve, and you can read both off it.</p>
       <p>Move the sliders and watch what each one does. Then switch to a real plane and make the pink line run through the blue points.</p>
     </div>
   </div>
   <figure class="fig" data-fig="curve"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>A close plane rushes past: the note drops in a few seconds. A distant one takes its time, and the note slides down gently. But both fall by the same amount if they fly at the same speed, because far away before and after, all that counts is how fast the plane is coming or going.</p>
-      <p>This is already half of the trick. A microphone that knows nothing about planes can say: something flew past at about 140 metres a second, about 6 kilometres from here.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>It fits four numbers to every curve it finds: speed, distance, the plane’s own note and the moment. Stray points count less, so a few wrong ones don’t bend the line.</p>
-      <p>A curve is kept only if the numbers make sense for a propeller plane: 30 to 150 m/s, 150 m to 10 km away, and points that are typically less than 1 % off the line.</p>
-    </aside>
+  <div class="under flow">
+    <p>A close plane rushes past: the note drops in a few seconds. A distant one takes its time, and the note slides down gently. But if they fly at the same speed, both fall by the same share of their own note, because far away before and after, all that counts is how fast the plane is coming or going.</p>
+    <p>This is already half of the trick. From the blue points of plane 1 alone, without any map, you can say how fast something flew past and how far away. How such points are found in an hour of noise comes next.</p>
   </div>
+  <div class="sofar"><b>Our hour so far</b> <span>Plane 1 passed at about 140 metres a second, about 6 kilometres away. Which plane it was and on which side it passed, the note can’t say.</span></div>
   <details class="more">
     <summary>Reading speed and distance off the curve <span>three measurements, three formulas</span></summary>
     <div class="cols">
@@ -220,18 +220,26 @@
         <h4>The two ends give the speed</h4>
         <p>Long before the plane is here, it comes straight at you at its full speed <var data-s="v">v</var>. Long after, it leaves at full speed. The formula from the last chapter gives the two notes:</p>
         <div class="eq"><math display="block"><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>−</mo><mi data-s="v">v</mi><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac><mspace width="1.6em"/><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mi data-s="v">v</mi><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
-        <p>Two equations, two unknowns. Solve them, and the plane’s own note and its speed drop out:</p>
+        <p>Two equations, two unknowns. Solve them, and they give the plane’s speed and its own note:</p>
         <div class="eq fold"><math display="block"><mrow><mi data-s="v">v</mi><mo>=</mo><mi data-s="c">c</mi><mspace width=".15em"/><mfrac><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>−</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>+</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow></mfrac></mrow></math><math display="block"><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>+</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow></mfrac></mrow></math></div>
         <h4>The middle gives the distance</h4>
-        <p>At the closest point the distance <var data-s="R">R</var> has stopped shrinking and starts to grow. How quickly it turns around depends on <var data-s="v">v</var> and <var data-s="d">d</var>, and that sets how steep the fall is:</p>
-        <div class="eq fold"><math display="block"><mrow><mtext>steepest fall</mtext><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mspace width=".15em"/><mi data-s="d">d</mi></mrow></mfrac></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mi data-s="d">d</mi><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mo>·</mo><mtext>steepest fall</mtext></mrow></mfrac></mrow></math></div>
+        <p>At the closest point the distance <var data-s="R">R</var> has stopped shrinking and starts to grow. A few seconds earlier or later it is almost exactly <span class="nw"><var data-s="d">d</var> + <var data-s="v">v</var>²<var data-s="tau">τ</var>²/(2<var data-s="d">d</var>)</span>, where <var data-s="tau">τ</var> counts from that point. So the rate at which it grows goes up by <var data-s="v">v</var>²/<var data-s="d">d</var> every second. The sound from there arrives with exactly the plane’s own note <var data-s="f0">f₀</var>, which you know from the two ends, and every metre a second that the rate goes up takes <var data-s="f0">f₀</var>/<var data-s="c">c</var> off the note. So look how steep the fall is where the curve passes <var data-s="f0">f₀</var>:</p>
+        <div class="eq fold"><math display="block"><mrow><mrow><mtext>fall at&nbsp;</mtext><msub data-s="f0"><mi>f</mi><mn>0</mn></msub></mrow><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mspace width=".15em"/><mi data-s="d">d</mi></mrow></mfrac></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mi data-s="d">d</mi><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mo>·</mo><mrow><mtext>fall at&nbsp;</mtext><msub data-s="f0"><mi>f</mi><mn>0</mn></msub></mrow></mrow></mfrac></mrow></math></div>
+        <p>This is not quite the steepest part. That comes <var data-s="d">d</var>/<var data-s="c">c</var> seconds earlier, at the very moment the plane itself is closest. For plane 1 the note falls 1.3 times as fast there.</p>
       </div>
       <div>
         <h4>What the curve leaves open</h4>
-        <p>The far ends of a real curve are faint, so the speed is never read perfectly. And look at the last formula: a slightly faster plane that is further away gives almost the same steepness. The picture shows how badly each pair of speed and distance fits the points of plane 1. Drag the point around: the good pairs form a long valley, not a spot.</p>
+        <p>The far ends of a real curve are faint, so the speed is never read perfectly. And look at the last formula: a slightly faster plane that is further away gives almost the same steepness. Every point of this picture is one pair of speed and distance. The brighter it is, the better that pair fits the blue points of plane 1. Drag the pink dot around: the good pairs form a long strip, not a spot.</p>
         <figure class="fig" data-fig="valley"><p class="wait">Loading the picture…</p></figure>
         <p style="margin-top:1em">So the search doesn’t ask a flight for one exact distance. It asks for a speed <var data-s="v">v</var> and a steepness <var data-s="v">v</var>²/<var data-s="d">d</var> that are close to the measured ones. That is the dashed shape. For this curve it lets through planes from 2.7 to 14.7 km away. The map has to do the rest.</p>
       </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The program fits four numbers to every falling line it finds: speed, distance, the plane’s own note and the moment. Stray points count less, so a few wrong ones don’t bend the curve.</p>
+      <p>It keeps a line only if the numbers make sense for a propeller plane, 30 to 150 metres a second and 150 metres to 10 kilometres away, and if the points are typically less than 1 % off the curve.</p>
     </div>
   </details>
 </section>
@@ -241,31 +249,25 @@
     <h2 id="h-picture">An hour of sound becomes one picture</h2>
     <div>
       <p>A recording is one long wiggly line: how the air pushed on the microphone, moment by moment. Planes, boats, voices and hiss are all added up in that line, and you can’t see any of them.</p>
-      <p>So take a short piece of it and ask how much of each pitch is in there. Paint the answer as one narrow column, bright where there is a lot. Move on a little and do it again. Watch it being painted, or drag the window yourself.</p>
+      <p>So take a short piece of it and ask how much of each pitch is in there. Paint the answer as one narrow column, bright where there is a lot. Move on a little and do it again. The short piece is called the window. It is the white frame in the picture. Watch it paint, or drag it yourself.</p>
     </div>
   </div>
   <figure class="fig" data-fig="slice"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
+  <div class="under flow">
     <p>Nothing in the wiggly line gave the plane away. In the picture it is the first thing you see, because its loudness is gathered in one spot of every column, while the hiss is spread over the whole of it.</p>
     <p>The length of the window is a compromise. To tell two notes apart you have to listen for a while, and while you listen, things change. A falling note needs a window that is long enough to hear the note and short enough that it hasn’t fallen far.</p>
   </div>
 
   <div class="cols under hour-head">
     <h3>Now the real hour: where are the planes?</h3>
-    <p>This is the whole Oyster Bay recording, made by colsto and painted the same way. There are hums that never stop in it, a pump that keeps switching between two notes, short noises and the engines of boats. Four passing planes are in there too, every one of them kilometres away.</p>
+    <p>This is the whole hour from Oyster Bay, painted the same way. It was recorded by colsto, who also had the idea for this project. There are hums that never stop in it, a pump that keeps switching between two notes, short noises and the engines of boats. Four passing planes are in there too, all of them kilometres away.</p>
   </div>
   <figure class="fig" data-fig="hour"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>The cleaning needs no idea of what a plane looks like. It only takes away what stays the same. A plane that flies past can’t stay the same, so it is left over.</p>
-      <p>What remains of it is a smooth line that starts high, falls, and levels off. Engines jump or climb, hums stay put, and a knock is over at once. How a computer <a href="#trace">follows such a line</a> through the speckle comes next. The fourth plane gets <a href="#luck">its own story</a> later on.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The sound is brought down to 4,000 numbers a second. The window is 1 second long and moves on by 0.2 seconds, so an hour gives almost 18,000 columns. Pitches from 18 to 600 Hz are kept, in steps of a quarter of a hertz.</p>
-      <p>The usual level of a pitch is its middle value over about 2 minutes. The hiss of a moment is its middle value over all pitches. For finding planes, a note that stays in one row for more than about 10 seconds is taken out as well.</p>
-    </aside>
+  <div class="under flow">
+    <p>The cleaning needs no idea of what a plane looks like. It only takes away what stays the same. A plane that flies past can’t stay the same, so it is left over.</p>
+    <p>What remains of it is a smooth line that starts high, falls, and levels off. Engines jump or climb, hums stay put, and a knock is over at once. How a computer <a href="#trace">follows such a line</a> through the speckle comes next. The fourth plane gets <a href="#fourth-plane">its own story</a> later on.</p>
   </div>
+  <div class="sofar"><b>Our hour so far</b> <span>Four propeller planes pass in this hour. Two of them, plane 1 and plane 2, draw clear lines.</span></div>
 
   <details class="more">
     <summary>How do you measure one pitch? <span>winding a wave around a circle, and Fourier’s formula</span></summary>
@@ -295,7 +297,7 @@
           <div class="eq"><math display="block"><mrow><mi data-s="S">S</mi><mo>=</mo><mn>10</mn><mspace width=".2em"/><msub><mi>log</mi><mn>10</mn></msub><mspace width=".2em"/><mtext>strength</mtext><mo>−</mo><mtext>usual level</mtext></mrow></math></div>
           <p>There is one such <var data-s="S">S</var> for every moment <var data-s="t">t</var> and every pitch <var data-s="f">f</var>. Together they are the picture that the rest of the page works with.</p>
           <h4>How finely can it tell two notes apart?</h4>
-          <p>Two notes look different only if one goes around about two turns more than the other while the window lasts. So the difference it can see, times the length of the window, is always about two:</p>
+          <p>Two notes look different only if one goes around about two turns more than the other while the window lasts. With a window that fades in and out like this one, the difference it can see, times the length of the window, is always about two:</p>
           <div class="eq"><math display="block"><mrow><mi mathvariant="normal">Δ</mi><mi data-s="f">f</mi><mo>≈</mo><mfrac><mn>2</mn><mtext>length of the window</mtext></mfrac></mrow></math></div>
           <p>One second tells notes apart that differ by 2 hertz. One note alone can be read off much more finely than that, because the middle of its bright spot is easy to find.</p>
           <h4>Why about a second?</h4>
@@ -312,12 +314,16 @@
         <p>Every blade that comes past gives the air a push. A row of pushes isn’t one smooth wave. It is a row of thumps, and a row of thumps holds the note itself, its double, its triple and so on. A flute has few of these multiples, a propeller has many. That is why it drones.</p>
         <p>All the lines come from the same blades and travel through the same air. So they fall at the same moment and by the same share: when the lowest line has dropped by a fifth, so have the others. Hiss doesn’t do that, and neither does a chance speck.</p>
         <p>The ladder in the picture has its rungs at one, two, three and four times the lowest one, and a rung lights up where the picture is bright. Drag it along the lowest line, then drag it anywhere else.</p>
-        <aside class="prog" style="margin-top:24px">
-          <h3>In the program</h3>
-          <p>When it follows a line, the brightness at up to three multiples is averaged, as many as fit below 600 Hz. A plane too faint to follow in any single line can then still stand out.</p>
-        </aside>
       </div>
       <figure class="fig" data-fig="multiples"><p class="wait">Loading the picture…</p></figure>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The program brings the sound down to 4,000 numbers a second. Its window is 1 second long and moves on by 0.2 seconds, so an hour gives almost 18,000 columns. Pitches from 18 to 600 Hz are kept, in steps of a quarter of a hertz.</p>
+      <p>The usual level of a pitch is its middle value over about 2 minutes. The hiss of a moment is its middle value over all pitches. To find planes, the program also takes out every note that stays in one row for more than about 10 seconds.</p>
+      <p>When it follows a line, it averages the brightness at up to three multiples of the note, as many as fit below 600 Hz. A plane too faint to follow in any single line can then still stand out.</p>
     </div>
   </details>
 </section>
@@ -331,18 +337,13 @@
     </div>
   </div>
   <figure class="fig" data-fig="trace"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Your eye finds the line because it goes on. At any one moment the brightest point may be a boat, a pump or plain noise. But the plane’s note is still there a second later, a little lower. The computer uses the same clue. It doesn’t look for bright points. It looks for a bright path, one that collects a lot of brightness in total and never jumps.</p>
-      <p>One or two hertz matter, because <a href="#curve">speed and distance are read off this line</a>. A line that wanders off describes a different flight, and the search would then look for a plane that was never there.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>It first slides a window of 60 seconds along the whole hour and looks for lines that fall. In this hour it marks 37 stretches. Planes 1 and 2 stand out most, the faint plane 3 comes only 21st. So it follows the line in up to 25 of them, the strongest first.</p>
-      <p>It keeps a line if it has at least 25 points and <a href="#curve">the curve of a plane</a> runs through them. Two lines at the same moment and speed count as one plane.</p>
-      <p>In the example that ends 110 m from the microphone, a person marked the stretches of planes 1 and 2 and the computer followed the lines in them. In the fully automatic run it found the stretches as well.</p>
-    </aside>
+  <div class="under flow">
+    <p>Your eye finds the line because it goes on. At any one moment the brightest point may be a boat, a pump or plain noise. But the plane’s note is still there a second later, a little lower. The computer uses the same clue. It doesn’t look for bright points. It looks for a bright path, one that collects a lot of brightness in total and never jumps.</p>
+    <p>One or two hertz matter, because <a href="#curve">speed and distance are read off this line</a>. A line that wanders off describes a different flight, and the search would then look for a plane that was never there.</p>
+    <p>The shape of the white line was worked out from the plane’s real flight alone, for the spot where the microphone stood. Still it lies on the line that you drew. The whole method rests on that.</p>
+    <p>For the search on this page a person marked where planes 1 and 2 are, and the computer followed their lines. In a second run it found the planes by itself.</p>
   </div>
+  <div class="sofar"><b>Our hour so far</b> <span>Two falling lines, measured point by point: plane 1 is heard closest at 35:56, plane 2 at 51:19.</span></div>
   <details class="more">
     <summary>The best of all lines, without trying them all <span>a satnav’s trick, on a table you can change</span></summary>
     <div>
@@ -366,10 +367,11 @@
             <dt><math><mrow><mi data-s="B">B</mi><mo stretchy="false">(</mo><mi>i</mi><mo>−</mo><mn>1</mn><mo>,</mo><mi>k</mi><mo stretchy="false">)</mo></mrow></math></dt><dd>the best total up to there, already worked out</dd>
             <dt><math><mrow><mtext>cost</mtext><mo>·</mo><mo stretchy="false" lspace="0" rspace="0">|</mo><mi>j</mi><mo>−</mo><mi>k</mi><mo stretchy="false" lspace="0" rspace="0">|</mo></mrow></math></dt><dd>what it pays for changing from row <math><mi>k</mi></math> to row <math><mi>j</mi></math>: the more rows, the more</dd>
           </dl>
+          <p>In the first column there is nothing before, so there <math><mi data-s="B">B</mi></math> is the brightness alone.</p>
         </div>
         <div>
           <h4>What the rule knows about planes</h4>
-          <p>The cost makes a calm line better than a nervous one. A second rule makes it a plane’s line: <math><mi>k</mi></math> may not be just any row. From one moment to the next the line may fall, but only so far, and hardly rise. A passing plane’s note does the same: <a href="#wave">it only goes down</a>.</p>
+          <p>The cost makes a calm line better than a nervous one. A second rule makes it a plane’s line: <math><mi>k</mi></math> may not be just any row. From one moment to the next the line may fall, but only so far, and hardly rise. A plane that flies past straight and steadily does the same: <a href="#wave">its note only goes down</a>. A turn can make a small hump, as with plane&nbsp;3.</p>
           <p>When the last column is full, the highest total in it belongs to the best line there is. No other allowed line in the whole picture collects more. The arrows lead back along it, from its end to its beginning.</p>
           <p>This way of working has a name, dynamic programming. The Viterbi algorithm, which phones have long used to pull words out of bad radio signals, is the same table.</p>
         </div>
@@ -383,19 +385,26 @@
         <h4>Find the curve that misses the points least</h4>
         <p>The line is a list of points: at moment <math><msub data-s="t"><mi>t</mi><mi>i</mi></msub></math> the pitch was <math><msub data-s="f"><mi>f</mi><mi>i</mi></msub></math>. The curve <math><mrow><mi data-s="f">f</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow></math> of a plane that flies straight past depends on four numbers: <a href="#curve">its speed <var data-s="v">v</var>, its closest distance <var data-s="d">d</var>, its own note and the moment it is closest</a>. For any four numbers, look at how far each point is off the curve, square that, and add everything up:</p>
         <div class="eq"><math display="block"><mrow><mtext>total miss</mtext><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msup><mrow><mo stretchy="false">[</mo><msub data-s="f"><mi>f</mi><mi>i</mi></msub><mo>−</mo><mi data-s="f">f</mi><mo stretchy="false">(</mo><msub data-s="t"><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">]</mo></mrow><mn>2</mn></msup></mrow></math></div>
-        <p>The curve itself is <a href="#wave">the formula for a falling note</a>, worked out for a plane that flies straight on:</p>
-        <div class="eq"><math display="block"><mrow><mi data-s="f">f</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
-        <p>Here <math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math> is how fast the plane’s distance grows, and it follows from <var data-s="v">v</var>, <var data-s="d">d</var> and the time. Now turn the four numbers until the total miss can’t get any smaller. The squares see to it that no point is left far off. That is good as long as every point is honest. A few never are, so points that are far off the rest count less, or not at all.</p>
+        <p>Now turn the four numbers until the total miss can’t get any smaller. The squares see to it that no point is left far off. That is good as long as every point is honest. A few never are, so points that are far off the rest count less, or not at all.</p>
       </div>
       <div>
+        <h4>The curve itself</h4>
+        <p>It is <a href="#wave">the formula for a falling note</a>, worked out for a plane that flies straight on:</p>
+        <div class="eq"><math display="block"><mrow><mi data-s="f">f</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
+        <p>Here <math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math> is how fast the plane’s distance was growing when the sound left it, and it follows from <var data-s="v">v</var>, <var data-s="d">d</var> and the time.</p>
         <h4>Then look again, close to the curve</h4>
         <p>The first look knew one thing only: a line doesn’t jump. Now there is a curve that a real plane could have drawn, so the program goes back to the picture and follows the line a second time, but only in a narrow strip around that curve.</p>
         <p>Inside the strip it can trust fainter points, because they are where they should be. Gaps close. Where the first line had wandered off to a boat, the boat is now outside the strip. The four numbers are then worked out from this second line.</p>
-        <aside class="prog" style="margin-top:22px">
-          <h3>In the program</h3>
-          <p>The strip reaches 3 Hz to either side, or 2 % of the plane’s note if that is more. The first look lays the note and its multiples on top of each other, up to three of them, which makes a propeller stand out. It also follows a line through the same picture with its columns shuffled. There is no plane in that one, so a real line has to be brighter than what turns up there by luck.</p>
-        </aside>
       </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The program first slides a window of 60 seconds along the whole hour and looks for lines that fall. In this hour it marks 37 stretches. Planes 1 and 2 stand out most, the faint plane 3 comes only 21st. So it follows the line in up to 25 of them, the strongest first.</p>
+      <p>For this first look it lays the note and its multiples on top of each other, up to three of them, which makes a propeller stand out. It also follows a line through the same picture with its columns shuffled. There is no plane in that one, so a real line has to be brighter than what turns up there by luck.</p>
+      <p>Then it fits <a href="#curve">the curve of a plane</a> and follows the line a second time, in a narrow strip around that curve. The strip reaches 3 Hz to either side, or 2 % of the plane’s note if that is more.</p>
+      <p>It keeps a line if it has at least 25 points and the curve of a plane runs through them. Two lines at the same moment and speed count as one plane.</p>
     </div>
   </details>
 </section>
@@ -414,17 +423,9 @@
     </div>
   </div>
   <figure class="fig" data-fig="day"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Shortly before four in the morning in New York, 551 aircraft are in the air, and five in six are jets. At twenty-five past eleven there are 7,784, and half of those are propeller planes, helicopters and others.</p>
-      <p>For us the jets can go. A jet roars, which means many pitches at once, and that leaves no line in the picture of the sound. A propeller hums one steady note. The planes that the microphone heard are somewhere among the lights that stay when you switch the jets off.</p>
-      <p>The sound tells us what to look for: one plane that went past a place with the right speed and distance, and a second one the right number of minutes later. The flight data tells us who did that, and where.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The type of every aircraft is looked up in a public table. A plane with a piston, turboprop or electric engine counts as a propeller plane, one with jet engines as a jet, and helicopters are a kind of their own. Without a type, the class that the aircraft itself sends decides. What is still open stays “unknown”.</p>
-      <p>The search for the two planes uses propeller planes and unknown types. It works out the position of each of them every 4 seconds. Where nothing was received for more than 45 seconds, the flight is cut in two, and nobody guesses what happened in between.</p>
-    </aside>
+  <div class="under flow">
+    <p>For us the jets can go. A jet roars, which means many pitches at once, and that leaves no line in the picture of the sound. A propeller hums one steady note. The planes that the microphone heard are somewhere among the lights that stay when you switch the jets off.</p>
+    <p>The sound tells us what to look for: one plane that went past a place with the right speed and distance, and a second one the right number of minutes later. The flight data tells us who did that, and where.</p>
   </div>
 
   <div class="cols under later">
@@ -435,20 +436,23 @@
   </div>
   <figure class="fig" data-fig="overhead"><p class="wait">Loading the picture…</p></figure>
 
-  <div class="cols under later">
-    <h3>185 flights came near, four left a line</h3>
-    <div>
-      <p>120 of them were jets. One passed only about 900 metres away and still left no line, because a roar has no note. Of the other 65, only seven came closer than 10 kilometres. Most small planes were busy around an airfield 19 kilometres to the south-east.</p>
-    </div>
+  <div class="under">
+    <p>185 flights came near in that hour, and four left a line. A line in the sound is strong evidence that a plane was there. A missing line is weaker evidence that none was. A <a href="#quiet">later chapter</a> puts both to work.</p>
   </div>
-  <figure class="fig" data-fig="lineup"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <p>Seven came close enough to have a chance, and four of those can be heard. The other three are in the flight data, but not in the sound: a helicopter 4.1 kilometres away, a second King Air at 7.3 and an aircraft of unknown type at a little over 9.</p>
-    <p>Keep that in mind. A line in the sound is strong evidence that a plane was there. A missing line is weaker evidence that none was. A <a href="#quiet">later chapter</a> puts both to work.</p>
-  </div>
+  <div class="sofar"><b>Our hour so far</b> <span>Two of that day’s aircraft are planes 1 and 2. The program doesn’t know yet which.</span> <span class="left">46,314<small>aircraft in the air that day</small></span></div>
 
   <details class="more">
-    <summary>From radio messages to a track on a map <span>straight lines between points, degrees to metres</span></summary>
+    <summary>185 flights came near, four left a line <span>every one of them, by how close it came</span></summary>
+    <div>
+      <div class="cols">
+        <p>120 of them were jets. One passed only about 900 metres away and still left no line. Of the other 65, only seven came closer than 10 kilometres. Most small planes were busy around an airfield 19 kilometres to the south-east.</p>
+        <p>Seven came close enough to have a chance, and four of those can be heard. The other three are in the flight data, but not in the sound: a helicopter 4.1 kilometres away, a second King Air at 7.3 and an aircraft of unknown type at a little over 9.</p>
+      </div>
+      <figure class="fig" data-fig="lineup" style="margin-top:22px"><p class="wait">Loading the picture…</p></figure>
+    </div>
+  </details>
+  <details class="more">
+    <summary>From radio messages to a track on a map <span>straight lines between points, and what a turn does to them</span></summary>
     <div>
       <div class="cols">
         <div>
@@ -469,7 +473,8 @@
           <h4>How much a turn matters</h4>
           <p>Straight flight comes out right however long the gap is. In a turn, the straight line cuts the corner. By how much depends on how hard the plane turns: its sideways acceleration <var>a</var>, in metres a second per second.</p>
           <div class="eq"><math display="block"><mrow><mtext>cut corner</mtext><mo>=</mo><mfrac><mrow><mi>a</mi><mspace width=".15em"/><msup><mrow><mo stretchy="false">(</mo><msub data-s="tau"><mi>τ</mi><mn>2</mn></msub><mo>−</mo><msub data-s="tau"><mi>τ</mi><mn>1</mn></msub><mo stretchy="false">)</mo></mrow><mn>2</mn></msup></mrow><mn>8</mn></mfrac></mrow></math></div>
-          <p>At 100 metres a second in a usual turn (3 degrees every second) <var>a</var> is 5.2. That makes 10 metres for a gap of 4 seconds and 94 metres for 12 seconds. Sound needs about a quarter of a second for 94 metres, so even that hardly shows in a curve that takes a minute or more.</p>
+          <p>At 100 metres a second in a usual turn (3 degrees every second) <var>a</var> is 5.2. That makes 10 metres for a gap of 4 seconds and 94 metres for 12 seconds.</p>
+          <p>Sound needs about a quarter of a second for 94 metres, so the moments hardly change. The note suffers more, because it depends on where the plane is heading, and the straight line hides the turn. With a gap of 12 seconds, a note of about 100 hertz can be 5 hertz off, and 10 for a moment. That is why the program, when it works out the score, lays a smooth curve through the positions and uses the speed and the heading that the plane sends.</p>
         </div>
         <div>
           <h4>Who is missing</h4>
@@ -486,14 +491,21 @@
         <p>A position arrives as latitude (degrees north of the equator) and longitude (degrees west or east of London). Distances need metres. So we lay a flat sheet on the round Earth at the microphone, and count degrees north and east from there:</p>
         <div class="eq"><math display="block"><mtable columnalign="right center left" rowspacing=".5em"><mtr><mtd><mtext>1° north</mtext></mtd><mtd><mo>=</mo></mtd><mtd columnalign="left"><mtext>111 km</mtext></mtd></mtr><mtr><mtd><mtext>1° east</mtext></mtd><mtd><mo>=</mo></mtd><mtd columnalign="left"><mrow><mtext>111 km</mtext><mo>·</mo><mi>cos</mi><mo stretchy="false">(</mo><mtext>latitude</mtext><mo stretchy="false">)</mo></mrow></mtd></mtr></mtable></math></div>
         <p>A degree north is about 111 kilometres long everywhere. A degree east is that long only at the equator, because the lines run together at the poles. The cosine takes care of it: at Oyster Bay, 41 degrees north, a degree east is 84 kilometres.</p>
+        <p>Heights have a trap too. The height from a satellite receiver counts from a smooth, ideal Earth. Around New York that lies about 30 metres above the real sea, so every plane is 30 metres higher than its receiver says.</p>
       </div>
       <div>
         <p>A flat sheet touches the round Earth at one point. A distance <var data-s="d">d</var> away, the ground has dropped below it by</p>
         <div class="eq"><math display="block"><mrow><mtext>drop</mtext><mo>=</mo><mfrac><msup><mi data-s="d">d</mi><mn>2</mn></msup><mrow><mn>2</mn><mo>·</mo><mtext>6,371 km</mtext></mrow></mfrac></mrow></math></div>
         <p>That is 5 metres at a distance of 8 kilometres, and 71 metres at 30 kilometres. The sheet is also stretched a little: at 8 kilometres, positions are off by up to 14 metres, at 30 kilometres by up to 100. The planes we hear are closer than 10 kilometres, so the sheet is wrong by about the span of their wings.</p>
         <p>The local maps on this page use the flat sheet. The program works on the round Earth from the start, because one search covers a whole country.</p>
-        <p>Heights have a trap too. The height from a satellite receiver counts from a smooth, ideal Earth. Around New York that lies about 30 metres above the real sea, so every plane is 30 metres higher than its receiver says.</p>
       </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The type of every aircraft is looked up in a public table. A plane with a piston, turboprop or electric engine counts as a propeller plane, one with jet engines as a jet, and helicopters are a kind of their own. Without a type, the class that the aircraft itself sends decides. What is still open stays “unknown”.</p>
+      <p>The search for the two planes uses propeller planes and unknown types. It works out the position of each of them every 4 seconds. Where nothing was received for more than 45 seconds, the flight is cut in two, and nobody guesses what happened in between.</p>
     </div>
   </details>
 </section>
@@ -503,22 +515,16 @@
     <h2 id="h-line">One plane leaves a line of places</h2>
     <div>
       <p>The sound gives the curve. The flight data gives the path of the plane. Together they ask a question about the map: from which places would this flight have sounded like this?</p>
-      <p>Drag the microphone. <b class="you">Pink</b> is the curve it would hear there, <b class="hear">blue</b> is the one in the recording. Every place you try leaves a mark, brighter where the two agree. Then colour in all places at once.</p>
+      <p>Drag the microphone. <b class="you">Pink</b> is the curve it would hear there, <b class="hear">blue</b> is the one in the recording. Every place you try leaves a mark, brighter where the two agree. Then colour in all places at once. After that, forget when the recording began, and the spots grow into lines.</p>
     </div>
   </div>
   <figure class="fig" data-fig="places"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Two facts decide where you can be. When a plane is at its closest, it is exactly at your side: the way to it makes a right angle with its path. And the steepness of the curve says how far away it was. “Show why” draws both. That leaves two places, one on each side of the path, because the sound can’t tell left from right. Plane 1 flew so high that its two places run together into one strip.</p>
-      <p>All this holds if we know when the recording began. If we only know the date, the plane may have been anywhere on its path when it was closest to you. The two places slide along with it, and become two lines.</p>
-      <p>And this is one flight, one that we picked. The day has 126,249 flights that could be meant, and each of them that is fast enough draws lines like these across the country.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The search never colours in a map like this. It goes along the flights: every 4 seconds of every flight with the right speed, it looks out to both sides at a right angle to the path, up to 9.5 km, where the distance suits the curve.</p>
-      <p>It counts with real distances through the air. A plane 5 km up is never closer than 5 km.</p>
-    </aside>
+  <div class="under flow">
+    <p>Two facts decide where you can be. When a plane is at its closest, it is exactly at your side: the way to it makes a right angle with its path. And the steepness of the curve says how far away it was. “Show why” draws both. That leaves two places, one on each side of the path, because the sound can’t tell left from right. Plane 1 flew so high that its two places run together into one strip.</p>
+    <p>All this holds if we know when the recording began. If we only know the date, the plane may have been anywhere on its path when it was closest to you. The two places slide along with it, and become two lines.</p>
+    <p>And this is one flight, one that we picked. Planes that may have a propeller made 126,249 flights that day, and each one that was fast enough draws lines like these across the country.</p>
   </div>
+  <div class="sofar"><b>Our hour so far</b> <span>One plane would leave two long lines of places, if we knew which plane it was.</span></div>
   <details class="more">
     <summary>Why the closest point is at a right angle <span>two arrows, one product, and a sound that is late</span></summary>
     <div class="cols">
@@ -530,7 +536,7 @@
         <div class="eq fold"><math display="block"><mrow><mn>2</mn><mi data-s="R">R</mi><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mn>2</mn><mi data-s="v">v</mi><mspace width=".2em"/><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mi data-s="v">v</mi><mspace width=".15em"/><mfrac><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi></mrow><mi data-s="R">R</mi></mfrac></mrow></math></div>
         <p>The product (<var data-s="x">x</var> − <var data-s="P">P</var>)·<var data-s="u">u</var> has a plain meaning. It is how far the plane still has to go until it is level with you, the thick pink line in the picture. Before that it is above zero, afterwards below. In between there is one moment when it is zero, and the distance stands still:</p>
         <div class="eq fold"><math display="block"><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi><mo>=</mo><mn>0</mn></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mn>0</mn></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mi data-s="f">f</mi><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mn>0</mn></mrow></mfrac><mo>=</mo><msub data-s="f0"><mi>f</mi><mn>0</mn></msub></mrow></math></div>
-        <p>Two arrows whose product is zero are at a right angle. So that is the closest point, and at that moment you hear exactly the plane’s own note, however fast it flies. On the map, all places <var data-s="x">x</var> that satisfy the equation lie on one straight line across the path.</p>
+        <p>Two arrows whose product is zero are at a right angle. So that is the closest point, and the sound that leaves the plane there reaches you with exactly the plane’s own note, however fast it flies. On the map, all places <var data-s="x">x</var> that satisfy the equation lie on one straight line across the path.</p>
       </div>
       <div>
         <figure class="fig" data-fig="angle"><p class="wait">Loading the picture…</p></figure>
@@ -541,6 +547,13 @@
         <h4>When a plane turns</h4>
         <p>Left and right are mirror images only for a straight path. On the inside of a turn the plane stays near you for longer than on the outside, and the curves differ. Plane 2 had turned by nearly 40 degrees a minute and a half before it was closest. The faint start of its curve holds a trace of that: at the best place on the true side the points are off by 0.5 Hz, on the other side by 0.7 Hz. That is a hint, but too small to rely on.</p>
       </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The search never colours in a map like this. It goes along the flights: every 4 seconds of every flight with the right speed, it looks out to both sides at a right angle to the path, up to 9.5 km, where the distance suits the curve.</p>
+      <p>It counts with real distances through the air. A plane 5 km up is never closer than 5 km.</p>
     </div>
   </details>
 </section>
@@ -554,18 +567,13 @@
     </div>
   </div>
   <figure class="fig" data-fig="lock"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>There is one thing to turn, the start of the recording, and three things have to come out right. In the two minutes of the slider that happens for 4 seconds only. The places it leaves form a stretch of 2.3 km, and the real microphone stood 140 m beside it.</p>
-      <p>You get the start time as well. Nobody told the lock when the recording began. It opens from 4:17:29 to 4:17:33 pm, and the recording did begin at 4:17:30.</p>
-      <p>Now choose the two jets, which have nothing to do with the recording. Each pin comes through its gate, but never together with another one. The two other jets open the lock by pure chance, also for 4 seconds. In a whole day of flights over a whole country that happens <a href="#country">thousands of times</a>. An open lock is a candidate, not yet the answer.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>It turns this lock for every two flights of the day that have the right speeds, in steps of 4 seconds. The crossing has to lie within 9.5 km of both planes over the ground, at distances that suit both curves, and the two have to be heard the right time apart, give or take 12 seconds. The time the sound needs to arrive is counted in.</p>
-      <p>Paths that cross at less than 15 degrees have no clear crossing. For them it keeps the strip of ground that lies beside both planes.</p>
-    </aside>
+  <div class="under flow">
+    <p>There is one thing to turn, the start of the recording, and three things have to come out right. In the two minutes of the slider that happens for 4 seconds only. The places it leaves form a narrow stretch, 2.3 km long, and the real microphone stood 140 m from it.</p>
+    <p>Each start puts both planes elsewhere on their paths, so the place moves too, and its distances with it. Even the kilometres under a gate change. Plane 2 was slowing down, and a slower plane has to pass closer to draw a curve as steep.</p>
+    <p>You get the start time as well. Nobody told the lock when the recording began. It opens from 4:17:29 to 4:17:33 pm, and the recording did begin at 4:17:30.</p>
+    <p>Now choose the two jets, which have nothing to do with the recording. Each pin comes through its gate, but never together with another one. The two other jets open the lock by pure chance, for about as long. In a whole day of flights over a whole country that happens <a href="#country">thousands of times</a>. An open lock is a candidate, not yet the answer.</p>
   </div>
+  <div class="sofar"><b>Our hour so far</b> <span>Two planes, 15 minutes and 19 seconds apart, would give the place and the start time. We still don’t know which two.</span></div>
   <details class="more">
     <summary>Finding the crossing by hand <span>two equations, two unknowns</span></summary>
     <div class="cols">
@@ -573,11 +581,11 @@
         <h4>What each plane says</h4>
         <p>When a plane is closest, the way from it to you is <a href="#line">at a right angle to its flight</a>. Two planes say that twice, each with its own place <var data-s="P">P</var> and its own direction <var data-s="u">u</var>:</p>
         <div class="eq"><math display="block"><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><msub data-s="P"><mi>P</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo>·</mo><msub data-s="u"><mi>u</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn><mspace width="1.6em"/><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><msub data-s="P"><mi>P</mi><mn>2</mn></msub><mo stretchy="false">)</mo><mo>·</mo><msub data-s="u"><mi>u</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn></mrow></math></div>
-        <p>The dot is a product of arrows: east times east, plus north times north. Write your place <var data-s="x">x</var> as so many kilometres east and so many north of a fixed point. Then each plane gives a straight line on the map. These are the numbers of the lock above. They follow when you move it:</p>
+        <p>The dot is a product of arrows: east times east, plus north times north. Write your place <var data-s="x">x</var> as so many kilometres east and so many north of a fixed point. Then each plane gives a straight line on the map. These are the numbers of the lock above when it stands open. They follow when you move it:</p>
         <div class="eq"><math display="block"><mtable><mtr><mtd><mrow><mo data-live="a1s"></mo><mn data-live="a1">0.86</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo form="infix" data-live="b1s">+</mo><mn data-live="b1">0.52</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="p1">0.05</mn></mrow></mtd></mtr><mtr><mtd><mrow><mo data-live="a2s">−</mo><mn data-live="a2">0.54</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo form="infix" data-live="b2s">−</mo><mn data-live="b2">0.84</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="p2">−0.21</mn></mrow></mtd></mtr></mtable></math></div>
         <p>The numbers on the left are the direction <var data-s="u">u</var> of each plane. The number on the right is <var data-s="P">P</var>·<var data-s="u">u</var>: how far it has come in that direction, in kilometres.</p>
         <h4>Solving them</h4>
-        <p>Take the first line <output data-live="u2n">−0.84</output> times, and subtract the second line <output data-live="u1n">0.52</output> times. The north part is gone. Then take the second line <output data-live="u1e">0.86</output> times, and subtract the first line <output data-live="u2e">−0.54</output> times. Now the east part is gone:</p>
+        <p>Multiply each line by the north number of the other one, and subtract the second from the first. The north part is gone. Do the same with the east numbers, and subtract the first from the second. Now the east part is gone:</p>
         <div class="eq"><math display="block"><mtable><mtr><mtd><mrow><mn data-live="D">−0.44</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="Dx">0.07</mn></mrow></mtd></mtr><mtr><mtd><mrow><mn data-live="D">−0.44</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="Dy">−0.15</mn></mrow></mtd></mtr></mtable></math></div>
         <p>The same number stands in front of both. It is made from the two directions alone:</p>
         <div class="eq"><math display="block"><mrow><mi>D</mi><mo>=</mo><msub data-s="u"><mi>u</mi><mrow><mn>1</mn><mspace width=".15em"/><mtext>east</mtext></mrow></msub><mspace width=".15em"/><msub data-s="u"><mi>u</mi><mrow><mn>2</mn><mspace width=".15em"/><mtext>north</mtext></mrow></msub><mo>−</mo><msub data-s="u"><mi>u</mi><mrow><mn>1</mn><mspace width=".15em"/><mtext>north</mtext></mrow></msub><mspace width=".15em"/><msub data-s="u"><mi>u</mi><mrow><mn>2</mn><mspace width=".15em"/><mtext>east</mtext></mrow></msub></mrow></math></div>
@@ -588,11 +596,18 @@
         <h4>When the paths are parallel</h4>
         <p>Both arrows have length one, so the size of D is the sine of the angle <var data-s="theta">θ</var> at which the paths cross:</p>
         <div class="eq"><math display="block"><mrow><mo stretchy="false" form="prefix">|</mo><mi>D</mi><mo stretchy="false" form="postfix">|</mo><mo>=</mo><mi>sin</mi><mspace width=".2em"/><mi data-s="theta">θ</mi><mo>=</mo><mi>sin</mi><mspace width=".2em"/><mn data-live="theta">26°</mn><mo>=</mo><mn data-live="sin">0.44</mn></mrow></math></div>
-        <p>Every error on the right-hand side is divided by it. At a right angle nothing gets worse. At a small angle a small error becomes a large one. And if the planes fly side by side, or straight towards each other, D is zero. The two lines never meet, and a strip is left instead of a spot. The angle comes back in the chapter on <a href="#exact">how sharp the answer is</a>.</p>
+        <p>Every error on the right-hand side is divided by it. At a right angle nothing gets worse. At a small angle a small error becomes a large one. And if the planes fly side by side, or straight towards each other, D is zero. The two lines are parallel then. Either they never meet, or they lie on top of each other, and a strip is left instead of a spot. The angle comes back in the chapter on <a href="#exact">how sharp the answer is</a>.</p>
         <h4>What is left to check</h4>
         <p>The crossing uses the two moments and the two directions, but not the distances. That is why it is a test. The sound gives four numbers, two moments and two distances. Only three are unknown: how far east, how far north, and when the recording began.</p>
         <p>The lock also knows that sound is slow. By their curves, plane 1 was 6.3 km away and plane 2 only 3.0 km, so their sound took 18 and 9 seconds. They passed 15 minutes and 28 seconds apart, but were heard 15 minutes and 19 seconds apart. The gates have some width because curves are not perfect: plane 2 slowed from 117 to 102 m/s as it passed, and that alone shifts its moment by 3 seconds.</p>
       </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The program turns a lock like this for every two flights of the day that have the right speeds, in steps of 4 seconds. The crossing has to lie within 9.5 km of both planes over the ground, at distances that suit both curves, and the two have to be heard the right time apart, give or take 12 seconds. The time the sound needs to arrive is counted in.</p>
+      <p>Paths that cross at less than 15 degrees have no clear crossing. For them it keeps the strip of ground that lies beside both planes.</p>
     </div>
   </details>
 </section>
@@ -606,23 +621,18 @@
   <div class="cols">
     <h2 id="h-country">Thousands of places fit by coincidence</h2>
     <div>
-      <p>The curves in the recording are measured, and the flights of the day are known. So a computer can try everything: which planes flew at the right speed, which two of them came near the same place with the right time in between, and where would a microphone have heard both curves?</p>
-      <p>The picture runs this search over a whole country and a whole day. It does not end with one place. It ends with 4,299, and only one of them is right. Point at some of them, or pretend that you know when the recording was made.</p>
+      <p>The curves in the recording are measured, and the flights of the day are known. So a computer can try everything. Which planes flew at the right speed? Which two of them came near the same place with the right time in between? And where would a microphone have heard both curves?</p>
+      <p>Run this search over a whole country and a whole day. It does not end with one place. It ends with 4,299, and only one of them is right. Then point at or tap some of them, or pretend that you know when the recording was made.</p>
     </div>
   </div>
   <figure class="fig" data-fig="coincidence"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>At every one of these places two planes went by with the right speeds, at the right distances and with the right time in between. The two curves alone can’t tell which place is ours.</p>
-      <p>The places are not spread evenly. They pile up where the same planes circle all day long. Near Del Rio, Pensacola and Enid military pilots learn to fly, and their trainer, the T-6 Texan II, makes up two in five of all the planes in these pairs. One single trainer turns up 56 times.</p>
-      <p>Knowing the time helps a lot. If the start is known to 5 minutes, 67 places are left of 4,299. That is good to remember for your <a href="#use">own recordings</a>. Without a time, the recording has to answer two more questions: <a href="#quiet">which planes did nobody hear</a>, and <a href="#score">how bright is the sound along both curves</a>?</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>For this recording the first plane had to fly at 106 to 173 metres a second and pass at 2.7 to 14.7 kilometres, the second at 79 to 130 metres a second and 1.3 to 6.9 kilometres. The time between the two could be wrong by up to 12 seconds. Measured along the ground, neither could be more than 9.5 kilometres away.</p>
-      <p>Speed and distance also have to go together, so that each curve is about as steep as the measured one. Aircraft of unknown type are searched along with the propeller planes. 463 of the 4,299 places come from one plane that passed twice.</p>
-    </aside>
+  <div class="under flow">
+    <p>At every one of these places two planes went by with the right speeds, at the right distances and with the right time in between. The two curves alone can’t tell which place is ours.</p>
+    <p>The places are not spread evenly. They pile up where the same planes circle all day long. Near Del Rio, Pensacola and Enid military pilots learn to fly, and their trainer, the T-6 Texan II, makes up two in five of all the planes in these pairs. One single trainer turns up 56 times.</p>
+    <p>Knowing the time helps a lot. If the start is known to 5 minutes, 67 places are left of 4,299. That is good to remember for your <a href="#use">own recordings</a>.</p>
+    <p>Without a time, the recording has to answer two more questions: <a href="#quiet">which planes did nobody hear</a>, and <a href="#score">how bright is the sound along both curves</a>?</p>
   </div>
+  <div class="sofar"><b>Our hour so far</b> <span>Thousands of pairs of planes open the lock somewhere, and one place is the right one.</span> <span class="left">4,299<small>places left</small></span></div>
   <details class="more">
     <summary>Why coincidences are so many <span>pairs grow with the square</span></summary>
     <div>
@@ -643,7 +653,7 @@
       <figure class="fig" data-fig="birthday" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
       <div class="cols" style="margin-top:22px">
         <p>On this square, two planes match when they are closer than a distance <var>r</var>. So the second plane has to be inside a disc of radius <var>r</var> around the first, and <var data-s="p">p</var> is about the share of the square that the disc covers, π<var>r</var>². It is a little less, because discs near the edge stick out.</p>
-        <p>Double <var>r</var>, and the matches become four times as many. That is why every measurement in the recording has to be as sharp as possible. A narrower range of speeds, distances and times throws out coincidences and keeps the right place.</p>
+        <p>Double <var>r</var>, and the matches become four times as many. That is why every measurement in the recording has to be as sharp as possible. A narrower range of speeds, distances and times throws out coincidences and keeps the right place, as long as the errors really are that small.</p>
       </div>
     </div>
   </details>
@@ -653,19 +663,24 @@
       <div class="cols">
         <div>
           <p>In this search there are two groups: moments that fit curve 1 and moments that fit curve 2. Any one of the first could belong to any one of the second. That makes</p>
-          <div class="eq"><math display="block"><mtable columnalign="right left" rowspacing=".3em"><mtr><mtd></mtd><mtd columnalign="left"><mrow><mn>3,114,228</mn><mo>·</mo><mn>5,111,983</mn></mrow></mtd></mtr><mtr><mtd><mo>=</mo></mtd><mtd columnalign="left"><mn>15,919,880,594,124</mn></mtd></mtr></mtable></math></div>
-          <p>pairs, about 16 trillion. A computer that tries a million of them a second would need 184 days.</p>
+          <div class="eq"><math display="block"><mrow><mn>3.1</mn><mtext>&#xa0;million</mtext><mo>·</mo><mn>5.1</mn><mtext>&#xa0;million</mtext><mo>≈</mo><mn>16</mn><mtext>&#xa0;trillion</mtext></mrow></math></div>
+          <p>pairs. A computer that tries a million of them a second would need half a year.</p>
         </div>
         <div>
           <p>Nearly all of these pairs are hopeless. A plane over Texas and one over Maine were never heard by the same microphone, and neither were two planes ten hours apart. So the moments are first sorted into boxes by place and time, like letters into pigeonholes.</p>
-          <p>Then each moment is compared only with those in its own box and in the boxes next door. If a box is as wide as the greatest possible distance, no partner can be missed. Of the 16 trillion pairs, 32,523,016 had to be looked at: one in 490,000.</p>
+          <p>Then each moment is compared only with those in its own box and in the boxes next door. If a box is as wide as the greatest possible distance, no partner can be missed. Of the 16 trillion pairs, 32.5 million had to be looked at: one in 490,000.</p>
         </div>
       </div>
       <figure class="fig" data-fig="boxes" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
-      <aside class="prog" style="margin-top:26px">
-        <h3>In the program</h3>
-        <p>The day is searched one hour at a time. The boxes are 27 kilometres wide, and inside a box the moments are in order of time, so the right minute is found at once. In this run, all nearby pairs were counted and checked in 24 seconds.</p>
-      </aside>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>Planes that may have a propeller made 126,249 flights that day. With a position every 4 seconds that makes 31,058,008 moments to try. At 3,114,228 of them the speed was right for the first plane, and at 5,111,983 for the second.</p>
+      <p>The day is searched one hour at a time. The moments are sorted into boxes 27 kilometres wide, and inside a box they are in order of time, so the right minute is found at once. That left 32,523,016 pairs near each other and the right time apart. Counting and checking them took 24 seconds, and 4,299 pairs of flights passed. In 463 of those, one plane passed twice.</p>
+      <p>For this recording the first plane had to fly at 106 to 173 metres a second and pass at 2.7 to 14.7 kilometres, the second at 79 to 130 metres a second and 1.3 to 6.9 kilometres. Speed and distance also have to go together, so that each curve is about as steep as the measured one.</p>
+      <p>The time between the two could be wrong by up to 12 seconds. Measured along the ground, neither plane could be more than 9.5 kilometres away. Aircraft of unknown type count as planes that may have a propeller.</p>
     </div>
   </details>
 </section>
@@ -675,26 +690,20 @@
     <h2 id="h-quiet">Planes nobody heard count too</h2>
     <div>
       <p>Two planes fit at thousands of places. But the sky is never empty, and at most of those places other planes flew by as well. So ask each place a second question: who else passed here while the recording ran, and can we hear them?</p>
-      <p>If a propeller plane went by a kilometre away and the recording holds nothing at that moment, it was very likely made somewhere else. Pick a place, and look for the plane that should be there.</p>
+      <p>Take one of those places, on Long Island. A small plane flew over it, a kilometre up, so its line should be in the recording. The picture shows that line, and beside it what was recorded at that moment. Then stand at other places, and at the real microphone.</p>
     </div>
   </div>
   <figure class="fig" data-fig="quiet"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Now stand at the real microphone. Four of the planes that came by are in the sound: the three of our story, and a fourth, a Cessna Caravan, that nobody told the program about. Three more left no clear line, none of them closer than 4 km. At the other places the list of planes and the recording don’t match.</p>
-      <p>Silence is weaker evidence than sound. A plane can go unheard because of wind, waves, a quiet engine or a wrong position in the data. So only planes that came really close may rule a place out.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The rule looks only at time and distance. Between the two planes of the search, from 38:02 to 49:05, nothing was picked out of the recording, so that stretch counts as quiet.</p>
-      <p>A place is dropped when a propeller plane, or an aircraft of unknown type, would have been heard there in that stretch from less than 3 km away, or a helicopter from less than 2.5 km. Jets don’t count, because they roar without a steady note.</p>
-    </aside>
+  <div class="under flow">
+    <p>Now stand at the real microphone and go through its seven planes. Four of them are in the sound: the three of our story, and a fourth, a Cessna Caravan, that nobody told the program about. The other three left no clear line, and none of them came closer than 4 km.</p>
+    <p>At the other places a plane came much closer and left nothing at all. Still, silence is weaker evidence than sound. A plane can go unheard because of wind, waves, a quiet engine or a wrong position in the data. So only planes that came really close may rule a place out.</p>
   </div>
   <div class="cols under">
     <h3>The same question for all 4,299 places</h3>
     <p>Each dot is a place where two planes of that day draw both curves. Those near busy airfields, where small planes circle all day, go most often. It is hard to stand there for ten minutes without one passing close. In the end 1,255 places are gone and 3,044 are left.</p>
   </div>
   <figure class="fig" data-fig="quiet-map" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
+  <div class="sofar"><b>Our hour so far</b> <span>At 1,255 of the places a plane passed that should be in the recording and isn’t.</span> <span class="left">3,044<small>places left</small></span></div>
   <details class="more">
     <summary>How close is close enough to be heard? <span>loudness and distance</span></summary>
     <div>
@@ -722,11 +731,19 @@
           <div class="eq"><math display="block"><mrow><mtext>new odds</mtext><mo>=</mo><mtext>old odds</mtext><mo>×</mo><mfrac><mtext>silence at A</mtext><mtext>silence at B</mtext></mfrac></mrow></math><math display="block" style="margin-top:14px"><mrow><mfrac><mn>1</mn><mn>20</mn></mfrac><mo>=</mo><mn>1</mn><mo>×</mo><mfrac><mrow><mn>5</mn><mspace width=".25em"/><mtext>of 100</mtext></mrow><mrow><mn>100</mn><mspace width=".25em"/><mtext>of 100</mtext></mrow></mfrac></mrow></math></div>
         </div>
         <div>
-          <p>Two such planes make it 400 times less likely, because the surprises multiply. But a plane far away is often missed even when it was there. If only 10 of 100 are heard, silence says next to nothing. Move the sliders to see both.</p>
+          <p>Two such planes make it 400 times less likely, because the surprises multiply. That holds if each went unheard for a reason of its own. A wind that hides one may hide the other too.</p>
+          <p>And a plane far away is often missed even when it was there. If only 10 of 100 are heard, silence says next to nothing. Move the sliders to see both.</p>
           <p>It works in the other direction too: a plane that <em>is</em> heard, at the right moment and with the right curve, makes a place more likely by the same rule. That is where <a href="#luck">luck</a> comes in.</p>
         </div>
       </div>
       <figure class="fig" data-fig="quiet-odds" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The program doesn’t look for each plane’s line, as the picture above does. Its rule knows only time and distance. Between the two planes of the search, from 38:02 to 49:05, nothing was picked out of the recording, so that stretch counts as quiet.</p>
+      <p>A place is dropped when a propeller plane, or an aircraft of unknown type, would have been heard there in that stretch from less than 3 km away, or a helicopter from less than 2.5 km. Jets don’t count, because they roar without a steady note.</p>
     </div>
   </details>
 </section>
@@ -740,25 +757,23 @@
     </div>
   </div>
   <figure class="fig" data-fig="judge"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>The score is the average brightness between the rails, added up for both planes. It uses every turn, climb and change of speed in the flight data, and two whole minutes of sound for each plane. Stand half a kilometre off, and plane 2 already loses about half of its brightness.</p>
-      <p>In the program’s own run, the search started almost half a kilometre from the real microphone, where the lines of the two planes crossed. Climbing towards more brightness brought it to 110 metres.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>Around each crossing it lays a grid of 9 by 9 places, 400 m apart, or a band of places where two flight lines run side by side. In this run that made 195,440 places. At each one it reads both lines from a minute before to a minute after the closest moment.</p>
-      <p>The note may be up to 8 % off and the clock up to 5 seconds. The best 100 pairs of planes are worked out more finely: the note and its double count together, and the place climbs in steps down to 25 m.</p>
-    </aside>
+  <div class="under flow">
+    <p>The score is the average brightness between the rails, added up for both planes. It is given in decibels, dB for short, a measure of loudness. Ten decibels more means ten times the power. The score uses every turn, climb and change of speed in the flight data, and two whole minutes of sound for each plane. Stand half a kilometre off, and plane 2 already loses about half of its brightness.</p>
+    <p>In the program’s own run, the search started almost half a kilometre from the real microphone, where the lines of the two planes crossed. Climbing towards more brightness brought it to 110 metres. The climb on this page ends at 80, because the program also counts the double of each note and has other settings. It scores every place that is left in this way, and keeps the 25 that sound best.</p>
   </div>
+  <div class="cols under">
+    <h3>The scores make a landscape</h3>
+    <p>Give every place on the map its score, and you get hills, with one sharp peak at the right place. Climbing works only from the foot of the right hill. That is why the program starts at the places that are left, where two planes already fit. Then about eighty tries are enough, instead of more than a million for this map alone.</p>
+  </div>
+  <figure class="fig" data-fig="climb" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
   <div class="cols under">
     <h3>The best sound is not always the right place</h3>
-    <p>These are the program’s own scores for its 25 best places in the whole country. They are all nearly the same. The winner is 92 km from the microphone, out on Long Island Sound, and the real place comes second, 0.2&nbsp;dB behind. So the sound alone doesn’t decide it. Something else has to, and that is <a href="#luck">the next part</a>.</p>
+    <p>These are the program’s own scores for its 25 best places in the whole country. They are all nearly the same. The winner is 92 km from the microphone, out on the water north of Long Island, and the real place comes second, 0.2&nbsp;dB behind. So the sound alone doesn’t decide it. Something else has to, and that is <a href="#luck">the next part</a>.</p>
   </div>
   <figure class="fig" data-fig="judge-top" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
-  <p class="small" style="margin-top:12px">Point at a bar or tap it to read it. Don’t compare these numbers with the ones you got above. The program averages each plane’s note and its double, and the double is fainter.</p>
+  <div class="sofar"><b>Our hour so far</b> <span>The program keeps the 25 places that sound best. The real one is among them, in second place.</span> <span class="left">25<small>places left</small></span></div>
   <details class="more">
-    <summary>The score, written down <span>and the hill it makes</span></summary>
+    <summary>The score, written down <span>and why it is an average</span></summary>
     <div>
       <div class="cols">
         <div>
@@ -767,7 +782,7 @@
           <dl class="where">
             <dt><math><mi data-s="S">S</mi></math></dt><dd>how bright the picture is at one moment and one pitch, in decibels above the background</dd>
             <dt><math><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub></math></dt><dd>the own note of plane <var data-s="k">k</var></dd>
-            <dt><math><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub></math></dt><dd>how fast its distance to the place <var data-s="x">x</var> grows, from the flight data</dd>
+            <dt><math><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub></math></dt><dd>how fast its distance to the place <var data-s="x">x</var> was growing when the sound you hear at <var data-s="t">t</var> left it, from the flight data</dd>
             <dt><math><mi data-s="c">c</mi></math></dt><dd>the speed of sound</dd>
           </dl>
           <p>The fraction is the line between the two pink rails. <var data-s="S">S</var> reads the picture under that line. The mean is how bright the straightened strip is, and the sum adds the two strips.</p>
@@ -777,11 +792,15 @@
           <p>A boat, a pump or a bird can light up any single point. Only a plane that really flew past lights up the whole line, and an average asks for the whole line.</p>
           <h4>Is it fair to let the note and the clock move?</h4>
           <p>Nobody knows a plane’s own note, and the start of the recording isn’t known to the second. So each note may move a little, both planes share one clock error, and the best value counts. That helps wrong places too. On this map it lifts random places from 3.7 to 5.2 dB on average, and the real place from 25.2 to 25.7. The gap between them hardly changes.</p>
-          <h4>Finding the top without trying everything</h4>
-          <p>The score makes a landscape with a peak at the right place. To climb it, try the eight places around you and go to the best one. When none is better, halve your step, from 400 metres down to 25. That takes about eighty tries instead of more than a million for this map alone. But it only works from the foot of the right hill.</p>
         </div>
       </div>
-      <figure class="fig" data-fig="climb" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>Around each crossing the program lays a grid of 9 by 9 places, 400 m apart, or a band of places where two flight lines run side by side. In this run that made 195,440 places. At each one it reads both lines from a minute before to a minute after the closest moment.</p>
+      <p>The note may be up to 8 % off and the clock up to 5 seconds. The best 100 pairs of planes are worked out more finely: the note and its double count together, and the place climbs in steps down to 25 m. The double is fainter, so the program’s numbers are lower than those of the first picture above.</p>
     </div>
   </details>
 </section>
@@ -795,30 +814,27 @@
   <div class="cols">
     <h2 id="h-luck">Could it be luck?</h2>
     <div>
-      <p>The search ends with a list: the 25 places that sound best. Only one can be right. The recording holds one more clue. At 23:28 a <b class="hear">third plane</b> is heard, and the search was not told about it. At the right place, a real plane must have passed at that moment.</p>
-      <p>Each row is one place, each white dot a plane that flew past it. Which rows have a plane at the blue line? Then drag the line to any other moment, and see how often a row matches when nothing is there to find.</p>
+      <p>The search ends with a list: the 25 places that sound best. Only one can be right. The recording holds one more clue. At 23:28 a <b class="hear">third plane</b> is heard. The search used only the two clearest planes and kept this one back as a check. At the right place, a plane must have passed at that moment.</p>
+      <p>Each row is one of the places, and each white dot a plane that passed it. Two rows have a dot on the blue line. Is that a lot? Drag the line to a moment when no plane is heard, and count again.</p>
     </div>
   </div>
   <figure class="fig" data-fig="luck"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Two places pass: the real one, and one that is 134 km away. That sounds like strong evidence until you try other moments. At a random one, 1.3 of the 25 places have a plane on average, and in 37 of 100 cases it is two or more. The sky is busy, so a match comes cheap.</p>
-      <p>So the program also works out how many wrong places luck alone should let through. Here that is 1.4 of the other 24, and one did get through. It says “located” only when that number is tiny. Here it says “ambiguous” and names both places. That is a good answer, because by everything it checked, the wrong one of the two looks as convincing as the right one.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>Any plane that is heard but not used for the search becomes a test. A place passes when a propeller plane, a helicopter or an aircraft of unknown type is heard closest there within 15 seconds of that moment and within 10 km. If its curve could be traced, the flight has to draw the same curve as well.</p>
-      <p>Luck is measured by asking again at up to 20 wrong moments, 2 to 15 minutes away. Without a traced curve, as here, the program counts the planes that pass each place.</p>
-      <p><b>Located</b>: one place is ahead of all others, and luck should let fewer than 0.05 others get that far. <b>Ambiguous</b>: several places are level, or luck could explain it. <b>Not located</b>: no place passes. If only two planes were heard, there is nothing left to test with, and the best sound has to lead the next one by 10 %.</p>
-    </aside>
+  <div class="under flow">
+    <p>The third plane throws out 23 of the 25 places, even the one that sounds best. Two are left: the real one, and one that is 134 km away. That sounds like strong evidence until you try other moments. In about 4 of 10 half minutes two or more places have a plane, although none is heard. The sky is busy, so a match comes cheap.</p>
+    <p>So the program also works out how many wrong places luck alone should let through. Here that is 1.4 of the other 24, and one did get through. It says “located” only when that number is below 0.05. Then luck would fool it in fewer than 5 of 100 searches.</p>
+    <p>Here it says “ambiguous” and names both places. That is a good answer, because by everything it checked, the wrong one of the two looks as convincing as the right one.</p>
   </div>
-  <div class="cols under">
-    <h3>A fourth plane that would have helped</h3>
+  <div class="sofar"><b>Our hour so far</b> <span>A third plane passed only 2 of the 25 at the right moment. The program can’t choose between those two, so it says “ambiguous”.</span> <span class="left">2<small>places left</small></span></div>
+  <details class="more" id="fourth-plane">
+    <summary>A fourth plane that would have helped <span>a check made for this page, not a result of the program</span></summary>
     <div>
-      <p>While making this page we noticed one more plane in the recording: a Cessna Caravan that passed 8.4 km away and is heard at about 13:03. Choose “Both planes” under the picture. Of the 25 places, only the real one has a plane at both moments.</p>
-      <p>This is a check made for this page, by people who already knew the answer. It is not a result of the program. And two matches in time are still not quite enough: luck would let 0.08 wrong places through, and “located” needs fewer than 0.05. One more plane, or a curve that has to fit as well, could settle it.</p>
+      <div class="cols">
+        <p>While making this page we noticed one more plane in the recording: a Cessna Caravan that passed 8.4 km away and is heard at about 13:03. Ask all 25 places about both moments, and only the real one has a plane each time.</p>
+        <p>We knew the answer when we looked, so this proves nothing about the program. And two matches in time are still not quite enough: luck would let 0.08 wrong places through, and “located” needs fewer than 0.05. One more plane, or a curve that has to fit as well, could settle it.</p>
+      </div>
+      <figure class="fig" data-fig="luck-two" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
     </div>
-  </div>
+  </details>
   <details class="more">
     <summary>How much evidence is enough? <span>chance, many places, logarithms</span></summary>
     <div>
@@ -828,11 +844,12 @@
           <p>Ask the same question when nothing is there to find. We moved the moment 18 times, for all 25 places. That makes 450 questions with no right answer, and 13 of them still found a plane: 2.9 %.</p>
           <p>Or count planes. On average 20.7 of them passed each place in three hours. Each one fills 30 seconds in which it would count as a match, 15 before and 15 after it is heard:</p>
           <div class="eq"><math display="block"><mrow><mi data-s="p">p</mi><mo>=</mo><mfrac><mrow><mn>20.7</mn><mo>×</mo><mn>30</mn><mspace width=".25em"/><mtext>s</mtext></mrow><mrow><mn>10,800</mn><mspace width=".25em"/><mtext>s</mtext></mrow></mfrac><mo>=</mo><mn>0.058</mn><mo>≈</mo><mtext>1 in 17</mtext></mrow></math></div>
-          <p>The two numbers differ mostly because 18 moments are few. The picture above asks at every second of the three hours, except close to the planes we heard, and there 5.1 % of the questions find a plane. The program took the 1 in 17, which is on the careful side.</p>
+          <p>The two numbers differ mostly because 18 moments are few. The first picture of this chapter asks in more than a hundred half minutes of the hour, and there 5.2 % of the questions find a plane. The program took the 1 in 17, which is on the careful side.</p>
           <h4>Many places</h4>
-          <p>So a wrong place matches one more plane with the chance <var data-s="p">p</var>. If it has to match two, both must happen, and the chances multiply: <var data-s="p">p</var> × <var data-s="p">p</var>. With <var data-s="m">m</var> planes it is <var data-s="p">p</var> to the power of <var data-s="m">m</var>. Try <var data-s="N">N</var> wrong places, and the number of lucky ones to expect is</p>
+          <p>So a wrong place matches one more plane with the chance <var data-s="p">p</var>. If it has to match two, both must happen, and the chances multiply: <var data-s="p">p</var>&nbsp;×&nbsp;<var data-s="p">p</var>. With <var data-s="m">m</var> planes it is <var data-s="p">p</var> to the power of <var data-s="m">m</var>. Try <var data-s="N">N</var> wrong places, and the number of lucky ones to expect is</p>
           <div class="eq"><math display="block"><mrow><mi data-s="E">E</mi><mo>=</mo><mi data-s="N">N</mi><mspace width=".15em"/><msup><mi data-s="p">p</mi><mi data-s="m">m</mi></msup></mrow></math></div>
           <p>“To expect” means the average over many tries, so it need not be a whole number. In this run it is 24 × 0.058 = 1.4.</p>
+          <p>Multiplying is only allowed when the clues have nothing to do with each other. Two planes that left the same runway a minute apart are closer to one clue than to two.</p>
         </div>
         <div>
           <h4>At least one</h4>
@@ -850,7 +867,14 @@
         </div>
       </div>
       <figure class="fig" data-fig="clues" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
-      <p class="small" style="margin-top:1em">All this holds only for clues that have nothing to do with each other. Two planes that left the same runway a minute apart are closer to one clue than to two.</p>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>Any plane that is heard but not used for the search becomes a test. A place passes when a propeller plane, a helicopter or an aircraft of unknown type is heard closest there within 15 seconds of that moment and within 10 km. If its curve could be traced, the flight has to draw the same curve as well.</p>
+      <p>Luck is measured by asking again at up to 20 wrong moments, 2 to 15 minutes away. Without a traced curve, as here, the program counts the planes that pass each place.</p>
+      <p><b>Located</b>: one place is ahead of all others, and luck should let fewer than 0.05 others get that far. <b>Ambiguous</b>: several places are level, or luck could explain it. <b>Not located</b>: no place passes. If only two planes were heard, there is nothing left to test with, and the best sound has to lead the next one by 10 %.</p>
     </div>
   </details>
 </section>
@@ -859,42 +883,41 @@
   <div class="cols">
     <h2 id="h-exact">How sharp the answer is</h2>
     <div>
-      <p>Say the right place has won. How close to the microphone is it? No measurement is perfect. The moment a plane is heard closest can be half a second off, and the distance read from its curve a few hundred metres. So the line on the map that each plane gives us is a soft band.</p>
+      <p>The program couldn’t choose between two places. Suppose it had chosen the right one. How close to the microphone would it be? No measurement is perfect. The moment a plane is heard closest can be half a second off, and the distance read from its curve a few hundred metres. So the line on the map that each plane gives us is a soft band.</p>
       <p>The microphone is somewhere in the bright spot where the two bands cross. Drag plane B around it. The spot is small and round when the lines cross at a right angle, and a long needle when they run almost side by side.</p>
     </div>
   </div>
   <figure class="fig" data-fig="sharp"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>Half a second does not sound like much. But a plane at 100 metres a second flies 50 metres in that time, and its whole line moves with it. If two lines cross at a right angle, 50 metres stay 50 metres. If they cross at a flat angle, a small shift of one line sends the crossing far along the other.</p>
-      <p>At Oyster Bay two things stretch the spot. The lines cross at only 26 degrees. And the program knew only the date, so it had to find the start of the recording as well. The places that fit form a needle from north-west to south-east. The answer is 110 metres from the microphone, most of it along that needle, and the start is right to half a second.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>Where two flight lines cross at 15 degrees or more, the search starts at the crossing. At flatter angles it tries places all along the strip that both lines share.</p>
-      <p>The last climb stops at steps of 25 metres. Finer steps would say nothing new, because the errors are larger than that. The program gives one point as its answer. The ellipse is something we worked out for this page.</p>
-    </aside>
+  <div class="under flow">
+    <p>Half a second does not sound like much. But a plane at 100 metres a second flies 50 metres in that time, and its whole line moves with it. If two lines cross at a right angle, 50 metres stay 50 metres. If they cross at a flat angle, a small shift of one line sends the crossing far along the other.</p>
+    <p>The clock, the wind, turning planes and gaps in the flight data all add errors. Together these add up to anything from a hundred to a few hundred metres.</p>
+    <p>At Oyster Bay two things stretch the spot. The lines cross at only 26 degrees. And the program knew only the date, so it had to find the start of the recording as well. The places that fit form a needle from north-west to south-east. The answer is 110 metres from the microphone, most of it along that needle, and the start is right to half a second.</p>
   </div>
-  <h3 class="gap">What limits it in practice</h3>
-  <dl class="limits">
-    <div><dt>The clock</dt><dd>Half a second of error moves the line of plane 1 by 68 metres, and that of plane 2 by 52.</dd></div>
-    <div><dt>Air and wind</dt><dd>Sound travels at 343 metres a second at 20 °C, and at 337 at 10 °C. Over 6 kilometres it then arrives 0.3 seconds later, and plane 1 has flown on by 40 metres. A wind of 10 metres a second from the plane towards you brings the sound half a second early.</dd></div>
-    <div><dt>Planes that turn or brake</dt><dd>The formula for the curve assumes a straight path and a steady speed. Plane 2 was slowing down and descending, and its curve alone gives 3.0 km where 3.6 is right. This is why the <a href="#score">score</a> follows the real flight, turn by turn.</dd></div>
-    <div><dt>Gaps in the flight data</dt><dd>There is a position only every few seconds. In four seconds plane 1 flies 545 metres, and what it did in between has to be guessed.</dd></div>
-  </dl>
-  <p class="small">Together these add up to anything from a hundred to a few hundred metres. All the right answers in <a href="#tests">our tests</a> are off by about 400 metres or less.</p>
+  <div class="sofar"><b>Our hour so far</b> <span>One of the two places is 110 metres from the microphone. The other is 134 kilometres away.</span></div>
+  <details class="more">
+    <summary>What limits it in practice <span>clock, air, turns and gaps</span></summary>
+    <div>
+      <dl class="limits flow">
+        <div><dt>The clock</dt><dd>Half a second of error moves the line of plane 1 by 68 metres, and that of plane 2 by 52.</dd></div>
+        <div><dt>Planes that turn or brake</dt><dd>The formula for the curve assumes a straight path and a steady speed. Plane 2 was slowing down and descending, and its curve alone gives 3.0 km where 3.6 is right. This is why the <a href="#score">score</a> follows the real flight, turn by turn.</dd></div>
+        <div><dt>Gaps in the flight data</dt><dd>For plane 1 there is a position only every 20 seconds. In that time it flies 2.7 kilometres, and what it did in between has to be guessed.</dd></div>
+        <div><dt>Air and wind</dt><dd>Sound travels at 343 metres a second at 20&nbsp;°C, and at 337 at 10&nbsp;°C. Air that is 10 degrees warmer or colder than the program thinks moves the answer by about 100 metres. It also gets colder with height, by about 6 degrees for each kilometre. With 20&nbsp;°C at the ground, the sound of plane 1, 5.6 kilometres up, needs about half a second longer than the program thinks. And over 6 kilometres, a wind of 10 metres a second from the plane towards you brings the sound half a second early.</dd></div>
+      </dl>
+      <p>All the right answers in <a href="#tests">our tests</a> are off by about 400 metres or less.</p>
+    </div>
+  </details>
   <details class="more">
     <summary>How errors spread <span>two equations and an ellipse</span></summary>
     <div class="cols">
       <div>
         <h4>From seconds to metres</h4>
-        <p>The line of a plane holds all the places where it is heard closest at the measured moment. Walk one metre in the direction the plane flies, and it is heard closest 1/<var data-s="v">v</var> seconds later. Turn that around: if the moment is wrong by <var data-s="dt">δt</var>, the line is in the wrong place by</p>
+        <p>The line of a plane holds all the places that had the plane at their side at one moment: the measured one, less the time the sound took. Walk one metre in the direction the plane flies, and that moment comes 1/<var data-s="v">v</var> seconds later. Turn that around: if the moment is wrong by <var data-s="dt">δt</var>, the line is in the wrong place by</p>
         <div class="eq"><math display="block"><mrow><mi data-s="shift">e</mi><mo>=</mo><mi data-s="v">v</mi><mspace width=".25em"/><mrow data-s="dt"><mi>δ</mi><mi>t</mi></mrow></mrow></math></div>
         <h4>Where the shifted lines cross</h4>
         <p>Put the microphone at zero. Let plane A fly to the east and plane B in a direction turned by the angle <var data-s="theta">θ</var>. Their lines are off by <var data-s="shift">e</var><sub>A</sub> and <var data-s="shift">e</var><sub>B</sub>. The place (<var data-s="east">x</var>, <var data-s="north">y</var>) where they cross has to satisfy both:</p>
-        <div class="eq"><math display="block"><mrow><mrow><mo>(</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mrow><mi>cos</mi><mspace width=".1em"/><mi data-s="theta">θ</mi></mrow></mtd><mtd><mrow><mi>sin</mi><mspace width=".1em"/><mi data-s="theta">θ</mi></mrow></mtd></mtr></mtable><mo>)</mo></mrow><mrow><mo>(</mo><mtable><mtr><mtd><mi data-s="east">x</mi></mtd></mtr><mtr><mtd><mi data-s="north">y</mi></mtd></mtr></mtable><mo>)</mo></mrow><mo>=</mo><mrow><mo>(</mo><mtable><mtr><mtd><msub data-s="shift"><mi>e</mi><mi>A</mi></msub></mtd></mtr><mtr><mtd><msub data-s="shift"><mi>e</mi><mi>B</mi></msub></mtd></mtr></mtable><mo>)</mo></mrow></mrow></math></div>
-        <p>Each row says: walk this far along that plane’s path. The first row gives <var data-s="east">x</var> at once. Put it into the second, and out comes <var data-s="north">y</var>:</p>
-        <div class="eq"><math display="block"><mrow><mi data-s="east">x</mi><mo>=</mo><msub data-s="shift"><mi>e</mi><mi>A</mi></msub><mspace width="1.6em"/><mi data-s="north">y</mi><mo>=</mo><mfrac><mrow><msub data-s="shift"><mi>e</mi><mi>B</mi></msub><mo>−</mo><msub data-s="shift"><mi>e</mi><mi>A</mi></msub><mi>cos</mi><mspace width=".1em"/><mi data-s="theta">θ</mi></mrow><mrow><mi>sin</mi><mspace width=".1em"/><mi data-s="theta">θ</mi></mrow></mfrac></mrow></math></div>
+        <div class="eq"><math display="block"><mrow><mi data-s="east">x</mi><mo>=</mo><msub data-s="shift"><mi>e</mi><mi mathvariant="normal">A</mi></msub><mspace width="1.2em"/><mtext>and</mtext><mspace width="1.2em"/><mi data-s="east">x</mi><mspace width=".15em"/><mi>cos</mi><mspace width=".1em"/><mi data-s="theta">θ</mi><mo>+</mo><mi data-s="north">y</mi><mspace width=".15em"/><mi>sin</mi><mspace width=".1em"/><mi data-s="theta">θ</mi><mo>=</mo><msub data-s="shift"><mi>e</mi><mi mathvariant="normal">B</mi></msub></mrow></math></div>
+        <p>Each of them says how far the place lies along that plane’s path. The first gives <var data-s="east">x</var> at once. Put it into the second, and out comes <var data-s="north">y</var>:</p>
+        <div class="eq"><math display="block"><mrow><mi data-s="north">y</mi><mo>=</mo><mfrac><mrow><msub data-s="shift"><mi>e</mi><mi mathvariant="normal">B</mi></msub><mo>−</mo><msub data-s="shift"><mi>e</mi><mi mathvariant="normal">A</mi></msub><mi>cos</mi><mspace width=".1em"/><mi data-s="theta">θ</mi></mrow><mrow><mi>sin</mi><mspace width=".1em"/><mi data-s="theta">θ</mi></mrow></mfrac></mrow></math></div>
         <p>The trouble is the sine under the line. At 90 degrees it is 1. At 26 degrees the error in <var data-s="north">y</var> is divided by 0.44, at 5 degrees by 0.09, which makes it eleven times as long.</p>
         <h4>The ellipse</h4>
         <p>Errors are random, so think of many tries. Say both lines are typically off by <var data-s="sigma">σ</var> metres, to either side. The crossings then fill an ellipse. Its long axis lies midway between the two lines, and its half-length and half-width are</p>
@@ -905,12 +928,20 @@
         <h4>Distances shorten the needle</h4>
         <p>The curves also say how far away each plane was. That is one more equation for each plane, across its path this time. Now there are four equations for two unknowns, and because of the errors no place satisfies them all. Take the one with the smallest sum of squares, where every miss is divided by its usual size <var data-s="sigma">σ</var>, so that sharp measurements count more. The spread of that answer comes from one small matrix:</p>
         <div class="eq"><math display="block"><mrow><mi data-s="info">M</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mfrac><mrow><msub data-s="row"><mi>a</mi><mi>i</mi></msub><msup><msub data-s="row"><mi>a</mi><mi>i</mi></msub><mi>T</mi></msup></mrow><msup><msub data-s="sigma"><mi>σ</mi><mi>i</mi></msub><mn>2</mn></msup></mfrac><mspace width="1.6em"/><mtext>spread</mtext><mo>=</mo><msup><mi data-s="info">M</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow></math></div>
-        <p>Here <var data-s="row">a</var><sub>i</sub> says how much measurement <var>i</var> changes for each metre you walk east and each metre you walk north. Every good measurement makes <var data-s="info">M</var> larger, so its inverse gets smaller. The picture draws its ellipse from this matrix. The dots check it: each is worked out from its own made-up errors.</p>
+        <p>Here <var data-s="row">a</var><sub><var>i</var></sub> says how much measurement <var>i</var> changes for each metre you walk east and each metre you walk north. The raised <var>T</var> says: multiply each of the two numbers with each of the two, which makes a small table of four. Every good measurement makes <var data-s="info">M</var> larger, so its inverse gets smaller. The picture draws its ellipse from this matrix. The dots check it: each is worked out from its own made-up errors.</p>
+        <p>One thing is left out here: a place further from the path also hears the plane later. With that, the needle at Oyster Bay would turn by about 15 degrees and, with the start known, be about 650 metres long instead of 780.</p>
         <h4>When nobody knows the start</h4>
         <p>In the real case the start of the recording was unknown as well. That is a third unknown, and it costs a lot. An error in the start shifts both moments together, so only the <var data-s="gap">gap</var> between them is left as a sharp line, and the distances have to do the rest. With the errors we assumed, the needle grows from 780 to 1,440 metres.</p>
         <h4>Your phone has the same problem</h4>
         <p>To find its place with GPS, a phone wants three numbers: east, north and height. Its clock is poor, so the time is a fourth unknown, and it needs at least four satellites. They should be spread all over the sky. If they all stand in one corner of it, the spot turns into a needle there as well.</p>
       </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>Where two flight lines cross at 15 degrees or more, the search starts at the crossing. At flatter angles it tries places all along the strip that both lines share.</p>
+      <p>The last climb stops at steps of 25 metres. Finer steps would say nothing new, because the errors are larger than that. The program gives one point as its answer. The ellipse is something we worked out for this page.</p>
     </div>
   </details>
 </section>
@@ -920,26 +951,14 @@
     <h2 id="h-tests">How often it is right</h2>
     <div>
       <p>Every run ends in one of three answers. <b>Located</b> means one spot stands alone, which can still be wrong. <b>Ambiguous</b> means a few spots explain the sound equally well, or the best one could be luck. <b>Not located</b> means it won’t guess.</p>
-      <p>We tried the program on real recordings whose places are known. Each mark below is one recording. Switch between what the program was told, and watch where they end up.</p>
+      <p>We tried the program on real recordings whose places are known. When it was told the start time, it found the right place for 5 out of 20 and never claimed a wrong one. When it had only the date, as on most of this page, it found the right place for 1 out of 10 and claimed a wrong one once. Only the test with the date alone was blind. Each mark below is one recording.</p>
     </div>
   </div>
   <figure class="fig" data-fig="results"><p class="wait">Loading the picture…</p></figure>
-  <dl class="outcomes">
-    <div data-kind="right"><dt>Located, right</dt><dd>One spot stands alone, and it is where the microphone stood.</dd></div>
-    <div data-kind="wrong"><dt>Located, wrong</dt><dd>One spot stands alone, and it is somewhere else. This is the worst outcome, because it looks like a good answer.</dd></div>
-    <div data-kind="several"><dt>Ambiguous</dt><dd>The program names the few spots that fit, or its best guess, and says that it can’t tell them from luck.</dd></div>
-    <div data-kind="none"><dt>No answer</dt><dd>Nothing fits well enough to name a place, or the search would have taken too long. That is better than a wrong place: you know that you still have to look.</dd></div>
-  </dl>
-  <div class="cols under">
-    <div>
-      <p>Knowing when a recording started helps, because only the flights at that moment have to be compared. With nothing but the date, a whole day of flights over a whole country gets a chance to fit by accident.</p>
-      <p>So an answer from this program is a lead, not proof. Check it another way before you rely on it.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The last line of every run is one of the three answers, with the reason for it.</p>
-      <p>“Not located” covers several endings: fewer than two planes clear enough to trace, no pair of flights that matches the sound, or a search that would take more than about 25 minutes. The program counts the work before it starts, so a slow computer gives the same answer as a fast one.</p>
-    </aside>
+  <div class="under flow">
+    <p>Located and wrong is the worst outcome, because it looks like a good answer. So an answer from this program is a lead, not proof. Check it another way before you rely on it.</p>
+    <p>Twenty recordings are few. With the start time given, the true rate could be anything from about 1 in 10 to 1 in 2.</p>
+    <p>Knowing when a recording started helps, because only the flights at that moment have to be compared. With nothing but the date, a whole day of flights over a whole country gets a chance to fit by accident.</p>
   </div>
 
   <h3 class="gap">What makes a test blind</h3>
@@ -950,33 +969,57 @@
     <li><b>Then the answers are opened.</b> Each place is measured against the true one. From then on these recordings are used up: a program improved with them needs new ones for its next test.</li>
   </ol>
 
-  <div class="cols gap">
-    <div>
-      <h3>Example: Oyster Bay, traced by hand</h3>
-      <p class="big">110&nbsp;m</p>
-      <p>Ambiguous, from the sound and the date alone: two spots fit equally well. One is 110&nbsp;m from the microphone, with the start of the recording right to half a second. The other is 134&nbsp;km away, and nothing the program checked tells them apart.</p>
-    </div>
-    <div>
-      <h3>Example: Oyster Bay, fully automatic</h3>
-      <p class="big">130&nbsp;m</p>
-      <p>Located, 130&nbsp;m from the microphone, when it knows the start time to 15 seconds. Luck would match that well about 1 time in 145. The rule that decides this was made after seeing the answer. With only the date it says ambiguous, and its best guess is wrong, 53&nbsp;km away.</p>
-    </div>
-  </div>
-  <p class="small">Both are examples, not tests: the program was tuned on this recording.</p>
-
   <h3 class="gap">Where it stops working</h3>
   <ul class="limits">
-    <li><b>It needs two propeller planes.</b> They must be clear enough to trace. Jets roar without a steady tone, so they don’t help.</li>
+    <li><b>It needs two propeller planes.</b> They must be clear enough to trace. Jets don’t help.</li>
     <li><b>It needs the date.</b> A start time isn’t required, but it helped in our examples. With only the date, expect no answer, or a wrong one, far more often than a right one.</li>
-    <li><b>It covers the lower 48 states.</b> Planes that don’t <a href="#sky">broadcast their position</a> can’t be matched.</li>
+    <li><b>It covers the United States without Alaska and Hawaii.</b> Planes that don’t <a href="#sky">broadcast their position</a> can’t be matched.</li>
     <li><b>It gives up on purpose.</b> A search that would take more than about 25 minutes on an ordinary computer ends as “not located”.</li>
   </ul>
+
+  <div class="ours">
+    <svg width="0" height="0" aria-hidden="true"><symbol id="spot" viewBox="-14 -38 28 40"><path d="M0 0C-5 -11 -12 -16 -12 -24A12 12 0 0 1 12 -24C12 -16 5 -11 0 0Z"/><circle cy="-24" r="4.5"/></symbol></svg>
+    <div class="cols">
+      <h3 id="h-ours">What it said about our hour</h3>
+      <p>Where was this hour recorded? That was the question at the start. We asked the program in four ways. Here is what it said, and how far off it was.</p>
+    </div>
+    <table aria-labelledby="h-ours">
+      <thead><tr>
+        <th scope="col">What it was given</th>
+        <th scope="col">What it said</th>
+        <td class="far" aria-hidden="true">How far from the microphone <span><i>100&nbsp;m</i><i>1&nbsp;km</i><i>10&nbsp;km</i><i>100&nbsp;km</i><i>1,000&nbsp;km</i></span></td>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">The sound and the date.<br>A person marks the planes. <small>This is the run you followed on this page.</small></th>
+          <td><b>Ambiguous.</b> Two places fit equally well, one 110&nbsp;m from the microphone, one 134&nbsp;km away.</td>
+          <td class="far" aria-hidden="true" style="--to: 68.6%"><svg style="left: 6.8%"><use href="#spot"/></svg><svg style="left: 68.6%"><use href="#spot"/></svg><span><i>100&nbsp;m</i><i>1&nbsp;km</i><i>10&nbsp;km</i><i>100&nbsp;km</i><i>1,000&nbsp;km</i></span></td>
+        </tr>
+        <tr>
+          <th scope="row">The sound and the date.<br>The program finds the planes itself.</th>
+          <td><b>Ambiguous.</b> Its best guess is wrong, 53&nbsp;km away.</td>
+          <td class="far" aria-hidden="true" style="--to: 60.5%"><svg style="left: 60.5%"><use href="#spot"/></svg><span><i>100&nbsp;m</i><i>1&nbsp;km</i><i>10&nbsp;km</i><i>100&nbsp;km</i><i>1,000&nbsp;km</i></span></td>
+        </tr>
+        <tr>
+          <th scope="row">The same, and the start time to within half an hour.</th>
+          <td><b>Ambiguous.</b> Its best guess is wrong, in Texas.</td>
+          <td class="far" aria-hidden="true" style="--to: 94%"><svg style="left: 94%"><use href="#spot"/></svg><span><i>100&nbsp;m</i><i>1&nbsp;km</i><i>10&nbsp;km</i><i>100&nbsp;km</i><i>1,000&nbsp;km</i></span></td>
+        </tr>
+        <tr>
+          <th scope="row">The same, and the start time to within 15 seconds.</th>
+          <td><b>Located.</b> 130&nbsp;m from the microphone. Luck would match that well about 1&nbsp;time in&nbsp;145.</td>
+          <td class="far sure" aria-hidden="true" style="--to: 8.3%"><svg style="left: 8.3%"><use href="#spot"/></svg><span><i>100&nbsp;m</i><i>1&nbsp;km</i><i>10&nbsp;km</i><i>100&nbsp;km</i><i>1,000&nbsp;km</i></span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="small">These are examples, not tests. The program was tuned on this recording, and the rule behind the last line was made after seeing the answer.</p>
+  </div>
 
   <details class="more">
     <summary>What twenty recordings can and can’t tell <span>the numbers behind “5 of 20”</span></summary>
     <div>
       <div class="cols">
-        <p>Twenty recordings are few. Test the same program on twenty others and you would not get exactly 5 again, just as twenty coins don’t always show ten heads. So how often is it right in the long run?</p>
+        <p>Test the same program on twenty other recordings and you would not get exactly 5 again, just as twenty coins don’t always show ten heads. So how often is it right in the long run?</p>
         <p>Nobody knows that number, so try some. Pull the pink point to a rate, and the bars show what 100 tests like ours would give if that rate were the true one. Then run 100 invented tests and watch them pile up.</p>
       </div>
       <figure class="fig" data-fig="sample"><p class="wait">Loading the picture…</p></figure>
@@ -996,6 +1039,102 @@
       </div>
     </div>
   </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The last line of every run is one of the three answers, with the reason for it.</p>
+      <p>“Not located” covers several endings: fewer than two planes clear enough to trace, no pair of flights that matches the sound, or a search that would take more than about 25 minutes. The program counts the work before it starts, so a slow computer gives the same answer as a fast one.</p>
+    </div>
+  </details>
+</section>
+
+<section class="chap band" id="hum" aria-labelledby="h-hum">
+  <div class="cols">
+    <h2 id="h-hum">The hum of the power grid tells the time</h2>
+    <div>
+      <p>Told when a recording began, the program found the right place for 5 recordings out of 20. With only the date it was 1 out of 10. So the start time helps, but few people write it down. The recording may know it by itself.</p>
+      <p>Lamps, transformers and air conditioners hum along with the power grid, and a microphone near a house picks that up, often too faintly for our ears. The pitch is 60&nbsp;hertz, but it wanders by a few hundredths, the same way at every socket of one grid, and never repeats. So the hum is like a strip torn from a long roll of paper. Slide it along the whole day until it fits, and you know when the recording was made.</p>
+    </div>
+  </div>
+  <figure class="fig" data-fig="hum"><p class="wait">Loading the picture…</p></figure>
+  <div class="under flow">
+    <p>All the big generators of a grid turn in step, like riders on one long tandem. When people draw more power than goes in, everything slows down a little. When they draw less, it speeds up. Nobody plans that line, so no hour looks like another.</p>
+    <p>Our hour fits in one place, at 20:17:29. The start worked out from the planes is 20:17:30, and neither way knows of the other. Told the start to within 15 seconds, the program puts the microphone <a href="#tests">130 metres from where it stood</a>. This is an example, not a test, and an easy one, because the hum is clear in it.</p>
+    <p>There are three grids in the lower 48 states: one in the east, one in the west, and one for most of Texas. Each has a line of its own. So the hum also says in which of the three parts a recording was made, but never where in it. No US grid publishes its line. These three were put together from public earthquake stations, which pick up the hum by accident.</p>
+    <p>The tool that does this is called the hum clock. On 24 other recordings, given only the sound and the date, it found a start for 16. Of these, 15 were right to within 5 seconds and one was 7 seconds off. The other 8 got no answer. All 24 come from one project, one kind of recorder and one week, so that is a good sign and not a success rate.</p>
+  </div>
+
+  <div class="cols else">
+    <h3 id="h-else">What else a recording gives away</h3>
+    <p>We looked for other sounds in the same 24 recordings, and one more is worth using: the birds. The program on this page uses none of this yet. It listens to the planes and nothing else.</p>
+  </div>
+  <table class="cues" aria-labelledby="h-else">
+    <thead><tr><th scope="col">The sound</th><th scope="col">What it could tell</th><th scope="col">How it did</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Hum of the grid</th><td>When the recording began, to a few seconds, and on which grid.</td><td><b>Works.</b> It found the start for 16 of 24.</td></tr>
+      <tr><th scope="row">Birds</th><td>In which part of the country it was made. Each kind of bird has a home and a season.</td><td><b>Works.</b> The birds point to a region, about 12&nbsp;% of the country. The true place was inside it 24 times out of 24.</td></tr>
+      <tr><th scope="row">Rain</th><td>Places where it rained at that minute.</td><td><b>Hardly helps.</b> It was heard in 2, and the weather radar agrees. But one kind of bird rules out more.</td></tr>
+      <tr><th scope="row">Thunder</th><td>Places with lightning near by.</td><td><b>Can’t be trusted.</b> The computer heard thunder where the nearest lightning was 1,400&nbsp;kilometres away.</td></tr>
+      <tr><th scope="row">Train horns</th><td>A railway crossing within a few kilometres.</td><td><b>Not known yet.</b> There was no clear one in the 24.</td></tr>
+      <tr><th scope="row">Church bells</th><td>The full hour, and so the start to a few seconds.</td><td><b>Not known yet.</b> There was one, and it is doubtful.</td></tr>
+    </tbody>
+  </table>
+  <p>The hum clock listens up to 960&nbsp;hertz, higher than the search for planes. So if you want to keep the time to yourself as well as the place, <a href="#use">cut off</a> everything below 1,000&nbsp;hertz and not only below 600.</p>
+
+  <details class="more">
+    <summary>Twelve faint copies of one line <span>why adding up works, and how sure the date is</span></summary>
+    <div>
+      <div class="cols">
+        <div>
+          <h4>One line, twelve times</h4>
+          <p>Nothing hums at 60&nbsp;hertz alone. The hum has multiples, like <a href="#picture">the note of a propeller</a>: 120, 180, 240&nbsp;hertz and so on. When the grid is 0.01&nbsp;hertz too high, the tenth multiple, at 600, is 0.1 too high. Divide each multiple by its number, and all of them draw the same line.</p>
+          <p>The hum clock takes twelve multiples, from 60 to 960&nbsp;hertz. For every moment <var data-s="t">t</var>, and for every pitch that is off 60 by a small <var data-s="off">δ</var>, it asks how much louder the recording is there than right beside it. The twelve answers are added up:</p>
+          <div class="eq"><math display="block"><mrow><mi data-s="hum">e</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo separator="true">,</mo><mi data-s="off">δ</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mi data-s="mult">m</mi></munder><mspace width=".2em"/><mi>ln</mi><mspace width=".1em"/><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mfrac><mrow><msub data-s="loud"><mi>P</mi><mi>m</mi></msub><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo separator="true">,</mo><mi data-s="off">δ</mi><mo stretchy="false">)</mo></mrow><mrow><msub data-s="around"><mi>N</mi><mi>m</mi></msub><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow></mfrac><mo>)</mo></mrow></mrow></math></div>
+          <dl class="where">
+            <dt><math><mi data-s="hum">e</mi></math></dt><dd>the evidence that the hum is there, at that moment and pitch</dd>
+            <dt><math><mi data-s="mult">m</mi></math></dt><dd>which multiple: 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14 and 16</dd>
+            <dt><math><msub data-s="loud"><mi>P</mi><mi>m</mi></msub></math></dt><dd>how much sound there is at <var data-s="mult">m</var> times (60 + <var data-s="off">δ</var>) hertz</dd>
+            <dt><math><msub data-s="around"><mi>N</mi><mi>m</mi></msub></math></dt><dd>how much there is right beside it, which is the noise</dd>
+          </dl>
+          <p>The logarithm, ln, holds back big numbers, so that one loud machine can’t outvote all the rest.</p>
+        </div>
+        <div>
+          <h4>Why many faint ones are enough</h4>
+          <p>Twelve people whisper the same word at the same moment, each in a noisy place of their own. Add up the twelve recordings. The word gets twelve times as strong. The noise adds here and cancels there, and grows only √12 times, which is about 3.5. So the word stands out three and a half times better than before.</p>
+          <p>Along the strip the same thing happens again. It holds 447 moments, one every 8 seconds. A line too faint to see at any one of them can still be plain in the sum of them all.</p>
+          <p>Try it below, with our hour. The two multiples that are switched on, 180 and 720&nbsp;hertz, would each give a wrong start if it were alone. Together they find the right one.</p>
+          <p>Some of the others are so clear in this hour that one would do. Often none is. A rule that follows one multiple at a time found the start of 5 of the 24 recordings. Adding them up found 16.</p>
+        </div>
+      </div>
+      <figure class="fig" data-fig="hum-add"><p class="wait">Loading the picture…</p></figure>
+      <div class="cols under">
+        <div>
+          <h4>The score of a start</h4>
+          <p>Suppose the recording began at <var data-s="start">s</var>. Then at its moment <var data-s="t">t</var> the grid was off by <var data-s="log">g</var>(<var data-s="start">s</var>&nbsp;+&nbsp;<var data-s="t">t</var>), which the log holds. So walk along that line and add up the evidence:</p>
+          <div class="eq"><math display="block"><mrow><mtext>score</mtext><mo stretchy="false">(</mo><mi data-s="start">s</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><munder><mo>∑</mo><mi data-s="t">t</mi></munder><mspace width=".2em"/><mrow><mo>[</mo><mi data-s="hum">e</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo separator="true">,</mo><mi data-s="off">δ</mi><mo stretchy="false">)</mo><mo>−</mo><mover accent="true" data-s="usual"><mi>e</mi><mo stretchy="false">¯</mo></mover><mo stretchy="false">(</mo><mi data-s="off">δ</mi><mo stretchy="false">)</mo><mo>]</mo></mrow></mrow><msqrt><mrow><munder><mo>∑</mo><mi data-s="t">t</mi></munder><mspace width=".2em"/><msup><mi data-s="wobble">σ</mi><mn>2</mn></msup><mo stretchy="false">(</mo><mi data-s="off">δ</mi><mo stretchy="false">)</mo></mrow></msqrt></mfrac></mrow></math><math display="block"><mrow><mtext>with</mtext><mspace width=".5em"/><mi data-s="off">δ</mi><mo>=</mo><mi data-s="log">g</mi><mo stretchy="false">(</mo><mi data-s="start">s</mi><mo>+</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow></math></div>
+          <p>Above the line, the usual evidence at that pitch, <var data-s="usual">e̅</var>, is taken off first. So a motor that hums at one steady pitch all the time counts for nothing. Below it stands what chance alone adds up to, because <var data-s="wobble">σ</var> is how much the evidence at that pitch varies. In the pictures the score is written so that 1 is the usual size of luck on that day.</p>
+        </div>
+        <div>
+          <h4>How far ahead is far enough?</h4>
+          <p>Some start is always the best one, even in <a href="#luck">pure noise</a>. So what counts is the lead over the best of all starts more than a minute away, and over the best start on the other two grids. The rule asks for a lead of 1.5.</p>
+          <p>In tidy noise, the best of some 80,000 starts reaches about 4.3 times the usual size of luck. Up there luck thins out fast. The chance <var data-s="p">p</var> that the best is ahead of the next by a certain lead is about</p>
+          <div class="eq"><math display="block"><mrow><mi data-s="p">p</mi><mo>≈</mo><msup><mn>2.718</mn><mrow><mo>−</mo><mn>4.3</mn><mspace width=".2em"/><mo>·</mo><mspace width=".2em"/><mtext>lead</mtext></mrow></msup></mrow></math></div>
+          <p>For a lead of 1.5 that is 1 in 600. Real noise is less tidy, so this was tested as well. Every recording was laid on lines that can’t be its own: another day, another grid, or a line run backwards. In 216 such searches the rule would have given a date twice. A separate check made 216 searches of its own and got three. So a date is strong evidence and not proof.</p>
+          <p>You can do a bit of that test yourself, in the first picture. Two of the grids are the wrong ones, and turned around the strip belongs on none of the three. Those are five searches that must fail, and the best of them leads by 1.2.</p>
+        </div>
+      </div>
+    </div>
+  </details>
+  <details class="more prog">
+    <summary>In the program <span>two tools beside it that it doesn’t use yet</span></summary>
+    <div class="flow">
+      <p>The hum clock and the bird detector are two separate tools in the repository. <code>./locate</code> uses neither of them yet. Until it does, you can run the hum clock first and hand its answer on with <code class="whole">--start</code> and <code class="whole">--tol 10</code>.</p>
+      <p>The hum clock is called from its folder, <code>sound-cues</code>, with <code>python -m soundcues.hum recording.flac 2026-09-08</code>. For a new day it first builds the lines of the three grids from the data of earthquake stations. That takes about 3 minutes each, or 15 and more when it has to look for stations that work. Then a recording takes about 15 seconds. It answers “dated”, with the start to within 10 seconds, the grid and the chance that the date is wrong, or “not dated”.</p>
+      <p>For our hour it says 20:17:29 and a lead of 12.2, while this page gets 9.9. A recorder’s own clock runs a little fast or slow, which moves the whole line up or down. The tool tries 25 such errors for every start. The page takes the clock as right.</p>
+      <p>It can’t help if nothing electric is near the microphone, or if a phone has filtered the low sounds out. It needs the right date in UTC, and a recording that begins and ends on that day. Alaska, Hawaii and Quebec have grids of their own, which it doesn’t know.</p>
+      <p>The bird detector is in the folder <code>bird-locate</code>. It names the birds with BirdNET, then asks for every place in the lower 48 states how often bird watchers report these birds there in that month. It answers with a region, never with a point. It needs the high notes. A recording saved with 4,000 samples a second is enough for planes, but nearly all bird song is gone from it.</p>
+    </div>
+  </details>
 </section>
 
 <section class="part deep band" aria-label="Your turn">
@@ -1006,14 +1145,16 @@
 <section class="chap band" id="again" aria-labelledby="h-again">
   <div class="cols">
     <h2 id="h-again">Now the one line reads like a sentence</h2>
-    <p>This is the line from the start of the page. You have met every piece of it by now. Point at one to see where it sits.</p>
+    <p>At the top of the page one line of maths was folded away. Here it is again. You have met every piece of it on the way, so now you can read it.</p>
   </div>
   <figure class="fig" data-fig="again">
+    <div class="line">
     <div class="eq big full"><math display="block"><mrow><mover accent="true" data-s="xhat" data-piece="answer"><mi>x</mi><mo>^</mo></mover><mo>=</mo><munder data-piece="best"><mi>arg max</mi><mi data-s="x">x</mi></munder><mspace width=".25em"/><munder data-piece="sum"><mo largeop="true" movablelimits="false">∑</mo><mi data-s="k">k</mi></munder><mspace width=".2em"/><munder data-piece="mean"><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".25em"/><mi data-s="S" data-piece="picture">S</mi><mrow><mo data-piece="picture">(</mo><mi data-s="t">t</mi><mo>,</mo><mspace width=".25em"/><mfrac><msub data-s="f0" data-piece="note"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn data-piece="note">1</mn><mo data-piece="note">+</mo><mrow data-piece="rate"><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow><mo data-piece="note">/</mo><mi data-s="c" data-piece="note">c</mi></mrow></mfrac><mo data-piece="picture">)</mo></mrow></mrow></math></div>
     <div class="eq big short"><math display="block"><mrow><mover accent="true" data-s="xhat" data-piece="answer"><mi>x</mi><mo>^</mo></mover><mo>=</mo><munder data-piece="best"><mi>arg max</mi><mi data-s="x">x</mi></munder><mspace width=".2em"/><munder data-piece="sum"><mo largeop="true" movablelimits="false">∑</mo><mi data-s="k">k</mi></munder><mspace width=".15em"/><munder data-piece="mean"><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".2em"/><mi data-s="S" data-piece="picture">S</mi><mo stretchy="false" data-piece="picture">(</mo><mi data-s="t">t</mi><mo>,</mo><msub data-s="f" data-piece="note"><mi>f</mi><mi>k</mi></msub><mo stretchy="false" data-piece="picture">)</mo></mrow></math><math display="block"><mrow><mtext>with</mtext><mspace width=".45em"/><msub data-s="f" data-piece="note"><mi>f</mi><mi>k</mi></msub><mo>=</mo><mfrac><msub data-s="f0" data-piece="note"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn data-piece="note">1</mn><mo data-piece="note">+</mo><mrow data-piece="rate"><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow><mo data-piece="note">/</mo><mi data-s="c" data-piece="note">c</mi></mrow></mfrac></mrow></math></div>
+    </div>
     <ol class="pieces">
       <li data-piece="picture"><b>The picture of the sound.</b> How loud every pitch is at every moment, above the background. <a href="#picture">An hour of sound becomes one picture</a></li>
-      <li data-piece="rate"><b>How fast the plane comes or goes, seen from the place <var data-s="x">x</var>.</b> The flight data gives it, for any place you like. <a href="#sky">Planes tell everyone where they are</a></li>
+      <li data-piece="rate"><b>How fast the plane came or went, seen from the place <var data-s="x">x</var>, when that sound left it.</b> The flight data gives it, for any place you like. <a href="#sky">Planes tell everyone where they are</a></li>
       <li data-piece="note"><b>The note that plane has there.</b> Higher than its own while it comes, lower once it leaves. <a href="#wave">A plane’s note falls as it passes</a></li>
       <li data-piece="mean"><b>Follow the line and take the average.</b> If the plane was heard at this place, the line is bright all along. <a href="#score">The recording is the judge</a></li>
       <li data-piece="sum"><b>Every plane adds its part.</b> One leaves a line of places, two leave a spot, and each further one checks it. <a href="#cross">Two planes leave one spot</a></li>
@@ -1021,12 +1162,13 @@
       <li data-piece="answer"><b>The best guess.</b> It comes with an error in metres, like any measurement. <a href="#exact">How sharp the answer is</a></li>
     </ol>
   </figure>
-  <div class="cols under">
-    <h3>Three things the line doesn’t say</h3>
-    <div>
-      <p>It has no word for <a href="#quiet">the planes nobody heard</a>, although they strike out many places. It always names a winner, even when <a href="#luck">luck alone</a> could have made one. And it can’t say “I don’t know”, which is <a href="#tests">often the right answer</a>. The program needs all three.</p>
-    </div>
-  </div>
+  <h3 class="gap">What the line doesn’t say</h3>
+  <ul class="unsaid">
+    <li><b>Which planes these were, and when it began.</b> The line takes the planes, their own notes and the start of the recording as known. In truth the program has to <a href="#cross">find them together with the place</a>.</li>
+    <li><b>The planes nobody heard.</b> It has no word for <a href="#quiet">them</a>, although they strike out many places.</li>
+    <li><b>Luck.</b> It always names a winner, even when <a href="#luck">luck alone</a> could have made one.</li>
+    <li><b>“I don’t know.”</b> It can’t say that, although it is <a href="#tests">often the right answer</a>.</li>
+  </ul>
 </section>
 
 <section class="chap band" id="play" aria-labelledby="h-play">
@@ -1038,17 +1180,10 @@
     </div>
   </div>
   <figure class="fig" data-fig="play"><p class="wait">Loading the sky…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>The search never sees the pin, and it isn’t told when the recording began. It gets the sound and the flight log, and the rest follows from the chapters above. A falling curve gives a speed and a distance. Several planes leave one spot. The sound itself decides the last metres.</p>
-      <p>It doesn’t always work, and it says so. In a test with 100 pins at random places and the settings as you find them, it located 84, typically 16 m from the pin. The other 16 it called ambiguous or not located. With loud hiss it located 18 of 40, and with few planes 15 of 40. In none of these tests did it call a wrong place located. With enough tries, that will happen too.</p>
-      <p>This is a small and tidy world, made so that the search fits into your browser. Real recordings are much harder. Before you trust an answer, read <a href="#tests">how often the real program is right</a>.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The real program takes the same steps with an hour of real sound, a real day of flights and the lower 48 states. For the Oyster Bay recording that meant 46,314 aircraft. A run is planned for 25 minutes at most, not counting the download of the flights.</p>
-      <p>It doesn’t cut the map into squares, because a whole country has too many. It starts from pairs of flights and works out which spot each pair leaves. The curves beyond the first two are kept out of the search and used to check the answer. The search on this page uses all its curves at once.</p>
-    </aside>
+  <div class="under flow">
+    <p>The search never sees the pin, and it isn’t told when the recording began. It gets the sound and the flight log, and the rest follows from the chapters above. A falling curve gives a speed and a distance. Several planes leave one spot. The sound itself decides the last metres.</p>
+    <p>This is a small and tidy world, made so that the search fits into your browser. Real recordings are much harder.</p>
+    <p>Even here it doesn’t always work, and it says so. In a test with 100 pins at random places and the settings as you find them, it located 84, typically 16 m from the pin. The other 16 it called ambiguous or not located. With loud hiss it located 18 of 40, and with few planes 15 of 40. In none of these tests did it call a wrong place located. With enough tries, that will happen too. Before you trust an answer of the real program, read <a href="#tests">how often it is right</a>.</p>
   </div>
   <details class="more">
     <summary>How a place gets its points <span>from a misfit to a chance to a score</span></summary>
@@ -1062,7 +1197,7 @@
           <dt><var data-s="v">v<sub>k</sub></var>, <var data-s="d">d<sub>k</sub></var>, <var data-s="t">t<sub>k</sub></var></dt><dd>the same three, as curve <var data-s="k">k</var> tells them</dd>
           <dt><var data-s="sigma">σ</var></dt><dd>how far off a curve usually is</dd>
         </dl>
-        <p>The right plane has a misfit of about 3, one for each part. Speed and distance are compared by logarithm, so what counts is the difference in per cent. The page also knows that their errors go together, because <a href="#curve">a faster plane further away</a> draws nearly the same curve. That makes its own formula a little longer.</p>
+        <p>When all three differences are as large as usual, the misfit is 3, one for each part. Speed and distance are compared by logarithm, so what counts is the difference in per cent. The page also knows that their errors go together, because <a href="#curve">a faster plane further away</a> draws nearly the same curve. That makes its own formula a little longer.</p>
         <h4>How often would luck do as well?</h4>
         <p>There are many planes in the log, so one of them fits a little almost anywhere. The page counts how many planes fit at least this well at a random place and a random start time, on average. Call that <var data-s="n">n<sub>k</sub></var>. For a good match it is far below one. The chance that there is at least one such plane is then</p>
         <div class="eq"><math display="block"><mrow><msub data-s="p"><mi>p</mi><mi data-s="k">k</mi></msub><mo>=</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><msub data-s="n"><mi>n</mi><mi data-s="k">k</mi></msub></mrow></msup></mrow></math></div>
@@ -1078,6 +1213,7 @@
         <p>A search through 9,216 places and more than a thousand start times always finds something. So the page repeats it 24 times, with every curve moved to a wrong moment, one to eight minutes off. Whatever it finds then is luck.</p>
         <p>The best results of many tries follow a known law, named after the mathematician Emil Gumbel. With the average and the spread of the 24 scores, it says how often luck would reach any given score.</p>
         <p>“Located” needs three things: luck gets there less than 1 time in 100, at least three curves fit, and no other place comes within 4 points. If luck does as well more than 3 times in 10, the answer is “Not located”. Everything in between is “Ambiguous”.</p>
+        <p>This page has its own rule for “Located”. The real program uses the one from the chapter on <a href="#luck">luck</a>.</p>
       </div>
     </div>
   </details>
@@ -1088,7 +1224,7 @@
         <table>
           <thead><tr><th scope="col"></th><th scope="col">On this page</th><th scope="col">In reality</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Map</th><td>64 by 36 km</td><td>the lower 48 states, about 3,500 times as large</td></tr>
+            <tr><th scope="row">Map</th><td>64 by 36 km</td><td>the United States without Alaska and Hawaii, about 3,500 times as large</td></tr>
             <tr><th scope="row">Flights</th><td>a few hundred in six hours</td><td>46,314 aircraft in one day</td></tr>
             <tr><th scope="row">Planes</th><td>all with propellers and a clear note</td><td>many jets, which roar without a steady note</td></tr>
             <tr><th scope="row">Flying</th><td>steady speed, height and engine</td><td>climbs, descents and changes of power while the plane passes</td></tr>
@@ -1106,54 +1242,56 @@
       </div>
     </div>
   </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The real program takes the same steps with an hour of real sound, a real day of flights and a far larger map: the United States without Alaska and Hawaii. For the Oyster Bay recording that meant 46,314 aircraft. A run is planned for 25 minutes at most, not counting the download of the flights.</p>
+      <p>It doesn’t cut the map into squares, because a whole country has too many. It starts from pairs of flights and works out which spot each pair leaves. The curves beyond the first two are kept out of the search and used to check the answer. The search on this page uses all its curves at once.</p>
+    </div>
+  </details>
 </section>
 
 <section class="chap band" id="use" aria-labelledby="h-use">
   <div class="cols">
-    <h2 id="h-use">Run it, or keep your own recordings safe</h2>
+    <h2 id="h-use">Keep your own recordings safe</h2>
     <div>
-      <p>Low hums in the background can place a recording, even an hour of what sounds like nothing. If you post recordings and would rather not say where you were, you can take that away from them first.</p>
+      <p>Low hums in the background can place a recording, even an hour of what sounds like nothing. If you post recordings and would rather not say where you were, take the hums out first.</p>
       <p>Below is an invented recording: birds, hiss and two small planes. Everything under the white line is taken out. Pull the line up until no plane is left, and listen to what remains.</p>
     </div>
   </div>
   <figure class="fig" data-fig="cut"><p class="wait">Loading the picture…</p></figure>
-  <div class="cols under">
-    <div>
-      <p>A propeller’s note never comes alone. <a href="#picture">Its multiples</a> sound along with it, two, three, four times as high, and every one of them draws the same falling curve. So taking out only the lowest hum changes nothing. The whole range has to go.</p>
-      <p>This program only listens between 18 and 600&nbsp;Hz, so cutting everything below 600&nbsp;Hz removes what it uses. Another program could look a little higher, so cut higher if the recording can take it. Leaving out the date makes any search like this one far harder.</p>
-      <p>Most birds lose nothing. A voice gets thinner, but you can still understand it. In a sound editor the tool is called a high-pass filter. Set it to 600&nbsp;Hz, choose the steepest setting it has, and look at the picture of the sound afterwards.</p>
-    </div>
-    <aside class="prog">
-      <h3>In the program</h3>
-      <p>The sound is first reduced to 4,000 numbers a second. The picture made from it starts at 18&nbsp;Hz and ends at 600&nbsp;Hz. Whatever lies above is gone before the search begins.</p>
-      <p>It also needs the date. Every date it has to try means 2 to 4&nbsp;GB of flights to download and a run of up to 25 minutes. For a whole year of dates that is about six days of computing.</p>
-    </aside>
+  <div class="under flow">
+    <p>A propeller’s note never comes alone. <a href="#picture">Its multiples</a> sound along with it, two, three, four times as high, and every one of them draws the same falling curve. So taking out only the lowest hum changes nothing. The whole range has to go.</p>
+    <p>This program only listens between 18 and 600&nbsp;Hz, so cutting everything below 600&nbsp;Hz removes what it uses. The <a href="#hum">hum of the power grid</a>, which can give away the time, is there up to about 1,000&nbsp;Hz, so cut higher if you can.</p>
+    <p>In a sound editor the tool is called a high-pass filter. Set it to 600&nbsp;Hz, choose the steepest setting it has, and look at the picture of the sound afterwards. Most birds lose nothing. A voice gets thinner, but you can still understand it.</p>
+    <p>Leaving out the date helps too. It makes any search like this one far harder.</p>
   </div>
 
-  <h3 class="gap">Run it on your own recording</h3>
-  <div class="cols run">
-    <div>
-      <p>One command, a sound file and its date in UTC. The first run for a date downloads that day’s flights, about 2 to 4&nbsp;GB. After that a run is planned to take 25 minutes at most.</p>
-      <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 8&nbsp;GB of free memory and 12&nbsp;GB of disk. Free to use under the MIT licence.</p>
-      <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
-      <p>The last line it prints is one of three answers:</p>
-      <dl class="answers">
-        <dt>located</dt><dd>A place and a start time, with the reason.</dd>
-        <dt>ambiguous</dt><dd>The places that fit equally well, or a best guess that could be luck.</dd>
-        <dt>not located</dt><dd>No place, and why not.</dd>
-      </dl>
-    </div>
-    <figure class="fig" data-fig="commands">
-      <div class="cmd"><pre><code>git clone https://github.com/oaydas/doppler-geolocation
+  <details class="more">
+    <summary>Run it on your own recording <span>what you need, and what it answers</span></summary>
+    <div class="cols run">
+      <div>
+        <p>One command, a sound file and its date in UTC. The first run for a date downloads that day’s flights, about 2 to 4&nbsp;GB. After that a run is planned to take 25 minutes at most.</p>
+        <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 8&nbsp;GB of free memory and 12&nbsp;GB of disk. Free to use under the MIT licence.</p>
+        <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
+        <p>The last line it prints is one of three answers:</p>
+        <dl class="answers">
+          <dt>located</dt><dd>A place and a start time, with the reason.</dd>
+          <dt>ambiguous</dt><dd>The places that fit equally well, or a best guess that could be luck.</dd>
+          <dt>not located</dt><dd>No place, and why not.</dd>
+        </dl>
+      </div>
+      <figure class="fig" data-fig="commands">
+        <div class="cmd"><pre><code>git clone https://github.com/oaydas/doppler-geolocation
 cd doppler-geolocation
 ./locate recording.flac 2026-09-08</code></pre></div>
-      <p>If you know when it started, add the time and how many seconds it may be off:</p>
-      <div class="cmd"><pre><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
-      <p>For the recording in this walkthrough, with its start time given, the last line reads:</p>
-      <div class="cmd"><pre><samp>RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (the flights at the given start time match the sound, which luck would do about 1 time in 145)</samp></pre></div>
-    </figure>
-  </div>
-
+        <p>If you know when it started, add the time and how many seconds it may be off:</p>
+        <div class="cmd"><pre><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
+        <p>For the recording in this walkthrough, with its start time given, the last line reads:</p>
+        <div class="cmd"><pre><samp>RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (the flights at the given start time match the sound, which luck would do about 1 time in 145)</samp></pre></div>
+      </figure>
+    </div>
+  </details>
   <details class="more">
     <summary>Which file does what <span>from this page to the code</span></summary>
     <div>
@@ -1175,6 +1313,13 @@ cd doppler-geolocation
       <p class="small">The <a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/README.md">notes that come with the code</a> explain every step and its numbers.</p>
     </div>
   </details>
+  <details class="more prog">
+    <summary>In the program <span>the rules and settings behind this step</span></summary>
+    <div class="flow">
+      <p>The sound is first reduced to 4,000 numbers a second. The picture made from it starts at 18&nbsp;Hz and ends at 600&nbsp;Hz. Whatever lies above is gone before the search begins.</p>
+      <p>The program also needs the date. Every date it has to try means 2 to 4&nbsp;GB of flights to download and a run of up to 25 minutes. For a whole year of dates that is about six days of computing.</p>
+    </div>
+  </details>
 </section>
 
 <section class="chap band tint" id="words" aria-labelledby="h-words">
@@ -1183,32 +1328,37 @@ cd doppler-geolocation
     <p>Every special word and every symbol on this page in a sentence or two, with a link to the place that shows it.</p>
   </div>
   <dl class="terms">
-    <div><dt>ADS-B</dt><dd>The radio message in which a plane says where it is, about twice a second. Anyone with a small receiver can pick it up. <a href="#sky">Planes tell everyone where they are</a></dd></div>
-    <div><dt>Ambiguous</dt><dd>One of the three answers: a few places explain the sound equally well, or the best one could be luck. <a href="#tests">How often it is right</a></dd></div>
-    <div><dt>Background</dt><dd>What a recording holds all the time: hiss, a hum, a far-off road. It is taken off before the search for curves. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
-    <div><dt>Blind test</dt><dd>A test in which nobody who runs the program knows the true places until every run is saved. <a href="#tests">How often it is right</a></dd></div>
-    <div><dt>Closest point</dt><dd>Where a plane is nearest to the microphone. When the sound from there arrives, you hear the plane’s own note. <a href="#curve">The fall says how fast and how far</a></dd></div>
-    <div><dt>Decibel, dB</dt><dd>A measure of loudness. 10&nbsp;dB more means ten times the power, 20&nbsp;dB more a hundred times. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
-    <div><dt>Doppler effect</dt><dd>A note sounds higher while its source comes closer and lower while it moves away. Christian Doppler described it in 1842. <a href="#wave">A plane’s note falls as it passes</a></dd></div>
-    <div><dt>Fly-over</dt><dd>One plane passing within hearing. In the picture of the sound it is one falling curve, with its multiples above it. <a href="#trace">Following a faint line through the noise</a></dd></div>
-    <div><dt>Hertz, Hz</dt><dd>Waves a second: how pitch is measured. The lowest key of a piano is 27.5&nbsp;Hz, a small propeller plane hums at about 100. <a href="#wave">A plane’s note falls as it passes</a></dd></div>
-    <div><dt>Jet</dt><dd>An aircraft with jet engines instead of propellers. It roars, but holds no steady note, so it draws no curve. <a href="#sky">Planes tell everyone where they are</a></dd></div>
-    <div><dt>Located</dt><dd>One of the three answers: one place stands alone. It can still be wrong. <a href="#tests">How often it is right</a></dd></div>
-    <div><dt>Luck</dt><dd>How often a wrong place fits as well as the best one. It is measured, not guessed. <a href="#luck">Could it be luck?</a></dd></div>
-    <div><dt>Multiples</dt><dd>Also called harmonics. A propeller sounds at its own note and at two, three, four times that pitch, and all of them fall together. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
-    <div><dt>Not located</dt><dd>One of the three answers: the program won’t guess. <a href="#tests">How often it is right</a></dd></div>
-    <div><dt>Own note</dt><dd>What you would hear if you flew along with the plane: the propeller blades that pass a point each second. <a href="#wave">A plane’s note falls as it passes</a></dd></div>
-    <div><dt>Picture of the sound</dt><dd>Also called a spectrogram. Time runs from left to right, pitch from bottom to top, and bright means loud. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
-    <div><dt>Score</dt><dd>How bright the picture of the sound is along the curves that a place predicts. <a href="#score">The recording is the judge</a></dd></div>
-    <div><dt>Speed of sound</dt><dd>343 metres a second in air at 20&nbsp;°C. From a plane 6 kilometres away, sound takes more than 17 seconds. <a href="#wave">A plane’s note falls as it passes</a></dd></div>
-    <div><dt>Start time</dt><dd>When the recording began. If nobody knows it, the program looks for it together with the place. <a href="#cross">Two planes leave one spot</a></dd></div>
-    <div><dt>Trace</dt><dd>The points of a curve read off the picture, one for each moment. <a href="#trace">Following a faint line through the noise</a></dd></div>
-    <div><dt>UTC</dt><dd>World time, the same everywhere. Flight data is kept in it, so the program asks for the date in UTC. <a href="#use">Run it, or keep your own recordings safe</a></dd></div>
-    <div><dt>Window</dt><dd>The short piece of sound that is measured in one go. A long one tells pitches apart, a short one tells moments apart. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
+    <div><dt>ADS-B</dt><dd>The radio message in which a plane says where it is, about twice a second. Anyone with a small receiver can pick it up. <a href="#sky" aria-label="Show me: Planes tell everyone where they are">Show me</a></dd></div>
+    <div><dt>Ambiguous</dt><dd>One of the three answers: a few places explain the sound equally well, or the best one could be luck. <a href="#tests" aria-label="Show me: How often it is right">Show me</a></dd></div>
+    <div><dt>Background</dt><dd>What a recording holds all the time: hiss, a hum, a far-off road. It is taken off before the search for curves. <a href="#picture" aria-label="Show me: An hour of sound becomes one picture">Show me</a></dd></div>
+    <div><dt>Blind test</dt><dd>A test in which nobody who runs the program knows the true places until every run is saved. <a href="#tests" aria-label="Show me: How often it is right">Show me</a></dd></div>
+    <div><dt>Closest point</dt><dd>Where a plane is nearest to the microphone. When the sound from there arrives, you hear the plane’s own note. <a href="#curve" aria-label="Show me: The fall says how fast and how far">Show me</a></dd></div>
+    <div><dt>Decibel, dB</dt><dd>A measure of loudness. 10&nbsp;dB more means ten times the power, 20&nbsp;dB more a hundred times. <a href="#score" aria-label="Show me: The recording is the judge">Show me</a></dd></div>
+    <div><dt>Doppler effect</dt><dd>A note sounds higher while its source comes closer and lower while it moves away. Christian Doppler described it in 1842. <a href="#wave" aria-label="Show me: A plane’s note falls as it passes">Show me</a></dd></div>
+    <div><dt>Fly-over</dt><dd>One plane passing within hearing. In the picture of the sound it is one falling curve, with its multiples above it. <a href="#trace" aria-label="Show me: Following a faint line through the noise">Show me</a></dd></div>
+    <div><dt>Grid hum</dt><dd>The hum of the power grid, 60&nbsp;Hz in the United States. It drifts by a few hundredths of a hertz, in the same way all over one grid, so it can tell when a recording was made. <a href="#hum" aria-label="Show me: The hum of the power grid tells the time">Show me</a></dd></div>
+    <div><dt>Hertz, Hz</dt><dd>Waves a second: how pitch is measured. The lowest key of a piano is 27.5&nbsp;Hz, a small propeller plane hums at about 100. <a href="#wave" aria-label="Show me: A plane’s note falls as it passes">Show me</a></dd></div>
+    <div><dt>Jet</dt><dd>An aircraft with jet engines instead of propellers. From the ground it is mostly a roar without a steady note, so it draws no curve. <a href="#wave" aria-label="Show me: A plane’s note falls as it passes">Show me</a></dd></div>
+    <div><dt>Located</dt><dd>One of the three answers: one place stands alone. It can still be wrong. <a href="#tests" aria-label="Show me: How often it is right">Show me</a></dd></div>
+    <div><dt>Luck</dt><dd>How often a wrong place fits as well as the best one. It is measured, not guessed. <a href="#luck" aria-label="Show me: Could it be luck?">Show me</a></dd></div>
+    <div><dt>Multiples</dt><dd>Also called harmonics. A propeller sounds at its own note and at two, three, four times that pitch, and all of them fall together. <a href="#picture" aria-label="Show me: An hour of sound becomes one picture">Show me</a></dd></div>
+    <div><dt>Not located</dt><dd>One of the three answers: the program won’t guess. <a href="#tests" aria-label="Show me: How often it is right">Show me</a></dd></div>
+    <div><dt>Own note</dt><dd>What you would hear if you flew along with the plane: the propeller blades that pass a point each second. <a href="#wave" aria-label="Show me: A plane’s note falls as it passes">Show me</a></dd></div>
+    <div><dt>Picture of the sound</dt><dd>Also called a spectrogram. Time runs from left to right, pitch from bottom to top, and bright means loud. <a href="#picture" aria-label="Show me: An hour of sound becomes one picture">Show me</a></dd></div>
+    <div><dt>Score</dt><dd>How bright the picture of the sound is along the curves that a place predicts. <a href="#score" aria-label="Show me: The recording is the judge">Show me</a></dd></div>
+    <div><dt>Speed of sound</dt><dd>343 metres a second in air at 20&nbsp;°C. From a plane 6 kilometres away, sound takes more than 17 seconds. <a href="#wave" aria-label="Show me: A plane’s note falls as it passes">Show me</a></dd></div>
+    <div><dt>Start time</dt><dd>When the recording began. If nobody knows it, the program looks for it together with the place. <a href="#cross" aria-label="Show me: Two planes leave one spot">Show me</a></dd></div>
+    <div><dt>Trace</dt><dd>The points of a curve read off the picture, one for each moment. <a href="#trace" aria-label="Show me: Following a faint line through the noise">Show me</a></dd></div>
+    <div><dt>UTC</dt><dd>World time, the same everywhere. Flight data is kept in it, so the program asks for the date in UTC. <a href="#use" aria-label="Show me: Keep your own recordings safe">Show me</a></dd></div>
+    <div><dt>Window</dt><dd>The short piece of sound that is measured in one go. A long one tells pitches apart, a short one tells moments apart. <a href="#picture" aria-label="Show me: An hour of sound becomes one picture">Show me</a></dd></div>
   </dl>
-  <h3>Symbols in the formulas</h3>
-  <p>The colours mean the same as in the pictures: <span class="hear">blue is what the microphone hears</span>, plain is what the flight data says, and <span class="you">pink is where you are</span>.</p>
-  <figure class="fig" data-fig="symbols"></figure>
+  <details class="more">
+    <summary>Symbols in the formulas <span>what each letter stands for</span></summary>
+    <div>
+      <p>The colours mean the same as in the pictures: <span class="hear">blue is what the microphone hears</span>, plain is what the flight data says, and <span class="you">pink is where you are</span>.</p>
+      <figure class="fig" data-fig="symbols"></figure>
+    </div>
+  </details>
 </section>
 </main>
 

@@ -1,7 +1,7 @@
 // How the best of all lines is found without trying them all: a table of best totals filled from left to right, then
 // walked back along the arrows. Each column is a moment, each row a pitch, the numbers are made up and can be changed.
 import {stage, C, calm, text, arrow, dot, lut} from '../lib/stage.js';
-import {row, button, slider, tries, h, live} from '../lib/ui.js';
+import {row, button, slider, tries, says, tells, h, live} from '../lib/ui.js';
 import {random, ease} from '../lib/physics.js';
 
 const ROWS = 6, INK = '#0a2850', BLUES = lut();
@@ -124,12 +124,12 @@ export default function mount(root) {
   const finish = c => { cost = c; done = walk = N; grow = 1; running = false; hot = null; redo(); };
   const price = slider({label: 'What a change of one row costs', min: 0, max: 5, step: .5, value: cost, write: v => v ? short(v) : 'nothing', change: finish, kind: 'know'});
   const fresh = button('New numbers', () => { shuffle(); done = 1; walk = 0; grow = 1; running = false; hot = null; redo(); });
-  const note = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(next, run, fresh), row(price), tries([
+  const tale = says();
+  root.append(tells(tale), row(next, run, fresh), row(price), tries([
     ['Let changes cost nothing', () => finish(price.value = 0)],
     ['Make them very dear', () => finish(price.value = 5)],
     ['Blot out one point of the line', () => { set(START); L[3][2] = 0; finish(price.value = 1.5); }],
-  ]), note);
+  ]), h('figcaption', {}, 'The numbers are made up. Point at or tap a cell to see how its total came about. Each press makes it brighter by one.'));
 
   function set(rows) { L = Array.from({length: N}, (_, i) => rows.map(r => r[i])); }
   function shuffle() {                                        // noise, three strays, and a line that falls through it
@@ -154,15 +154,15 @@ export default function mount(root) {
   function say() {
     const total = Math.max(...B[N - 1]), passed = L.filter((c, i) => Math.max(...c) > c[path[i]]).length;
     next.textContent = done < N ? 'Next moment' : walk ? 'From the start' : 'Walk back';
-    const end = !cost ? 'With nothing to pay it takes the brightest cell of every moment, wherever it is. That is the jumping about you saw above.'
+    const end = !cost ? 'With nothing to pay it takes the brightest cell of every moment, wherever it is, and jumps about.'
       : path.every(j => j === path[0]) ? 'Changes are so dear that it never leaves its row, whatever shines beside it.'
       : passed ? `At ${passed} of the ${N} moments another cell is brighter, but the way there would cost more than it brings.`
       : 'It holds together from the first moment to the last.';
-    note.textContent = hot ? why(...hot)
+    tale.set(hot ? why(...hot)
       : walk ? `The best line of all has a total of ${short(total)}. ${end}`
       : done === N ? `The table is full. The highest total in the last column, ${short(total)}, belongs to the best line. Its arrows lead back to where it came from.`
       : done > 1 ? `Every cell of moment ${done} has asked the six cells before it which one gives it the best total. ${why(done - 1, B[done - 1].indexOf(Math.max(...B[done - 1])))}`
-      : 'The numbers say how bright the picture is in each cell. They are made up, and you can press a cell to change it. Press “Next moment” to fill the table.';
+      : 'The numbers say how bright the picture is in each cell. Press “Next moment” to fill the table with best totals, from left to right.');
     all.forEach((b, n) => {
       const i = n % N, j = Math.floor(n / N), total = i < done ? `, best total ${short(B[i][j])}` : '', winner = walk >= N && path[i] === j ? ', on the best line' : '';
       b.setAttribute('aria-label', `Moment ${i + 1}, row ${j + 1}: brightness ${L[i][j]}${total}${winner}`);

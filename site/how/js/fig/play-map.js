@@ -109,13 +109,15 @@ function witnesses(g, v, run, a, u, alpha, small) {
 // ---- the whole map
 
 export function drawMap(g, run, map, small) {
-  const cam = camera(run), v = run.view = frame(cam, map), {phase} = run;
+  const cam = camera(run, map), v = run.view = frame(cam, map), {phase} = run;
   g.save();
   g.beginPath(); g.rect(0, 0, map.w, map.h); g.clip();
   coast(g, run.land, v, map.w, map.h);
   const head = phase === 'idle' || phase === 'record' ? inTheAir(g, v, run, small) : phase === 'clean' || phase === 'trace' ? everywhere(g, v, run)
     : !run.found ? null : phase === 'cross' ? placesGoOut(g, v, run) : placeStays(g, v, run, cam, small);
   thePin(g, v, run, small);
+  g.fillStyle = C.bg;                                        // beside the sky, where a low map is wider than it
+  for (const [a, b] of [[0, v.X(W)], [v.X(E), map.w]]) if (b > a) g.fillRect(a, 0, b - a, map.h);
   if (head) {                                                // a number and what it counts
     const wide = text(g, head[0].toLocaleString('en-GB'), 16, small ? 30 : 46, {size: small ? 24 : 38, head: true, halo: C.sea});
     text(g, head[1], small ? 16 : 24 + wide, small ? 48 : 45, {size: small ? 12 : 15, halo: C.sea});

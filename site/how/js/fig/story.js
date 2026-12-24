@@ -71,15 +71,15 @@ export default function mount(root) {
 
   // A plane, its waves, and the microphone they reach.
   function plays(g, X, Y, w, k, u, t) {
-    const x = .13 + .05 * Math.sin(t * .5), size = Math.min(w, k);
+    const x = .13 + .05 * Math.sin(t * .5), size = Math.min(w, k), far = .3 * k + (wide ? 34 : 14);      // no further than the words above
     g.strokeStyle = C.hear; g.lineWidth = 1.4;
     for (let j = 0; j < 5; j++) {
       const q = ((calm.matches ? .5 : t * .55) + j) % 5 / 5;
       g.globalAlpha = .75 * (1 - q) * Math.min(1, q * 6);
-      g.beginPath(); g.arc(X(x), Y(.22), 8 + q * size * .62, 0, 7); g.stroke();
+      g.beginPath(); g.arc(X(x), Y(.3), 8 + q * (far - 8), 0, 7); g.stroke();
     }
     g.globalAlpha = 1;
-    plane(g, X(x), Y(.22), 1.75, {size: size * .2});
+    plane(g, X(x), Y(.3), 1.75, {size: size * .2});
     pin(g, X(.33), Y(.72), {size: size / 190});
   }
   // The picture of the sound: specks of noise, a frame, and the line in it.

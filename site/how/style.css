@@ -51,6 +51,7 @@ img, canvas { max-width: 100% }
 .hear { color: var(--hear) } .you { color: var(--you) } .know { color: inherit; font-weight: 700 }
 b.hear, b.you, output.hear, output.you { font-weight: 700 }
 output, .num { font-variant-numeric: tabular-nums }
+.nw { white-space: nowrap }
 
 /* ---- controls */
 button, .btn { font: inherit; font-size: 15px; line-height: 1.3; min-height: 44px; padding: 8px 18px; border-radius: 22px; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation }
@@ -113,6 +114,11 @@ button.main:hover, .btn.main:hover { filter: brightness(1.12) }
 .grip.hint::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #fff; animation: hint 1.8s ease-out infinite }
 @keyframes hint { from { transform: scale(.55); opacity: .9 } to { transform: scale(1.25); opacity: 0 } }
 figcaption { color: var(--soft); margin-top: 12px }
+/* Right under a picture: what it says at this moment, in words and up to three numbers. Then the controls, then what always holds. */
+.tells { display: flex; flex-wrap: wrap; gap: 6px 40px; justify-content: space-between; align-items: start; margin-top: 14px; min-height: 52px }
+.says { font-size: 17px; line-height: 1.5; max-width: 66ch; margin: 14px 0 0 }
+.tells .says { flex: 1 1 22em; margin: 0 }
+.tells .readouts { flex: 0 1 auto; margin: 0 }
 .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 48px; align-items: start }
 .split.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) }
@@ -124,9 +130,16 @@ figcaption { color: var(--soft); margin-top: 12px }
 .part { padding-block: clamp(56px, 7vw, 104px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 48px; align-items: end }
 .part b { font-size: clamp(38px, 6vw, 76px); font-weight: 600 }
 .part p { font-size: 18px; margin: 0 }
-.prog { border-top: 2px solid currentColor; padding-top: 14px; font-size: 15px; line-height: 1.55 }
-.prog h3 { font-size: 18px; margin-bottom: 8px }
-.prog p { margin-bottom: .7em }
+.flow { columns: 2; column-gap: 48px }
+.flow > * { break-inside: avoid }
+.flow > p:last-child { margin-bottom: 0 }
+/* The thread through the page: what is known about the real recording at the end of a chapter. */
+.sofar { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 4px 30px; align-items: center; max-width: none; margin: 34px 0 0; padding: 16px 24px; border-radius: 8px; background: var(--tint) }
+.sofar > b:first-child { font: 600 20px/1.25 var(--head) }
+.sofar .left { font: 600 30px/1.1 var(--head); color: var(--you); text-align: right; font-variant-numeric: tabular-nums }
+.sofar .left small { display: block; font: 400 14px/1.3 var(--body); color: var(--soft) }
+.tint .sofar { background: var(--bg) }
+.sofar + .more { margin-top: 24px }
 .prog code, .cmd code { font: 14px/1.5 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere }
 
 /* ---- one click deeper */
@@ -183,6 +196,8 @@ footer h2 { font-size: 26px; margin-bottom: 14px }
 .still { margin: 0; padding: 14px max(5vw, 16px, calc(50vw - 620px)); max-width: none; background: var(--tint) }
 .js .still, :root:not(.js) :is(.wait, #path, header.top nav) { display: none }      /* js: set while the scripts of the page run */
 
+/* A laptop shows the picture, its answer and the first controls together. */
+@media (min-width: 701px) { .chap > .fig .stage { max-height: clamp(330px, 100svh - 270px, 720px) } }
 @media (max-width: 960px) {
   .split, .split.flip { grid-template-columns: minmax(0, 1fr) }
   #path { display: none }
@@ -190,6 +205,9 @@ footer h2 { font-size: 26px; margin-bottom: 14px }
 @media (max-width: 700px) {
   body { font-size: 16px }
   .cols, .duo, .part { grid-template-columns: minmax(0, 1fr) }
+  .flow { columns: 1 }
+  .sofar { grid-template-columns: minmax(0, 1fr); padding: 14px 18px }
+  .sofar .left { text-align: left }
   .chap > .cols:first-child { margin-bottom: 20px }
   .more summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px }
   .more summary span { grid-column: 2; margin: 0; text-align: left }

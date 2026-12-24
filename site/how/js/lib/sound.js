@@ -103,6 +103,7 @@ export function listen(words, begin, {stopWords = 'Stop'} = {}) {
   const off = () => { on = false; b.textContent = words; b.classList.remove('on'); };
   b.addEventListener('click', () => {
     if (on) { stop(); return; }
+    b.style.minWidth = `${b.offsetWidth}px`;                        // the word changes, the button keeps its size
     stop();
     begin();
     on = true;

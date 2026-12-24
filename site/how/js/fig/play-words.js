@@ -4,7 +4,7 @@ import {BAR, QUIET} from './play-find.js';
 import {LONG} from './play-view.js';
 
 const num = n => n.toLocaleString('en-GB'), many = (n, one, more = `${one}s`) => `${num(n)} ${n === 1 ? one : more}`;
-export const metres = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 1e4 ? 1 : 0)} km`;
+export const metres = m => m < 1000 ? `${Math.round(m)}\u00a0m` : `${(m / 1000).toFixed(m < 1e4 ? 1 : 0)}\u00a0km`;
 
 /** The steps beside the map: name, what it is about, and the chapter that explains it. */
 export const STEPS = [
@@ -51,7 +51,7 @@ export function outcome({sky, start, curves, found, spot, best, lucky}, i, met) 
 export function answer({verdict, error, spot, pin, start, curves, found, rivals, chance}, clock) {
   const n = curves.length, best = found?.answers[0], away = a => Math.hypot(a.x - pin.x, a.y - pin.y);
   if (verdict === 'Located' && error < 1000) {
-    const late = Math.abs(spot.start - start), close = late < .1 ? 'a tenth of a second' : `${late.toFixed(1)} s`;
+    const late = Math.abs(spot.start - start), close = late < .1 ? 'a tenth of a second' : `${late.toFixed(1)}\u00a0s`;
     return [`Located, ${metres(error)} from the pin.`, `It also says that the recording began at ${clock(spot.start)}. That is right to ${close}.`];
   }
   if (verdict === 'Located') {

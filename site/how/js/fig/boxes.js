@@ -1,6 +1,6 @@
 // How to find the near pairs among a great many without trying them all: sort into boxes, look only next door. Invented data.
-import {stage, calm, C, text, line, dot} from '../lib/stage.js';
-import {row, button, choice, h} from '../lib/ui.js';
+import {stage, C, text, line, dot} from '../lib/stage.js';
+import {row, choice, pausing, h} from '../lib/ui.js';
 import {clamp, random} from '../lib/physics.js';
 
 const NX = 24, NY = 11, ONES = 150, TWOS = 420, PACE = 6;     // boxes across and down (each as wide as the reach), moments, looks a second
@@ -88,9 +88,8 @@ export default async function mount(root) {
       ones.forEach((a, j) => { const d = Math.hypot(L.X(a[0]) - x, L.Y(a[1]) - y); if (d < best) { best = d; i = j; } });
     },
     nudge: (dx, dy) => { i = clamp(i + dx + dy, 0, ONES - 1); }});
-  const play = button(calm.matches ? 'Play' : 'Pause', () => { if (s.playing) s.pause(); else s.play(); play.textContent = s.playing ? 'Pause' : 'Play'; });
   const how = choice({label: 'How to look', hidden: true, value: way, options: [['boxes', 'Only in the boxes next door'], ['all', 'Try every pair']],
     change: v => { way = v; s.redraw(); }});
-  root.append(row(how, play), h('figcaption', {}, 'Invented moments on an invented map. Rings: moments that fit curve 1. Points: moments that fit curve 2. '
+  root.append(row(how, pausing(s)), h('figcaption', {}, 'Invented moments on an invented map. Rings: moments that fit curve 1. Points: moments that fit curve 2. '
     + 'The boxes are as wide as the reach (the dashed circle), so a partner can only be in the same box or in one of the eight around it.'));
 }

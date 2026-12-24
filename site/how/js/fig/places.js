@@ -1,7 +1,7 @@
 // Which places could have heard this flight like this? A microphone to drag, the curve it would hear next to the
 // measured one, and all places at once: with the start of the recording known, and with only the date known.
 import {stage, C, text, line, dot, plane, pin, axes, colour, calm} from '../lib/stage.js';
-import {row, choice, button, toggle, tries, h} from '../lib/ui.js';
+import {row, choice, button, toggle, tries, says, tells, h} from '../lib/ui.js';
 import {hear, compare, nearest, clamp, clock, ease, median} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
@@ -9,6 +9,7 @@ import {HEARD, MIC, NAMES, moving, bars, square, touch} from './side.js';
 
 const STEP = 4, REACH = 45;                                   // start times are tried every 4 s, up to 45 steps (3 minutes) either way
 const NX = 96, NY = 69, SOFT = 3.7;                           // the grid of places, and how fast the colour fades with the misfit, Hz
+const FITS = [1.3, 3];                                        // Hz off: up to the first a place fits, up to the second it is close
 const PINK = Uint8ClampedArray.from({length: 1024}, (_, i) => [255, 106, 169, 225 * ((i >> 2) / 255) ** .9][i & 3]);
 
 /** The measured points on an even grid of time, and room for the answers. */
@@ -161,8 +162,8 @@ export default async function mount(root) {
   }
   const words = () => {
     const l = Math.round(now.late);
-    if (now.miss > 3) return 'It would not sound like this here.';
-    if (now.miss > 1.3) return 'Close.';
+    if (now.miss > FITS[1]) return 'It would not sound like this here.';
+    if (now.miss > FITS[0]) return 'Close.';
     return date && Math.abs(l) > 2 ? `Fits, if it began ${Math.abs(l)} s ${l > 0 ? 'later' : 'earlier'}.` : 'This place fits.';
   };
 
@@ -218,12 +219,13 @@ export default async function mount(root) {
   const which = choice({label: 'Which flight', value: '1', options: [['1', 'Plane 2, low'], ['0', 'Plane 1, high up']], change: v => pick(+v)});
   const fill = button('Colour in all places', () => { if (filled) { filled = false; tell(); s.redraw(); } else reveal(); }, {main: true});
   const reasons = toggle({label: 'Show why', change: on => { why = on; tell(); s.redraw(); }});
-  const cap = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(know, which), row(fill, reasons), tries([
+  const say = says();
+  root.append(tells(say), row(fill, know, which, reasons), tries([
     ['Stand on the other side of its path', () => go(p.i ? [-5770, 3740] : [2390, -3880])],
     ['Follow the line for 9 km', () => { if (!date) { know.value = 'date'; setDate(true); } go(p.i ? [-5920, -6730] : [7900, 4340]); }],
     ['Go to the real microphone', () => go([0, 0])],
-  ]), cap);
+  ]), h('figcaption', {}, 'Blue: the pitch measured in the recording as this plane flew by. Pink: what a microphone at the pin would have heard '
+    + 'of the same flight. The map, the flight and the points are real.'));
 
   function setDate(on) {
     date = on;
@@ -241,21 +243,24 @@ export default async function mount(root) {
     tell();
     s.redraw();
   }
+  /** What the picture says at this moment, and what to do next. */
+  function answer() {
+    const name = `plane ${p.i + 1}`;
+    if (why && date) return `The same for every half minute that the recording may have begun earlier or later. Small planes: where ${name} was then. Blue: where you could be.`;
+    if (why) return 'Dotted: the line at a right angle to the path. You must be somewhere on it. Blue: the part that is as far away as the steepness of the curve asks for.';
+    if (date) return p.i ? 'Two lines, one on each side of the path, blurred where the plane turned. Here the start may be up to 3 minutes off. '
+        + 'With a whole day, the lines follow the whole flight.'
+      : 'One broad band under the path. Here the start may be up to 3 minutes off. With a whole day, the band follows the whole flight.';
+    if (filled) return p.i ? 'Pink: every place that fits. There are two, one on each side of the path. The sound alone can’t tell them apart. '
+        + 'Now choose “Only the date” and watch them grow into two lines.'
+      : `Pink: every place that fits. Plane 1 flew ${(p.height / 1000).toFixed(1)} km up, so left and right nearly meet below it and run together into one strip across its path.`;
+    if (now.miss > FITS[1]) return `Here ${name} would have sounded different. Drag the microphone until the pink curve runs through the blue points.`;
+    if (now.miss > FITS[0]) return 'Nearly. A little further, and the pink curve runs through the blue points.';
+    return `Here ${name} would have sounded the same. This is not the only such place: try the other side of the path, or colour in all places at once.`;
+  }
   function tell() {
     fill.textContent = filled ? 'Clear the colour' : 'Colour in all places';
-    const words = date ? [
-      'Pink: every place that fits if the recording may have begun up to three minutes earlier or later.',
-      p.i ? 'Two lines, one on each side of the path, with a bend where the plane turned.' : 'Two lines so close together that they make one broad band under the path.',
-      'With more time to choose from they go on along the whole flight.',
-    ] : filled ? [
-      'Pink: every place that fits.',
-      p.i ? 'There are two, one on each side of the path. The sound alone can’t tell them apart.'
-        : `This plane flew ${(p.height / 1000).toFixed(1)} km up, so left and right nearly meet below it and run together into one strip across its path.`,
-    ] : [
-      `Blue: the pitch measured in the recording as plane ${p.i + 1} flew by.`,
-      'Pink: what a microphone at the pin would have heard of the same flight. The map, the flight and the points are real.',
-    ];
-    cap.textContent = words.join(' ');
+    say.set(answer());
   }
   function move(x, y) {
     mic.x = clamp(x, box[0], box[2]);
@@ -264,6 +269,7 @@ export default async function mount(root) {
     const last = p.tried.at(-1);
     if (!last || last.date !== date || Math.hypot(last.x - mic.x, last.y - mic.y) > 420) p.tried.push({...mic, glow: now.glow, date});
     if (p.tried.length > 600) p.tried.shift();
+    tell();
     s.redraw();
   }
   const put = (x, y) => { cancelAnimationFrame(running.mic); move(V.E(clamp(x, 14, M.w - 14)), V.N(clamp(y, 44, M.h - 5))); };       // all of the pin stays in the map

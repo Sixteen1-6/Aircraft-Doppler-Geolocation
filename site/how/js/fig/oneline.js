@@ -1,8 +1,8 @@
 // The one line of maths as a moving picture. An invented hour with two planes: for every place, both planes would draw
 // a line in the picture of the sound. Where the lines lie on the bright ones, the sum is highest.
 import {stage, calm, C, text, line, dot, plane, colour} from '../lib/stage.js';
-import {h, row, readout, pausing} from '../lib/ui.js';
-import {hear, at, where, random, clamp, mix} from '../lib/physics.js';
+import {h, row, button, readout, says, tells, pausing} from '../lib/ui.js';
+import {hear, at, where, random, clamp, mix, ease} from '../lib/physics.js';
 
 /** Lights up what belongs together: everything in home with the same data-piece, by mouse, finger or keyboard.
  *  change(name or null) is told what is lit. */
@@ -12,7 +12,10 @@ export function pieces(home, change = () => {}) {
   const show = name => {
     if (name === lit) return;
     lit = name;
-    for (const e of all) e.classList.toggle('on', e.dataset.piece === name);
+    for (const e of all) {
+      e.classList.toggle('on', e.dataset.piece === name);
+      if (e.matches('[role=button]')) e.setAttribute('aria-pressed', e.dataset.piece === name);
+    }
     change(name);
   };
   const of = e => e.target.closest?.('[data-piece]')?.dataset.piece || null;
@@ -20,6 +23,9 @@ export function pieces(home, change = () => {}) {
   home.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') show(null); });
   home.addEventListener('click', e => show(of(e)));
   home.addEventListener('focusin', e => { if (of(e)) show(of(e)); });
+  home.addEventListener('keydown', e => {                    // a word that acts as a button: the space bar must not scroll the page
+    if (e.target.matches('[role=button]') && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(of(e)); }
+  });
 }
 
 // Two invented flights, straight and level, as tracks in metres.
@@ -72,13 +78,26 @@ function step(from, to, k = .16) {
 
 export default function mount(root) {
   const px = sound(), image = colour(px, NX, NY), me = {x: -2300, y: 1500, lines: [], mids: [], parts: [0, 0], sum: 0, spot: null, words: null};
-  const bright = (t, f) => { const i = Math.floor((t - T[0]) / (T[1] - T[0]) * NX), j = Math.floor((F[1] - f) / (F[1] - F[0]) * NY); return i < 0 || j < 0 || i >= NX || j >= NY ? 0 : px[j * NX + i] / 255; };
+  const bright = (t, f) => {
+    const i = Math.floor((t - T[0]) / (T[1] - T[0]) * NX), j = Math.floor((F[1] - f) / (F[1] - F[0]) * NY);
+    return i < 0 || j < 0 || i >= NX || j >= NY ? 0 : px[j * NX + i] / 255;
+  };
   const mean = (l, m) => { let s = 0; for (let k = 0; k <= 68; k++) { const t = m - HALF + k * HALF / 34; s += bright(t, l.f0 * at(l, t)); } return s / 69; };
   const seen = document.createElement('canvas'), N = 160;     // the places tried so far: pinker where the sum was higher
   seen.width = seen.height = N;
   const paint = seen.getContext('2d'), im = paint.createImageData(N, N), pink = new Float32Array(N * N);
-  const best = heard(TRUE).reduce((n, l) => n + mean(l, mid(l)), 0);
-  let lit = null, mine = calm.matches, M = null, top = 0;
+  // The noise moves the highest sum a few steps away from the true place. The button leads there.
+  const sums = place => heard(place).map(l => mean(l, mid(l)));
+  let peak = TRUE, most = sums(TRUE);
+  for (const far of [60, 12]) {
+    const [a, b] = peak;
+    for (let n = 0; n < 81; n++) {
+      const place = [a + (n % 9 - 4) * far, b + (Math.floor(n / 9) - 4) * far], both = sums(place);
+      if (both[0] + both[1] > most[0] + most[1]) { peak = place; most = both; }
+    }
+  }
+  const best = most[0] + most[1];
+  let lit = null, mine = calm.matches, M = null, top = 0, tween = 0;
 
   function go(x, y) {
     me.x = clamp(x, -EDGE, EDGE); me.y = clamp(y, -EDGE, EDGE);
@@ -93,11 +112,36 @@ export default function mount(root) {
     paint.putImageData(im, 0, 0);
   }
 
-  const box = h('div'), sum = readout('Sum of the two averages', 'you');
-  root.append(box, row(sum), h('figcaption', {}, 'An invented example with two planes. The place moves by itself. Drag it, and find where the sum is highest.'));
-  const s = stage(box, {draw, auto: true, ratio: 1.95, narrow: .85, label: 'Left a map with two flights and a moving place. Right the picture of the sound with two bright lines, and the lines the planes would draw at that place.'});
-  sum.after(pausing(s, () => { mine = false; }));
-  const words = () => sum.set(me.sum.toFixed(2), me.sum > .95 * best ? 'Here both lines lie on the bright ones.' : `highest so far: ${top.toFixed(2)}`);
+  const box = h('div'), say = says(), sum = readout('Sum of the two averages', 'you');
+  root.append(box, tells(say, sum));
+  const s = stage(box, {
+    draw, auto: true, ratio: 1.95, narrow: .85,
+    label: 'A map with two flights and a moving place. Beside it the picture of the sound with two bright lines, and the lines the planes would draw at that place.',
+  });
+  root.append(row(pausing(s, () => { cancelAnimationFrame(tween); mine = false; }), button('Go to the best place', () => slide(peak))),
+    h('figcaption', {}, 'An invented example with two planes. The place moves by itself until you drag it.'));
+  const words = () => {
+    const fits = me.parts.filter((p, k) => p > .8 * most[k]).length;
+    sum.set(me.sum.toFixed(2), `highest so far: ${top.toFixed(2)}`);
+    say.setAttribute('aria-live', mine ? 'polite' : 'off');  // nobody wants to hear it wander
+    say.set(me.sum > .95 * best ? 'This is the best place. Both lines are as bright as they get.'
+      : fits ? 'One line runs along its bright one. The other misses. Drag the place, and find where both fit.'
+        : me.sum > .55 * best ? 'Close. Both lines nearly lie on the bright ones.'
+          : 'Both lines miss the bright ones here, so the sum is low. Drag the place, and find where it is highest.');
+  };
+  function slide([x, y]) {                    // over the map, so that the eye can follow
+    const from = [me.x, me.y], t0 = performance.now(), step = t => {
+      const u = ease(clamp((t - t0) / 1200, 0, 1));
+      go(mix(from[0], x, u), mix(from[1], y, u));
+      words();
+      s.redraw();
+      if (u < 1) tween = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(tween);
+    mine = true;
+    s.pause();
+    tween = requestAnimationFrame(step);
+  }
 
   let lastWords = 0;
   function draw(g, w, H, t) {
@@ -146,7 +190,8 @@ export default function mount(root) {
       if (lit === 'line' || lit === 'mean') line(g, pts, {color: C.you, width: 11, alpha: .35});
       line(g, pts, {color: C.you, width: 2.6});
       const [x, y] = pts[34];
-      text(g, me.parts[k].toFixed(2), clamp(x + 12, P.x + 8, P.x + P.w - 44), clamp(y - 2, P.y + 46, P.y + P.h - 12), {size: lit === 'sum' || lit === 'mean' ? 19 : 15, head: true, color: C.you, halo: C.bg});
+      text(g, me.parts[k].toFixed(2), clamp(x + 12, P.x + 8, P.x + P.w - 44), clamp(y - 2, P.y + 46, P.y + P.h - 12),
+        {size: lit === 'sum' || lit === 'mean' ? 19 : 15, head: true, color: C.you, halo: C.bg});
       g.restore();
     });
     text(g, 'The picture of the sound', P.x + 14, P.y + 22, {color: lit === 'picture' ? C.ink : C.soft, halo: C.bg});
@@ -155,7 +200,7 @@ export default function mount(root) {
   s.handle({
     label: 'The place', hint: true, at: () => M ? [M.x + (me.x + REACH) / (2 * REACH) * M.s, M.y + (REACH - me.y) / (2 * REACH) * M.s] : [0, 0],
     value: () => `sum ${me.sum.toFixed(2)}`,
-    move: (x, y) => { mine = true; s.pause(); go((x - M.x) / M.s * 2 * REACH - REACH, REACH - (y - M.y) / M.s * 2 * REACH); words(); },
+    move: (x, y) => { cancelAnimationFrame(tween); mine = true; s.pause(); go((x - M.x) / M.s * 2 * REACH - REACH, REACH - (y - M.y) / M.s * 2 * REACH); words(); },
   });
   if (calm.matches) go(TRUE[0] - 900, TRUE[1] + 700); else go(me.x, me.y);
   words();
