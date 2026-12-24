@@ -2,8 +2,10 @@
 
 **In short.** Version 4 was run once on 13 recordings that had been set aside while it was built. It said "located" for 3
 of them, always at the right place, whatever was known about the start. With the start known to 15 seconds, the first
-place it offered was right for 8 of the 13 (one of the 8 lies exactly on the limit of 2 km); version 3.3 had 1. On the 22
-recordings it was built on it said "located" to 39 of 66 questions, all at the right place, which is no test.
+place it offered was right for 8 of the 13 (one of the 8 lies exactly on the limit of 2 km); version 3.3 had 1. On the ten
+recordings on which version 3.3 was tested blind, version 4 located 6 from the date alone, none wrong; version 3.3 had 1
+right and 1 wrong. On the 22 recordings it was built on it said "located" to 39 of 66 questions, all at the right place,
+which is no test.
 
 What decides is how many small planes pass near by. From the date alone it found all 3 set-aside recordings where four or
 more fly-overs can be matched with a plane, and none of the 10 with two or fewer. A blind test, on 27 sealed recordings
@@ -98,10 +100,25 @@ recorders, seasons or cities: the 13 come from the same project and the same day
 ## The blind tests
 
 Version 3.3 was tested blind on ten recordings (TS11 to TS20) with nothing but their date: it found the right place for
-1 of the 10. It said "located" twice, and one of the two was wrong. Those ten are no blind test for version 4, because
-its author knew how version 3.3 had done on them.
+1 of the 10. It said "located" twice, and one of the two was wrong.
 
-Version 4 has not been tested blind yet. The 27 sealed recordings are there for that.
+**Version 4 on the same ten.** After version 4 was finished, an auditor asked it once about these recordings, also with
+nothing but their date, and counted with the answers, which the author of version 4 has never had:
+
+| From the date alone | Located, right | Located, wrong | Right place first, all verdicts |
+| --- | --- | --- | --- |
+| version 4, TS11 to TS20 | 6 of 10 | 0 | 7 |
+| version 3.3, the same ten | 1 | 1 | |
+| to compare: version 4 on TS01 to TS10, which it was built on | 9 of 10 | 0 | 9 |
+
+All twenty come from the same day and the same kind of recorder, so this is the closest there is to a like-for-like test
+of whether the program suits its own recordings better. It does better on those: 9 against 6. The planes explain that, as
+far as ten recordings can show. TS01 to TS10 all have four or more fly-overs that fit a plane at the true place. Of these
+ten, 3 have, and it located all 3; of the others it located all 3 with exactly three, and none of the 4 with two or fewer.
+Ten are few: by chance alone, 6 of 10 can stand for anything from 26 to 88 in 100.
+
+It was not a blind test, because the design of version 4 started from how version 3.3 had done on these ten, and it is no
+part of the rule above. Version 4 has not been tested blind yet. The 27 sealed recordings are there for that.
 
 ## The recordings it was built on
 

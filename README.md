@@ -60,6 +60,9 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The recording from Oyster Bay
 (`audio/oyster_bay.webm`), an hour with many planes, takes 3.3 minutes, and three hours of sound take 7.
 
+That is five times as fast as version 3.3. On six questions that both were asked, one at a time with nothing else
+running, version 3.3 took 8.2 minutes on average and version 4 took 1.6.
+
 The first run for a new date takes some minutes longer, because it downloads that day's flights (2 to 4 GB) and sorts
 them, with up to 3 GB of memory. That leaves 5 to 9 GB on the disk. All but about 1 GB of it, the folder `adsb`, can be
 deleted afterwards.
@@ -92,8 +95,9 @@ or more fly-overs can be matched with a plane, and none of the 10 with two or fe
 **On the 22 recordings it was built on** it said "located" to 39 of 66 questions, always at the right place. That is no
 test: it was measured and corrected on them.
 
-**A blind test is still to come:** other people run it on 27 sealed recordings. Version 3.3 had one, on ten recordings. It
-found the right place for 1 of them, and one of its two "located" answers was wrong.
+**A blind test is still to come:** other people run it on 27 sealed recordings. Version 3.3 had one, on ten recordings and
+with the date alone. It located 1 of them, and named a wrong place for another. Version 4 locates 6 of the same ten, none
+wrong. For version 4 that is no blind test, because its design started from how version 3.3 had done on them.
 
 "Located" can be wrong too. Luck makes a place this good in up to 1 of 50 recordings that can't be located. If 17 of 100
 recordings can be, about 1 in 10 of the "located" answers is then wrong. All test recordings but one come from quiet
