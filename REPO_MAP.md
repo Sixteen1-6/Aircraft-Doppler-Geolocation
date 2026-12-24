@@ -14,6 +14,7 @@ fate of every early branch and a list of every path that ever held an answer, is
 | Parked code that never runs (mode K) | [`walkthrough/oyster_bay/us/parked/`](walkthrough/oyster_bay/us/parked/), explained in [`PARKED_MODE_K.md`](walkthrough/oyster_bay/us/PARKED_MODE_K.md) |
 | The two packages the pipeline uses | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) (`afg`: sound), [`flyover-locate/`](flyover-locate/) (`flyloc`: flight data and maps) |
 | Oyster Bay, step by step | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) |
+| Dating a recording by its mains hum, and other sound cues | [`sound-cues/`](sound-cues/), with [`seismic-enf/`](seismic-enf/), which rebuilds the power grid's pitch from public seismometers (neither is part of the pipeline yet) |
 | Test clips, tools and run records | [`test-suite/`](test-suite/) |
 | Reports on outside tools | [`evaluations/`](evaluations/) |
 | Map tools and setup scripts | [`viz/`](viz/), [`scripts/`](scripts/) |
