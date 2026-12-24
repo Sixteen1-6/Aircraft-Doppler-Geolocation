@@ -37,11 +37,14 @@ def tag_for(date, variant="prod"):
 
 
 def releases_for(date, variant="prod"):
-    """Where a day's archive can be. Nearly always tag_for(date); the last day of a year is in the next year's
-    repository, and 28 May to 10 June 2025 are under a tag that ends in "tmp"."""
+    """Where a day's archive can be, best first. Nearly always tag_for(date); the last day of a year is in the next
+    year's repository, and 28 May to 11 June 2025 are under a tag that ends in "tmp" (of 11 June the plain one has
+    only the last five hours)."""
     repo, tag = tag_for(date, variant)
-    year = int(date[:4])
-    return [(repo, tag), (repo, f"{tag}tmp")] + ([(f"globe_history_{year + 1}", tag)] if date[5:] == "12-31" else [])
+    places = [(repo, tag), (repo, f"{tag}tmp")]
+    if date == "2025-06-11":
+        places.reverse()
+    return places + ([(f"globe_history_{int(date[:4]) + 1}", tag)] if date[5:] == "12-31" else [])
 
 
 def day_dir(date, variant="prod"):

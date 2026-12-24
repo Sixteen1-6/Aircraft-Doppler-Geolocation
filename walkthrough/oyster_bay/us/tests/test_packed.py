@@ -148,10 +148,14 @@ def test_days_that_are_kept_under_another_name(tmp_path, monkeypatch):
     """31 December is in the next year's repository, early June 2025 under a tag that ends in "tmp"."""
     monkeypatch.setenv("FLYLOC_DATA", str(tmp_path))
     there = {("globe_history_2026", "v2025.12.31-planes-readsb-prod-0"),
-             ("globe_history_2025", "v2025.06.01-planes-readsb-prod-0tmp")}
+             ("globe_history_2025", "v2025.06.01-planes-readsb-prod-0tmp"),
+             ("globe_history_2025", "v2025.06.11-planes-readsb-prod-0"),       # only the last five hours of the day
+             ("globe_history_2025", "v2025.06.11-planes-readsb-prod-0tmp")}
     monkeypatch.setattr(adsb, "_assets", lambda repo, tag: [
         {"name": f"{tag}.tar.aa", "browser_download_url": f"{repo}/{tag}"}] if (repo, tag) in there else [])
     monkeypatch.setattr(net, "download", lambda url, dst, **kw: dst.write_bytes(url.encode()))
     for date in ("2025-12-31", "2025-06-01"):
         adsb.fetch(date, archive=True)
         assert len(adsb.parts(date)) == 1
+    adsb.fetch("2025-06-11", archive=True)
+    assert [p.name for p in adsb.parts("2025-06-11")] == ["v2025.06.11-planes-readsb-prod-0tmp.tar.aa"]
