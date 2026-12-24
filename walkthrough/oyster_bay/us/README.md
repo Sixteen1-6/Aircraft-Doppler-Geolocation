@@ -79,7 +79,7 @@ Everything a run makes goes to the data folder (`$WALK_DATA`, else `$FLYOVER_DAT
 
 | Path | What it is |
 | --- | --- |
-| `adsb/<day>/` | the day's archive (2 to 4 GB) and its US extract, shared by every recording of that day |
+| `adsb/<day>/` | the day's US extract, shared by every recording of that day, and the day's archive (2 to 4 GB) if it isn't one of the [packed days](../../../flight-data/) |
 | `terrain/`, `tiles/` | ground heights and map pictures, kept for later runs |
 | `recordings/NAME/` | the picked fly-overs and the run's `config.json` |
 | `us/NAME/` | each step's output, `holdout.json` with the verdict, `outcome.json`, and `S2/` to `S6/` for later searches |
