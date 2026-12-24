@@ -31,10 +31,12 @@ key. Where nobody can know how much is left, the page shows the time that has pa
 
 ## What the answer shows
 
-- **Located:** the place on a map, with the planes that gave it away flying past. Beside the coordinates stand the town,
-  the county and the state. [`places.py`](places.py) looks them up in the Census Bureau's outlines on the computer that
-  searches, so nobody else learns the place. A button finds the nearest street, without a house number. It asks
-  OpenStreetMap, which learns the place by that, and the page says so.
+- **Located:** the place on a map, with the planes that gave it away flying past. Beside the coordinates stands the
+  nearest street, the town, the state, the ZIP code and the county. [`places.py`](places.py) looks them up in the Census
+  Bureau's files on the computer that searches, so the place itself is sent to nobody. The streets come one county at a
+  time, so the Bureau's server sees that a computer has asked for the county. There is no house number, because the
+  place can be 750 m off. The ZIP code is that of the nearest street with addresses. At 150 random points within 700 m
+  of a street, in six counties, it was the one of the Bureau's ZIP code areas 145 times; the others lay near a border.
 - **Not sure:** the 15 points that fit best, ranked, on a map and in a list with the score of each. The page says that
   they are guesses and that the real place may be none of them. `./locate` lists 12 places in its report; `job.py` sets
   that one number to 15 (`LISTED`) and changes nothing else, so the search and its verdict are the same.
