@@ -5,7 +5,7 @@ import {finding} from './finding.js';
 import {replay} from './replay.js';
 import {deck, WORTH} from './deck.js';
 import {timed} from './chart.js';
-import {degrees, mapLink, onMap, stateOf, UNIT} from './place.js';
+import {degrees, inWords, mapLink, onMap, stateOf, streetAt, UNIT} from './place.js';
 
 const SAME = 2;                                                // km: closer points are the same place at another start
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -27,13 +27,22 @@ export async function show(root, a, {save = null} = {}) {
   const D = a.run, sure = a.outcome === 'located', points = D?.places || [], best = a.place, tracks = timed(D?.tracks || []);
   const names = await Promise.all(points.map(p => stateOf(p.lat, p.lon).catch(() => null)));
   const words = h('div', {class: 'say'}), rest = h('div', {class: 'say'}), sky = h('div', {class: 'sky'}), top = h('section', {class: `top-of-answer ${sure ? '' : 'flat'}`, 'aria-labelledby': 'says'}, sky, words, rest);
-  const count = points.length, reason = `${cap(a.reason)}.`, most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, rivals = points.filter(p => p.value > most - lead).length;
+  const spoken = inWords(a.near, names[0]), count = points.length, reason = `${cap(a.reason)}.`, most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, rivals = points.filter(p => p.value > most - lead).length;
   words.append(h('p', {class: `verdict ${sure ? 'yes' : 'no'}`}, sure ? 'Located' : a.outcome === 'ambiguous' ? 'Not sure' : 'Not located'),
-    h('h1', {id: 'says', tabindex: '-1'}, sure ? (names[0] ? (names[0].startsWith('near ') ? cap(names[0]) : `In ${names[0]}`) : 'Found') : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure'));
+    h('h1', {id: 'says', tabindex: '-1'}, sure ? spoken.title : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure'));
   let map = null;
   if (sure) {
     const zoom = button('Show the country', () => map.zoom(!map.down));
-    words.append(h('p', {class: 'coords'}, degrees(best)));
+    const street = h('p', {class: 'street', 'aria-live': 'polite'}), ask = button('Find the nearest street', async () => {
+      ask.disabled = true;
+      street.replaceChildren('Asking OpenStreetMap');
+      try {
+        const road = await streetAt(best);
+        street.replaceChildren(road ? h('b', {}, `Nearest street: ${road}`) : 'OpenStreetMap knows no street there.', h('small', {}, h('a', {href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer'}, '\u00a9 OpenStreetMap contributors')));
+      } catch (error) { console.error(error); street.replaceChildren('OpenStreetMap can\u2019t be reached right now.'); ask.disabled = false; }
+    });
+    street.append(ask, h('small', {}, 'This tells OpenStreetMap the place.'));
+    words.append(...[spoken.line && h('p', {class: 'county'}, spoken.line), h('p', {class: 'coords'}, degrees(best)), h('p', {class: 'small'}, 'Give or take 750\u00a0m: the most that a located place was off in our blind test.'), street].filter(Boolean));
     rest.append(h('p', {class: 'lead'}, reason), h('p', {}, `The recording started on ${day(best.start_utc.slice(0, 10))} at ${best.start_utc.slice(11)} UTC.`),
       h('div', {class: 'row'}, h('a', {class: 'btn main', href: mapLink(best), target: '_blank', rel: 'noopener noreferrer'}, 'Open it on a map'), zoom),
       h('p', {class: 'small'}, 'A result is a lead, not proof.'));
@@ -93,7 +102,7 @@ export async function show(root, a, {save = null} = {}) {
   root.append(...[...sure ? [planes && second, slides, list] : [list, planes && second, slides], last].filter(Boolean));
   map = await finding(sky, {points, sure, tracks, frame: frame(words, rest), picked: i => choose(i, 'map'), zoomed: down => top.zoom?.(down)});
   map.down = false;
-  map.say(sure ? `Map of the lower 48 states. The place is in ${names[0] || 'the pink pin'}; then the planes around it.` : `Map of the lower 48 states with ${count} numbered points.`);
+  map.say(sure ? `Map of the lower 48 states. The place: ${spoken.title}; then the planes around it.` : `Map of the lower 48 states with ${count} numbered points.`);
   if (planes) replay(film, {run: D, tracks, sure});
   if (D) deck(stand, {run: D, code: a.code || {}, rules: a.rules || {}, lead: a.lead, tracks});
   return map;

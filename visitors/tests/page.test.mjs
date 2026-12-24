@@ -6,6 +6,7 @@ import test from "node:test";
 import {length, toUtc, when} from "../../site/locate/when.js";
 import {RATE, Reducer, readWavHeader, reduce, SoundError, toSixteenBits} from "../../site/locate/sound.js";
 import {standalone} from "../../site/locate/keep.js";
+import {inWords} from "../../site/locate/place.js";
 import {nameOf, newReplyKey, toBytes, toText, zip} from "../../site/locate/lock.js";
 
 const NOW = Date.parse("2026-12-24T00:00:00Z");
@@ -45,9 +46,9 @@ test("without a time: from local midnight to the end of the UTC day", () => {
 });
 
 test("days without flight records are refused before anything is sent", () => {
-  for (const [date, why] of [["2022-05-01", /begin on/], ["2025-06-02", /missing/], ["2024-12-31", /missing/],
+  for (const [date, why] of [["2022-05-01", /begin on/], ["2026-05-06", /missing/],
     ["2026-12-23", /published/], ["2027-02-01", /future/], ["", /date/]]) assert.match(ask({date}).problem, why);
-  assert.ok(ask({date: "2026-12-20"}).request);
+  for (const date of ["2026-12-20", "2025-06-02", "2024-12-31", "2023-03-10"]) assert.ok(ask({date}).request);
 });
 
 test("times when the flight records have almost nothing", () => {
@@ -68,10 +69,10 @@ test("a recording that runs past the end of the flight day gets a note", () => {
 test("lengths", () => {
   assert.match(length(30).problem, /less than a minute/);
   assert.match(length(9 * 60).problem, /only 9 minutes long.*15 is the least/);
-  assert.match(length(25 * 60).note, /found less often than 40 to 60/);
+  assert.match(length(25 * 60).note, /found less often than 40 minutes to 2 hours/);
   assert.deepEqual(length(40 * 60), {});
-  assert.deepEqual(length(60 * 60 + 5), {});
-  assert.match(length(90 * 60).note, /first 60/);
+  assert.deepEqual(length(120 * 60 + 5), {});
+  assert.match(length(150 * 60).note, /first 2 hours/);
 });
 
 function tone(hz, rate, seconds, size = 0.5) {
@@ -145,6 +146,15 @@ test("keys, names and the zip file", async () => {
 });
 
 const example = name => JSON.parse(readFileSync(new URL(`../../site/locate/${name}.json`, import.meta.url)));
+
+test("the place in words", () => {
+  const words = (near, state) => Object.values(inWords(near, state));
+  assert.deepEqual(words({town: "Oyster Bay", km: 0, county: "Nassau County", state: "New York"}, "New York"), ["Near Oyster Bay, New York", "Nassau County"]);
+  assert.deepEqual(words({town: "Fort Klamath", km: 26.7, county: "Klamath County", state: "Oregon"}, "Oregon"), ["In Oregon", "About 27 km from Fort Klamath, Klamath County"]);
+  assert.deepEqual(words({town: null, km: null, county: null, state: null}, "near Michigan"), ["Near Michigan", ""]);
+  assert.deepEqual(words(null, "Ohio"), ["In Ohio", ""]);
+  assert.deepEqual(words(undefined, null), ["Found", ""]);
+});
 
 test("both examples are real answers with 15 ranked places", () => {
   for (const [name, outcome] of [["example", "located"], ["example-unsure", "not located"]]) {

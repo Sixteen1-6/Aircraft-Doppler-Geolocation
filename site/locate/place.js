@@ -28,5 +28,20 @@ export async function stateOf(lat, lon) {
   return null;
 }
 
+/** The answer's place in words. near: what visitors/places.py found, or nothing. state: from stateOf(), or null. */
+export function inWords(near, state) {
+  const title = near?.town && near.km < 2 ? `Near ${near.town}${near.state ? `, ${near.state}` : ''}`
+    : state ? (state.startsWith('near ') ? `Near ${state.slice(5)}` : `In ${state}`) : 'Found';
+  const far = near?.town && near.km >= 2 ? `About ${Math.round(near.km)} km from ${near.town}` : null;
+  return {title, line: [far, near?.county].filter(Boolean).join(', ')};
+}
+
+/** The nearest street, from OpenStreetMap, which learns the place by this. Only when the visitor asks for it. */
+export async function streetAt({lat, lon}) {
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=en&lat=${lat}&lon=${lon}`, {referrerPolicy: 'origin', signal: AbortSignal.timeout(15000)});
+  if (!r.ok) throw Error(`OpenStreetMap answered ${r.status}`);
+  return (await r.json()).address?.road || null;
+}
+
 export const degrees = p => `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`.replace(/-/g, '\u2212');
 export const mapLink = p => `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=14/${p.lat}/${p.lon}`;
