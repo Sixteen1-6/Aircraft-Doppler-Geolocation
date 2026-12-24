@@ -6,6 +6,7 @@ import test from "node:test";
 import {length, toUtc, when} from "../../site/locate/when.js";
 import {RATE, Reducer, readWavHeader, reduce, SoundError, toSixteenBits} from "../../site/locate/sound.js";
 import {standalone} from "../../site/locate/keep.js";
+import {inWords} from "../../site/locate/place.js";
 import {nameOf, newReplyKey, toBytes, toText, zip} from "../../site/locate/lock.js";
 
 const NOW = Date.parse("2026-12-24T00:00:00Z");
@@ -145,6 +146,15 @@ test("keys, names and the zip file", async () => {
 });
 
 const example = name => JSON.parse(readFileSync(new URL(`../../site/locate/${name}.json`, import.meta.url)));
+
+test("the place in words", () => {
+  const words = (near, state) => Object.values(inWords(near, state));
+  assert.deepEqual(words({town: "Oyster Bay", km: 0, county: "Nassau County", state: "New York"}, "New York"), ["Near Oyster Bay, New York", "Nassau County"]);
+  assert.deepEqual(words({town: "Fort Klamath", km: 26.7, county: "Klamath County", state: "Oregon"}, "Oregon"), ["In Oregon", "About 27 km from Fort Klamath, Klamath County"]);
+  assert.deepEqual(words({town: null, km: null, county: null, state: null}, "near Michigan"), ["Near Michigan", ""]);
+  assert.deepEqual(words(null, "Ohio"), ["In Ohio", ""]);
+  assert.deepEqual(words(undefined, null), ["Found", ""]);
+});
 
 test("both examples are real answers with 15 ranked places", () => {
   for (const [name, outcome] of [["example", "located"], ["example-unsure", "not located"]]) {

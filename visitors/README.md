@@ -26,7 +26,10 @@ from the blind test ([`docs/ACCURACY.md`](../docs/ACCURACY.md)): of 20 ordinary 
 
 ## What the answer shows
 
-- **Located:** the place on a map, with the planes that gave it away flying past.
+- **Located:** the place on a map, with the planes that gave it away flying past. Beside the coordinates stand the town,
+  the county and the state. [`places.py`](places.py) looks them up in the Census Bureau's outlines on the computer that
+  searches, so nobody else learns the place. A button finds the nearest street, without a house number. It asks
+  OpenStreetMap, which learns the place by that, and the page says so.
 - **Not sure:** the 15 points that fit best, ranked, on a map and in a list with the score of each. The page says that
   they are guesses and that the real place may be none of them. `./locate` lists 12 places in its report; `job.py` sets
   that one number to 15 (`LISTED`) and changes nothing else, so the search and its verdict are the same.

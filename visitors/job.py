@@ -29,6 +29,7 @@ import wave
 import zipfile
 from pathlib import Path
 
+import places
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -181,6 +182,14 @@ runpy.run_path({str(program)!r}, run_name="__main__")
     return script
 
 
+def named(place, data):
+    """The town, county and state of the answer, or None if they can't be told: an answer without them is still one."""
+    try:
+        return places.near(place["lat"], place["lon"], data / "places")
+    except Exception:
+        return None
+
+
 def search(folder, data, patience=PATIENCE):
     """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows."""
     request = json.loads((folder / "request.json").read_text())
@@ -200,7 +209,9 @@ def search(folder, data, patience=PATIENCE):
     if code == 0 and (results / "outcome.json").exists():
         found = json.loads((results / "outcome.json").read_text())
         shown, report = taken_apart((results / "report" / "index.html").read_text(encoding="utf-8"))
-        return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], luck=found["luck"],
+        near = named(found["guess"], data) if found["outcome"] == "located" else None
+        return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
+                    luck=found["luck"],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:
