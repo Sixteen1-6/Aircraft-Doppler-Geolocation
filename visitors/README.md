@@ -107,6 +107,7 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 | [`publish.py`](publish.py) | the branch `answers` |
 | [`new_key.py`](new_key.py) | the pair of keys |
 | [`serve.py`](serve.py) | the page on one computer |
+| [`example.py`](example.py) | makes the page's two examples from real answers, without the planes' registrations |
 
 ```bash
 uvx --with cryptography pytest -q visitors/tests          # the Python side

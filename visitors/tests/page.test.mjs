@@ -153,6 +153,10 @@ test("both examples are real answers with 15 ranked places", () => {
     assert.equal(values.length, 15);
     assert.deepEqual(values, values.toSorted((x, y) => y - x));
     assert.equal(a.report.split("/*DATA*/null").length, 2);
+    for (const plane of [...a.run.fly_overs.map(f => f.plane).filter(Boolean), ...a.run.tracks]) {       // no registrations
+      assert.match(plane.icao, /^plane \d+$/);
+      assert.ok(plane.name === plane.type || plane.name === plane.icao);
+    }
   }
 });
 

@@ -20,6 +20,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+import example  # noqa: E402
 import gate  # noqa: E402
 import job  # noqa: E402
 import new_key  # noqa: E402
@@ -164,6 +165,18 @@ print(report.LISTED, sys.argv[1:], __name__)
     said = subprocess.run(["uv", "run", "--script", job.with_points(tmp_path / "d"), "a b", "--c"], capture_output=True,
                           text=True, check=True).stdout
     assert said == f"{job.LISTED} ['a b', '--c'] __main__\n"
+
+
+def test_an_example_names_no_plane():
+    def plane(icao, name, kind):
+        return dict(icao=icao, name=name, type=kind)
+    twice = [dict(plane=plane("a1", "N1 C172", "C172")) for _ in range(2)]
+    run = dict(fly_overs=[*twice, dict(plane=None)], tracks=[plane("a2", "N2", "")])
+    answer = dict(outcome="located", run=run, report="the page")
+    box = job.lock_answer(answer, REPLY)
+    shown = example.nameless(example.unlock(box, f"https://x.org/#answer={REPLY}"))
+    assert [f["plane"] for f in shown["run"]["fly_overs"]] == [plane("plane 1", "C172", "C172")] * 2 + [None]
+    assert shown["run"]["tracks"] == [plane("plane 2", "plane 2", "")] and shown["report"] == "the page"
 
 
 def test_a_search_that_fails_is_answered_too(pem, program, tmp_path):

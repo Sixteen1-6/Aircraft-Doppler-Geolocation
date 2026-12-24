@@ -188,7 +188,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
       f = x; since = s.t;
       close.set(`${Math.round(100 * f.plane.close)} %`, 'of the line, within 1 %');
       worth.set(fixed(f.plane.worth, 1));
-      say.set(`${If}This is ${f.plane.name || f.plane.icao}, ${fixed(f.plane.distance / 1000, 1)} km away at its closest.`);
+      say.set(`${If}${f.plane.name || f.plane.icao}, ${fixed(f.plane.distance / 1000, 1)} km away at its closest.`);
       if (calm.matches) s.redraw(); else s.play();
     };
     const order = [...fits].sort((a, b) => a.number - b.number);

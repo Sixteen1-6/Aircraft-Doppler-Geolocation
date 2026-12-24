@@ -284,7 +284,7 @@ async function present(a, isExample) {
   $('shown').hidden = !isExample;
   if (isExample) {
     const [, what, other, words] = EXAMPLES[location.hash], link = (href, text) => h('a', {href}, text);
-    $('shown').replaceChildren(h('b', {}, 'An example. '), `This is the real answer for ${what}. `, link(other, words), ' or ', link('#', 'try your own recording'), '.');
+    $('shown').replaceChildren(h('b', {}, 'An example. '), `This is the real answer for ${what}. Your own answer also names each plane by its registration. `, link(other, words), ' or ', link('#', 'try your own recording'), '.');
   }
   const keep = async b => { b.disabled = true; try { download('where-it-was-recorded.html', await standalone(a), 'text/html'); } finally { b.disabled = false; } };
   await show($('answer'), a, {save: setup.save === false ? null : keep});
