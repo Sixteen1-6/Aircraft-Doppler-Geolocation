@@ -42,7 +42,7 @@ ignore = [
 "audio-flyover-geolocation/tests/*.py" = ["E402"]
 
 [lint.isort]
-known-first-party = ["afg", "afg_cli", "flyloc"]
+known-first-party = ["afg", "afg_cli", "birdloc", "flyloc"]
 # The walkthrough's own helper modules that need no setup: the local-folder section, last.
 known-local-folder = ["diagnostics", "fastpairs", "kt_fits", "limit", "modes", "outcome", "settings"]
 # The walkthrough's common.py puts afg and flyloc on sys.path, so it (and modules built on it) must be imported

@@ -1,0 +1,90 @@
+start_s,end_s,label,scientific_name,common_name,taxon_group,confidence
+0.0,3.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3702
+3.0,6.0,Leucophaeus atricilla_Laughing Gull,Leucophaeus atricilla,Laughing Gull,Aves,0.1800
+6.0,9.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.5025
+6.0,9.0,Motor vehicle_Motor vehicle,Motor vehicle,Motor vehicle,Anthropogenic,0.1232
+9.0,12.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1462
+9.0,12.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.5000
+12.0,15.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3024
+18.0,21.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.1998
+21.0,24.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.1009
+21.0,24.0,Sterna hirundo_Common Tern,Sterna hirundo,Common Tern,Aves,0.6177
+24.0,27.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.1370
+24.0,27.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3493
+27.0,30.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.2615
+27.0,30.0,Pandion haliaetus_Osprey,Pandion haliaetus,Osprey,Aves,0.1076
+30.0,33.0,Pandion haliaetus_Osprey,Pandion haliaetus,Osprey,Aves,0.3085
+30.0,33.0,Tringa flavipes_Lesser Yellowlegs,Tringa flavipes,Lesser Yellowlegs,Aves,0.2284
+33.0,36.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1180
+33.0,36.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.4204
+36.0,39.0,Grus americana_Whooping Crane,Grus americana,Whooping Crane,Aves,0.1065
+39.0,42.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.4492
+42.0,45.0,Grus americana_Whooping Crane,Grus americana,Whooping Crane,Aves,0.2913
+42.0,45.0,Grus grus_Common Crane,Grus grus,Common Crane,Aves,0.4353
+42.0,45.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1501
+45.0,48.0,Bubo virginianus_Great Horned Owl,Bubo virginianus,Great Horned Owl,Aves,0.1109
+45.0,48.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.4826
+54.0,57.0,Canis familiaris_Domestic Dog,Canis familiaris,Domestic Dog,Mammalia,0.2094
+54.0,57.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3249
+57.0,60.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.2696
+60.0,63.0,Bubo virginianus_Great Horned Owl,Bubo virginianus,Great Horned Owl,Aves,0.1908
+60.0,63.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.2283
+63.0,66.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.2116
+66.0,69.0,Pandion haliaetus_Osprey,Pandion haliaetus,Osprey,Aves,0.6856
+69.0,72.0,Pandion haliaetus_Osprey,Pandion haliaetus,Osprey,Aves,0.8557
+72.0,75.0,Cyanocitta cristata_Blue Jay,Cyanocitta cristata,Blue Jay,Aves,0.1671
+72.0,75.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1627
+75.0,78.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.5400
+78.0,81.0,Catharus ustulatus_Swainson's Thrush,Catharus ustulatus,Swainson's Thrush,Aves,0.2462
+81.0,84.0,Bubo virginianus_Great Horned Owl,Bubo virginianus,Great Horned Owl,Aves,0.1647
+81.0,84.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.5524
+84.0,87.0,Bubo virginianus_Great Horned Owl,Bubo virginianus,Great Horned Owl,Aves,0.1274
+84.0,87.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1653
+87.0,90.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3135
+90.0,93.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3245
+93.0,96.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.1521
+93.0,96.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.4409
+96.0,99.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.3866
+96.0,99.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1583
+99.0,102.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.2117
+102.0,105.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.4678
+105.0,108.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1649
+105.0,108.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.4574
+108.0,111.0,Dryocopus martius_Black Woodpecker,Dryocopus martius,Black Woodpecker,Aves,0.1035
+108.0,111.0,Grus grus_Common Crane,Grus grus,Common Crane,Aves,0.1193
+111.0,114.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.1182
+111.0,114.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.2938
+114.0,117.0,Sterna hirundo_Common Tern,Sterna hirundo,Common Tern,Aves,0.6980
+117.0,120.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1333
+117.0,120.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.4124
+120.0,123.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.4627
+123.0,126.0,Larus delawarensis_Ring-billed Gull,Larus delawarensis,Ring-billed Gull,Aves,0.2531
+123.0,126.0,Leucophaeus atricilla_Laughing Gull,Leucophaeus atricilla,Laughing Gull,Aves,0.1095
+126.0,129.0,Larus delawarensis_Ring-billed Gull,Larus delawarensis,Ring-billed Gull,Aves,0.7214
+126.0,129.0,Leucophaeus atricilla_Laughing Gull,Leucophaeus atricilla,Laughing Gull,Aves,0.4094
+129.0,132.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.5871
+129.0,132.0,Leucophaeus atricilla_Laughing Gull,Leucophaeus atricilla,Laughing Gull,Aves,0.1385
+129.0,132.0,Sterna hirundo_Common Tern,Sterna hirundo,Common Tern,Aves,0.1682
+132.0,135.0,Larus glaucescens_Glaucous-winged Gull,Larus glaucescens,Glaucous-winged Gull,Aves,0.1166
+132.0,135.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.2048
+132.0,135.0,Leucophaeus atricilla_Laughing Gull,Leucophaeus atricilla,Laughing Gull,Aves,0.4908
+135.0,138.0,Larus glaucescens_Glaucous-winged Gull,Larus glaucescens,Glaucous-winged Gull,Aves,0.2558
+135.0,138.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.4523
+138.0,141.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.6883
+141.0,144.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3451
+147.0,150.0,Zenaida macroura_Mourning Dove,Zenaida macroura,Mourning Dove,Aves,0.5982
+150.0,153.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.5016
+153.0,156.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.4088
+156.0,159.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.5356
+159.0,162.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.4249
+162.0,165.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1933
+165.0,168.0,Bubo virginianus_Great Horned Owl,Bubo virginianus,Great Horned Owl,Aves,0.1308
+165.0,168.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3050
+168.0,171.0,Gryllus campestris_European Field Cricket,Gryllus campestris,European Field Cricket,Insecta,0.1603
+168.0,171.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1576
+171.0,174.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.1652
+171.0,174.0,Larus smithsonianus_American Herring Gull,Larus smithsonianus,American Herring Gull,Aves,0.3082
+174.0,177.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.3444
+174.0,177.0,Megascops asio_Eastern Screech Owl,Megascops asio,Eastern Screech Owl,Aves,0.1016
+177.0,180.0,Gryllus pennsylvanicus_Fall Field Cricket,Gryllus pennsylvanicus,Fall Field Cricket,Insecta,0.2753
+180.0,180.0,Music_Music,Music,Music,Music,0.1027

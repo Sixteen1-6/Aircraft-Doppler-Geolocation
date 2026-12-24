@@ -94,6 +94,7 @@ each hears it at another moment.](flyby/how.svg)
 | [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) | version 3.3, the search before it (`./locate --engine v3.3`) |
 | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | the sound analysis explained step by step on the Oyster Bay recording |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) | the two packages version 3.3 is built on: sound, and flight data and maps |
+| [`bird-locate/`](bird-locate/) | a separate cue: which part of the country a recording is from, by the birds in it. `./locate` does not use it |
 | [`site/`](site/) | the project's website |
 | [`test-suite/`](test-suite/) | 71 real recordings for blind tests, with the tools to run and grade them | <!-- private -->
 | [`evaluations/`](evaluations/) | how other open projects did on the same recording: start with the [summary](evaluations/SUMMARY.md) |

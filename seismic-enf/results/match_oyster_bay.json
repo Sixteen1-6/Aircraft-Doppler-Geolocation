@@ -1,0 +1,13 @@
+{
+ "harmonic_hz": 360,
+ "hum_score": 0.954,
+ "recording_s": 3600,
+ "best_start_utc": "2026-09-08T20:17:29+00:00",
+ "r": 0.7923,
+ "runner_up_r": 0.3179,
+ "z_vs_other_starts": 6.3,
+ "starts_searched": 9001,
+ "seconds_compared": 3461,
+ "rms_error_mhz": 14.1,
+ "mean_bias_mhz": 0.15
+}

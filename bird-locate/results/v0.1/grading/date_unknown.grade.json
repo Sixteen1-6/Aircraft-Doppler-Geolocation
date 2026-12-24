@@ -1,0 +1,1055 @@
+{
+  "schema": "birdloc.grade/1",
+  "created_utc": "2026-11-29T05:39:02Z",
+  "summary": {
+    "n_cases": 14,
+    "n_failed": 0,
+    "abstention_rate": 0.2143,
+    "outside_search_area": [],
+    "median_error_km": 435.95,
+    "median_baseline_error_km": 1333.45,
+    "n_closer_than_baseline": 11,
+    "mean_area_rank": 0.126,
+    "mean_log_score_bits": 2.03,
+    "u_values": [
+      0.3304,
+      0.864,
+      0.0478,
+      0.1268,
+      0.4256,
+      0.2051,
+      0.1603,
+      0.4882,
+      0.0423,
+      0.4051,
+      0.0322,
+      0.1139,
+      0.0242,
+      0.4497
+    ],
+    "inside_50_all": 13,
+    "inside_90_all": 14,
+    "by_verdict": {
+      "region": {
+        "n": 11,
+        "inside_50": 11,
+        "inside_90": 11,
+        "median_error_km": 365.0,
+        "mean_area_rank": 0.0497
+      },
+      "no_usable_bird_cue": {
+        "n": 3,
+        "inside_50": 2,
+        "inside_90": 3,
+        "median_error_km": 1600.7,
+        "mean_area_rank": 0.4056
+      }
+    },
+    "clusters": {
+      "n": 12,
+      "link_km": 200.0,
+      "first_case_per_cluster": [
+        "BL01",
+        "BL03",
+        "BL04",
+        "BL05",
+        "BL06",
+        "BL07",
+        "BL08",
+        "BL09",
+        "BL10",
+        "BL11",
+        "BL12",
+        "BL14"
+      ]
+    },
+    "calibration_one_case_per_cluster": {
+      "n": 12,
+      "k50": 12,
+      "k90": 12,
+      "p_over_confident": 1.0,
+      "p_too_wide": 0.000244140625,
+      "ci50": [
+        0.7353515306029488,
+        1.0
+      ],
+      "ci90": [
+        0.7353515306029488,
+        1.0
+      ],
+      "verdict": "too wide"
+    },
+    "skill_test": {
+      "n_clusters": 12,
+      "t_obs": 0.10597239101798889,
+      "mean_off_diagonal": 0.46561708338071106,
+      "diagonal_minus_off_diagonal": -0.3596446923627222,
+      "p_value": 0.0001,
+      "method": "9999 random permutations, seed 20261128",
+      "claim": "the cue carries location information (p < 0.05, one-sided)"
+    },
+    "cluster_matrix": [
+      [
+        0.3373,
+        0.2035,
+        0.1056,
+        0.2614,
+        0.2131,
+        0.406,
+        0.4436,
+        0.6957,
+        0.7438,
+        0.5886,
+        0.6847,
+        0.5822
+      ],
+      [
+        0.168,
+        0.0176,
+        0.0223,
+        0.2627,
+        0.0567,
+        0.3886,
+        0.068,
+        0.9553,
+        0.7041,
+        0.7479,
+        0.8315,
+        0.1106
+      ],
+      [
+        0.1473,
+        0.0515,
+        0.0122,
+        0.203,
+        0.0712,
+        0.4721,
+        0.1697,
+        0.5539,
+        0.7971,
+        0.7086,
+        0.9173,
+        0.385
+      ],
+      [
+        0.0761,
+        0.3613,
+        0.0044,
+        0.1293,
+        0.3625,
+        0.3249,
+        0.3338,
+        0.732,
+        0.9591,
+        0.8043,
+        0.8589,
+        0.1775
+      ],
+      [
+        0.204,
+        0.0519,
+        0.0212,
+        0.2582,
+        0.0414,
+        0.4539,
+        0.1529,
+        0.5531,
+        0.7746,
+        0.6397,
+        0.9681,
+        0.3379
+      ],
+      [
+        0.1869,
+        0.0362,
+        0.2428,
+        0.3166,
+        0.158,
+        0.0439,
+        0.0223,
+        0.5245,
+        0.9811,
+        0.7289,
+        0.92,
+        0.1588
+      ],
+      [
+        0.4877,
+        0.4877,
+        0.4877,
+        0.4877,
+        0.4877,
+        0.4877,
+        0.4877,
+        0.4877,
+        0.9988,
+        0.4877,
+        0.7385,
+        0.4877
+      ],
+      [
+        0.7242,
+        0.5578,
+        0.5901,
+        0.7592,
+        0.6345,
+        0.5103,
+        0.5791,
+        0.0019,
+        0.4516,
+        0.2932,
+        0.4455,
+        0.5762
+      ],
+      [
+        0.781,
+        0.4233,
+        0.4396,
+        0.8851,
+        0.4982,
+        0.632,
+        0.593,
+        0.3617,
+        0.1037,
+        0.3156,
+        0.29,
+        0.7112
+      ],
+      [
+        0.7541,
+        0.6279,
+        0.655,
+        0.9186,
+        0.6772,
+        0.5109,
+        0.5242,
+        0.1262,
+        0.4473,
+        0.001,
+        0.1058,
+        0.5192
+      ],
+      [
+        0.5873,
+        0.1968,
+        0.1507,
+        0.7751,
+        0.2474,
+        0.6672,
+        0.6691,
+        0.6246,
+        0.2745,
+        0.0499,
+        0.011,
+        0.8051
+      ],
+      [
+        0.3632,
+        0.3087,
+        0.4552,
+        0.4269,
+        0.2897,
+        0.0035,
+        0.0033,
+        0.5375,
+        0.931,
+        0.6966,
+        0.9454,
+        0.0847
+      ]
+    ],
+    "q_bands": [
+      {
+        "q_from": 0.317,
+        "q_to": 0.6,
+        "n_species": 0,
+        "n_in_range": 0,
+        "share_in_range": null
+      },
+      {
+        "q_from": 0.6,
+        "q_to": 0.8,
+        "n_species": 0,
+        "n_in_range": 0,
+        "share_in_range": null
+      },
+      {
+        "q_from": 0.8,
+        "q_to": 0.95,
+        "n_species": 0,
+        "n_in_range": 0,
+        "share_in_range": null
+      }
+    ],
+    "weeks": {
+      "n_cases": 14,
+      "n_with_best_week": 2,
+      "mean_error_weeks": 2.5,
+      "uniform_expected_error_weeks": 12.0,
+      "n_true_week_in_set90": 13
+    },
+    "paired_with_date_known": {
+      "n_pairs": 14,
+      "mean_change_in_area_rank": 0.026,
+      "n_worse_without_date": 6
+    }
+  },
+  "cases": [
+    {
+      "case_id": "BL01",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 19,
+      "truth": {
+        "lat": 36.1691,
+        "lon": -86.7309,
+        "cell_index": 4175,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 79.1,
+      "baseline_error_km": 1152.2,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5002,
+          "area_km2": 1261125,
+          "share_of_conus": 0.1611,
+          "n_cells": 2112
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 2953274,
+          "share_of_conus": 0.3772,
+          "n_cells": 4923
+        }
+      },
+      "u": 0.3304,
+      "area_rank": 0.0976,
+      "percentile": 9.76,
+      "cells_denser": 1296,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000228576,
+      "log_score_bits": 1.52,
+      "week": {
+        "true_week": 40,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0303479
+      },
+      "species_at_truth": null,
+      "cluster": 0
+    },
+    {
+      "case_id": "BL02",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "no_usable_bird_cue",
+      "n_species_used": 6,
+      "truth": {
+        "lat": 35.4001,
+        "lon": -84.9899,
+        "cell_index": 3627,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1600.7,
+      "baseline_error_km": 1330.5,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5,
+          "area_km2": 2719955,
+          "share_of_conus": 0.3474,
+          "n_cells": 4903
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 6044072,
+          "share_of_conus": 0.772,
+          "n_cells": 10644
+        }
+      },
+      "u": 0.864,
+      "area_rank": 0.7205,
+      "percentile": 72.05,
+      "cells_denser": 9969,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 5.99389e-05,
+      "log_score_bits": -0.425,
+      "week": {
+        "true_week": 3,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0223591
+      },
+      "species_at_truth": null,
+      "cluster": 0
+    },
+    {
+      "case_id": "BL03",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 9,
+      "truth": {
+        "lat": 42.4768,
+        "lon": -76.4527,
+        "cell_index": 9149,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1043.9,
+      "baseline_error_km": 1921.5,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 1550226,
+          "share_of_conus": 0.198,
+          "n_cells": 2726
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 3118447,
+          "share_of_conus": 0.3983,
+          "n_cells": 5333
+        }
+      },
+      "u": 0.0478,
+      "area_rank": 0.0176,
+      "percentile": 1.76,
+      "cells_denser": 292,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000195815,
+      "log_score_bits": 1.425,
+      "week": {
+        "true_week": 8,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0231383
+      },
+      "species_at_truth": null,
+      "cluster": 1
+    },
+    {
+      "case_id": "BL04",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 18,
+      "truth": {
+        "lat": 40.16,
+        "lon": -79.272,
+        "cell_index": 7279,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 271.3,
+      "baseline_error_km": 1691.3,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5002,
+          "area_km2": 559836,
+          "share_of_conus": 0.0715,
+          "n_cells": 1009
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 2067355,
+          "share_of_conus": 0.2641,
+          "n_cells": 3665
+        }
+      },
+      "u": 0.1268,
+      "area_rank": 0.0122,
+      "percentile": 1.22,
+      "cells_denser": 174,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000668147,
+      "log_score_bits": 3.146,
+      "week": {
+        "true_week": 18,
+        "best_week": 23,
+        "verdict": "weeks",
+        "error_weeks": 5,
+        "in_set90": true,
+        "p_true_week": 0.078547
+      },
+      "species_at_truth": null,
+      "cluster": 2
+    },
+    {
+      "case_id": "BL05",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 11,
+      "truth": {
+        "lat": 32.1791,
+        "lon": -81.1679,
+        "cell_index": 1515,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 701.9,
+      "baseline_error_km": 1812.3,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 1211779,
+          "share_of_conus": 0.1548,
+          "n_cells": 2023
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2504021,
+          "share_of_conus": 0.3198,
+          "n_cells": 4082
+        }
+      },
+      "u": 0.4256,
+      "area_rank": 0.1293,
+      "percentile": 12.93,
+      "cells_denser": 1688,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000248017,
+      "log_score_bits": 1.569,
+      "week": {
+        "true_week": 1,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0298755
+      },
+      "species_at_truth": null,
+      "cluster": 3
+    },
+    {
+      "case_id": "BL06",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 17,
+      "truth": {
+        "lat": 42.9525,
+        "lon": -85.3094,
+        "cell_index": 9520,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 292.2,
+      "baseline_error_km": 1210.5,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 861404,
+          "share_of_conus": 0.11,
+          "n_cells": 1565
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2188851,
+          "share_of_conus": 0.2796,
+          "n_cells": 3892
+        }
+      },
+      "u": 0.2051,
+      "area_rank": 0.0414,
+      "percentile": 4.14,
+      "cells_denser": 603,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000337243,
+      "log_score_bits": 2.221,
+      "week": {
+        "true_week": 26,
+        "best_week": 26,
+        "verdict": "weeks",
+        "error_weeks": 0,
+        "in_set90": true,
+        "p_true_week": 0.0349891
+      },
+      "species_at_truth": null,
+      "cluster": 4
+    },
+    {
+      "case_id": "BL07",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 11,
+      "truth": {
+        "lat": 38.0741,
+        "lon": -98.4944,
+        "cell_index": 5625,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 669.0,
+      "baseline_error_km": 180.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 1405602,
+          "share_of_conus": 0.1795,
+          "n_cells": 2457
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 3643838,
+          "share_of_conus": 0.4654,
+          "n_cells": 6178
+        }
+      },
+      "u": 0.1603,
+      "area_rank": 0.0439,
+      "percentile": 4.39,
+      "cells_denser": 645,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000222468,
+      "log_score_bits": 1.519,
+      "week": {
+        "true_week": 23,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0391571
+      },
+      "species_at_truth": null,
+      "cluster": 5
+    },
+    {
+      "case_id": "BL08",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "no_usable_bird_cue",
+      "n_species_used": 1,
+      "truth": {
+        "lat": 39.0437,
+        "lon": -95.708,
+        "cell_index": 6415,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 300.9,
+      "baseline_error_km": 300.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.9765,
+          "area_km2": 7637207,
+          "share_of_conus": 0.9755,
+          "n_cells": 13206
+        },
+        "90": {
+          "mass": 0.9765,
+          "area_km2": 7637207,
+          "share_of_conus": 0.9755,
+          "n_cells": 13206
+        }
+      },
+      "u": 0.4882,
+      "area_rank": 0.4877,
+      "percentile": 48.77,
+      "cells_denser": 0,
+      "cells_tied": 13206,
+      "n_cells": 13566,
+      "p_true_cell": 7.66517e-05,
+      "log_score_bits": 0.002,
+      "week": {
+        "true_week": 4,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0207904
+      },
+      "species_at_truth": null,
+      "cluster": 6
+    },
+    {
+      "case_id": "BL09",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 11,
+      "truth": {
+        "lat": 32.2643,
+        "lon": -110.8883,
+        "cell_index": 1533,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 365.0,
+      "baseline_error_km": 1336.4,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 716675,
+          "share_of_conus": 0.0915,
+          "n_cells": 1159
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2982731,
+          "share_of_conus": 0.381,
+          "n_cells": 5005
+        }
+      },
+      "u": 0.0423,
+      "area_rank": 0.0019,
+      "percentile": 0.19,
+      "cells_denser": 24,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.00159689,
+      "log_score_bits": 4.26,
+      "week": {
+        "true_week": 1,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0280609
+      },
+      "species_at_truth": null,
+      "cluster": 7
+    },
+    {
+      "case_id": "BL10",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 10,
+      "truth": {
+        "lat": 40.5114,
+        "lon": -106.0103,
+        "cell_index": 7577,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 506.9,
+      "baseline_error_km": 594.0,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5002,
+          "area_km2": 1016539,
+          "share_of_conus": 0.1298,
+          "n_cells": 1782
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 2325481,
+          "share_of_conus": 0.297,
+          "n_cells": 4083
+        }
+      },
+      "u": 0.4051,
+      "area_rank": 0.1037,
+      "percentile": 10.37,
+      "cells_denser": 1429,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.000280806,
+      "log_score_bits": 1.906,
+      "week": {
+        "true_week": 15,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": false,
+        "p_true_week": 0.0175383
+      },
+      "species_at_truth": null,
+      "cluster": 8
+    },
+    {
+      "case_id": "BL11",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 13,
+      "truth": {
+        "lat": 37.8224,
+        "lon": -122.1382,
+        "cell_index": 5339,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 126.5,
+      "baseline_error_km": 2000.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5007,
+          "area_km2": 144517,
+          "share_of_conus": 0.0185,
+          "n_cells": 258
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 597444,
+          "share_of_conus": 0.0763,
+          "n_cells": 1063
+        }
+      },
+      "u": 0.0322,
+      "area_rank": 0.001,
+      "percentile": 0.1,
+      "cells_denser": 17,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.00252123,
+      "log_score_bits": 5.016,
+      "week": {
+        "true_week": 37,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0237687
+      },
+      "species_at_truth": null,
+      "cluster": 9
+    },
+    {
+      "case_id": "BL12",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 4,
+      "truth": {
+        "lat": 48.0229,
+        "lon": -122.8014,
+        "cell_index": 13063,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 717.0,
+      "baseline_error_km": 2104.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5,
+          "area_km2": 678999,
+          "share_of_conus": 0.0867,
+          "n_cells": 1280
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 3531930,
+          "share_of_conus": 0.4511,
+          "n_cells": 6495
+        }
+      },
+      "u": 0.1139,
+      "area_rank": 0.0133,
+      "percentile": 1.33,
+      "cells_denser": 0,
+      "cells_tied": 408,
+      "n_cells": 13566,
+      "p_true_cell": 0.000271818,
+      "log_score_bits": 3.104,
+      "week": {
+        "true_week": 3,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0247558
+      },
+      "species_at_truth": null,
+      "cluster": 10
+    },
+    {
+      "case_id": "BL13",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "no_usable_bird_cue",
+      "n_species_used": 4,
+      "truth": {
+        "lat": 47.8322,
+        "lon": -123.9819,
+        "cell_index": 12916,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1695.2,
+      "baseline_error_km": 2183.2,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 2324041,
+          "share_of_conus": 0.2968,
+          "n_cells": 4361
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 6100805,
+          "share_of_conus": 0.7792,
+          "n_cells": 10734
+        }
+      },
+      "u": 0.0242,
+      "area_rank": 0.0087,
+      "percentile": 0.87,
+      "cells_denser": 0,
+      "cells_tied": 277,
+      "n_cells": 13566,
+      "p_true_cell": 0.000183097,
+      "log_score_bits": 1.468,
+      "week": {
+        "true_week": 7,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.0219291
+      },
+      "species_at_truth": null,
+      "cluster": 10
+    },
+    {
+      "case_id": "BL14",
+      "status": "ok",
+      "error": null,
+      "mode": "date_unknown",
+      "verdict": "region",
+      "n_species_used": 9,
+      "truth": {
+        "lat": 36.6502,
+        "lon": -96.449,
+        "cell_index": 4507,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 222.8,
+      "baseline_error_km": 405.2,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5001,
+          "area_km2": 793939,
+          "share_of_conus": 0.1014,
+          "n_cells": 1323
+        },
+        "90": {
+          "mass": 0.9,
+          "area_km2": 3182550,
+          "share_of_conus": 0.4065,
+          "n_cells": 5493
+        }
+      },
+      "u": 0.4497,
+      "area_rank": 0.0847,
+      "percentile": 8.47,
+      "cells_denser": 1105,
+      "cells_tied": 1,
+      "n_cells": 13566,
+      "p_true_cell": 0.00025649,
+      "log_score_bits": 1.695,
+      "week": {
+        "true_week": 18,
+        "best_week": null,
+        "verdict": "no_usable_date_cue",
+        "error_weeks": null,
+        "in_set90": true,
+        "p_true_week": 0.064251
+      },
+      "species_at_truth": null,
+      "cluster": 11
+    }
+  ]
+}

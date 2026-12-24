@@ -1,0 +1,144 @@
+# Sound cues: what else in a recording gives away when and where it was made
+
+The pipeline listens to planes. Two other cues proved their worth: the **mains hum** says when a recording was made, and
+the **birds** say in what part of the country. The hum clock is in this folder. The bird detector already existed on
+its own branch and is only measured here. The rest of this page says what we learned about every other cue. Nothing in
+the pipeline uses any of this yet.
+
+## The hum clock
+
+The power grid's pitch is 60 Hz give or take a few hundredths. It wanders all day, the same at every outlet on one
+grid, and never repeats. Lamps, transformers and air conditioners hum along with it, and an outdoor recorder near a
+house picks that up, often far too faintly to hear. Matched against a log of the grid's pitch, the hum says when the
+recording was made and on which of the three US grids.
+
+No US grid publishes such a log. [`seismic-enf`](../seismic-enf/) rebuilds one for any day from public seismometers,
+which pick up the hum by accident.
+
+```bash
+cd sound-cues
+pip install -r ../seismic-enf/requirements.txt        # and ffmpeg
+python -m soundcues.hum recording.flac 2024-04-06
+```
+
+The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the
+grid with the area it serves, and the chance that the date is wrong. The first run for a day builds the three grid
+logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the stations that worked before still do
+(`stations.json`), 15 minutes or more when it has to look for others. After that a clip takes about 15 seconds.
+
+### How well it works
+
+| 24 development clips, given the sound and the date only | |
+| --- | --- |
+| Dated | **16** |
+| of these, right by the limit fixed beforehand: the start within 5 s, on the right grid | 15 |
+| of these, outside that limit: the start 7 s off, on the right grid | 1 |
+| Not dated | 8 |
+
+The first version of this page counted a start within 10 s as right, and so all 16. That looser limit was set after the
+results were known. The 10 s tolerance the command gives was chosen the same way, so these clips don't test it.
+
+A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In
+216 such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three.
+
+The older rule, from the research that built `seismic-enf`, follows one harmonic at a time. It dated 5 of the 24, all
+rightly; one of those five the new matcher leaves undated. Adding up faint hum is what makes the difference.
+
+Read this with care. The matcher was written while looking at the seven clips on the Texas grid. Its rule was fixed
+before the logs of the other two grids were used ([`PROTOCOL.md`](PROTOCOL.md)); on the 17 clips there it dated 10.
+All clips come from one project, one kind of recorder and one week. The sealed clips have not been run.
+
+### When it can't help
+
+- Nothing electric near the microphone, or a phone or video that filters low sounds out.
+- Only the lower 48 states: Alaska, Hawaii and Quebec have grids of their own, for which there is no log here.
+- It needs the right UTC date, and a recording that begins and ends on that day. Without a date, every day would need
+  its own log.
+- It says when, and which third of the country. It never says where in it.
+
+## The other cues
+
+Every cue was ranked by how much it can narrow the place or the time, whether it can be heard in an outdoor recording,
+and whether there is open data to match it with. Then the best ones were tried on the 24 development clips. The sounds
+were named by [CED](https://huggingface.co/mispeech/ced-small) (Apache-2.0), a free tagging model that runs on an
+ordinary computer.
+
+| Cue | Can give | Open data to match | Tried here | Verdict |
+| --- | --- | --- | --- | --- |
+| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | 16 of 24 clips dated | use it |
+| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 24 of 24 clips; the region covers 12 % of the country | use it, on sound of 16 kHz or more |
+| Rain | places where it rained at that minute | NOAA weather radar, public domain | heard in 2 clips, and the radar agrees; adds at most 1 bit | not worth a step |
+| Thunder | places with lightning near by | NOAA GOES lightning maps, public domain | the tagger hears thunder where the nearest lightning was 1,400 km away | don't use |
+| Train horns | a railway crossing within a few km | US railway crossing inventory, public domain | no clear one in 24 clips | open |
+| Ship horns, sirens, trams, crossing signals | water, a town, a city | OpenStreetMap (ODbL) | no clear one | open |
+| Church bells | the exact hour, so the start to seconds | none needed | one doubtful | open |
+| Traffic, road and tire noise | town or country | road maps | not tried: the pipeline's spots are mostly near towns already | low |
+| Echo, reverberation, absorption, occlusion, stereo | what the surroundings are like | none | not tried: nothing to match them with | no |
+
+**Why not ask a large model where it was recorded?** In a [2026 test of 16 audio models](https://arxiv.org/abs/2601.03227)
+the best one was off by about 480 km for half the clips, and did best when it heard people speak. A model is good at
+naming sounds. Turning a name into a place is the job of a map.
+
+### How the birds were measured
+
+[`bird-locate` v0.1](https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/tree/dev/bird-audio-geolocation/bird-locate)
+names the birds with BirdNET (weights Apache-2.0) and scores every place in the lower 48 states by how often birders
+report those species there in that month. It was run as it stood, with nothing changed, on the sound and the date.
+
+| 24 development clips | eBird checklists (`--range gbif`) | BirdNET's own range model (its default) |
+| --- | --- | --- |
+| True place inside the 90 % region | 24 | 24 |
+| True place inside the 50 % region | 16 | 21 |
+| Size of the 90 % region, median | 12 % of the country | 28 % |
+| Best guess to the true place, median | 182 km | 479 km |
+| Added to a map of where birders are, mean (least) | 3.2 bits (0.6) | 1.8 bits (0.5) |
+
+One bit halves the places left. Each clip's map also suits its own place better than the places of the other clips:
+swapping the maps between the nine groups of places never did as well in 20,000 tries.
+
+**The sound must keep its high notes.** The results above are for the original recordings at 48 kHz. The test suite's own
+clips (TS21 on) are cut at 4 kHz, which is enough for planes and drops nearly all bird song:
+
+| eBird checklists; sizes and distances are medians | 48 kHz, 10 clips | 16 kHz, the same 10 | 4 kHz, all 24 |
+| --- | --- | --- | --- |
+| Species it could use | 22 | 17 | 4 |
+| Said "no usable bird cue" | 0 | 0 | 18 |
+| True place inside the 90 % region | 10 | 9 | 24, but it covers most of the country |
+| Size of the 90 % region | 12 % | 13 % | 71 % |
+| Best guess to the true place | 132 km | 336 km | 719 km |
+
+The 48 kHz pieces come from the same recordings and are as long as the clips, but begin up to 78 s earlier or 1.5 s
+later: they were cut by the recorder's own clock.
+
+**How steady it is.** Where the detector's 3-second windows fall changes the answer. The bar for a species depends on the
+clearest wrong bird, so a cut that begins half a second earlier can halve the number of species. An audit made two more
+cuts of two of the recordings, a few seconds apart. The region held the true place in every cut, but its size can change
+by a factor of two:
+
+| Three cuts of each | Species used | Size of the 90 % region |
+| --- | --- | --- |
+| First recording | 29, 15, 28 | 17 %, 21 %, 10 % of the country |
+| Second recording | 30, 23, 38 | 12 %, 12 %, 10 % |
+
+The 24 places are in a few states and one week of April, when birds sing most. On 14 recordings from every region and
+season the same source had the true place in its 90 % region 14 times too, with a region of 18 % of the country.
+
+### How rain was measured
+
+684 one-minute samples from three recorders, outside the test clips, were tagged and compared with the radar. In heavy
+rain (2.5 mm an hour or more) the tagger heard it in 45 % of the minutes, in dry weather in 3 %. One of the three
+recorders heard no rain at all, so silence says nothing. Rain fell on about 5 % of the country at any time that day, so
+even a sure "rain" rules out much less than one bird does.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| [`PROTOCOL.md`](PROTOCOL.md) | how each cue is judged, written before any answer was used |
+| `soundcues/hum.py` | the command: decides, and gives the answer |
+| `soundcues/humclock.py` | the matcher |
+| `soundcues/gridlog.py`, `stations.json` | builds and keeps the grid logs |
+| `tests/` | `python -m pytest sound-cues`, no downloads |
+
+Seismic data come from the public archives of each network; every log's JSON file lists them. Credit those networks
+when you publish a result.

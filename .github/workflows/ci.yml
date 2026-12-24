@@ -62,6 +62,8 @@ jobs:
         run: python -m flyloc --help && python -m flyloc selftest --help
       - name: walkthrough unit tests (synthetic data, no network)
         run: python -m pytest walkthrough/oyster_bay/us/tests -q
+      - name: sound cues, the hum clock (made-up hum, no network)
+        run: python -m pytest sound-cues -q
       - name: test-suite batch runner (run_blind.py; stand-in runs, no audio; not in the public copy)
         if: hashFiles('test-suite/tools/test_run_blind.py') != ''
         run: python -m pytest test-suite/tools -q

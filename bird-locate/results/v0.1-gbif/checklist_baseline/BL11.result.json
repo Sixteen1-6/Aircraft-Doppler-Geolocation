@@ -1,0 +1,138 @@
+{
+  "schema": "birdloc.result/1",
+  "status": "ok",
+  "error": null,
+  "tool": {
+    "version": "0.1",
+    "code_commit": "d31f0265d8b8cb4c275124485c7611d86130f8d8",
+    "code_dirty": false,
+    "config_sha256": "29e77938847fedf39f28fb3697976b8fed0f6f6f6da3423a4e78e7022a96e0b4",
+    "config_modified": false
+  },
+  "config": {
+    "version": "0.1",
+    "acoustic_model": "acoustic/3.0/onnx",
+    "window_s": 3.0,
+    "overlap_s": 0.0,
+    "keep_conf": 0.1,
+    "count_conf": 0.25,
+    "top_k": null,
+    "sensitivity": 1.0,
+    "bandpass_hz": [
+      0,
+      15000
+    ],
+    "scored_groups": [
+      "Aves"
+    ],
+    "q_max": 0.95,
+    "e0_floor": 1.0,
+    "accept_fraction": 0.5,
+    "geo_model": "geo/3.0/onnx",
+    "rbar_min": 0.0001,
+    "range_gain": 2.0,
+    "in_range": 0.5,
+    "rho": 0.1,
+    "tie_decimals": 6,
+    "region_levels": [
+      0.5,
+      0.9
+    ],
+    "grid_step_deg": 0.25,
+    "lattice": 5,
+    "outline_file": "conus_cb2023_20m.geojson",
+    "earth_radius_km": 6371.0088,
+    "max_region_share": 0.5,
+    "min_species": 2,
+    "conflict_sigmas": 2.0,
+    "n_weeks": 48,
+    "max_week_set": 24,
+    "cluster_km": 200.0,
+    "snap_flag_km": 50.0,
+    "max_exact_clusters": 8,
+    "n_permutations": 9999,
+    "permutation_seed": 20261128,
+    "geo_threads": 4,
+    "geo_batch": 1000,
+    "identify_workers": 1
+  },
+  "input": {
+    "case_id": "BL11",
+    "audio_file": null,
+    "date": "2020-10-03",
+    "mode": "checklist_baseline"
+  },
+  "grid": {
+    "step_deg": 0.25,
+    "lattice": 5,
+    "n_cells": 13566,
+    "area_km2": 7829239,
+    "outline_file": "conus_cb2023_20m.geojson",
+    "outline_sha256": "167c8912c1e4195b17ab7322c0062d0a2c5af02f559ce702faffc4d8a559a086"
+  },
+  "n_species_used": 0,
+  "verdict": "checklist_baseline",
+  "verdict_reason": "no audio used: eBird checklists of month 10 per geohash-3 cell",
+  "best": {
+    "lat": 40.875,
+    "lon": -87.375,
+    "cell_index": 7858,
+    "p_cell": 0.000699691,
+    "expected_error_km": 1363.5,
+    "week": null
+  },
+  "regions": {
+    "50": {
+      "mass": 0.5053,
+      "area_km2": 642004,
+      "share_of_conus": 0.082,
+      "n_cells": 1258
+    },
+    "90": {
+      "mass": 0.901,
+      "area_km2": 3211869,
+      "share_of_conus": 0.4102,
+      "n_cells": 5671
+    }
+  },
+  "weeks": null,
+  "range_source": {
+    "name": "gbif",
+    "config": {
+      "version": "0.1-gbif",
+      "api": "https://api.gbif.org",
+      "dataset_key": "4fa7b334-ce0d-4e88-aaae-2e0c138d049e",
+      "dataset_doi": "10.15468/aomfnb",
+      "country": "US",
+      "year_from": 2015,
+      "year_to": 2025,
+      "zoom": 1,
+      "square_px": 64,
+      "cell_deg": 1.40625,
+      "period": "month",
+      "min_us_records": 100,
+      "min_world_records": 100,
+      "prior_checklists": 20.0,
+      "min_checklists": 30,
+      "fbar_min": 1e-05,
+      "in_range_freq": 0.003,
+      "tau": 0.5
+    },
+    "config_sha256": "94189c72ae9b9488d6c1dd166e1e6b54fc8765f3bb93e1135478bc5dd4a8af84",
+    "dataset": "EOD - eBird Observation Dataset, through GBIF",
+    "dataset_doi": "10.15468/aomfnb",
+    "licence": "CC BY 4.0",
+    "month": 10,
+    "checklists_in_search_area": 4798404,
+    "cells_in_search_area": 484,
+    "cells_without_checklists": 2,
+    "requests": 0,
+    "cached": 22
+  },
+  "files": {
+    "posterior": "posterior.npy",
+    "range_used": null
+  },
+  "species": [],
+  "created_utc": "2026-11-29T06:22:58Z"
+}
