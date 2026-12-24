@@ -1205,6 +1205,7 @@
       <p><b>Wrong places</b> are all that lie more than 2 km from the best one, share at most one fly-over with it and have more than 0 points. Those where only one line fits are left out, unless only one fits at the best place too. <b>Luck</b> is worked out from the best 50 of them and the points of the 51st, with the last formula above.</p>
       <p><b>Located</b> needs all of this: luck gets that far in at most 1 of 50 recordings, at least two fly-overs by two different aircraft fit, and no place more than 2 km away comes within 3 points. <b>Ambiguous</b> means that one of these is missing, but luck gets that far in at most 1 of 5 recordings. The answer then names the places within 3 points of the best one. <b>Not located</b> is all the rest. Even then the program names its best guess.</p>
       <p>There may be 50 wrong places or fewer, when only a few minutes come into question for the start. Then the program also searches the half hour before and after them, then four times as far, and so on up to the whole day. Of the luck it finds there, it counts the part that falls to the starts in question. If fewer than 10 wrong places turn up even so, the answer is at most “ambiguous”.</p>
+      <p>It is the same if you <a href="#use">say in which state</a> the recording was made. The whole country is searched as always, but of its luck only that state’s part counts. If a place in another state is clearly the one, the answer names it and is at most “ambiguous”.</p>
       <p>If the start is known to a minute or better, places where only one plane fits are worked out too, though they can never be “located”.</p>
       <p>Places count as different when they are 2 km or 20 seconds apart, and at most 1,000 are kept. Luck is rounded to two digits, because other random planes would change it by a factor of about 1.3. When it is less than 1 in 1,000, the answer says only that: “less than 1 recording in 1000”.</p>
     </div>
@@ -1418,19 +1419,20 @@
     <p>All the big generators of a grid turn in step, like riders on one long tandem. When people draw more power than goes in, everything slows down a little. When they draw less, it speeds up. Nobody plans that line, so no hour looks like another.</p>
     <p>Our hour fits in one place, at 20:17:29. The start worked out from the planes is 20:17:30, and neither way knows of the other. This is an example, not a test, and an easy one, because the hum is clear in it.</p>
     <p>There are three grids in the lower 48 states: one in the east, one in the west, and one for most of Texas. Each has a line of its own. So the hum also says in which of the three parts a recording was made, but never where in it. No US grid publishes its line. These three were put together from public earthquake stations, which pick up the hum by accident.</p>
-    <p>The tool that does this is called the hum clock. On 24 other recordings, given only the sound and the date, it found a start for 16. Of these, 15 were right to within 5 seconds and one was 7 seconds off. The other 8 got no answer. All 24 come from one project, one kind of recorder and one week, so that is a good sign and not a success rate.</p>
-    <p>The hum can also guide the search for the place. Then only the starts within 15&nbsp;seconds of the hum’s are tried, and only in the part of the country that this grid serves. That leaves <a href="#luck">luck</a> few chances, so fewer planes are enough to be sure. On 11 recordings, the ones the search was built with, the program could name the place of 5 this way, and of 2 without the hum. All of them were right. This shows that the two work together, not how often.</p>
+    <p>The tool that does this is called the hum clock. It was built with 24 recordings from one project and one week. Given only the sound and the date, it found a start for 16 of them. Of these, 15 were right to within 5 seconds and one was 7 seconds off. Then it got 11 that it had never heard, our hour among them. It found a start for 5, all right to within 5 seconds, and none for the other 6.</p>
+    <p>The hum can also guide the search for the place. Then the program looks a second time, only at the starts within 15&nbsp;seconds of the hum’s and only in the part of the country that this grid serves. That leaves <a href="#luck">luck</a> few chances, so fewer planes are enough to be sure. We tried it on the 35 recordings that this project was built with, knowing only their dates. Without the hum the program could name the place of 15, with the hum of 19, and all of them were right. This shows that the two work together, not how often. The four it gained are all among the 24 that the clock was built with.</p>
+    <p>And if the hum is wrong? The whole day and the whole country are searched as well. If the planes are sure of another place there, the program has two witnesses who contradict each other. So it names both places and calls the answer “ambiguous”.</p>
   </div>
 
   <div class="cols else">
     <h3 id="h-else">What else a recording gives away</h3>
-    <p>We looked for other sounds in the same 24 recordings, and one more is worth using: the birds. They have a tool of their own.</p>
+    <p>We looked for other sounds in the same 24 recordings. The program can use one more of them, the birds. They point the right way, but so far no recording was located because of them.</p>
   </div>
   <table class="cues" aria-labelledby="h-else">
     <thead><tr><th scope="col">The sound</th><th scope="col">What it could tell</th><th scope="col">How it did</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Hum of the grid</th><td>When the recording began, to a few seconds, and on which grid.</td><td><b>Works.</b> It found the start for 16 of 24.</td></tr>
-      <tr><th scope="row">Birds</th><td>In which part of the country it was made. Each kind of bird has a home and a season.</td><td><b>Works.</b> The birds point to a region and not to a spot. The true place was inside it 24 times out of 24.</td></tr>
+      <tr><th scope="row">Hum of the grid</th><td>When the recording began, to a few seconds, and on which grid.</td><td><b>Works.</b> It found the start for 21 of 35.</td></tr>
+      <tr><th scope="row">Birds</th><td>In which part of the country it was made. Each kind of bird has a home and a season.</td><td><b>Right, but no help yet.</b> The birds point to a region and not to a spot. The true place was inside it 32 times out of 34.</td></tr>
       <tr><th scope="row">Rain</th><td>Places where it rained at that minute.</td><td><b>Hardly helps.</b> It was heard in 2, and the weather radar agrees. But one kind of bird rules out more.</td></tr>
       <tr><th scope="row">Thunder</th><td>Places with lightning near by.</td><td><b>Can’t be trusted.</b> The computer heard thunder where the nearest lightning was 1,400&nbsp;kilometres away.</td></tr>
       <tr><th scope="row">Train horns</th><td>A railway crossing within a few kilometres.</td><td><b>Not known yet.</b> There was no clear one in the 24.</td></tr>
@@ -1484,15 +1486,15 @@
     </div>
   </details>
   <details class="more prog">
-    <summary>In the program <span>two commands beside it, and what they can’t do</span></summary>
+    <summary>In the program <span>two switches, and what they can’t do</span></summary>
     <div class="flow">
-      <p><code>./locate</code> listens to the planes and nothing else. The hum has two commands of its own, which are called from the folder <code>sound-cues</code>.</p>
-      <p>The first one only dates a recording: <code>python -m soundcues.hum recording.flac 2026-09-08</code>. For a new day it begins by building the lines of the three grids from the data of earthquake stations. That takes about 3&nbsp;minutes each, or 15 and more when it has to look for stations that work. Then a recording takes about 15&nbsp;seconds. It answers “dated”, with the start to within 10&nbsp;seconds, the grid and the chance that the date is wrong, or “not dated”.</p>
-      <p>The second one does that, and lets the hum guide the search: <code>python -m soundcues.locate recording.flac 2026-09-08</code>. If it is sure of a place near the hum’s start, that is the answer. If not, or if the hum gave no date, it searches the whole day and the whole country as well. A place that only the whole search is sure of is named beside the hum’s, and the answer is “ambiguous”.</p>
-      <p>A wrong date can lead to a wrong place, and nothing in the answer would show it. This was tested with dates that were wrong on purpose. It happened with one of the 11 recordings, and then in one of 198 more tries.</p>
-      <p>For our hour the hum clock says 20:17:29 and a lead of 12.2, while this page gets 9.9. A recorder’s own clock runs a little fast or slow, which moves the whole line up or down. The tool tries 25 such errors for every start. The page takes the clock as right.</p>
-      <p>It can’t help if nothing electric is near the microphone, or if a phone has filtered the low sounds out. It needs the right date in UTC, and a recording that begins and ends on that day. Alaska, Hawaii and Quebec have grids of their own, which it doesn’t know.</p>
-      <p>The bird detector is in the folder <code>bird-locate</code>. It names the birds with BirdNET, then asks for every place in the lower 48 states how often bird watchers report these birds there in that month. It answers with a region, never with a point. It needs the high notes. A recording saved with 4,000 samples a second is enough for planes, but nearly all bird song is gone from it.</p>
+      <p>By itself <code>./locate</code> listens to the planes and nothing else. Two switches add the other sounds, one at a time or together: <code>./locate recording.flac 2026-09-08 --hum --birds</code>. If the hum or the birds can’t say anything, the search goes on without them, and the answer says why. Your sound stays on your computer.</p>
+      <p><b>The hum.</b> For a new date the lines of the three grids are built first, from the data of earthquake stations. That takes 5 to 10&nbsp;minutes, once for each date. Then the hum clock needs about 15&nbsp;seconds. If it finds a start, the search answers two questions: the usual one about the whole day and the whole country, and one about the starts within 15&nbsp;seconds of the hum’s, in the area of its grid. If both name the same place, the surer answer counts. If the first is sure of another place, the answer is “ambiguous” and names both. In all other cases the second one counts, with the best guess of the first beside it.</p>
+      <p>What a wrong hum does was tested with starts that were wrong on purpose, 18 for each of the 35 recordings. In 2 of the 630 runs the program was sure of a wrong place. But a wrong hum also makes it doubt what is right. All 270 answers that were right and sure without the hum became “ambiguous”, with the right place still named.</p>
+      <p>For our hour the hum clock says 20:17:29 and a lead of 12.2, while this page gets 9.9. A recorder’s own clock runs a little fast or slow, which moves the whole line up or down. The hum clock tries 25 such errors for every start. The page takes the clock as right. To date a recording and nothing more, there is <code>python -m soundcues.hum recording.flac 2026-09-08</code>, called from the folder <code>sound-cues</code>.</p>
+      <p>The hum can’t help if nothing electric is near the microphone, or if a phone has filtered the low sounds out. It needs the right date in UTC, and a recording that begins and ends on that day. Alaska, Hawaii and Quebec have grids of their own, which it doesn’t know.</p>
+      <p><b>The birds.</b> The detector in the folder <code>bird-locate</code> names them with BirdNET. Then it asks for every place in the lower 48 states how often bird watchers report these birds there in that month. The answer is a region that holds the place about 9 times in 10. It rules nothing out. Say 1 in 10 of the wrong places lies in the region. Then a place inside is 9 times likelier than before, which is worth 2.2 <a href="#score">points</a>, and a place outside loses as much.</p>
+      <p>With the birds of another recording the program was sure of a wrong place in 4 of 206 runs, and 24 of 87 right answers became “ambiguous”. The birds need the high notes, so a file with 16,000 samples a second or more. One with 4,000 is enough for planes, but nearly all bird song is gone from it.</p>
     </div>
   </details>
 </section>
@@ -1654,7 +1656,7 @@
   <div class="under flow">
     <p>A propeller’s note never comes alone. <a href="#picture">Its multiples</a> sound along with it, two, three, four times as high, and every one of them draws the same falling line. So taking out only the lowest hum changes nothing. The whole range has to go.</p>
     <p>This program listens between 36 and 850&nbsp;Hz, so cutting everything below 850&nbsp;Hz removes all that it uses. The <a href="#hum">hum of the power grid</a>, which can give away the time, is read up to 960&nbsp;Hz.</p>
-    <p>In a sound editor the tool is called a high-pass filter. Set it to 1,000&nbsp;Hz, which takes care of both, choose the steepest setting it has, and look at the picture of the sound afterwards. Most songbirds lose nothing, but doves and owls do. A voice gets thinner, and you can still understand it.</p>
+    <p>In a sound editor the tool is called a high-pass filter. Set it to 1,000&nbsp;Hz, which takes care of both, choose the steepest setting it has, and look at the picture of the sound afterwards. A voice gets thinner, and you can still understand it. Most songbirds lose nothing, though doves and owls do. So <a href="#h-else">the birds</a> can still tell the region, but not the place.</p>
     <p>Leaving out the date is the next best thing. Whoever searches then has to try one date after the other. This program gets through a whole year in about half a day, but luck gets 365 chances instead of one. For our hour, 1 in 12,700 becomes about 1 in 35, and “located” asks for 1 in 50. So even our hour, with its five planes, would no longer be “located”.</p>
   </div>
 
@@ -1677,8 +1679,16 @@
         <div class="cmd"><pre><code>git clone https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation
 cd Aircraft-Doppler-Geolocation
 ./locate recording.flac 2026-09-08</code></pre></div>
-        <p>If you know when it started, add the time in UTC and how many seconds it may be off:</p>
-        <div class="cmd"><pre><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
+        <p>Whatever else is known leaves <a href="#luck">luck</a> fewer chances. Switch on what you have:</p>
+        <fieldset class="extras">
+          <legend class="sr">What else is known</legend>
+          <label class="toggle"><input type="checkbox" autocomplete="off" checked value="--start 2026-09-08T20:17:30 --tol 15"><span><b>When it began,</b> in UTC, and by how many seconds that may be off</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" value="--state NY"><span><b>The state</b> it was made in</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" value="--hum"><span><b>The hum</b> of the power grid, if the sound holds one. A new date takes 5 to 10&nbsp;minutes longer</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" value="--birds"><span><b>The birds,</b> if the file has 16,000 samples a second or more</span></label>
+        </fieldset>
+        <div class="cmd"><pre aria-live="polite"><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
+        <p>What <a href="#hum">the hum</a> and <a href="#h-else">the birds</a> can tell, and what happens when they are wrong, stands in the chapter about them.</p>
         <p>For the hour in this walkthrough, with nothing but its date, the last line reads:</p>
         <div class="cmd"><pre><samp>RESULT: located: 40.87613, -73.52527, recording started 2026-09-08 20:17:30 UTC (5 fly-overs fit the flights that passed there; luck does this well in less than 1 recording in 1000)</samp></pre></div>
         <p>It also makes a page that shows why: the map with the planes around the place, how far luck got, and every line with the curve of its plane.</p>
@@ -1701,7 +1711,8 @@ cd Aircraft-Doppler-Geolocation
         <li><a href="#luck">Could it be luck?</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/verdict.py">verdict.py</a><span>Counts how far the wrong places got. Then it says located, ambiguous or not located.</span></li>
         <li><b>The page with the evidence</b><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/report.py">report.py</a><span>Draws the map, the lines and the curves for your own recording.</span></li>
         <li><b>From start to finish</b><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/run.py">run.py</a><span>Runs the steps one after the other. The command <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/locate">locate</a> starts it.</span></li>
-        <li><a href="#hum">The hum of the grid</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/sound-cues/soundcues/hum.py">hum.py</a><span>Dates a recording by the hum in it. This is a tool of its own, and <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/sound-cues/soundcues/locate.py">a command beside it</a> lets that date guide the search.</span></li>
+        <li><a href="#hum">The hum of the grid</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/sound-cues/soundcues/hum.py">hum.py</a><span>Dates a recording by the hum in it.</span></li>
+        <li><a href="#h-else">The hum and the birds as clues</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/sound-cues/soundcues/guide.py">guide.py</a><span>Asks the search with and without the clues, and decides what counts if they contradict the planes. <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/tree/main/bird-locate">bird-locate</a> knows the birds.</span></li>
       </ul>
       <p class="small">The <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/README.md">notes that come with the search</a> tell the same story in a few pages, and <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/docs/ACCURACY.md">ACCURACY.md</a> says how it was tested and where each of its numbers comes from.</p>
     </div>

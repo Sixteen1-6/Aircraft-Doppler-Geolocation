@@ -113,5 +113,5 @@ When the program changes, these have to follow:
 - The numbers of this run in the text of `country`, `score`, `quiet`, `luck` and `exact`, and in their panels "Our hour
   so far": 442,466 places, 999, 13.9 points ahead, luck once in 12,700 recordings, 46 m.
 - The results in `tests`, by the same rule as on the front page.
-- `hum`, which says what the hum clock can do. It guides the search in a command of its own
-  (`python -m soundcues.locate`, run from `sound-cues/`); `./locate` doesn't use it.
+- `hum`, which says what the hum clock and the birds can do, and how `./locate --hum --birds` uses them. Its numbers are
+  those of [`sound-cues/README.md`](../sound-cues/README.md#the-hum-and-the-birds-in-locate).
