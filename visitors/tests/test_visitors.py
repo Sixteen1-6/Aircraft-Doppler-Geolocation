@@ -73,8 +73,8 @@ def test_what_the_job_locks_the_page_opens():
 
 @pytest.mark.parametrize("change", [
     dict(date="2026-9-8"), dict(date=None), dict(date="2026-02-30"), dict(start="2026-09-10T00:00:00Z"),
-    dict(start="now"), dict(start="2026-09-08T19:17:30Z --engine v3.3"), dict(tol=0), dict(tol="15"), dict(tol=90000), dict(tol=True),
-    dict(reply="short"), dict(reply="../" * 14 + "a"), dict(reply=None)])
+    dict(start="now"), dict(start="2026-09-08T19:17:30Z --engine v3.3"), dict(tol=0), dict(tol="15"),
+    dict(tol=90000), dict(tol=True), dict(reply="short"), dict(reply="../" * 14 + "a"), dict(reply=None)])
 def test_a_request_that_the_page_would_not_make_is_refused(pem, change):
     with pytest.raises(job.Refused):
         job._checked({**REQUEST, **change}, LONG)

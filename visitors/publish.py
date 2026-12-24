@@ -2,8 +2,8 @@
 """Publishes a locked answer on the branch "answers", where the upload page fetches it: publish.py FOLDER
 
 The branch holds nothing but the answers of the last KEEP days and is always a single commit without a past, so an
-answer that is taken off it is off it for good. The folder comes from the job that handled the visitor's file, so only its one
-expected file is looked at, and only as bytes.
+answer that is taken off it is off it for good. The folder comes from the job that handled the visitor's file, so only
+its one expected file is looked at, and only as bytes.
 """
 import json
 import re

@@ -68,12 +68,12 @@ def ask(event):
 
 def done(number, well):
     if well:
-        say(number, "Done. **Open your private link** to see the answer. Nobody else can open it. It stays there for at "
-                    "least 30 days.")
+        say(number, "Done. **Open your private link** to see the answer. Nobody else can open it. It stays there "
+                    "for at least 30 days.")
         api(f"issues/{number}", method="PATCH", state="closed", state_reason="completed")
     else:
-        say(number, "This didn't work: the file could not be opened, or the computer stopped. Please make the file again "
-                    "on the upload page and open a new request.")
+        say(number, "This didn't work: the file could not be opened, or the computer stopped. Please make the file "
+                    "again on the upload page and open a new request.")
         api(f"issues/{number}", method="PATCH", state="closed", state_reason="not_planned")
 
 
