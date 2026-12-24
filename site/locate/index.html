@@ -35,7 +35,7 @@
       <h1 id="h1">Where was your recording made?</h1>
       <p class="lead">Every plane that passes leaves its own curve in the sound. Give this page a recording and its date. It compares what it hears with every flight of that day, and finds the spot.</p>
       <div class="row"><label class="btn main" for="file">Choose a recording</label><a class="btn" href="#example">See a real answer</a></div>
-      <p class="small">Only for the lower 48 states, and best with 40 minutes to 2 hours of sound. Most everyday recordings come back <a href="#expect">“not located”</a>. Nothing leaves your device until you send it yourself.</p>
+      <p class="small">No account needed. Only for the lower 48 states, and best with 40 minutes to 2 hours of sound. Most everyday recordings come back <a href="#expect">“not located”</a>. Nothing leaves your device until you press Send.</p>
     </div>
     <p class="small cap">Moving lights: one flight in six of 8 September 2026. White ones are the propeller planes and helicopters that help.</p>
   </section>
@@ -53,7 +53,7 @@
       <h2 id="h2x">Most everyday recordings come back “not located”</h2>
       <p>We tried 20 ordinary hours that nobody had picked for their planes, with only the date to go on. It found 3 of them, each within 750&nbsp;m. With several small planes close by it does much better.</p>
       <p>If no place stands out, you get the 15 best guesses, plainly called guesses, and the same walk through the mathematics.</p>
-      <p><b>A person looks at each request before it runs, and at most 4 run a day.</b> So yours may have to wait.</p>
+      <p>A search starts by itself as soon as your recording has arrived, up to 20 a day. <b id="left"></b></p>
     </div>
     <figure><svg viewBox="0 0 400 112" role="img" aria-label="20 dots, 3 of them pins on a map"><path class="pin" d="M20 46C14 36 7 30 7 21a13 13 0 0 1 26 0c0 9-7 15-13 25ZM20 16a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z"/><path class="pin" transform="translate(40)" d="M20 46C14 36 7 30 7 21a13 13 0 0 1 26 0c0 9-7 15-13 25ZM20 16a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z"/><path class="pin" transform="translate(80)" d="M20 46C14 36 7 30 7 21a13 13 0 0 1 26 0c0 9-7 15-13 25ZM20 16a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z"/><path class="dots" d="M140 28h0M180 28h0M220 28h0M260 28h0M300 28h0M340 28h0M380 28h0M20 84h0M60 84h0M100 84h0M140 84h0M180 84h0M220 84h0M260 84h0M300 84h0M340 84h0M380 84h0"/></svg><figcaption>20 ordinary hours: <b class="you">3 located</b>, 17 not located</figcaption></figure>
   </section>
@@ -86,8 +86,8 @@
     <section id="who" class="band" aria-labelledby="h2p">
       <h2 id="h2p">Who will see it?</h2>
       <div class="see">
-        <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>Everyone sees this</h3><p>The locked file, and that your GitHub account sent it. Requests are public and stay on GitHub.</p></div>
-        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key: the sound below 1,150&nbsp;Hz, the date and the time you gave.</p></div>
+        <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>On its way it looks like this</h3><p>A locked file. A mailbox at Cloudflare holds it until the search is done, 3 days at most, and then deletes it. Everyone can see on GitHub that a search ran, not whose or of what.</p></div>
+        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key, so while the file is there the owner could read the sound below 1,150&nbsp;Hz, the date and the time you gave.</p></div>
         <div><canvas id="see-you" role="img" aria-label="A pin on the map"></canvas><h3>Only you get the answer</h3><p>It opens with your private link and nothing else. It is taken down after 30 days, when a later answer is published.</p></div>
       </div>
       <p class="small">Your browser cuts everything above 1,150&nbsp;Hz. That muffles speech but doesn't remove it. The file's name and whatever else is stored in it are left out.</p>
@@ -97,31 +97,10 @@
       <h2 id="h2s">Ready to send?</h2>
       <label class="check"><input id="us" type="checkbox"> <span>It was recorded in the lower 48 states of the USA. Anywhere else, the answer can only be wrong or empty.</span></label>
       <label class="check"><input id="mine" type="checkbox"> <span>It is my recording, or I may use it, and I am not trying to find out where someone else is.</span></label>
-      <div class="row"><button id="lock" class="main" type="submit">Lock my recording</button></div>
+      <div class="row"><button id="lock" class="main" type="submit">Send my recording</button></div>
       <p id="lock-note" class="says" aria-live="polite"></p>
     </section>
   </form>
-
-  <section id="ticket" class="deep band" aria-labelledby="h2t" hidden>
-    <div class="ticket">
-      <div id="sealed"></div>
-      <h2 id="h2t" tabindex="-1">Locked. Two things left</h2>
-      <ol class="todo">
-        <li>
-          <h3>Keep your private link</h3>
-          <p>It is the only way to open the answer. We can't send it to you again.</p>
-          <div class="link"><input id="link" readonly aria-label="Your private link"><button id="copy" type="button">Copy</button></div>
-        </li>
-        <li>
-          <h3>Send the locked file</h3>
-          <p id="saved">It is in your downloads as <b id="name"></b>. <a id="again" href="#">Save it again</a></p>
-          <p>Attach it to a request on GitHub and submit. You need a free GitHub account for this.</p>
-          <p><a id="open" class="btn main" target="_blank" rel="noopener">Open the request form</a></p>
-        </li>
-      </ol>
-      <p class="small">We look at each request and start it by hand, at most 4 a day. The search usually takes about 10 minutes, and GitHub writes to you when it is done.</p>
-    </div>
-  </section>
 
   <section id="earlier" class="tint band" aria-labelledby="h2e" hidden>
     <h2 id="h2e">Your requests in this browser</h2>
@@ -134,7 +113,13 @@
   <div class="say">
     <h1 id="wait-h" tabindex="-1">Looking for your answer</h1>
     <p id="wait-p" class="lead" aria-live="polite"></p>
-    <div class="row"><a class="btn" href="#">Back to the start</a></div>
+    <div id="way" hidden></div>
+    <div id="keep" hidden>
+      <h2>Keep your private link</h2>
+      <p class="small">It is the only way to open the answer, and we can't send it to you again.</p>
+      <div class="link"><input id="link" readonly aria-label="Your private link"><button id="copy" type="button">Copy</button></div>
+    </div>
+    <div class="row"><button id="retry" class="btn main" type="button" hidden>Try again</button><a class="btn" href="#">Back to the start</a></div>
   </div>
 </section>
 <p id="shown" class="band notice" hidden></p>
