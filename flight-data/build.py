@@ -1,8 +1,8 @@
 """Make the packed days and store them in this repository's Releases. The workflow flight-data.yml runs this on GitHub's
 machines; the days that are stored already are left alone, so it can be stopped and started again at any time.
 
-    python flight-data/build.py missing 2025-01-01 2025-12-31 [--per-job 8]    the days not stored yet, as groups (JSON);
-                                                                               --again: the stored ones too
+    python flight-data/build.py missing 2025-01-01 2025-12-31 [--per-job 8]    the days not stored yet, as JSON
+                                                                               (with --again the stored ones too)
     python flight-data/build.py make 2025-07-12 ... [--upload]                 pack days, and store them
     python flight-data/build.py index                                          write index.csv from what is stored
 
