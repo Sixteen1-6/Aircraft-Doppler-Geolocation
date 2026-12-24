@@ -1399,7 +1399,7 @@
     <div class="flow">
       <p>The last line of every run is one of the three answers, with the reason for it. After “located” it says how many fly-overs fit the flights that passed there, and how often luck does as well. The exact rules for the three stand in the chapter about <a href="#luck">luck</a>.</p>
       <p>“Not located” can come before luck is even worked out: when no plane can be heard passing, or when flights nowhere explain two of the fly-overs. With the start known to a minute, places that explain a single one are looked at as well.</p>
-      <p>In the test <code>./locate</code> got each recording with its date and nothing else. A place counted as right within 2&nbsp;km of the microphone. The whole count is in <a href="https://github.com/oaydas/doppler-geolocation/blob/main/docs/ACCURACY.md">docs/ACCURACY.md</a>.</p>
+      <p>In the test <code>./locate</code> got each recording with its date and nothing else. A place counted as right within 2&nbsp;km of the microphone. The whole count is in <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/docs/ACCURACY.md">docs/ACCURACY.md</a>.</p>
     </div>
   </details>
 </section>
@@ -1661,7 +1661,7 @@
     <summary>Run it on your own recording <span>what you need, and what it answers</span></summary>
     <div class="cols run">
       <div>
-        <p>One command, a sound file and its date in UTC, and a few minutes. Before the first run for a date the flights of that day are downloaded. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB.</p>
+        <p><a href="../locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC, and a few minutes. Before the first run for a date the flights of that day are downloaded. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB.</p>
         <p>At least two different propeller planes must have passed within a few kilometres, better four. So half an hour of sound is better than ten minutes, and it must have been recorded in the lower 48 states of the US.</p>
         <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 4&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
         <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
@@ -1673,8 +1673,8 @@
         </dl>
       </div>
       <figure class="fig" data-fig="commands">
-        <div class="cmd"><pre><code>git clone https://github.com/oaydas/doppler-geolocation
-cd doppler-geolocation
+        <div class="cmd"><pre><code>git clone https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation
+cd Aircraft-Doppler-Geolocation
 ./locate recording.flac 2026-09-08</code></pre></div>
         <p>If you know when it started, add the time in UTC and how many seconds it may be off:</p>
         <div class="cmd"><pre><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
@@ -1689,20 +1689,20 @@ cd doppler-geolocation
     <div>
       <p>The code is small enough to read. Each row below names a part of this page and the file that does it for real.</p>
       <ul class="files">
-        <li><a href="#picture">The picture of the sound</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/listen.py">listen.py</a><span>Turns the sound into a picture in which all multiples of a plane’s note draw the same line, and takes out hums and gusts.</span></li>
-        <li><a href="#trace">Finding a line</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/templates.py">templates.py</a><span>Slides 363 stencils over the picture, forwards and backwards in time.</span></li>
-        <li><a href="#trace">Following a line</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/lines.py">lines.py</a><span>Follows each find second by second, then paints it over, so that the next one can be seen.</span></li>
-        <li><a href="#sky">Where the planes were</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/flights.py">flights.py</a><span>Reads the flights of the day, leaves out the jets, and puts every other plane on a smooth way through the sky.</span></li>
-        <li><a href="#country">Every plane votes</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/sweep.py">sweep.py</a><span>Goes through all the spots of the country and keeps the places where votes agree.</span></li>
-        <li><a href="#score">What a fit is worth</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/match.py">match.py</a><span>Draws the curve of a plane at a place, takes the share of the line that lies on it, and asks 100,000 random planes how rare that is.</span></li>
-        <li><a href="#score">What the engine tells</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/engines.py">engines.py</a><span>Compares the note with the plane: four cylinders, six, or a turboprop.</span></li>
-        <li><a href="#quiet">The points of a place</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/solve.py">solve.py</a><span>Hands the planes to the lines, moves place and start until the curves fit best, and takes off what the silent planes cost.</span></li>
-        <li><a href="#luck">Could it be luck?</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/verdict.py">verdict.py</a><span>Counts how far the wrong places got. Then it says located, ambiguous or not located.</span></li>
-        <li><b>The page with the evidence</b><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/report.py">report.py</a><span>Draws the map, the lines and the curves for your own recording.</span></li>
-        <li><b>From start to finish</b><a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/run.py">run.py</a><span>Runs the steps one after the other. The command <a href="https://github.com/oaydas/doppler-geolocation/blob/main/locate">locate</a> starts it.</span></li>
-        <li><a href="#hum">The hum of the grid</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/sound-cues/soundcues/hum.py">hum.py</a><span>Dates a recording by the hum in it. This is a tool of its own, and <a href="https://github.com/oaydas/doppler-geolocation/blob/main/sound-cues/soundcues/locate.py">a command beside it</a> lets that date guide the search.</span></li>
+        <li><a href="#picture">The picture of the sound</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/listen.py">listen.py</a><span>Turns the sound into a picture in which all multiples of a plane’s note draw the same line, and takes out hums and gusts.</span></li>
+        <li><a href="#trace">Finding a line</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/templates.py">templates.py</a><span>Slides 363 stencils over the picture, forwards and backwards in time.</span></li>
+        <li><a href="#trace">Following a line</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/lines.py">lines.py</a><span>Follows each find second by second, then paints it over, so that the next one can be seen.</span></li>
+        <li><a href="#sky">Where the planes were</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/flights.py">flights.py</a><span>Reads the flights of the day, leaves out the jets, and puts every other plane on a smooth way through the sky.</span></li>
+        <li><a href="#country">Every plane votes</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/sweep.py">sweep.py</a><span>Goes through all the spots of the country and keeps the places where votes agree.</span></li>
+        <li><a href="#score">What a fit is worth</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/match.py">match.py</a><span>Draws the curve of a plane at a place, takes the share of the line that lies on it, and asks 100,000 random planes how rare that is.</span></li>
+        <li><a href="#score">What the engine tells</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/engines.py">engines.py</a><span>Compares the note with the plane: four cylinders, six, or a turboprop.</span></li>
+        <li><a href="#quiet">The points of a place</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/solve.py">solve.py</a><span>Hands the planes to the lines, moves place and start until the curves fit best, and takes off what the silent planes cost.</span></li>
+        <li><a href="#luck">Could it be luck?</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/verdict.py">verdict.py</a><span>Counts how far the wrong places got. Then it says located, ambiguous or not located.</span></li>
+        <li><b>The page with the evidence</b><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/report.py">report.py</a><span>Draws the map, the lines and the curves for your own recording.</span></li>
+        <li><b>From start to finish</b><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/run.py">run.py</a><span>Runs the steps one after the other. The command <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/locate">locate</a> starts it.</span></li>
+        <li><a href="#hum">The hum of the grid</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/sound-cues/soundcues/hum.py">hum.py</a><span>Dates a recording by the hum in it. This is a tool of its own, and <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/sound-cues/soundcues/locate.py">a command beside it</a> lets that date guide the search.</span></li>
       </ul>
-      <p class="small">The <a href="https://github.com/oaydas/doppler-geolocation/blob/main/flyby/README.md">notes that come with the search</a> tell the same story in a few pages, and <a href="https://github.com/oaydas/doppler-geolocation/blob/main/docs/ACCURACY.md">ACCURACY.md</a> says how it was tested and where each of its numbers comes from.</p>
+      <p class="small">The <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/flyby/README.md">notes that come with the search</a> tell the same story in a few pages, and <a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/blob/main/docs/ACCURACY.md">ACCURACY.md</a> says how it was tested and where each of its numbers comes from.</p>
     </div>
   </details>
   <details class="more prog">
@@ -1767,8 +1767,9 @@ cd doppler-geolocation
   <div class="cols">
     <h2>The next time a small plane passes, listen for its note to fall</h2>
     <div class="go">
-      <a class="btn main" href="../">Back to the front page</a>
-      <a class="btn" href="https://github.com/oaydas/doppler-geolocation">See the code</a>
+      <a class="btn main" href="../locate/">Locate your own recording</a>
+      <a class="btn" href="../">Back to the front page</a>
+      <a class="btn" href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation">See the code</a>
       <a class="btn" href="#main">Up to the start</a>
     </div>
   </div>

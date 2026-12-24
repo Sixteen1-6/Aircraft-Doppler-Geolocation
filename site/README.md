@@ -8,10 +8,13 @@ own recordings. Open them through any web server, because they load data files:
 python -m http.server --directory site
 ```
 
-[`pages.yml`](../.github/workflows/pages.yml) puts them on GitHub Pages,
-<https://oaydas.github.io/doppler-geolocation/>, when a change to them reaches `main` of the public repository.
-[`visitors/`](../visitors/README.md) explains `locate/` and how to open it; until then the front page doesn't link to
-it.
+[`pages.yml`](../.github/workflows/pages.yml) puts it on GitHub Pages at two addresses that show the same:
+<https://sixteen1-6.github.io/Aircraft-Doppler-Geolocation/> and <https://oaydas.github.io/doppler-geolocation/>.
+
+**Merging a change doesn't put it online.** The website shows this folder as it was in the commit that
+[`.github/website-commit`](../.github/website-commit) names. To publish, write the full number of a newer commit there and
+merge that. The first address follows within minutes, the second within a few hours, or at once when its workflow "same
+website" is started by hand.
 
 ## Where the pictures and numbers come from
 

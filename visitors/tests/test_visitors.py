@@ -6,6 +6,7 @@ import io
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -24,12 +25,13 @@ import example  # noqa: E402
 import gate  # noqa: E402
 import job  # noqa: E402
 import new_key  # noqa: E402
+import places  # noqa: E402
 import publish  # noqa: E402
 import serve  # noqa: E402
 
 REPLY = base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("=")
 REQUEST = dict(date="2026-09-08", start="2026-09-08T19:17:30Z", tol=15, reply=REPLY)
-LONG = 2000 * job.SHORTEST                     # samples: the shortest recording there is
+LONG = 2000 * job.SHORTEST // job.BLOCK * job.BLOCK      # samples: about the shortest recording there is
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +64,21 @@ def test_what_the_page_locks_the_job_unlocks(pem, tmp_path):
     with wave.open(str(tmp_path / "r" / "recording.wav")) as w:
         assert (w.getframerate(), w.getnchannels(), w.getnframes()) == (2000, 1, LONG)
         got = array.array("h", w.readframes(1000))
-    assert list(got) == [(i * 7919) % 65536 - 32768 for i in range(1000)]
+    assert max(abs(x - ((i * 7919) % 65536 - 32768)) for i, x in enumerate(got)) <= 16
+
+
+def test_quiet_sound_comes_through_unchanged(pem):
+    made = node("lock", request=REQUEST, samples=LONG + 100, wide=4000, key=new_key.public_half(pem))
+    sound = array.array("h", job.unlock(base64.b64decode(made["locked"]), pem)[1])
+    assert len(sound) == LONG + job.BLOCK and not any(sound[LONG + 100:])           # a whole number of blocks
+    assert list(sound[:LONG + 100]) == [(i * 7919) % 4000 - 2000 for i in range(LONG + 100)]
+
+
+def test_the_longest_recording_fits_githubs_limit():
+    assert job.LONGEST * job.RATE / job.BLOCK * (1 + job.BLOCK * 1.5) + 2000 < job.BIGGEST
+    for block in (b"\5" + bytes(384), bytes(384)):
+        with pytest.raises(job.Refused):
+            job.unsqueeze(block)
 
 
 def test_what_the_job_locks_the_page_opens():
@@ -93,7 +109,7 @@ def test_files_that_cannot_be_opened_are_refused(pem):
                       (bytes(damaged), pem), (bomb.getvalue(), pem)):
         with pytest.raises(job.Refused):
             job.unlock(blob, key)
-    with pytest.raises(job.Refused, match="15 to 60 minutes"):
+    with pytest.raises(job.Refused, match="15 minutes to 2 hours"):
         job.unlock(locked(pem, samples=2000 * 60), pem)
 
 
@@ -102,7 +118,8 @@ def test_the_page_names_the_same_lengths():
     least, good, most = map(int, re.search(r"SHORTEST = (\d+), GOOD = (\d+), LONGEST = (\d+)",
                                            (page / "when.js").read_text()).groups())
     assert (least * 60, most * 60) == (job.SHORTEST, job.LONGEST)
-    assert f"<b>{good} to {most} minutes</b> {least} is the least" in (page / "index.html").read_text()
+    words = f"<b>{good} minutes to {most // 60} hours</b> {least} minutes is the least"
+    assert words in (page / "index.html").read_text()
 
 
 # ---------------------------------------------------------------- the search
@@ -123,6 +140,54 @@ text = json.dumps(D).replace("<", "\\\\u003c")
 '''
 
 
+def box(west, south, east, north):
+    return [(west, south), (west, north), (east, north), (east, south), (west, south)]
+
+
+def write_outlines(folder):
+    """Two towns, one with a hole in it, and a county, in the Census Bureau's format."""
+    folder.mkdir(parents=True)
+    towns = [(("NAME", "Lake \u00c9lan"), [box(-84.3, 39.4, -84.1, 39.6)]),
+             (("NAME", "Ring"), [box(-84.0, 39.4, -83.6, 39.6), box(-83.9, 39.45, -83.7, 39.55)[::-1]])]
+    county = [(("NAMELSAD", "Test County"), [box(-85, 39, -83.8, 40)])]
+    for kind, rows in (("place", towns), ("county", county)):
+        shp, shx, records = bytearray(100), bytearray(100), b""
+        for n, ((_, name), rings) in enumerate(rows):
+            points = [p for r in rings for p in r]
+            body = struct.pack("<i4d2i", 5, min(x for x, _ in points), min(y for _, y in points),
+                               max(x for x, _ in points), max(y for _, y in points), len(rings), len(points))
+            body += struct.pack(f"<{len(rings)}i", *(5 * i for i in range(len(rings))))
+            body += b"".join(struct.pack("<2d", *p) for p in points)
+            shx += struct.pack(">2i", len(shp) // 2, len(body) // 2)
+            shp += struct.pack(">2i", n + 1, len(body) // 2) + body
+            records += b" " + name.encode().ljust(20) + b"Ohio".ljust(20)
+        columns = b"".join(c.encode().ljust(11, b"\0") + b"C" + bytes(4) + bytes([20]) + bytes(15)
+                           for c in (rows[0][0][0], "STATE_NAME"))
+        dbf = struct.pack("<4BIHH20x", 3, 0, 0, 0, len(rows), 32 + len(columns) + 1, 41) + columns + b"\r" + records
+        with zipfile.ZipFile(folder / f"us_{kind}.zip", "w") as z:
+            for end, blob in (("shp", shp), ("shx", shx), ("dbf", dbf)):
+                z.writestr(f"us_{kind}.{end}", bytes(blob))
+
+
+def test_the_town_and_county_of_a_place(tmp_path):
+    write_outlines(tmp_path / "p")
+
+    def near(lat, lon):
+        return places.near(lat, lon, tmp_path / "p")
+    assert near(39.5, -84.2) == dict(town="Lake \u00c9lan", km=0.0, county="Test County", state="Ohio")
+    in_the_hole = near(39.5, -83.88)
+    assert in_the_hole["town"] == "Ring" and in_the_hole["km"] == pytest.approx(.02 * 111.32 * .7716, abs=.06)
+    assert near(39.5, -84.06)["town"] == "Lake \u00c9lan"                          # 3.4 km away; Ring is 5.2
+    assert near(30.0, -84.2) == dict(town=None, km=None, county=None, state=None)
+
+
+def test_an_answer_without_a_town_is_still_an_answer(tmp_path, monkeypatch):
+    def offline(kind, folder):
+        raise OSError("no network")
+    monkeypatch.setattr(places, "outlines", offline)
+    assert job.named(dict(lat=39.5, lon=-84.2), tmp_path) is None
+
+
 @pytest.fixture
 def program(tmp_path, monkeypatch):
     """A copy of the program whose ./locate answers at once."""
@@ -134,6 +199,7 @@ def program(tmp_path, monkeypatch):
     (repo / "flyby" / "match.py").write_text("PLANES = 100_000\nHELD = 0.5\n")
     (repo / "locate").write_text(STAND_IN.replace("{fail}", ""))
     monkeypatch.setattr(job, "REPO", repo)
+    write_outlines(tmp_path / "data" / "places")
     return repo
 
 
@@ -145,6 +211,7 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
     assert a["run"]["asked"] == ["2026-09-08", "--start", "2026-09-08T19:17:30Z", "--tol", "15"]
     assert a["rules"] == {"SURE": 0.02, "PLANES": 100_000} and a["lead"] == 5.0
+    assert a["near"] == dict(town="Lake \u00c9lan", km=0, county="Test County", state="Ohio")
     assert a["code"]["verdict"]["text"] == "def decide(x):\n    return x" and "picture" not in a["code"]
     assert a["report"].count(job.GAP) == 1 and "located" not in a["report"]      # the page fills the gap
     said = capfd.readouterr()

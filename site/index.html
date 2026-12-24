@@ -142,18 +142,18 @@
 <section id="code" class="blue band" aria-labelledby="h2e">
   <div class="cols">
     <h2 id="h2e">Run it on your own recording</h2>
-    <p>One command, a sound file and its date in UTC. The answer takes a few minutes on an ordinary computer. The first run for a date also downloads that day’s flights: 80 to 170&nbsp;MB for nearly every day of 2025 and 2026, 2 to 4&nbsp;GB for any other.</p>
+    <p><a href="locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC. That takes a few minutes on an ordinary computer. The first run for a date also downloads that day’s flights: 80 to 170&nbsp;MB for nearly every day of 2025 and 2026, 2 to 4&nbsp;GB for any other.</p>
   </div>
   <div class="get">
     <div>
-      <div class="cmd"><pre id="cmd1"><code>git clone https://github.com/oaydas/doppler-geolocation
-cd doppler-geolocation
+      <div class="cmd"><pre id="cmd1"><code>git clone https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation
+cd Aircraft-Doppler-Geolocation
 ./locate recording.flac 2026-09-08</code></pre><button type="button" data-copy="cmd1">Copy</button></div>
       <p>If you know when it started, add the time and how many seconds it may be off:</p>
       <div class="cmd"><pre id="cmd2"><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre><button type="button" data-copy="cmd2">Copy</button></div>
     </div>
     <div>
-      <p class="links"><a class="go" href="https://github.com/oaydas/doppler-geolocation/archive/refs/heads/main.zip">Download the code</a><a href="https://github.com/oaydas/doppler-geolocation">See it on GitHub</a></p>
+      <p class="links"><a class="go" href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/archive/refs/heads/main.zip">Download the code</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation">See it on GitHub</a></p>
       <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 4&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
     </div>
   </div>
