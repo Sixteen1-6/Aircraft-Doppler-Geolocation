@@ -213,6 +213,10 @@ of 10 for places inside, 1 for places outside.
 
     inside:   luck * share / 0.9          outside:   luck * (1 - share) / 0.1          "located" at 0.02 or less, as always
 
+*Added 15:31 UTC, before anything was measured, after an audit of the rule:* the shares are counted on each
+side with its own places and one more, `(n + 1) / (N + 1)` inside and `(N - n + 1) / (N + 1)` outside. So neither side
+ever counts as nothing, and that formula is the one that holds.
+
 The search itself does this, in its own points: a place inside gets ln(0.9 / share) points, one outside ln(0.1 / (1 -
 share)). Then the usual verdict is made on one list, with the lead and the luck measured on the same points. A place
 outside that is good enough even so is "located" against the birds. One that would be "located" without the birds, but
@@ -225,7 +229,8 @@ do, it stays at 0.9.
 
 **The two questions together** (as in pull request 51):
 
-- both name the same place, within 2 km: the surer of the two verdicts;
+- both name the same place, within 2 km, and starts at most 30 s apart (*the starts were added 15:31 UTC, before
+  anything was measured*): the surer of the two verdicts. The same place at another time of the day is another answer;
 - the plain question is "located" elsewhere: "ambiguous", both places named;
 - otherwise: what the hum's question says, with the other's best guess beside it.
 
@@ -249,7 +254,7 @@ to 5. So:
 | | Expected change in right "located" |
 | --- | --- |
 | hum | 0 to +3 in 24 recordings |
-| birds | 0 to +1 in 24 |
+| birds | 0 to +1 in 24; *corrected 15:31 UTC, before anything was measured:* 0, or 1 fewer |
 | both | +2 to +5 in 24 |
 
 ### The test before the sealed recordings
