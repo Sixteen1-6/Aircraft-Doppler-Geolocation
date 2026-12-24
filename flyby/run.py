@@ -102,7 +102,7 @@ class Search:
             reach, more = 4 * reach, f"{_text(wide)}, of which the allowed part counts"
         if self.area and v.outcome != verdict.LOCATED:
             whole = verdict.decide(self, places, need, self.places(windows, need, None))
-            if not v.luck <= whole.luck:                         # nan, too few places to tell, is no answer either
+            if math.isnan(v.luck) or whole.luck < v.luck:        # nan: too few places to tell
                 v, more = whole, "the whole country, because a part of it holds no more luck than all of it"
         return places, v, more
 

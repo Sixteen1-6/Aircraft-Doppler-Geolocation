@@ -183,6 +183,27 @@ def test_an_area_never_makes_the_answer_worse(watched, place, monkeypatch):
     assert np.isnan(verdict.decide(search, places).luck)
 
 
+@pytest.mark.parametrize("top, count, decides", [(8, 60, True), (13, 60, False), (8, verdict.FEWEST - 1, False)])
+def test_the_country_decides_only_where_it_shows_less_luck(search, monkeypatch, top, count, decides):
+    """The area's own answer stands if the country holds more luck, or too few places to tell how much."""
+    first = search.day.first
+
+    def found(top, count):
+        rows = [[first[10 + 2 * i], first[11 + 2 * i]] for i in range(count)]
+        return fake([14, *(top - np.log(1 + np.arange(count)))], 1e6 + 1e4 * np.arange(count + 1),
+                    [[first[0], first[1]], *rows])
+
+    own, country = found(10.5, 60), found(top, count)
+    monkeypatch.setattr(search, "places", lambda windows, need, area: own if area else country)
+    v, more = search.answer(run.WHOLE_DAY)[1:]
+    alone = verdict.decide(search, own)
+    assert alone.outcome == verdict.AMBIGUOUS
+    if decides:
+        assert v.outcome == verdict.LOCATED and v.luck < alone.luck and "whole country" in more
+    else:
+        assert v.outcome == alone.outcome and v.luck == alone.luck and not more
+
+
 def test_luck_is_counted_before_it_is_scaled(search):
     """When hundreds of places around are better, the few seconds that were allowed still hold some of them."""
     first, n = search.day.first, np.arange(400)
