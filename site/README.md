@@ -42,7 +42,8 @@ They need the program's packages, which are listed at the top of [`locate`](../l
 
 The five planes and the map with the microphone are the walkthrough's: `app.js` borrows the program's measure
 (`how/js/lib/flyby.js`) with `lines.json`, `near.bin` and `land.bin`, and the plane that flies past "How it works"
-(`how/js/fig/scene-sound.js`).
+(`how/js/fig/scene-sound.js`). The strip under "Where was yours made?" is put together from `sound.webp`, `tracks.webp`
+and `local.json`.
 
 The five steps under the map read their numbers from `day.json`. These are written by hand and have to follow the
 program:

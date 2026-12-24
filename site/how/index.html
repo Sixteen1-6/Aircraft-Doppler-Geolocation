@@ -73,6 +73,7 @@
 <li><a href="#use">Keep your own recordings safe</a></li>
 <li><a href="#words">Words and symbols</a></li>
 </ol>
+<p class="row"><a class="btn main" href="../locate/">Locate your own recording</a></p>
 </div></dialog>
 
 <main id="main">
@@ -1115,7 +1116,7 @@
   </div>
   <figure class="fig" data-fig="flood"><p class="wait">Loading the picture…</p></figure>
   <div class="under flow">
-    <p>With every point that the water rises, about half of the lights go under. 286 wrong places have more than 20 points, 135 have more than 21, 67 more than 22, and 31 more than 23. The last one, near New Orleans, goes under at 28.1. One light still stands, almost 14 points higher.</p>
+    <p>With every point that the water rises, about half of the lights go under. 288 wrong places have more than 20 points, 137 have more than 21, 67 more than 22, and 31 more than 23. The last one, near New Orleans, goes under at 28.1. One light still stands, almost 14 points higher.</p>
     <p>So one more point is about as hard to get by luck as one more heads in a row when you throw a coin. Fourteen heads in a row happen once in 16,000 tries. The program reckons a little more carefully and comes to <b>once in 12,700 recordings</b>.</p>
     <p>Nobody had to know beforehand how lucky luck can be. The wrong places draw a line, and the program follows it up to the best place. It does this for every recording anew, because luck has more chances on a busy day and in a recording full of planes.</p>
     <p>“Located” asks for luck that gets as far as the best place in at most 1 of 50 recordings. In our hour that takes 33 points.</p>
@@ -1204,7 +1205,7 @@
       <p><b>Wrong places</b> are all that lie more than 2 km from the best one, share at most one fly-over with it and have more than 0 points. Those where only one line fits are left out, unless only one fits at the best place too. <b>Luck</b> is worked out from the best 50 of them and the points of the 51st, with the last formula above.</p>
       <p><b>Located</b> needs all of this: luck gets that far in at most 1 of 50 recordings, at least two fly-overs by two different aircraft fit, and no place more than 2 km away comes within 3 points. <b>Ambiguous</b> means that one of these is missing, but luck gets that far in at most 1 of 5 recordings. The answer then names the places within 3 points of the best one. <b>Not located</b> is all the rest. Even then the program names its best guess.</p>
       <p>There may be 50 wrong places or fewer, when only a few minutes come into question for the start. Then the program also searches the half hour before and after them, then four times as far, and so on up to the whole day. Of the luck it finds there, it counts the part that falls to the starts in question. If fewer than 10 wrong places turn up even so, the answer is at most “ambiguous”.</p>
-      <p>If only a part of the country was searched and the answer isn’t “located”, the whole country is searched as well, and the smaller luck counts. If the start is known to a minute or better, places where only one plane fits are worked out too, though they can never be “located”.</p>
+      <p>If the start is known to a minute or better, places where only one plane fits are worked out too, though they can never be “located”.</p>
       <p>Places count as different when they are 2 km or 20 seconds apart, and at most 1,000 are kept. Luck is rounded to two digits, because other random planes would change it by a factor of about 1.3. When it is less than 1 in 1,000, the answer says only that: “less than 1 recording in 1000”.</p>
     </div>
   </details>
@@ -1423,13 +1424,13 @@
 
   <div class="cols else">
     <h3 id="h-else">What else a recording gives away</h3>
-    <p>We looked for other sounds in the same 24 recordings, and one more is worth using: the birds. They have a tool of their own, and the search for planes doesn’t use them.</p>
+    <p>We looked for other sounds in the same 24 recordings, and one more is worth using: the birds. They have a tool of their own.</p>
   </div>
   <table class="cues" aria-labelledby="h-else">
     <thead><tr><th scope="col">The sound</th><th scope="col">What it could tell</th><th scope="col">How it did</th></tr></thead>
     <tbody>
       <tr><th scope="row">Hum of the grid</th><td>When the recording began, to a few seconds, and on which grid.</td><td><b>Works.</b> It found the start for 16 of 24.</td></tr>
-      <tr><th scope="row">Birds</th><td>In which part of the country it was made. Each kind of bird has a home and a season.</td><td><b>Works.</b> The birds point to a region, about an eighth of the country, and not to a spot. The true place was inside it 24 times out of 24.</td></tr>
+      <tr><th scope="row">Birds</th><td>In which part of the country it was made. Each kind of bird has a home and a season.</td><td><b>Works.</b> The birds point to a region and not to a spot. The true place was inside it 24 times out of 24.</td></tr>
       <tr><th scope="row">Rain</th><td>Places where it rained at that minute.</td><td><b>Hardly helps.</b> It was heard in 2, and the weather radar agrees. But one kind of bird rules out more.</td></tr>
       <tr><th scope="row">Thunder</th><td>Places with lightning near by.</td><td><b>Can’t be trusted.</b> The computer heard thunder where the nearest lightning was 1,400&nbsp;kilometres away.</td></tr>
       <tr><th scope="row">Train horns</th><td>A railway crossing within a few kilometres.</td><td><b>Not known yet.</b> There was no clear one in the 24.</td></tr>
@@ -1654,7 +1655,7 @@
     <p>A propeller’s note never comes alone. <a href="#picture">Its multiples</a> sound along with it, two, three, four times as high, and every one of them draws the same falling line. So taking out only the lowest hum changes nothing. The whole range has to go.</p>
     <p>This program listens between 36 and 850&nbsp;Hz, so cutting everything below 850&nbsp;Hz removes all that it uses. The <a href="#hum">hum of the power grid</a>, which can give away the time, is read up to 960&nbsp;Hz.</p>
     <p>In a sound editor the tool is called a high-pass filter. Set it to 1,000&nbsp;Hz, which takes care of both, choose the steepest setting it has, and look at the picture of the sound afterwards. Most songbirds lose nothing, but doves and owls do. A voice gets thinner, and you can still understand it.</p>
-    <p>Leaving out the date helps too, but not much. Whoever searches then has to try one date after the other, and for a whole year that takes this program less than a day.</p>
+    <p>Leaving out the date is the next best thing. Whoever searches then has to try one date after the other. This program gets through a whole year in about half a day, but luck gets 365 chances instead of one. For our hour, 1 in 12,700 becomes about 1 in 35, and “located” asks for 1 in 50. So even our hour, with its five planes, would no longer be “located”.</p>
   </div>
 
   <details class="more">
@@ -1710,7 +1711,7 @@ cd Aircraft-Doppler-Geolocation
     <div class="flow">
       <p>The sound is first brought down to 2,000 numbers a second. The picture made from it goes from 36 to 850&nbsp;Hz. Whatever lies above is gone before the search begins. A recording shorter than half a minute is refused, because a plane takes longer to pass.</p>
       <p>The program needs the date. To try another one, the picture and the lines stay as they are, but the flights, the luck and the search have to be done again. For our hour that is about two minutes on a computer with four cores, and some 12 hours for a whole year of dates, with some 45&nbsp;GB of flights. And luck then has 365 times as many places to try.</p>
-      <p>A wrong date is no disaster. We asked about our hour with the date of the day before, and the program said “not located”.</p>
+      <p>With a wrong date the program mostly keeps quiet. We asked about 22 recordings with the flights of another day, and none was “located”. In another check, which gave a start time too, 1 of 45 was.</p>
     </div>
   </details>
 </section>

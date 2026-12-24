@@ -13,8 +13,8 @@ const SHORT = {
   'Robinson R44 helicopter': ['R44 helicopter', 'R44'], 'Piper Meridian': ['Meridian'], 'King Air 200': ['King Air'], 'C-130 Hercules': ['C-130'],
   'T-6 Texan II trainer': ['T-6 trainer', 'T-6'], 'Piaggio Avanti': ['Avanti'],
 };
-/** What the towers don't show. How often such planes passed a place that day (within 8 km) was looked up for this page in the program's
- *  own flights: site/tools/checks.py. */
+/** What the towers don't show. How often such planes passed a place that day was counted once for this page: the flights of the same
+ *  aircraft type, of all that the program loads for the day, that come within 8 km of the place. */
 const STORY = {
   'Oyster Bay': 'Here the microphone stood. Five planes of five kinds explain a line each, and none of the five blocks is small.',
   Vancouver: 'Five planes fit, and all five are Dash 8 airliners. That day Dash 8s passed this place 79 times, so luck had many tries.',

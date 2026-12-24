@@ -43,11 +43,11 @@ const near = (el, f) => {                                    // calls f once, sh
   const eye = new IntersectionObserver(all => { if (all.at(-1).isIntersecting) { eye.disconnect(); f(); } }, {rootMargin: '900px 0px'});
   eye.observe(el);
 };
-const land = (g, rings, X, Y) => {                           // the coast, rings of [east, north] in metres from the microphone
+const land = (g, rings, X, Y, fill = PAINT.land, line = PAINT.plot) => {       // the coast, rings of [east, north] in metres from the microphone
   g.beginPath();
   for (const ring of rings) { ring.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); }
-  g.fillStyle = PAINT.land; g.fill();
-  g.strokeStyle = PAINT.plot; g.lineWidth = .8; g.save(); g.globalAlpha *= .6; g.stroke(); g.restore();
+  g.fillStyle = fill; g.fill();
+  g.strokeStyle = line; g.lineWidth = .8; g.save(); g.globalAlpha *= .6; g.stroke(); g.restore();
 };
 const HALF = [[0, -13], [2.4, -8], [2.4, -4], [14, 0], [14, 3], [2.2, 2], [1.6, 8], [6, 11], [6, 13], [0, 12]];
 const PLANE = new Path2D(`M${[...HALF, ...HALF.slice(1, -1).reverse().map(([x, y]) => [-x, y])].join('L')}Z`);
@@ -461,8 +461,20 @@ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('cl
   setTimeout(() => { b.textContent = 'Copy'; }, 1800);
 });
 
-// The way to the upload page shows once that page is open (visitors/README.md)
-load('locate/setup.json').then(setup => { $('own').hidden = !setup.key; }).catch(() => {});
+// ---- the way to the upload page: the coast at its end, and its plane, which sets off each time the picture comes into view
+near($('way'), () => parts.coast.then(({land: shore}) => {
+  const way = $('way'), cv = way.querySelector('canvas'), draw = () => {
+    const [g, w, h] = fitCanvas(cv), m = 90, x0 = (.84 - .62) / .38 * w, y0 = .6 * h;          // m: metres for each pixel, the pin's tip at x0, y0
+    land(g, shore, x => x0 + x / m, y => y0 - y / m, '#2b62ad', '#9cc4f8');
+  };
+  new ResizeObserver(draw).observe(cv);
+  if (calm.matches) return;
+  way.classList.add('soon');
+  new IntersectionObserver(all => {
+    const on = all.at(-1).intersectionRatio > .6;
+    if (on) way.classList.replace('soon', 'on'); else if (!all.at(-1).isIntersecting) way.classList.replace('on', 'soon');
+  }, {threshold: [0, .7]}).observe(way);
+}).catch(e => console.error(e)));
 
 Promise.all([parts.us, parts.day, parts.coast, picture('data/places.webp')]).then(all => usMap(...all))
   .catch(e => { $('uscap').textContent = `The US map could not load (${e.message}). Reload to try again.`; });

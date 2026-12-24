@@ -15,18 +15,19 @@
 <a class="skip" href="#main">Skip to the page</a>
 
 <header class="band">
-  <a class="mark" href="#main">Aircraft Doppler geolocation</a>
-  <nav class="scroll" aria-label="Sections">
-    <a href="how/">How it works</a><a href="#hour">Sound</a><a href="#try">Try it</a><a href="#results">Results</a><a href="#limits">Limits</a><a class="get-code" href="#code"><span>Get the </span>code</a>
-  </nav>
+  <a class="mark" href="#main">Aircraft Doppler<span> geolocation</span></a>
+  <a class="own" href="locate/">Locate<span> your recording</span></a>
 </header>
+<nav class="band scroll" aria-label="Sections">
+  <a href="how/">How it works</a><a href="#hour">Sound</a><a href="#try">Try it</a><a href="#results">Results</a><a href="#limits">Limits</a><a href="#code">Code</a>
+</nav>
 
 <main id="main">
 <section class="blue band hero" aria-labelledby="h1">
   <div class="say">
     <h1 id="h1">A few passing planes can give away where a recording was made</h1>
     <p>Planes broadcast where they are, and a recording holds how they passed. Match the two, and one place stands out.</p>
-    <p class="start"><button id="play" class="play" type="button">Play the search</button> <a id="own" class="own" href="locate/" hidden>Locate your recording</a></p>
+    <p class="start"><a class="own" href="locate/">Locate your recording</a> <button id="play" class="play" type="button">Play the search</button></p>
     <p id="uscap" class="small">A real example. The program got an hour of sound and its date, 8 September 2026, and nothing else. Flights from adsb.lol.</p>
   </div>
   <div id="us" class="map" role="img" aria-label="Map of the US showing what is left at each step of the search">
@@ -36,6 +37,25 @@
     <div id="found" class="found" hidden><b>Oyster Bay, New York</b><span id="began"></span></div>
   </div>
   <ol id="steps" class="steps"></ol>
+</section>
+
+<section id="yours" class="band" aria-labelledby="h2y">
+  <div class="lead">
+    <h2 id="h2y">Where was yours made?</h2>
+    <p>Find out right here. All it takes is a recording from the lower 48 states and the day it was made.</p>
+    <a class="own" href="locate/">Locate your recording</a>
+  </div>
+  <div id="way" class="way" aria-hidden="true">
+    <i class="heard"></i><i class="flights"></i><canvas></canvas><i class="veil"></i>
+    <svg class="pin" viewBox="0 0 40 52"><path d="M20 50C14 38 4 31 4 19a16 16 0 0 1 32 0c0 12-10 19-16 31Z"/><circle cx="20" cy="19" r="6"/></svg>
+    <svg class="plane" viewBox="-16 -16 32 32"><path d="M0-13L2.4-8V-4L14 0V3L2.2 2 1.6 8 6 11V13L0 12-6 13V11L-1.6 8-2.2 2-14 3V0L-2.4-4V-8Z"/></svg>
+    <i class="bar"></i>
+  </div>
+  <ol class="three">
+    <li><h3>Pick your recording</h3><p>An hour of sound or more is best, and 15 minutes is the least. Add the date, and the time if you know it.</p></li>
+    <li><h3>The search runs</h3><p>It compares what it hears with the flights over the whole country that day.</p></li>
+    <li><h3>See the place</h3><p>A private link opens your spot on the map. If too few small planes passed, it says that it isn’t sure.</p></li>
+  </ol>
 </section>
 
 <section class="tour scene" aria-labelledby="h2t">
@@ -141,8 +161,8 @@
 
 <section id="code" class="blue band" aria-labelledby="h2e">
   <div class="cols">
-    <h2 id="h2e">Run it on your own recording</h2>
-    <p><a href="locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC. That takes a few minutes on an ordinary computer. The first run for a date also downloads that day’s flights: 80 to 170&nbsp;MB for nearly every day of 2025 and 2026, 2 to 4&nbsp;GB for any other.</p>
+    <h2 id="h2e">Run it on your own computer</h2>
+    <p>You don’t have to: <a href="locate/">this website</a> does it for you. If you’d like to, it is one command, a sound file and its date in UTC. That takes a few minutes on an ordinary computer. The first run for a date also downloads that day’s flights: 80 to 170&nbsp;MB for nearly every day of 2025 and 2026, 2 to 4&nbsp;GB for any other.</p>
   </div>
   <div class="get">
     <div>

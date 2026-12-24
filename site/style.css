@@ -43,12 +43,20 @@ a:hover { text-decoration-thickness: 2px }
 button { font: inherit; font-size: 15px; min-height: 44px; padding: 8px 18px; border-radius: 22px; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer }
 button:hover { background: color-mix(in srgb, currentColor 12%, transparent) }
 
-header.band { display: flex; flex-wrap: wrap; gap: 0 32px; align-items: center; justify-content: space-between; padding-block: 8px }
-.mark { font-size: 20px; text-decoration: none; line-height: 44px }
-nav { display: flex; gap: 22px; align-items: center }
+/* The header stays in sight with the way to the upload page. The links stand in it too where there is room, or else in a row
+   of their own under it, which scrolls away. */
+:is(section, main)[id] { scroll-margin-top: 57px }
+main :is(a, button, input, canvas, [tabindex]) { scroll-margin-top: 70px }
+header.band { position: sticky; top: 0; z-index: 5; height: 57px; padding-block: 0; background: var(--bg); box-shadow: 0 1px var(--line); display: flex; gap: 14px; align-items: center; justify-content: space-between }
+.mark { font-size: 20px; text-decoration: none; line-height: 44px; white-space: nowrap }
+nav.band { display: flex; gap: 22px; align-items: center; padding-block: 0 }
 nav a { flex: none; text-decoration: none; line-height: 44px; font-size: 15px }
 nav a:hover { text-decoration: underline }
-nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--blue); color: #fff }
+@media (min-width: 1000px) {
+  nav.band { position: sticky; top: 0; z-index: 6; height: 57px; margin-top: -57px; justify-content: end; padding-right: calc(max(5vw, 50vw - 620px) + 226px); pointer-events: none }
+  nav a { pointer-events: auto }
+}
+@media (max-width: 1120px) { .mark span { display: none } }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px 40px; padding-block: 22px 26px }
 .say { display: flex; flex-direction: column; align-items: start }
@@ -62,8 +70,10 @@ nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; backgro
 .steps button[aria-current] { background: #fff; border-color: #fff; color: #10264a }
 .play { border-color: #ffffff99 }
 .say .start { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 0 }
-.own { background: #fff; color: #10264a; text-decoration: none; border-radius: 22px; padding: 9px 20px; font-size: 15px; font-weight: 700 }
-.own:hover { background: #dce9fa }
+.own { flex: none; display: inline-block; background: var(--mag); color: light-dark(#fff, #10264a); text-decoration: none; border-radius: 22px; padding: 9px 20px; font-size: 15px; font-weight: 700; white-space: nowrap }
+.own:hover { background: color-mix(in srgb, var(--mag) 86%, var(--ink)) }
+.blue .own { background: var(--pink); color: #10264a }
+.blue .own:hover { background: #ff8dbd }
 .map { position: relative; aspect-ratio: 975 / 610; justify-self: end; width: min(100%, max(540px, (100svh - 235px) * 1.598)) }   /* the steps stay in the first screen */
 .map > * { position: absolute; inset: 0; width: 100%; height: 100% }
 .map svg path { fill: none; stroke: #fff; vector-effect: non-scaling-stroke }
@@ -71,6 +81,35 @@ nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; backgro
 .map .found { inset: auto; width: max-content; height: auto; transform: translate(-100%, 14px); background: #fff; color: #10264a; padding: 8px 14px; border-radius: 6px; font-size: 14px; line-height: 1.4; display: grid }
 .map .found[hidden] { display: none }
 .found b { font-size: 16px }
+
+/* The way to locate/: a recording, the flights of its day, a place. The pictures light up behind a plane, once they are in view. */
+.lead, .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 36px }
+.lead { align-items: center; justify-items: start; margin-bottom: 26px }
+.lead p { margin: 0; font-size: 18px; line-height: 1.5 }
+.lead .own { justify-self: center; font-size: 18px; padding: 12px 28px; border-radius: 28px }
+.way { position: relative; height: clamp(124px, 16.5vw, 216px); border-radius: 8px; overflow: hidden; background: #0a2850 }
+.way > * { position: absolute; inset: 0 }
+.way .heard { right: 58%; background: url(data/sound.webp) 66% 46% / auto 188%; mask-image: linear-gradient(90deg, #000 60%, #0000) }
+.way .flights { left: 26%; right: 26%; background: url(data/tracks.webp) 88% 38% / 210% auto; mask-image: linear-gradient(90deg, #0000, #000 32% 68%, #0000) }
+.way canvas { left: 62%; width: 38%; height: 100%; mask-image: linear-gradient(90deg, #0000, #000 46%) }
+.way .veil { background: linear-gradient(90deg, #0a285000, #0a2850d9 90px); transform: translateX(100%) }
+.way .pin { inset: auto; left: 84%; top: 60%; width: 34px; margin: -44px 0 0 -17px; overflow: visible; fill: var(--pink); stroke: #fff; stroke-width: 2.5 }
+.way .pin circle { fill: #fff; stroke: none }
+.way .plane { inset: auto; left: 84%; top: 60%; width: 40px; margin: -20px; rotate: 90deg; fill: #fff; stroke: #0a2850; stroke-width: 1.4; paint-order: stroke; opacity: 0 }
+.way .bar { inset: auto 0 0; height: 6px; background: linear-gradient(var(--pink) 0 0) no-repeat 0 / 100% #ffffff38 }
+.way.on .veil { animation: away 5s linear both }
+.way.on .plane { animation: fly 4.2s linear both }
+.way.on .pin { animation: drop .5s 4.1s cubic-bezier(.3, 1.5, .5, 1) both }
+.way.on .bar { animation: fill 5s linear both }
+.way.soon .pin { opacity: 0 } .way.soon .veil { transform: none } .way.soon .bar { background-size: 0 }
+@keyframes away { from { transform: translateX(-90px) } }
+@keyframes fly { from { left: -4%; top: 34%; opacity: 1 } 92% { opacity: 1 } }
+@keyframes drop { from { transform: translateY(-70px); opacity: 0 } }
+@keyframes fill { from { background-size: 0 } }
+.three { list-style: none; counter-reset: n; margin: 18px 0 0; padding: 0 }
+.three li { counter-increment: n; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-content: start }
+.three li::before { content: counter(n); font: 600 21px/28px Jost, "Century Gothic", Futura, sans-serif; width: 28px; height: 28px; border-radius: 50%; text-align: center; background: var(--mag); color: light-dark(#fff, #10264a); margin-top: -2px }
+.three p { grid-column: 2; margin: 0; font-size: 15px; line-height: 1.5 }
 
 /* The way to how/. Its plane flies past the title here too (app.js), and until that is there the title is plain text. */
 .tour { position: relative; height: min(92svh, 760px); min-height: 480px; overflow: hidden; background: #05152d; color: #fff }
@@ -185,9 +224,11 @@ footer ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap
   .steps { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 252px }
   .steps button { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 8px 10px; border-top: 1px solid #ffffff3d }
   .steps button b { font-size: 21px; text-align: right; margin: 0 }
-  nav { gap: 11px } nav a { font-size: 14px } nav .get-code { padding: 0 11px }
-  nav a[href="#hour"], nav .get-code span { display: none }
-  nav .get-code { display: block } nav .get-code::first-letter { text-transform: uppercase }
+  nav.band { gap: 18px } nav a { font-size: 14px }
+  nav a[href="#hour"] { display: none }
+  .mark { font-size: 18px }
+  .lead, .three { grid-template-columns: minmax(0, 1fr) }
+  .lead .own { justify-self: start }
   .ears { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 92px; gap: 8px; min-height: 292px }
   .ear { padding: 7px 10px 6px; font-size: 13px }
   .verdict { padding: 8px 12px; font-size: 14px; line-height: 1.3 } .verdict b { font-size: 26px }
@@ -200,6 +241,6 @@ footer ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap
   .cmd { flex-direction: column; align-items: stretch }
   .cmd pre { font-size: 14px }
 }
-@media (max-width: 350px) { nav { gap: 7px } nav a { font-size: 13px } nav .get-code { padding: 0 9px } }
+@media (max-width: 350px) { nav.band { gap: 12px } nav a { font-size: 13px } header .own span { display: none } }
 @media (hover: none) { .keys { display: none } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }
