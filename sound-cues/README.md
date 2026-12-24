@@ -1,8 +1,8 @@
 # Sound cues: what else in a recording gives away when and where it was made
 
 The pipeline listens to planes. Two other cues proved their worth: the **mains hum** says when a recording was made, and
-the **birds** say in what part of the country. The hum clock is in this folder. The bird detector already existed on
-its own branch and is only measured here. The rest of this page says what we learned about every other cue. Nothing in
+the **birds** say in what part of the country. The hum clock is in this folder. The bird detector has
+[its own](../bird-locate/) and is only measured here. The rest of this page says what we learned about every other cue. Nothing in
 the pipeline uses any of this yet.
 
 ## The hum clock
@@ -81,7 +81,7 @@ naming sounds. Turning a name into a place is the job of a map.
 
 ### How the birds were measured
 
-[`bird-locate` v0.1](https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/tree/dev/bird-audio-geolocation/bird-locate)
+[`bird-locate` v0.1](../bird-locate/)
 names the birds with BirdNET (weights Apache-2.0) and scores every place in the lower 48 states by how often birders
 report those species there in that month. It was run as it stood, with nothing changed, on the sound and the date.
 
