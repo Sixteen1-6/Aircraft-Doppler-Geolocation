@@ -102,8 +102,9 @@ recorders, seasons or cities: the 13 come from the same project and the same day
 Version 3.3 was tested blind on ten recordings (TS11 to TS20) with nothing but their date: it found the right place for
 1 of the 10. It said "located" twice, and one of the two was wrong.
 
-**Version 4 on the same ten.** After version 4 was finished, an auditor asked it once about these recordings, also with
-nothing but their date, and counted with the answers, which the author of version 4 has never had:
+**Version 4 on the same ten.** After version 4 was finished, an auditor who doesn't have the answers asked it once about
+these recordings, also with nothing but their date. Then someone who has them counted. The author of version 4 has never
+had them.
 
 | From the date alone | Located, right | Located, wrong | Right place first, all verdicts |
 | --- | --- | --- | --- |
