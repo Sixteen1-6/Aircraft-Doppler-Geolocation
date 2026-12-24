@@ -8,8 +8,9 @@
     visitors/new_key.py OWNER/REPOSITORY
 
 The private half goes straight into the repository's secret LOCATE_KEY, through GitHub's own `gh`, and is not kept or
-shown anywhere. The public half goes into site/locate/setup.json; commit that file. Running it again makes a new pair:
-requests that were locked with the old one can't be opened any more.
+shown anywhere. The public half goes into site/locate/setup.json; commit that file. It also makes the label "locate",
+which starts a request. Running it again makes a new pair: requests that were locked with the old one can't be opened
+any more.
 """
 import base64
 import json
@@ -20,6 +21,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from gate import LABEL
 
 SETUP = Path(__file__).resolve().parents[1] / "site" / "locate" / "setup.json"
 
@@ -55,6 +57,9 @@ def main():
     if subprocess.run(["gh", "secret", "set", "LOCATE_KEY", "--repo", repo], input=pem).returncode:
         sys.exit("new_key: gh could not store the secret, so nothing was changed")
     SETUP.write_text(json.dumps(dict(send="github", repo=repo, key=public_half(pem))) + "\n")
+    if subprocess.run(["gh", "label", "create", LABEL, "--repo", repo, "--force", "--color", "2456d6",
+                       "--description", "Search for the place of this recording now"]).returncode:
+        print(f'gh could not make the label. Make one called "{LABEL}" yourself, under Issues, Labels.')
     print(f"The secret LOCATE_KEY of {repo} is set. Commit {SETUP.name} to open the page.")
 
 

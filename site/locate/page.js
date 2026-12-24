@@ -181,7 +181,7 @@ async function drawPlace(place, sure) {
   const [x, y] = onMap(place.lat, place.lon);
   svg.replaceChildren(...["states", "outline"].map(name => make("path", {d: us[name], class: name})),
     make("circle", {cx: x, cy: y, r: 26, fill: "none", stroke: "#ff6aa9", "stroke-width": 4}), make("circle", {cx: x, cy: y, r: 8, fill: sure ? "#ff6aa9" : "none", stroke: "#ff6aa9", "stroke-width": 4}));
-  svg.hidden = false;
+  svg.removeAttribute("hidden");               // an SVG has no .hidden of its own
 }
 
 function button(text, act) {
@@ -193,7 +193,7 @@ function button(text, act) {
 function show(a) {
   const sure = a.outcome === "located", p = a.place;
   $("verdict").textContent = {located: "\u2713 Located", ambiguous: "? Ambiguous: this is only the best guess", "not located": "\u2715 Not located", failed: "\u2715 No answer"}[a.outcome];
-  $("says").textContent = a.outcome === "failed" ? "The search didn't finish" : a.outcome === "not located" || !p ? "No place stands out" : `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
+  $("says").textContent = a.outcome === "failed" ? "The search didn't finish" : a.outcome === "not located" || !p ? "No place stands out" : `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`.replace(/-/g, "\u2212");
   $("reason").textContent = a.reason[0].toUpperCase() + a.reason.slice(1) + "." + (!p ? "" : a.outcome === "not located" ? " The best guess is in the pages below, but it is probably wrong." : ` The recording started on ${a.date} at ${p.start_utc.slice(11)} UTC.`);
   $("links").replaceChildren();
   if (p && a.outcome !== "not located") {
@@ -226,8 +226,8 @@ async function look(key, mine) {
     if (mine !== waiting) return;
     if (answer) return show(answer);
     $("says").textContent = "Not there yet";
-    $("reason").textContent = here ? "The search is running or waiting for its turn. It takes 5 to 25 minutes, and this page shows the answer as soon as it is there."
-      : "We start each request by hand, at most 4 a day, and the search takes 5 to 25 minutes. This page looks again every minute. You can also close it and come back with this link.";
+    $("reason").textContent = here ? "The search is running or waiting for its turn. It usually takes about 10 minutes, and this page shows the answer as soon as it is there."
+      : "We start each request by hand, at most 4 a day, and the search usually takes about 10 minutes. This page looks again every minute. You can also close it and come back with this link.";
   } catch (error) {
     if (mine !== waiting) return;
     console.error(error);
@@ -242,7 +242,8 @@ function route() {
   waiting++;
   $("ask").hidden = Boolean(key);
   $("answer").hidden = !key;
-  $("pages").hidden = $("us-map").hidden = true;
+  $("pages").hidden = true;
+  $("us-map").setAttribute("hidden", "");
   $("verdict").textContent = $("reason").textContent = "";
   $("links").replaceChildren();
   if (!key) return showEarlier();

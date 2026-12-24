@@ -184,7 +184,7 @@ step("Why the note falls when a plane passes", (a, b) => {
   formula(a, [row(i("f"), eq, over(sub(i("f"), n(0)), row(n(1), plus, Rdot, o("/"), i("c"))))], "f\u2080 is the engine's own note, c = 343 m/s the speed of sound, and R\u0307 how fast the plane's distance R grows: below zero while it comes closer, above zero when it leaves.");
   if (best) {
     const [top, low] = bend(best), v = best.plane.speed;
-    add(a, "p", {}, `Fly-over ${best.number} in your recording: a plane at ${Math.round(v)} m/s. Flying straight at you it would sound ${fixed(100 * v / (343 - v))} % too high, straight away ${fixed(100 * v / (343 + v))} % too low. It passed to the side, so while it was heard its note fell by ${fixed(100 * (1 - Math.exp(.005 * (low - top))))} %.`);
+    add(a, "p", {}, `Fly-over ${best.number} in your recording: a plane at ${Math.round(v)} m/s when it was closest. At that speed it would sound ${fixed(100 * v / (343 - v))} % too high flying straight at you, and ${fixed(100 * v / (343 + v))} % too low flying straight away. While it was heard, its note fell by ${fixed(100 * (1 - Math.exp(.005 * (low - top))))} %.`);
     flyOver(b, best);
     add(b, "p", {class: "small"}, `Fly-over ${best.number}: all its harmonics laid on top of each other. The pink curve is worked out on the next step.`);
   }

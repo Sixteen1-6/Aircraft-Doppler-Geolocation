@@ -61,8 +61,8 @@ def ask(event):
                     "after midnight UTC, when the label is added again.")
         api(f"issues/{number}/labels/{LABEL}", method="DELETE")
         return None
-    say(number, "The search has started. It takes 5 to 25 minutes, and I'll write here when it is done. You can close "
-                "the page meanwhile, but keep your private link: it is the only way to open the answer.")
+    say(number, "The search has started. It usually takes about 10 minutes, and I'll write here when it is done. You "
+                "can close the page meanwhile, but keep your private link: it is the only way to open the answer.")
     return files[0]
 
 

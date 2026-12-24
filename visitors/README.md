@@ -1,0 +1,89 @@
+# Visitors locate their own recordings
+
+On the page [`site/locate/`](../site/locate/) anyone can choose an audio file, give its date and, if they know it, about
+when it starts. They get back where in the lower 48 states it was made, a deck that goes through the mathematics with the
+numbers of their recording, and the full report. The search itself is `./locate`, unchanged. It runs on GitHub's
+computers (GitHub Actions), at most 4 times a day, or on a computer of your own.
+
+**The page is closed until its owner opens it.** Until then it shows everything but says that sending isn't open yet.
+
+## The way of a recording
+
+1. **The visitor's browser** makes the sound small: one channel, and only the pitches below 1,150 Hz, which are more than
+   the search listens to. This muffles speech but doesn't remove it. An hour becomes a file of about 14 MB.
+2. The browser **locks** it, together with the date and time, with the project's public key. It saves a `.zip` and shows
+   the visitor a **private link**.
+3. The visitor attaches the `.zip` to a request on GitHub (an issue). They need a GitHub account for this.
+4. **You look at the request and give it the label `locate`.** That is your yes; nothing runs before it.
+5. [`locate.yml`](../.github/workflows/locate.yml) runs three jobs: `ask` counts today's runs, `search` unlocks the
+   recording, searches and locks the answer, `answer` publishes the locked answer on the branch `answers` and tells the
+   visitor under their request.
+6. The visitor opens the private link. The page fetches the answer and unlocks it in the browser.
+
+## Who can see what
+
+| | Everyone | You, with the secret key | The visitor |
+| --- | --- | --- | --- |
+| That someone asked, and when | yes | yes | yes |
+| The recording, its date and its time | no | yes, if you unlock the file | yes |
+| Where it was made | no | no, but you could search again | yes, with the private link |
+
+GitHub keeps an attached file for as long as it likes, even if the request is deleted. So whoever gets the secret key
+later can still open old recordings. The page tells visitors this in plain words. Locked answers go after 30 days, with
+the next answer that is published.
+
+## Open the page
+
+Do this once, on a computer where `gh` is signed in as the owner of the public repository:
+
+```bash
+visitors/new_key.py oaydas/doppler-geolocation      # makes the keys and the label, stores the secret one on GitHub
+git add site/locate/setup.json                      # now holds the public key
+git commit -m "Open the upload page"
+```
+
+Then publish the website as usual. The page is open as soon as that file is online.
+[`scripts/make_public.py`](../scripts/make_public.py) makes the public copy from this repository. <!-- private -->
+
+The secret key is not kept anywhere else. If it is lost, run `new_key.py` again; only waiting requests are lost with it.
+
+**To close it**, set `"key"` in `site/locate/setup.json` back to `null` and publish, or switch the workflow off at once
+under Actions, locate, "Disable workflow".
+
+**To let more in per day**, change `PER_DAY` in [`gate.py`](gate.py), and the number on the page.
+
+## On one computer, without GitHub
+
+```bash
+visitors/serve.py            # then open http://localhost:8000/locate/
+```
+
+The same page then sends the recording to this computer, which searches it and shows the answer on the same page. It
+needs what `./locate` needs: 4 cores, 8 GB of memory and room for a day of flights. It takes at most 4 a day too
+(`--per-day`), one after the other. Only this computer can open the page. For others, put a tunnel or a web server with
+https in front of it; browsers lock files only on https pages or on `localhost`.
+
+## What the page accepts
+
+- **Place:** the lower 48 states. The search looks nowhere else, so for a recording from elsewhere it should answer "not
+  located". It can't notice by itself that a recording is from abroad.
+- **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The days that the archive lacks
+  are listed in [`when.js`](../site/locate/when.js).
+- **Length:** LENGTHS
+
+## The files
+
+| File | What it does |
+| --- | --- |
+| [`site/locate/`](../site/locate/) | the page: `sound.js` makes the sound small, `lock.js` locks and unlocks, `when.js` reads the dates and times |
+| [`job.py`](job.py) | unlocks a request, runs `./locate`, writes the deck, locks the answer |
+| [`math.html`](math.html) | the deck; the code on its slides is read from the running search, so it can't go out of date |
+| [`gate.py`](gate.py) | the limit per day, and what the visitor is told |
+| [`publish.py`](publish.py) | the branch `answers` |
+| [`new_key.py`](new_key.py) | the pair of keys |
+| [`serve.py`](serve.py) | the page on one computer |
+
+```bash
+uvx --with cryptography pytest -q visitors/tests          # the Python side
+node --test visitors/tests/page.test.mjs                  # the page's side
+```
