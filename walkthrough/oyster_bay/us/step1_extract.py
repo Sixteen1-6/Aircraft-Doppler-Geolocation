@@ -1,8 +1,9 @@
 """Step 1: keep every aircraft position over the continental US from the day's world archive.
 
-The archive is adsb.lol's globe_history release for the date (about 4 GB in two or more tar parts). If it is not in
-$WALK_DATA/adsb/<tag>/ yet, it is downloaded first (and resumed if a part is incomplete). Once the US positions are
-cached, neither the download nor the archive is needed again.
+Most days of 2025 and 2026 are stored in this repository's Releases, cut to the US and packed small (flight-data/):
+those take seconds. For any other day the archive is adsb.lol's globe_history release for the date (about 4 GB in two
+or more tar parts). If it is not in $WALK_DATA/adsb/<tag>/ yet, it is downloaded first (and resumed if a part is
+incomplete). Once the US positions are cached, neither the download nor the archive is needed again.
 
 v3.3 PR-E1: the download and the extract are timed apart (the download is network-bound, once per date, and outside
 mode A's time budget; the extract is inside). Both are printed, and appended to run.sh's timing file when run.sh set
@@ -32,7 +33,7 @@ def main():
     t0 = time.time()
     if not adsb.cache_path(DATE, CONUS).exists():
         try:
-            print(f"archive for {DATE}: {adsb.fetch(DATE)}")
+            print(f"flights of {DATE}: {adsb.fetch(DATE)}")
         except OSError as e:
             try:
                 adsb.parts(DATE)                 # complete parts only (an aria2c .part is not one)

@@ -10,6 +10,9 @@ viz_out/
 *.npz
 *.wav
 
+# Packed days of flight data: in the Releases, downloaded here when they are used
+flight-data/days/
+
 # Local tool settings (machine-specific paths)
 .claude/
 

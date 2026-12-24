@@ -17,7 +17,7 @@
 <header class="band">
   <a class="mark" href="#main">Aircraft Doppler geolocation</a>
   <nav class="scroll" aria-label="Sections">
-    <a href="#hour">Sound</a><a href="#try">Try it</a><a href="#results">Results</a><a href="#limits">Limits</a><a class="get-code" href="#code">Get the code</a>
+    <a href="how/">How it works</a><a href="#hour">Sound</a><a href="#try">Try it</a><a href="#results">Results</a><a href="#limits">Limits</a><a class="get-code" href="#code"><span>Get the </span>code</a>
   </nav>
 </header>
 
@@ -26,7 +26,7 @@
   <div class="say">
     <h1 id="h1">Two passing planes can give away where a recording was made</h1>
     <p>Planes broadcast where they are, and a recording holds how they passed. Match the two, and only a few places are left.</p>
-    <button id="play" class="play" type="button">Play the search</button>
+    <p class="start"><button id="play" class="play" type="button">Play the search</button> <a id="own" class="own" href="locate/" hidden>Locate your recording</a></p>
     <p id="uscap" class="small">Real flights of 8 September 2026, from adsb.lol. The program was tuned on this recording and both fly-overs were traced by hand, so this is an example, not a test.</p>
   </div>
   <div id="us" class="map" role="img" aria-label="Map of the US showing what is left at each step of the search">
@@ -36,6 +36,15 @@
     <div id="found" class="found" hidden><b>110&nbsp;m from the microphone</b><span>Oyster Bay, New York</span></div>
   </div>
   <ol id="steps" class="steps"></ol>
+</section>
+
+<section class="tour scene" aria-labelledby="h2t">
+  <figure id="tour" data-words="How it works"></figure>
+  <div class="band">
+    <h2 id="h2t">How it works</h2>
+    <p>The whole project as a tour you can play with. Drag a microphone, follow a plane through the noise, then hide and let the page find you. No maths needed, and all of it one click deeper.</p>
+    <a class="go" href="how/">Start the tour</a>
+  </div>
 </section>
 
 <section id="hour" class="deep band" aria-labelledby="h2a">

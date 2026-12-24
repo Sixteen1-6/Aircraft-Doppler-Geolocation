@@ -24,8 +24,9 @@ KNOWN = HERE / "stations.json"
 GOOD = {"coverage": 0.95, "median_stations": 3}
 
 
-def folder():
-    root = os.environ.get("FLYOVER_DATA") or os.path.join(os.path.expanduser("~"), "flyover-data")
+def folder(data=None):
+    """Where the logs are kept. data: the data folder, else $FLYOVER_DATA, else ~/flyover-data."""
+    root = data or os.environ.get("FLYOVER_DATA") or os.path.join(os.path.expanduser("~"), "flyover-data")
     d = Path(root) / "gridlog"
     d.mkdir(parents=True, exist_ok=True)
     return d
