@@ -49,3 +49,43 @@ The limit for a right date stays 5 s, as in the table above. The write-up first 
 than this page allows; an audit caught it, and it was corrected. By this page's limit 15 of the 16 dated clips are
 right, and one is 7 s off on the right grid. The command reports a tolerance of 10 s. It was chosen after seeing these
 results, so only clips that nobody has worked with, such as the sealed ones, can test it.
+
+## Added on 2026-12-24: the hum clock in the search, before measuring it there
+
+The new search (`flyby/`) can be told which starts and which area to try. `soundcues/locate.py` tells it what the hum
+says. The hum is right far more often than not, but not always, so its word must make the search faster and surer without
+ever hiding the true place.
+
+**How hard the cut is.**
+
+1. The hum clock answers "not dated": the search runs as if there were no hum.
+2. It answers "dated": the search tries only starts within **15 s** of the hum's, and only the box around the area that
+   grid serves. 15 s, not the 10 s the command reports: it is twice the largest error seen, and the tolerance that the
+   search's own rules (`test-suite/V4_RULES.md`) already use for a start that is known.
+3. That search says "located": this is the answer. A wrong hum would have to meet a lucky place here, at most 1 in 100
+   times 1 in 50.
+4. It says anything else: the **whole search** runs too, all day and all of the country. Then
+   - both name the same place (within 2 km): the surer of the two verdicts;
+   - the whole search says "located" somewhere else: the planes and the hum contradict each other. The answer is
+     "ambiguous" and names both places, never "located";
+   - otherwise: what the search with the hum says, with the other's best guess beside it.
+
+**What is measured**, on the 11 build clips of the new search (TS21 TS23 TS25 TS27 TS29 TS32 TS34 TS36 TS39 TS41 TS44),
+given the sound and the date only, with commit 2ff73d7 of the search on one 4-core computer, one run at a time:
+
+- without and with the hum: right "located", wrong "located", right best guess (within 2 km), and the time of each run.
+  The time to rebuild a day's grid logs, needed once per date, is told separately.
+- with a **wrong hum**: each clip once more with a start that is wrong by 1 to 6 hours and a grid drawn at random (seed:
+  the clip's name).
+
+**It is worth keeping only if**, compared with the search without the hum,
+
+1. "located" for a wrong place comes no more often;
+2. "located" for the right place, and a right best guess, come at least as often, and no clip that was right becomes
+   wrong;
+3. the runs take less time in the middle (median);
+4. with a wrong hum, no wrong place is called "located", and every place that was rightly "located" without the hum is
+   still named.
+
+**What this can't show.** The search was built on these 11 clips, and the hum clock was tried on them too. So this shows
+whether the two work together as meant, not how often they are right on other recordings.
