@@ -19,6 +19,10 @@
   --head: Jost, "Century Gothic", Futura, sans-serif;
   --body: B612, Verdana, sans-serif;
 }
+@supports not (color: light-dark(#000, #fff)) {              /* browsers from before the spring of 2024 */
+  :root { --blue: #14488f; --deep: #0d3167; --bg: #ffffff; --tint: #e6eff9; --ink: #10264a; --soft: #4a5d7d; --line: #c3d2e6; --hear: #0f5fc9; --you: #c2126b }
+  @media (prefers-color-scheme: dark) { :root { --blue: #103a75; --deep: #0a2850; --bg: #0a1a33; --tint: #0f2546; --ink: #e8effa; --soft: #a9bbd6; --line: #2c4771; --hear: #7db8ff; --you: #ff6aa9 } }
+}
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box; min-width: 0 }
@@ -205,7 +209,7 @@ header.top { position: sticky; top: 0; z-index: 10; background: var(--bg); borde
 #path .flown circle { fill: var(--you) }
 #edge { display: none }                                       /* the narrow header's, see below */
 /* Over a night section it is night too (main.js), and the picture fills the window. */
-.js header.top.night { color-scheme: dark; --bg: #05152d; color: var(--ink) }
+.js header.top.night { color-scheme: dark; --bg: #05152d; --blue: #103a75; --ink: #e8effa; --soft: #a9bbd6; --line: #2c4771; --you: #ff6aa9; color: var(--ink) }
 header.top, header.top svg * { transition: color .25s, background-color .25s, border-color .25s, fill .25s, stroke .25s }
 .way { fill: none; stroke: var(--line); stroke-width: 2 }
 .flown .way { stroke: var(--you); stroke-width: 2.5 }

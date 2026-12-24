@@ -482,6 +482,7 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #log { background: #05152d }
 #log p { text-wrap: pretty }
 #log .cover, #slip .paper { --hear: #14488f; --you: #c2126b; --soft: #4a5d7d; --sheet: light-dark(#f7f4ea, #e9e5d8); color: #10264a; forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+@supports not (color: light-dark(#000, #fff)) { #log .cover, #slip .paper { --sheet: #f7f4ea } }
 #log .leaf, #slip .paper { background: repeating-linear-gradient(#0000 0 27px, #14488f26 27px 28px) var(--sheet); isolation: isolate }
 .ink, .place { display: block; width: 100%; overflow: visible }
 .ink { mask-size: 190px }

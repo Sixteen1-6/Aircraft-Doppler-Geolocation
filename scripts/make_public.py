@@ -31,7 +31,8 @@ TEXT = {".md", ".py", ".sh", ".json", ".toml", ".yml", ".txt", ".html", ".css", 
         ".cfg", ""}
 FORBIDDEN = {
     "a personal path": re.compile(r"C:\\+Users\\+(?!<|you|name)|/Users/(?!<|you|name)\w|/home/(?!user/|<|you|name)\w"),
-    "an email address": re.compile(r"[\w.+-]+@(gmail|umich|outlook|yahoo|icloud)\.\w+"),
+    # but not in a licence's copyright line, which has to stay as its author wrote it
+    "an email address": re.compile(r"^(?!Copyright \(C\) ).*?\b[\w.+-]+@(gmail|umich|outlook|yahoo|icloud)\.\w+", re.M),
     "an LFS pointer": re.compile(r"\Aversion https://git-lfs\.github\.com/spec"),
     "an answer key": re.compile(r'"TS\d\d"\s*:\s*\{[^}]*"(lat|site)"'),
 }

@@ -141,10 +141,10 @@ export default async function mount(root) {
 
   /** Three pins on three scales. The gate in the middle is what the sound allows. */
   function lock(g, B, small) {
-    const tight = small || B.w < 330 || B.h < 500, short = B.h < 250, cx = B.x + B.w / 2, gate = B.w * .16, reach = B.w / 2 - 8, H = short ? 8 : tight ? 11 : 15;
+    const tight = small || B.w < 330 || B.h < 500, short = B.h < 250, two = B.w < 306, cx = B.x + B.w / 2, gate = B.w * .16, reach = B.w / 2 - 8, H = short ? 8 : tight ? 11 : 15;
     const L = small ? {head: 28, key: 47, top: short ? 88 : 94, foot: 13} : tight ? {head: 36, key: 57, top: 130, foot: 18}
       : {head: 58, key: 86, top: clamp(B.h * .345, 172, 212), foot: 30};
-    const gap = Math.min(small ? 90 : tight ? 122 : 140, (B.h - L.top - L.foot - (short ? 37 : tight ? 56 : 72)) / 2), Y = i => B.y + L.top + gap * i, size = tight ? 12 : 14;
+    const gap = Math.min(small ? 90 : tight ? 122 : 140, (B.h - L.top - L.foot - (short ? 37 : tight ? 56 : 72) - (two && !small ? 18 : 0)) / 2), Y = i => B.y + L.top + gap * i, size = tight ? 12 : 14;
     const score = ['Nothing fits here.', 'One of three fits.', 'Two of three fit.', 'All three fit.'][count(m)];
     text(g, m.open && p !== pairs.real ? 'All three fit, by luck.' : score, B.x, B.y + L.head, {size: tight ? 20 : 27, head: true});
     const blue = text(g, 'Blue: what the sound allows.', B.x, B.y + L.key, {size, color: C.hear});
@@ -172,8 +172,8 @@ export default async function mount(root) {
       dot(g, cx + clamp(m.off[i], -ENDS, ENDS) * reach / ENDS, y, tight ? 7 : 9, C.you, C.bg);
       if (gap > 80) [-1, 1].forEach((k, j) => text(g, ends[j], cx + k * (gate + 5), y + H + 16, {size: 12, color: C.hear, align: k < 0 ? 'right' : 'left'}));
     });
-    const end = m.open ? ['The real microphone is', `${far(Math.hypot(m.x, m.y))} from this pin.`] : !p.open && all() ? ['It never opens.'] : [];
-    const lines = B.w < 280 ? end : [end.join(' ')], foot = Math.min(B.y + B.h - L.foot, Y(2) + H + 64);
+    const off = far(Math.hypot(m.x, m.y)), end = m.open ? ['The real microphone is', `${off} from this pin.`] : !p.open && all() ? ['It never opens.'] : [];
+    const lines = !two ? [end.join(' ')] : small && m.open ? [`The microphone is ${off} away.`] : end, foot = Math.min(B.y + B.h - L.foot, Y(2) + H + 64);
     lines.forEach((words, i) => text(g, words, B.x, foot - 19 * (lines.length - 1 - i), {size: tight ? 15 : 17, head: true}));
   }
 

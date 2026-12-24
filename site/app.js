@@ -47,6 +47,20 @@ const runs = (id, groups) => {
 runs('given', [[5, 'on', 'located, all right'], [6, 'half', 'ambiguous'], [9, '', 'no answer']]);
 runs('blind', [[1, 'on', 'located, right'], [1, 'off', 'located, wrong'], [4, 'half', 'ambiguous, none right'], [4, '', 'no answer']]);
 
+// ---- the way to the walkthrough: the plane that flies past a title there flies past this one too, once it is near
+{
+  const eye = new IntersectionObserver(async all => {
+    if (!all[all.length - 1].isIntersecting) return;
+    eye.disconnect();
+    try {
+      const {default: mount} = await import('./how/js/fig/scene-sound.js');
+      mount($('tour'));
+      $('tour').dataset.ready = '';
+    } catch (e) { console.error(e); }                        // then its words stand there as text
+  }, {rootMargin: '900px 0px'});
+  eye.observe($('tour'));
+}
+
 // ---- copy buttons
 for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; }

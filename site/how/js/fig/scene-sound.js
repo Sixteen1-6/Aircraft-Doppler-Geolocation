@@ -1,5 +1,6 @@
 // The scene before the part "The sound": a plane flies over the title and sends out rings at equal times. In front of it
 // they crowd, behind it they lie wide apart, and the letters do the same. What it leaves behind is the falling curve.
+// The website's front page shows it too, with other words (data-words): the way in to this page.
 import {scene, calm} from '../lib/scene.js';
 import {C, plane} from '../lib/stage.js';
 import {pass, limits, clamp, mix} from '../lib/physics.js';
@@ -18,7 +19,7 @@ export default function mount(root) {
     label: 'A plane flies past. Its rings of sound crowd together in front of it and lie wide apart behind it, and it leaves a falling curve.'});
 
   function layout(w, h) {
-    const small = w < 560, name = title('The sound', w, h), top = name.y - name.size * .78, gap = clamp(w * .115, 45, Math.max(110, w * .086)), step = M * gap;
+    const small = w < 560, name = title(root.dataset.words || 'The sound', w, h), top = name.y - name.size * .78, gap = clamp(w * .115, 45, Math.max(110, w * .086)), step = M * gap;
     const span = clamp(w * .075, 46, 100), low = top - span * .5 - 11, high = Math.max(low - (small ? 128 : 134), top * .3), mic = w * .47, far = w * (small ? .22 : .17);
     const [hi, lo] = limits({v: M}, 1), reach = Math.hypot(w, h), off = Math.ceil(M * reach) + 80, cell = small ? 4 : 5, rows = Math.ceil(h / cell);
     // The plane's way is the curve itself: the note that a microphone under the middle of the picture hears while it passes.

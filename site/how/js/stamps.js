@@ -85,7 +85,7 @@ for (const kind of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 
 
 // ---- the slip: a corner of the log that comes up for four seconds, and gets its stamp
 const said = h('p', {class: 'sr', role: 'status'});
-document.body.append(said);
+document.body.prepend(said);
 async function slip({name, n, from}) {
   const {ink} = await import('./fig/log-ink.js'), late = from + 5000, now = () => performance.now();
   while (now() < from || (now() < late && (hand.down || now() - hand.at < 350))) await sleep(100);
