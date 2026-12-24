@@ -50,16 +50,16 @@ the next answer that is published.
 
 ## Open the page
 
-Do this once, on a computer where `gh` is signed in as the owner of the public repository:
+Do this once, on a computer where `gh` is signed in as the owner of the repository that takes the requests:
 
 ```bash
-visitors/new_key.py oaydas/doppler-geolocation      # makes the keys and the label, stores the secret one on GitHub
-git add site/locate/setup.json                      # now holds the public key
+visitors/new_key.py Sixteen1-6/Aircraft-Doppler-Geolocation      # makes the keys and the label, stores the secret one
+git add site/locate/setup.json                                   # now holds the public key
 git commit -m "Open the upload page"
 ```
 
-Then publish the website as usual. The page is open as soon as that file is online.
-[`scripts/make_public.py`](../scripts/make_public.py) makes the public copy from this repository. <!-- private -->
+Then [publish the website](../site/README.md). The page is open as soon as that file is online. Both addresses of the
+website send their requests to this one repository, so there is one key, one list to approve and one limit per day.
 
 The secret key is not kept anywhere else. If it is lost, run `new_key.py` again; only waiting requests are lost with it.
 

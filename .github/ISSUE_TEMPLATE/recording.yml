@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        First make the locked file on the [upload page](https://oaydas.github.io/doppler-geolocation/locate/). Everyone can see this request, so please write nothing in it about the place or the time.
+        First make the locked file on the [upload page](https://sixteen1-6.github.io/Aircraft-Doppler-Geolocation/locate/). Everyone can see this request, so please write nothing in it about the place or the time.
   - type: upload
     id: file
     attributes:

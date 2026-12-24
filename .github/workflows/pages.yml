@@ -1,12 +1,17 @@
-# The website: puts site/ on GitHub Pages, https://oaydas.github.io/doppler-geolocation/, after each change to it on
-# main. Only in the public repository, whose Pages source is "GitHub Actions"; anywhere else it does nothing.
+# The website, on GitHub Pages: https://sixteen1-6.github.io/Aircraft-Doppler-Geolocation/. It shows site/ as it was in
+# the commit that .github/website-commit names, so merging a change doesn't put it online. To publish, write the new
+# commit there. site/README.md has the steps.
+#
+# https://oaydas.github.io/doppler-geolocation/ shows the same: a workflow there calls this one. In any other copy of the
+# repository it does nothing.
 name: website
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: [".github/website-commit", ".github/workflows/pages.yml"]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -19,14 +24,28 @@ concurrency:
 
 jobs:
   upload:
-    if: github.repository == 'oaydas/doppler-geolocation'
+    if: contains(fromJSON('["Sixteen1-6/Aircraft-Doppler-Geolocation", "oaydas/doppler-geolocation"]'), github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          repository: Sixteen1-6/Aircraft-Doppler-Geolocation
+          ref: main
+          sparse-checkout: .github
+      - id: online
+        run: |
+          commit=$(grep -xE '[0-9a-f]{40}' .github/website-commit)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          repository: Sixteen1-6/Aircraft-Doppler-Geolocation
+          ref: ${{ steps.online.outputs.commit }}
+          sparse-checkout: site
+          path: online
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: online/site
   deploy:                     # its own job: in the same one it started before GitHub could find the upload
     needs: upload
     runs-on: ubuntu-latest
