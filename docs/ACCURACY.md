@@ -44,6 +44,12 @@ To find out whether that has happened here, the rules were written down before v
 [`test-suite/V4_RULES.md`](../test-suite/V4_RULES.md) has the rules word for word, which clip is in which group, and what
 happened since that a reader should know.
 
+**The results are those of version 4.0,** commit `bb07702`. Version 4.1 is the same search, made faster. Asked the 198
+questions about the build recordings again, it gave the same verdict and the same first place every time. 108 answers were
+the same to the last digit. In the others places far down the list had moved, and with them the number for luck, by at most
+7 in 100 of itself. Version 4.0 differs from itself as much on another kind of processor, because the order of nearly equal
+starts hung on it; now it is the same everywhere. The other recordings were not run again.
+
 **What this can't tell.** Phones and winter are untested, and the West hardly. All clips but Oyster Bay and the 40 sealed
 ones from elsewhere come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who
 recorded with one model of recorder, by day, in one week of April 2024, mostly in quiet places. And every group is small:

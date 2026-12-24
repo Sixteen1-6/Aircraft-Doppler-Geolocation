@@ -56,17 +56,19 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How long it takes
 
-**One to two minutes** for 40 minutes of sound on a computer with 4 cores, once that day's flights are on the disk: 1.3
-minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The recording from Oyster Bay
-(`audio/oyster_bay.webm`), an hour with many planes, takes 3.3 minutes, and three hours of sound take 7.
+**Half a minute to two and a half minutes** on a computer with 4 cores, once that day's flights are on the disk, with 1.2 GB
+of memory. For 40 minutes of sound with few planes it takes half a minute if the start is known, and 0.9 minutes if only the
+date is. The recording from Oyster Bay (`audio/oyster_bay.webm`), an hour with many planes, takes 1.5 and 2.4 minutes. Three
+hours of sound take 2.6.
 
-That is five times as fast as version 3.3. On six questions that both were asked, one at a time with nothing else
-running, version 3.3 took 8.2 minutes on average and version 4 took 1.6.
+On six questions, one at a time with nothing else running, version 3.3 took 8.2 minutes on average and version 4.0 took 1.6.
+This version, 4.1, gives the same answers as 4.0 in two thirds of the time: 74 seconds against 112, measured in turns in a
+slower hour of the same computer.
 
 The first run for a new date also downloads that day's flights (2 to 4 GB) and sorts them. Besides the download, that
 takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with nothing prepared, the recording from Oyster Bay
-took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of it, the folder
-`adsb`, can be deleted afterwards.
+took 8.4 minutes with version 4.0 and a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of
+it, the folder `adsb`, can be deleted afterwards.
 
 ## What it needs from a recording
 
@@ -74,13 +76,13 @@ took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the dis
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
-- Longer is better. Our tests use 25 to 60 minutes.
+- Longer is better. Our tests use 25 minutes to 3 hours.
 
 ## How well it works
 
 Tested on real recordings only. Right means within 2 km of the microphone.
 
-**The blind test.** When the program was finished, it was run once on 67 sealed recordings that it had never heard, with
+**The blind test.** When version 4.0 was finished, it was run once on 67 sealed recordings that it had never heard, with
 nothing but the sound and its date. Claude wrote the program; a separate Claude session, without the answers, ran the test,
 and another one counted. It named a place for 23 of the 67, and all 23 are right, within 750 m.
 

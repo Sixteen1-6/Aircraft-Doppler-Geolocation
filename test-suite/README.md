@@ -83,17 +83,17 @@ python test-suite/tools/run_blind.py --suite FOLDER --allow-known-history   # cl
 
 It refuses an environment that holds a start time, an answer key or a frozen setting, and a machine without uv,
 aria2c or bash; runs the guard; checks every clip's SHA-256; then runs each clip once as
-`./locate CLIP DATE --name CLIP_v40` (the version in the name). `--engine v3.3` runs the version before instead, as
+`./locate CLIP DATE --name CLIP_v41` (the version in the name). `--engine v3.3` runs the version before instead, as
 `CLIP_v33`. Clips are taken one date after another. One clip runs alone until the day's flights are on disk (the clips
 of a date share them); then the rest of that date run, several at once, each started only when the free memory holds one
 more. If two clips in a row end before that, the batch stops rather than fail every clip. Logs, `summary.json` (exit
 codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json` (grade.py's format) go to
-`<data>/blind_v40/`. To change how many clips run at once mid-run, write the number to `<data>/blind_v40/jobs`. Running
+`<data>/blind_v41/`. To change how many clips run at once mid-run, write the number to `<data>/blind_v41/jobs`. Running
 it again resumes: clips with an answer from the same commit are not run again. It never grades.
 
 `--suite FOLDER` runs the clips of another folder in the same way. It holds a `clips.json` like the one here (`clip`,
 `file`, `date_utc` and `sha256` of each clip) and the files that this names. Without a list of clips it runs all of them.
-What it writes goes to `<data>/blind_v40_FOLDER/`, and it refuses a folder that holds an answer key (`*_key.json`).
+What it writes goes to `<data>/blind_v41_FOLDER/`, and it refuses a folder that holds an answer key (`*_key.json`).
 
 Only speed differs between machines: how many clips run at once (`jobs`) and how many cores each uses (`threads`),
 which changes no result. Both are worked out from the cores and memory this process may use (CPU affinity and cgroup
