@@ -192,7 +192,8 @@ if (D.places.length) {
   const rival = D.places.find(p => p.away > 2);
   add(right, "p", {class: "small", style: "margin-top: 12px"}, (D.luck === null ? D.outcome === "ambiguous" ? "They are too few to say how likely luck is. " : "" : D.luck < 0.001 ? "A wrong place this good turns up in less than 1 recording in 1000. "
     : D.luck < 0.5 ? `A wrong place this good turns up in about 1 recording in ${Number((1 / D.luck).toPrecision(2))}. ` : "Wrong places this good turn up in most recordings. ")
-    + (rival ? `The best place anywhere else has ${fixed(rival.value, 1)} points.` : ""));
+    + (rival ? `${D.more ? "The next best place within what was given" : "The best place anywhere else"} has `
+      + `${fixed(rival.value, 1)} points.` : ""));
   add(right, "p", {class: "small soft", style: "margin: 0"}, "Points count how much likelier it is that the planes there made the fly-overs than that random planes did: "
     + "3 points more is about ten times likelier. Planes that should have been heard but weren't take points away.");
 }
