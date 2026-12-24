@@ -28,7 +28,7 @@ import serve  # noqa: E402
 
 REPLY = base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("=")
 REQUEST = dict(date="2026-09-08", start="2026-09-08T19:17:30Z", tol=15, reply=REPLY)
-LONG = 2000 * 600                              # samples: ten minutes, the shortest there is
+LONG = 2000 * job.SHORTEST                     # samples: the shortest recording there is
 
 
 @pytest.fixture(scope="module")
@@ -92,8 +92,16 @@ def test_files_that_cannot_be_opened_are_refused(pem):
                       (bytes(damaged), pem), (bomb.getvalue(), pem)):
         with pytest.raises(job.Refused):
             job.unlock(blob, key)
-    with pytest.raises(job.Refused, match="10 to 60 minutes"):
+    with pytest.raises(job.Refused, match="15 to 60 minutes"):
         job.unlock(locked(pem, samples=2000 * 60), pem)
+
+
+def test_the_page_names_the_same_lengths():
+    page = job.REPO / "site" / "locate"
+    least, good, most = map(int, re.search(r"SHORTEST = (\d+), GOOD = (\d+), LONGEST = (\d+)",
+                                           (page / "when.js").read_text()).groups())
+    assert (least * 60, most * 60) == (job.SHORTEST, job.LONGEST)
+    assert f"<b>{good} to {most} minutes</b> {least} is the least" in (page / "index.html").read_text()
 
 
 # ---------------------------------------------------------------- the search

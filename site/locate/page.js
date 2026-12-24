@@ -1,7 +1,7 @@
 // The upload page: from a sound file to a locked request, and from a private link to the answer. What happens to the
 // request in between is in visitors/README.md. setup.json says where requests go: to GitHub, or, when visitors/serve.py
 // shows this page, to that computer itself.
-import {GIVE_OR_TAKE, length, LONGEST, when, ZONES} from "./when.js";
+import {GIVE_OR_TAKE, length, LONGEST, SHORTEST, when, ZONES} from "./when.js";
 import {lengthOf, reduce, SoundError} from "./sound.js";
 import {lock, nameOf, newReplyKey, openAnswer, zip} from "./lock.js";
 
@@ -62,7 +62,7 @@ for (const id of ["date", "time", "tol", "zone"]) $(id).addEventListener("input"
 
 function checkFile() {
   if (!file) return say("file-note", "Choose a sound file.", true), false;
-  if (seconds === null) return say("file-note", `The length can't be read yet. It must be 10 to ${LONGEST} minutes.`), true;
+  if (seconds === null) return say("file-note", `The length can't be read yet. It must be ${SHORTEST} to ${LONGEST} minutes.`), true;
   const l = length(seconds);
   say("file-note", l.problem ?? l.note ?? `${Math.round(seconds / 60)} minutes long: good.`, Boolean(l.problem));
   return !l.problem;

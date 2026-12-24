@@ -334,6 +334,9 @@ const lab = d => {
   document.fonts?.ready.then(later);
 };
 
+// The way to the upload page shows once that page is open (visitors/README.md)
+load('../locate/setup.json').then(setup => { $('own').hidden = !setup.key; }).catch(() => {});
+
 load('local.json').then(lab).catch(e => { $('verdict').textContent = `The map could not load (${e.message}). Reload to try again.`; });
 Promise.all([load('us.json'), load('day.json')]).then(([us, day]) => usMap(us, day))
   .catch(e => { $('uscap').textContent = `The US map could not load (${e.message}). Reload to try again.`; });

@@ -113,10 +113,10 @@ The [pipeline's README](walkthrough/oyster_bay/us/README.md) has the details.
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) | the two packages it is built on: sound, and flight data and maps |
 | [`bird-locate/`](bird-locate/) | a separate cue: which part of the country a recording is from, by the birds in it. `./locate` does not use it |
 | [`site/`](site/) | the project's website |
-| [`visitors/`](visitors/) | what lets visitors of the website locate their own recordings, on GitHub's computers or on one of yours |
 | [`test-suite/`](test-suite/) | 71 real recordings for blind tests, with the tools to run and grade them | <!-- private -->
 | [`evaluations/`](evaluations/) | how other open projects did on the same recording: start with the [summary](evaluations/SUMMARY.md) |
 | [`viz/`](viz/) | flight tracks and results as layers for QGIS, Google Earth and the browser |
+| [`visitors/`](visitors/) | what lets visitors of the website locate their own recordings, on GitHub's computers or on one of yours |
 | [`docs/history/`](docs/history/) | old plans and notes |
 
 [`REPO_MAP.md`](REPO_MAP.md) says where everything else lives and how the test answers are kept. <!-- private -->

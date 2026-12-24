@@ -38,7 +38,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 MAGIC, ANSWER = b"DOPPLER1", b"DOPPLERA"
 RATE = 2000                                    # Hz, of the samples that the page sends
-SHORTEST, LONGEST = 10 * 60, 60 * 60           # s, as on the page (when.js)
+SHORTEST, LONGEST = 15 * 60, 60 * 60           # s, as on the page (when.js)
 BIGGEST = 25_000_000                           # bytes: GitHub takes no larger attachment
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
 # The functions that each slide of the mathematics is about, shown on it as they are in the program

@@ -164,7 +164,7 @@ function luckPicture(parent) {
   for (let v = Math.ceil(lo / 5) * 5; v <= hi; v += 5) draw(s, "text", {x: x(v), y: base + 18, "text-anchor": "middle"}, v);
   for (const b of bins) stack[b] = (stack[b] || 0) + 1, draw(s, "circle", {cx: x((b + .5) * .5), cy: base - 2 - gap * (stack[b] - .5), r: Math.min(4.5, gap * .42), fill: "var(--quiet)"});
   draw(s, "circle", {cx: x(all[0]), cy: base - 8, r: 7.5, fill: "var(--mag)"});
-  draw(s, "text", {x: x(all[0]), y: base - 24, "text-anchor": x(all[0]) > W - 60 ? "end" : "middle", class: "strong"}, `${place}, ${fixed(all[0], 1)}`);
+  draw(s, "text", {x: x(all[0]), y: base - 24, "text-anchor": x(all[0]) > W - 60 ? "end" : "middle", class: "strong"}, `${place}, ${fixed(D.guess.value, 1)}`);
   add(fig, "figcaption", {}, `The points of the ${all.length} best places. Grey ones show how far luck gets.`);
 }
 
@@ -184,7 +184,7 @@ step("Why the note falls when a plane passes", (a, b) => {
   formula(a, [row(i("f"), eq, over(sub(i("f"), n(0)), row(n(1), plus, Rdot, o("/"), i("c"))))], "f\u2080 is the engine's own note, c = 343 m/s the speed of sound, and R\u0307 how fast the plane's distance R grows: below zero while it comes closer, above zero when it leaves.");
   if (best) {
     const [top, low] = bend(best), v = best.plane.speed;
-    add(a, "p", {}, `Fly-over ${best.number} in your recording: a plane at ${Math.round(v)} m/s when it was closest. At that speed it would sound ${fixed(100 * v / (343 - v))} % too high flying straight at you, and ${fixed(100 * v / (343 + v))} % too low flying straight away. While it was heard, its note fell by ${fixed(100 * (1 - Math.exp(.005 * (low - top))))} %.`);
+    add(a, "p", {}, `${sure ? "" : "If the best guess is right: "}Fly-over ${best.number} in your recording is a plane at ${Math.round(v)} m/s when it was closest. At that speed it would sound ${fixed(100 * v / (343 - v))} % too high flying straight at you, and ${fixed(100 * v / (343 + v))} % too low flying straight away. While it was heard, its note fell by ${fixed(100 * (1 - Math.exp(.005 * (low - top))))} %.`);
     flyOver(b, best);
     add(b, "p", {class: "small"}, `Fly-over ${best.number}: all its harmonics laid on top of each other. The pink curve is worked out on the next step.`);
   }
@@ -245,7 +245,7 @@ if (best) {
     add(a, "p", {}, "The search looks at millions of places and times, so something always fits a little. At most one place is right. All the others are wrong, and they show how far luck gets with this recording on this day. Their number falls quickly with the points x:");
     formula(a, [row(i("L"), par(i("x")), eq, i("k"), sup(par(n(1), plus, over(row(i("x"), minus, i("u")), row(i("S"), plus, n(RULE.THEORY)))), row(minus, par(i("k"), plus, n(RULE.THEORY)))))],
       `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.`);
-    if (D.luck !== null) add(a, "p", {}, `Your best place has x = ${fixed(D.values[0], 1)} points. That gives L = ${D.luck < 0.001 ? "less than 0.001" : D.luck < 1 ? D.luck.toPrecision(2) : round(D.luck)}: ${D.luck < 0.5 ? `a wrong place this good turns up in ${D.luck < 0.001 ? "less than 1 recording in 1,000" : `about 1 recording in ${Math.round(1 / D.luck)}`}` : "wrong places this good turn up in most recordings"}.`);
+    if (D.luck !== null) add(a, "p", {}, `Your best place has x = ${fixed(D.guess.value, 1)} points. That gives L ${D.luck < 0.001 ? "< 0.001" : `= ${D.luck < 1 ? D.luck.toPrecision(2) : round(D.luck)}`}: ${D.luck < 0.5 ? `a wrong place this good turns up in ${D.luck < 0.001 ? "less than 1 recording in 1,000" : `about 1 recording in ${Math.round(1 / D.luck)}`}` : "wrong places this good turn up in most recordings"}.`);
     code(a, "luck");
     luckPicture(b);
   });

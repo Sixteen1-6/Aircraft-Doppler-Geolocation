@@ -23,7 +23,7 @@
     <p class="lead">Give it a sound file and the day. It listens for passing propeller planes, compares them with every flight of that day, and shows you the place it finds and the mathematics behind it.</p>
     <ul class="needs">
       <li><b>Lower 48 states</b> Not Alaska, Hawaii or another country.</li>
-      <li><b>25 to 60 minutes</b> 10 is the least. Longer ones are cut to an hour.</li>
+      <li><b>40 to 60 minutes</b> 15 is the least, but short ones are rarely found.</li>
       <li><b>Outdoors, planes passing</b> Two propeller planes at the least. Jets don't help.</li>
       <li><b>March 2023 or later</b> Older flights aren't in the public records.</li>
     </ul>
@@ -47,7 +47,7 @@
         <label>Start time <i>if you know it</i> <input id="time" type="time" step="1"></label>
         <label>Give or take <select id="tol"></select></label>
       </div>
-      <p class="small">A start time helps a lot, even a rough one. The file's own time stamp is usually right to a minute.</p>
+      <p class="small">A start time helps, even a rough one. Careful: the time stamp of a file is often when the recording ended.</p>
       <p id="when-note" class="tell" aria-live="polite"></p>
     </fieldset>
 
