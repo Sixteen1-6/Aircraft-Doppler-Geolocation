@@ -194,6 +194,10 @@ Without them nothing changes.
   without it.
 - **Birds:** `bird-locate` v0.1 as it is, with the eBird checklists (`--range gbif`). Verdict "region" gives the 90 %
   region. "No usable bird cue", or a sound file with fewer than 16,000 samples a second: the run goes on without them.
+- **What the birds hear** (*added 15:57 UTC, before anything was measured*): every file is brought to one form first,
+  whatever its rate and channels: one channel, the mean of all (`ffmpeg -ac 1`), at 48,000 samples a second. The search,
+  the hum clock and bird-locate's 14 cases, seven of them with two channels, were always mixed that way. So it is not a new
+  choice, and nothing in the results tells one recorder from another.
 - If a cue can't be made (no network, a package missing), the run goes on without it and says so.
 
 ### How they are used
@@ -266,8 +270,11 @@ For the birds the same minutes at 16 kHz or more, where they exist.
 | --- | --- |
 | A | every recording: no option, hum, birds, both |
 | B | a wrong hum: 18 for each recording, 1 to 6 hours off, 6 on each grid (drawn as above) |
-| C | wrong birds: the regions that were found for the other recordings, where they don't hold the true place |
-| D | a right hum with wrong birds, and a wrong hum with the right birds |
+| C | wrong birds: the regions of 10 other recordings, drawn at random; those that hold the true place are left out when counting |
+| D | a right hum with the wrong birds of C, and the wrong hums of B with the right birds |
+
+*Changed 15:57 UTC, before the first answer:* C and D first asked for the regions of all 33 others. That would have
+taken five hours; 10 of them, drawn at random, are enough to see 1 in 50.
 
 Passed if all of this holds:
 
