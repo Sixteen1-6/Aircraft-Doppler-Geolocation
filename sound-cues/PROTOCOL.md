@@ -272,10 +272,11 @@ For the birds the same minutes at 16 kHz or more, where they exist.
 | B | a wrong hum: 18 for each recording, 1 to 6 hours off, 6 on each grid (drawn as above) |
 | C | wrong birds: the regions of 10 other recordings, drawn at random; those that hold the true place are left out when counting |
 | D | a right hum with the wrong birds of C, and the wrong hums of B with the right birds |
-| E | both wrong at once: 10 wrong hums of B, each with one of the wrong regions of C (*added 16:18 UTC on the audit's advice, before any answer was looked at*) |
+| E | both wrong at once: 10 wrong hums of B, each with one of the wrong regions of C (*added 16:16 UTC on the audit's advice*) |
 
 *Changed 15:57 UTC, before the first answer:* C and D first asked for the regions of all 33 others. That would have
-taken five hours; 10 of them, drawn at random, are enough to see 1 in 50.
+taken five hours; 10 of them, drawn at random, are enough to see 1 in 50. Of the answers, only one had been seen when
+this and set E were written: a trial run of one recording with both options, to check that the program works.
 
 Passed if all of this holds:
 
