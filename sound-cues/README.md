@@ -3,7 +3,7 @@
 The pipeline listens to planes. Two other cues proved their worth: the **mains hum** says when a recording was made, and
 the **birds** say in what part of the country. The hum clock is in this folder. The bird detector has
 [its own](../bird-locate/) and is only measured here. The rest of this page says what we learned about every other cue.
-`./locate` uses none of this. An optional command [lets the hum guide its search](#the-hum-clock-guides-the-search).
+`./locate` uses both if you ask it to: [`--hum` and `--birds`](#the-hum-and-the-birds-in-locate).
 
 ## The hum clock
 
@@ -48,6 +48,9 @@ Read this with care. The matcher was written while looking at the seven clips on
 before the logs of the other two grids were used ([`PROTOCOL.md`](PROTOCOL.md)); on the 17 clips there it dated 10.
 All clips come from one project, one kind of recorder and one week. The sealed clips have not been run.
 
+On 2026-12-24 the finished clock was run on 11 recordings that it had never been tried on: Oyster Bay, a video from
+September 2026, and TS01 to TS10. It dated 5 of them, all within 5 s of the true start and on the right grid.
+
 ### When it can't help
 
 - Nothing electric near the microphone, or a phone or video that filters low sounds out.
@@ -56,67 +59,68 @@ All clips come from one project, one kind of recorder and one week. The sealed c
   its own log.
 - It says when, and which third of the country. It never says where in it.
 
-## The hum clock guides the search
+## The hum and the birds in ./locate
 
-[`./locate`](../flyby/README.md) tries every start time of the day at every place in the country. When the hum clock can
-date the recording, it needs to try only half a minute, on one of the three grids:
+[`./locate`](../flyby/README.md) tries every start time of the day at every place in the country. Other sounds in the
+recording can tell it where to look:
 
 ```bash
-cd sound-cues
-pip install -r ../requirements.txt                    # what ./locate needs
-python -m soundcues.locate recording.flac 2024-04-06
+./locate recording.flac 2024-04-06 --hum
+./locate recording.flac 2024-04-06 --birds
+./locate recording.flac 2024-04-06 --hum --birds
 ```
 
-1. The hum clock dates the recording. If it can't, the usual whole search runs.
-2. The search tries the starts within 15 s of the hum's, in the area of its grid. If it can say "located", that is the
-   answer.
-3. If not, the whole search runs as well, because the hum can be wrong. A place that only the whole search is sure of is
-   named beside the hum's, and the answer is "ambiguous", never "located".
+Both are off unless you ask for them, and both work together with a start, a state or an area that you know. In an
+INPUT.json they are `"hum": true` and `"birds": true`. If the birds should be heard in another file, because the one
+with the planes was made smaller, that is `"birds_audio"`.
 
-`flyby/` is used as it is, not changed, and `./locate` stays the way to search without the hum.
-
-### What it changes
-
-The 11 build clips of the search, given the sound and the date, with the finished search (commit bb07702) on one computer
-with 4 cores:
-
-| | Without the hum | With the hum |
+| | `--hum` | `--birds` |
 | --- | --- | --- |
-| "Located", at the right place (within 2 km) | 2 | **5** |
-| "Located", at a wrong place | 0 | 0 |
-| "Ambiguous", with the right place named | 0 | 1 |
-| "Ambiguous", without it | 2 | 0 |
-| "Not located" | 7 | 5 |
-| Best guess right, whatever the verdict | 5 | **7** |
-| Time for a clip, median | 81 s | **71 s** |
-| Time for all 11 | **15.3 min** | 18.7 min |
+| Says | when the recording began, to 15 s, and on which of the three power grids | a region that holds the place 9 times in 10 |
+| Needs | something electric near by | a file with 16,000 samples a second or more, and birds |
+| Asks the network for | the day's ground motion at some 40 public seismometers | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
+| Takes | 5 to 10 minutes for a new date, then 15 s | 3 minutes for 40 minutes of sound, and as long again to set up the first time |
 
-No clip that was right became wrong. Fewer starts to try means fewer planes that fit by luck, so fewer fly-overs are
-enough to be sure.
+If one of them can't say anything, the search goes on without it, and the answer says why. The sound itself never leaves
+your computer.
 
-The search itself drops from 37 s to 6 s, but listening for planes takes 20 to 50 s either way, and the hum clock adds
-10 s. So the five clips that the hum settles are 32 % faster, and the six that need the whole search after it are 70 %
-slower: five of them listen twice. If the search could be given what was already heard, that would save about 4 of the
-18.7 minutes. The first recording of a new date also needs the grid logs, about 3 minutes for each of the three grids.
+### How they are used
 
-An earlier state of the search gave the same number of "located" ([`PROTOCOL.md`](PROTOCOL.md) has both).
+Neither is always right. So they make a place surer or less sure, but never hide one:
 
-### When the hum is wrong
+- **The hum** asks the search a second question: only starts within 15 s of the hum's, only in the area of its grid. The
+  whole day and the whole country are searched as well. If the planes are sure of another place there, both are named,
+  and the answer is "ambiguous", never "located".
+- **The birds'** region counts as 9 parts of 10 likely. A place inside needs less proof from the planes, a place outside
+  more. If the planes are sure of a place without the birds, it is always named. Beside the hum, the region only says
+  where on that power grid the place probably is, and isn't used if it can't tell.
 
-Each clip was run again with a hum that was wrong on purpose: 1 to 6 hours off, on a grid drawn at random. The two
-places that the whole search is sure of were still named, as "ambiguous". But **one of the 11 was "located" at a wrong
-place**, where two fly-overs happened to fit planes on the wrong grid at the wrong hour. The conditions set beforehand
-allowed none, so that condition failed, with the earlier search and with the finished one.
+[`PROTOCOL.md`](PROTOCOL.md) has the exact rules. They were written down, and corrected by an audit, before anything was
+measured. Two faults in the code came to light during the measurement. What they touched was measured again.
 
-To see how often this happens, 198 more wrong hums were tried, 18 for each clip. One of them gave a wrong "located"
-(one, with the earlier search). The search promises at most 1 in 50 when it only has luck to go on, so the rule was
-left as it was. This second test was thought of after the first had failed. The hum clock itself gave a wrong date in 2
-of 216 tries to fool it, so both going wrong together should be rare. It can happen, and then nothing in the answer
-shows it.
+### What they change
 
-**Read all of this with care.** The search was built on these 11 clips and the hum clock was tried on them, so this shows
-that the two work together, not how often they are right on other recordings. The rules, the conditions and what came of
-them are in [`PROTOCOL.md`](PROTOCOL.md).
+On the 35 real recordings that this project was built with, knowing only the date:
+
+| 35 recordings | neither | `--hum` | `--birds` | both |
+| --- | --- | --- | --- | --- |
+| "located" at the right place | 15 | 19 | 15 | 19 |
+| "located" at a wrong place | 0 | 0 | 0 | 0 |
+| best guess within 2 km, sure or not | 18 | 24 | 18 | 25 |
+
+**The hum helps when it can be read**, which was so in 21 of the 35. **The birds have not helped yet:** they point to
+the right region, but that turned no unsure answer into a sure one. A region as large as theirs [helps when the start is
+roughly known too](../docs/ACCURACY.md#if-an-area-is-only-likely), and that wasn't tried with real birds.
+
+**A wrong hum has a price.** It hardly ever leads to a wrong place, but it makes the program doubt a right one. With 18
+made-up wrong hums for each recording, 2 of 630 answers were "located" at a wrong place. And every answer that was
+rightly "located" without the hum turned into "ambiguous", with the right place named as the best guess. With the birds
+of another recording, 4 of 206 answers were "located" at a wrong place, just within the 1 in 50 that the program allows
+itself, and 24 of 87 right ones were no longer sure. A right place was named every time.
+
+These are not figures for new recordings. The search was built on many of these, and the four that the hum adds are all
+among the 24 on which the hum clock was built. On the 11 others, which the hum clock had never heard, it gave the right
+start for 5 and said nothing for 6. A blind run on 67 sealed recordings is prepared.
 
 ## The other cues
 
@@ -127,8 +131,8 @@ ordinary computer.
 
 | Cue | Can give | Open data to match | Tried here | Verdict |
 | --- | --- | --- | --- | --- |
-| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | 16 of 24 clips dated; 5 of 11 located instead of 2 | use it |
-| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 24 of 24 clips; the region covers 12 % of the country | use it, on sound of 16 kHz or more |
+| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | 21 of 35 recordings dated; 19 located instead of 15 | use it: `./locate --hum` |
+| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 33 of 34 recordings; the region covers 12 % of the country (24 clips); no more of them located | `./locate --birds`, on sound of 16 kHz or more |
 | Rain | places where it rained at that minute | NOAA weather radar, public domain | heard in 2 clips, and the radar agrees; adds at most 1 bit | not worth a step |
 | Thunder | places with lightning near by | NOAA GOES lightning maps, public domain | the tagger hears thunder where the nearest lightning was 1,400 km away | don't use |
 | Train horns | a railway crossing within a few km | US railway crossing inventory, public domain | no clear one in 24 clips | open |
@@ -198,7 +202,9 @@ even a sure "rain" rules out much less than one bird does.
 | --- | --- |
 | [`PROTOCOL.md`](PROTOCOL.md) | how each cue is judged, written before any answer was used |
 | `soundcues/hum.py` | the hum clock's command: decides, and gives the answer |
-| `soundcues/locate.py` | the command that lets the hum guide the search |
+| `soundcues/hints.py` | what the hum and the birds say, for `./locate` |
+| `soundcues/guide.py` | how the search uses them |
+| `soundcues/many.py` | asks many questions about one recording at once, for tests |
 | `soundcues/humclock.py` | the matcher |
 | `soundcues/gridlog.py`, `stations.json` | builds and keeps the grid logs |
 | `tests/` | `python -m pytest sound-cues`, no downloads |

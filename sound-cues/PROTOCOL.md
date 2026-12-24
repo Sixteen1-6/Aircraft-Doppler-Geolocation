@@ -294,3 +294,56 @@ a new rule with new recordings.
 
 After that: TS11 to TS20, counted by someone who holds their answers, then the one joint blind run on the 67 sealed
 ones. Both options stay off by default until then.
+
+### What came of it, 2026-12-24
+
+**Three runs, because the likely areas had two faults.** The first run, all 2,292 questions, ended at 18:57 UTC. At
+19:13 the thread that wrote the likely areas (in `flyby/`) found that they counted luck wrongly for places outside a
+region, far more strictly than the rule says. Some places that are "located" without the birds had come out as "not
+located" with the birds of another recording, which the rule forbids. So all answers with a region were void. The birds
+alone were asked again with the corrected code from 19:46 UTC. At 20:57 the same thread found that a region was also
+taken wrongly beside a certain area, such as the hum's grid. A place in the region now stays as many times likelier than
+one outside it as in the whole country, and the region isn't used if the whole grid lies on one side of its edge ([rules
+of the likely areas](../test-suite/V4_RULES.md)). So the hum and the birds together were asked again from 21:14 UTC. The
+questions, the wrong hums, the regions and the rule on this page stayed the same, but by then I had seen the totals of
+the first run. Every number below is from the last code.
+
+The audit thread counted TS01 to TS10 with its own key; I never saw the places. I counted the other 25.
+
+| A: the date alone | neither | hum | birds | both |
+| --- | --- | --- | --- | --- |
+| right "located" | 15 | 19 | 15 | 19 |
+| wrong "located" | 0 | 0 | 0 | 0 |
+| right best guess | 18 | 24 | 18 | 25 |
+| right "located" lost | | 0 | 0 | 0 |
+
+| Set | Asked | Wrong "located" | Right "located" without the options | of those no longer "located" | the right place named nowhere |
+| --- | --- | --- | --- | --- | --- |
+| B: a wrong hum | 630 | 2 | 270 | 270 | 0 |
+| C: wrong birds (144 left out) | 206 | 4 | 87 | 24 | 0 |
+| D: right hum, wrong birds (97 left out) | 113 | 0 | 39 | 0 | 0 |
+| D: wrong hum, right birds | 612 | 2 | 252 | 252 | 0 |
+| E: both wrong (144 left out) | 206 | 0 | 87 | 87 | 0 |
+
+| Condition | |
+| --- | --- |
+| 1. without the options the same answers as before | so far met: the first 18 of 35 are the same to the last digit, the others are being compared |
+| 2. no right "located" lost, at most 1 of 35 wrong | met: none lost, none wrong |
+| 3. at most 1 in 50 wrong in each set, a right place still named | met, but only just for wrong birds (C): 4 of 206 are wrong, and more than 4 would have failed. Right places were named every time |
+| 4. under 25 minutes and 8 GB | met: 4.6 minutes and 3.1 GB for an hour of sound, with nothing else running |
+
+**The hum does what was hoped, the birds don't.** Right "located" rose by 4 with the hum (expected: 0 to 3), by 0 with
+the birds (0, or 1 fewer) and by 4 with both (2 to 5). So all of the gain is the hum's. The birds added 1 right best
+guess on top of it, and nothing by themselves. By the rule above the birds pass and add nothing, so the person decides
+whether to keep them. The four that the hum adds are all among TS21 to TS44, on which the hum clock was built. Of the
+other 11, the date alone had already located nearly all.
+
+**What a wrong hum costs:** it never hid the right place, but each of the 270 right answers turned from "located" to
+"ambiguous". The rule wants that, because the program can't know whether the hum or the planes are wrong. How often it
+happens depends on how often the hum clock is wrong: of the 21 starts it gave on these recordings, 20 were within 5 s
+and one was 7 s off, all on the right grid.
+
+**What wrong birds cost:** the 4 wrong answers are 2 chance places in 2 recordings, one of them found with three
+regions. And 24 of 87 right answers turned from "located" to "ambiguous". The birds are rarely wrong: 33 of the 34
+regions hold the true place, checked before the search saw any of them, and with the 14 older cases of bird-locate 47 of
+48. That is more than 9 in 10, so the trust stays at 0.9.

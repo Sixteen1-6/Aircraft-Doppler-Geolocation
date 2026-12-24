@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -79,3 +80,23 @@ def log_for(grid, date, out=None, workers=6, log=print):
     finally:
         enf.channels_for = every
     return path if path.exists() else None
+
+
+def logs_for(date, out=None):
+    """{grid: path of its log for the date, or None}. Logs that are missing are built side by side, each by a Python of
+    its own, because most of the time goes into waiting for the data centres."""
+    out = Path(out or folder())
+    day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
+    paths = {g: Path(str(_stem(out, g, day)) + ".csv.gz") for g in GRIDS}
+    missing = [g for g, path in paths.items() if not path.exists()]
+    if missing:
+        print(f"Building the record of the power grid's pitch on {date}, once per date: 4 to 10 minutes", flush=True)
+    running = [subprocess.Popen([sys.executable, "-m", "soundcues.gridlog", g, date, str(out)], cwd=HERE.parent,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) for g in missing]
+    for process in running:
+        process.wait()
+    return {g: path if path.exists() else None for g, path in paths.items()}
+
+
+if __name__ == "__main__":
+    log_for(*sys.argv[1:4])

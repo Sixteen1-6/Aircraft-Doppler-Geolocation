@@ -1,6 +1,9 @@
 """Unit tests without downloads. The hum tests use a real grid log (seismic-enf/results) and noise: a made-up sound is
 fine for checking the arithmetic, but says nothing about how often real clips can be dated."""
+import json
+import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +12,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from soundcues import hum, humclock, locate  # noqa: E402 - found through the path above
+from soundcues import guide, hints, hum, humclock, many  # noqa: E402 - found through the path above
+from flyby import run  # noqa: E402 - hints.py adds its folder to the path
+from flyby.area import Area  # noqa: E402
+from flyby.units import to_degrees, to_map  # noqa: E402
 
 LOG = ROOT.parent / "seismic-enf" / "results" / "US-EAST_20260908T1900_20260908T2230.csv.gz"
 
@@ -92,60 +98,195 @@ def test_the_chance_of_a_wrong_date_follows_the_false_alarm_test():
 HERE = dict(lat=40.0, lon=-90.0, start_utc="2024-04-07 15:00:00")
 NEAR_HERE = dict(lat=40.01, lon=-90.0, start_utc="2024-04-07 15:00:02")
 ELSEWHERE = dict(lat=35.0, lon=-80.0, start_utc="2024-04-07 19:00:00")
-DATED = dict(status="dated", grid="US-EAST", start_s=54_000, start_utc="2024-04-07T15:00:00Z",
-             area=hum.AREAS["US-EAST"])
 
 
 def answer(outcome, guess):
-    return dict(outcome=outcome, reason=f"{outcome} for a reason", guess=guess, line=outcome, seconds={"search": 1.0},
-                places=[guess] if guess and outcome != "not located" else [])
+    return run.Answer(dict(outcome=outcome, reason=f"{outcome} for a reason", guess=guess,
+                           places=[guess] if guess and outcome != "not located" else []), None)
 
 
-def located(tmp_path, hum_says, near, whole):
-    """What the command says, and which searches it asked for: the allowed starts and the area of each."""
-    asked = []
-
-    def search(audio, date, data, folder, starts, area, cores):
-        asked.append((starts, area))
-        return near if starts else whole
-
-    out = locate.locate(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path / "run", clock=lambda *a: hum_says,
-                        search=search)
-    assert (tmp_path / "run" / "outcome.json").exists()
-    return out, asked
+def combined(plain, hummed, against=False, bare=None):
+    counts, changes, other = guide.combine(plain, bare or plain, hummed, against)
+    return counts.outcome | changes | dict(other=other)
 
 
-def test_without_a_date_from_the_hum_the_whole_search_answers(tmp_path):
-    out, asked = located(tmp_path, dict(status="not dated"), None, answer("located", HERE))
-    assert asked == [(None, None)]
-    assert (out["outcome"], out["guess"]) == ("located", HERE)
+def test_a_place_that_contradicts_the_hum_is_named_but_never_called_located():
+    for hummed in (answer("not located", HERE), answer("located", HERE)):
+        out = combined(answer("located", ELSEWHERE), hummed)
+        assert (out["outcome"], out["guess"], out["places"]) == ("ambiguous", ELSEWHERE, [ELSEWHERE, HERE])
+        assert "the planes and the mains hum contradict" in out["reason"]
 
 
-def test_a_sure_place_at_the_hums_time_needs_no_other_search(tmp_path):
-    out, asked = located(tmp_path, DATED, answer("located", HERE), None)
-    assert asked == [([(53_985, 54_015)], (24.0, -108.0, 50.0, -66.0))]
-    assert (out["outcome"], out["guess"]) == ("located", HERE)
+def test_a_place_that_only_the_birds_stand_against_is_named_too():
+    """The hum's question and the plain one agree on a place where the birds live. Without the birds the planes are sure
+    of another."""
+    out = combined(answer("ambiguous", HERE), answer("located", HERE), bare=answer("located", ELSEWHERE))
+    assert (out["outcome"], out["places"]) == ("ambiguous", [ELSEWHERE, HERE]) and "the birds" in out["reason"]
 
 
-def test_a_place_that_contradicts_the_hum_is_named_but_never_called_located(tmp_path):
-    out, asked = located(tmp_path, DATED, answer("not located", HERE), answer("located", ELSEWHERE))
-    assert len(asked) == 2
-    assert out["outcome"] == "ambiguous"
-    assert out["places"] == [ELSEWHERE, HERE]
-    assert "35.00000, -80.00000" in locate.line(out)
+def test_both_questions_at_one_place_give_the_surer_verdict():
+    assert combined(answer("located", NEAR_HERE), answer("ambiguous", HERE))["outcome"] == "located"
+    assert combined(answer("ambiguous", NEAR_HERE), answer("located", HERE))["guess"] == HERE
 
 
-def test_both_searches_at_one_place_give_the_surer_verdict(tmp_path):
-    out, _ = located(tmp_path, DATED, answer("ambiguous", HERE), answer("located", NEAR_HERE))
-    assert (out["outcome"], out["guess"]) == ("located", NEAR_HERE)
+def test_the_same_place_at_another_time_is_another_answer():
+    later = HERE | dict(start_utc="2024-04-07 16:00:00")
+    assert combined(answer("located", later), answer("ambiguous", HERE))["outcome"] == "ambiguous"
+    assert combined(answer("ambiguous", later), answer("not located", HERE))["other"] == later
 
 
-def test_a_guess_elsewhere_doesnt_change_what_the_search_with_the_hum_says(tmp_path):
-    out, _ = located(tmp_path, DATED, answer("not located", HERE), answer("ambiguous", ELSEWHERE))
-    assert (out["outcome"], out["guess"], out["places"]) == ("not located", HERE, [])
-    assert "best guess 40.00000, -90.00000" in locate.line(out)
-    assert "the whole search's best guess: 35.00000, -80.00000" in locate.line(out)
-    out, _ = located(tmp_path, DATED, answer("ambiguous", HERE), answer("not located", ELSEWHERE))
-    assert (out["outcome"], out["places"], out["other"]) == ("ambiguous", [HERE], ELSEWHERE)
-    out, _ = located(tmp_path, DATED, answer("not located", None), answer("not located", ELSEWHERE))
-    assert (out["outcome"], out["guess"]) == ("not located", ELSEWHERE)
+def test_a_guess_elsewhere_doesnt_change_what_the_hums_question_says():
+    out = combined(answer("ambiguous", ELSEWHERE), answer("located", HERE))
+    assert (out["outcome"], out["guess"], out["other"]) == ("located", HERE, ELSEWHERE)
+    assert combined(answer("not located", ELSEWHERE), answer("not located", None))["guess"] == ELSEWHERE
+
+
+def test_a_hum_against_what_the_person_said_can_only_object():
+    given = answer("located", HERE)
+    assert combined(given, answer("ambiguous", ELSEWHERE), against=True)["outcome"] == "located"
+    out = combined(given, answer("located", ELSEWHERE), against=True)
+    assert (out["outcome"], out["places"]) == ("ambiguous", [ELSEWHERE, HERE])
+
+
+EAST_HUM = hints.Hint(True, "A cue says so", window=(53_985, 54_015), area=hints.served("US-EAST"))
+LIVE = Area("where they live", lambda y, x: (to_degrees(y, x)[0] > 40) & (to_degrees(y, x)[1] > -80), hints.TRUST)
+WARBLERS = hints.Hint(True, "Warblers", area=LIVE)
+
+
+def there(area, lat, lon):
+    return bool(area.holds(*to_map(np.array([lat]), np.array([lon])))[0])
+
+
+def planned(starts=None, area=None, **said):
+    return guide.plan("2024-04-07", run.question("2024-04-07", starts, area), said)
+
+
+def test_without_hints_that_tell_anything_only_the_plain_question_is_asked():
+    plan = planned(hum=hints.Hint(False, "No hum"))
+    assert plan.plain is plan.bare and (plan.hummed, plan.notes) == (None, ["No hum"])
+
+
+def test_the_hum_asks_a_second_question_and_the_birds_count_in_both():
+    plan = planned([(50_000, 54_000), (60_000, 61_000)], (35, -110, 45, -70), hum=EAST_HUM, birds=WARBLERS)
+    assert not plan.against and plan.hummed.windows == [(53_985, 54_000)] and len(plan.plain.windows) == 2
+    assert there(plan.plain.area, 41, -109) and not there(plan.hummed.area, 41, -109)
+    assert there(plan.hummed.area, 41, -75) and not there(plan.hummed.area, 48, -75)      # not so far north, they said
+    assert plan.plain.likely is plan.hummed.likely is LIVE and plan.bare.likely is None
+
+
+def test_a_hum_from_another_time_or_grid_is_asked_by_itself():
+    for plan in (planned([(0, 3600)], hum=EAST_HUM), planned(None, (35, -120, 45, -112), hum=EAST_HUM)):
+        assert plan.against and plan.hummed.windows == [EAST_HUM.window] and there(plan.hummed.area, 41, -75)
+        assert "contradicts" in plan.notes[0]
+
+
+def test_birds_that_live_nowhere_near_what_the_person_said_are_left_out():
+    plan = planned(None, (28, -100, 35, -90), birds=WARBLERS)
+    assert plan.plain.likely is None and "left out" in plan.notes[0]
+
+
+def test_the_hum_as_a_hint(monkeypatch, tmp_path):
+    said = dict(status="dated", grid="US-EAST", start_s=54_000, start_utc="2024-04-07T15:00:00Z",
+                area=hum.AREAS["US-EAST"])
+    monkeypatch.setattr(hints.gridlog, "logs_for", lambda date, out: {})
+    monkeypatch.setattr(hints.hum, "date_clip", lambda audio, date, logs: said)
+    hint = hints.from_hum(Path("clip.flac"), "2024-04-07", tmp_path)
+    assert hint.told and hint.window == (53_985, 54_015)
+    assert there(hint.area, 40, -74) and not there(hint.area, 40, -120)
+    said = dict(status="not dated", lead=0.4)
+    hint = hints.from_hum(Path("clip.flac"), "2024-04-07", tmp_path)
+    assert not hint.told and hint.window is None and "too faint" in hint.text
+
+
+def test_a_hint_that_fails_is_left_out(monkeypatch, tmp_path):
+    def offline(*a, **k):
+        raise OSError("no network")
+
+    monkeypatch.setattr(hints.gridlog, "logs_for", offline)
+    hint = hints.from_hum(Path("clip.flac"), "2024-04-07", tmp_path)
+    assert not hint.told and "no network" in hint.text
+    hint = hints.from_birds(tmp_path / "missing.flac", "2024-04-07", tmp_path, tmp_path / "birds")
+    assert not hint.told and "missing.flac" in hint.text
+
+
+def test_birds_need_a_high_enough_sound(monkeypatch, tmp_path):
+    monkeypatch.setattr(hints, "_one_channel", lambda audio, out: 4000)
+    monkeypatch.setattr(hints.subprocess, "run", lambda *a, **k: pytest.fail("bird-locate was started"))
+    hint = hints.from_birds(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path / "birds")
+    assert not hint.told and "16,000" in hint.text and "4,000" not in hint.text
+
+
+@pytest.mark.parametrize("rate, channels", [(16_000, 1), (22_050, 2), (44_100, 1), (48_000, 2), (96_000, 2)])
+def test_every_recording_reaches_the_birds_in_one_form(tmp_path, rate, channels):
+    left = (np.random.default_rng(1).normal(0, 3000, rate)).astype("<i2")
+    with wave.open(str(tmp_path / "in.wav"), "wb") as w:
+        w.setparams((channels, 2, rate, 0, "NONE", ""))
+        w.writeframes(np.stack([left] * channels, 1).tobytes())
+    assert hints._one_channel(tmp_path / "in.wav", tmp_path / "out.flac") == rate
+    raw = subprocess.run([humclock.ffmpeg(), "-i", str(tmp_path / "out.flac"), "-f", "null", "-"], capture_output=True,
+                         text=True).stderr
+    assert "48000 Hz, mono" in raw
+
+
+def test_the_birds_region_is_read_from_a_finished_run(tmp_path):
+    """All of the chance in one cell on Lake Erie's shore: that cell counts, and so does the water beside it."""
+    sys.path.insert(0, str(hints.BIRDS))
+    from birdloc import grid
+    from birdloc.config import DEFAULT
+
+    g = grid.grid_for(DEFAULT)
+    cell = g.locate_cell(41.6, -81.6)[0]
+    np.save(tmp_path / "posterior.npy", np.eye(1, g.n_cells, cell)[0] * 0.95 + 0.05 / g.n_cells)
+    result = dict(verdict="region", verdict_reason="", n_species_used=1, species=[dict(common_name="Killdeer")],
+                  regions={"90": dict(share_of_conus=0.0001)})
+    (tmp_path / "result.json").write_text(json.dumps(result))
+    hint = hints.read_birds(tmp_path)
+    s, w, n, e = g.bounds(cell)
+    assert hint.told and hint.facts["species"] == ["Killdeer"]
+    assert there(hint.area, (s + n) / 2, (w + e) / 2) and not there(hint.area, 35, -100)
+
+
+def test_what_the_hints_said_is_in_the_answer(monkeypatch, tmp_path):
+    class Recording:
+        def __init__(self, *a):
+            pass
+
+        def ask(self, q):
+            return answer("located", ELSEWHERE) if q.windows == run.WHOLE_DAY else (
+                answer("not located", HERE))
+
+        def write(self, a, folder, notes):
+            return a.outcome | dict(notes=notes, seconds={"search": 1.0})
+
+    monkeypatch.setattr(guide.run, "Recording", Recording)
+    monkeypatch.setattr(guide.hints, "from_hum", lambda *a: EAST_HUM)
+    monkeypatch.setattr(guide.hints, "from_birds", lambda *a: hints.Hint(False, "No birds", {"status": "failed"}))
+    guide.locate(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path, hum=True, birds=Path("high.flac"))
+    out = json.loads((tmp_path / "outcome.json").read_text())
+    assert (out["outcome"], out["notes"]) == ("ambiguous", ["A cue says so", "No birds"])
+    assert out["seconds"].keys() == {"hints", "search"}
+    assert out["hints"]["birds"] == dict(told=False, text="No birds", status="failed")
+
+
+def test_many_questions_get_the_answers_that_each_would_get_alone():
+    """And no question is asked twice: those about the same starts are asked together."""
+    class Recording:
+        groups, asked = [], []
+
+        def together(self, questions):
+            self.groups.append(len(questions))
+
+        def ask(self, q):
+            self.asked.append(q)
+            return answer("located", ELSEWHERE if q.windows == run.WHOLE_DAY else HERE)
+
+    given, quiet = run.question("2024-04-07"), hints.Hint(False, "No hum")
+    plans = {name: guide.plan("2024-04-07", given, said) for name, said in dict(
+        none={}, quiet=dict(hum=quiet), hum=dict(hum=EAST_HUM), both=dict(hum=EAST_HUM, birds=WARBLERS)).items()}
+    recording = Recording()
+    out = many.answers(recording, plans)
+    assert sorted(recording.groups) == [2, 2] and len(recording.asked) == 4
+    alone = {name: guide.settle(recording.ask, plan) for name, plan in plans.items()}
+    assert {k: (a.outcome, notes) for k, (a, notes) in out.items()} == {
+        k: (a.outcome, notes) for k, (a, notes) in alone.items()}
+    assert [out[k][0].outcome["outcome"] for k in plans] == ["located", "located", "ambiguous", "ambiguous"]

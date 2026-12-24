@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import shutil
 import subprocess
 from dataclasses import dataclass
 
@@ -38,8 +39,17 @@ def frame_s(h):
     return 32 if h <= 3 else 16 if h <= 8 else 8
 
 
+def ffmpeg():
+    """The program that reads sound files: the computer's own, else the one that comes with imageio-ffmpeg."""
+    exe = shutil.which("ffmpeg")
+    if exe is None:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+    return exe
+
+
 def load_audio(path, fs=FS):
-    raw = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", str(fs),
+    raw = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", str(fs),
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32)
 

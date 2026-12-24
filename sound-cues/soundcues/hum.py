@@ -46,10 +46,10 @@ def decide(matches, day0):
     return out
 
 
-def date_clip(audio, date, logs=None, log=print):
+def date_clip(audio, date, logs=None):
     """logs: {grid: path of its log}; built from public seismometers when not given."""
     if logs is None:
-        logs = {g: gridlog.log_for(g, date, log=log) for g in gridlog.GRIDS}
+        logs = gridlog.logs_for(date)
     logs = {g: p for g, p in logs.items() if p}
     if not logs:
         return {"status": "not dated", "why": "no grid log for this day"}
@@ -69,7 +69,7 @@ def main():
     ap.add_argument("audio")
     ap.add_argument("date", help="UTC date, YYYY-MM-DD")
     a = ap.parse_args()
-    print(json.dumps(date_clip(a.audio, a.date, log=lambda s: print(s, flush=True)), indent=1))
+    print(json.dumps(date_clip(a.audio, a.date), indent=1))
 
 
 if __name__ == "__main__":

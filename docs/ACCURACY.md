@@ -398,10 +398,12 @@ one "located" in 10 of 1,440, about 1 in 140.
 ### If an area is only likely
 
 Since version 4.3 a program can hand over [a region with a trust](../flyby/README.md#if-an-area-is-only-likely), such as
-the one the birds in the recording point to. There is no option for that by itself. It was tested by a rule of its own,
-again written down before measuring, on all 35 recordings that the program was built on or has been changed after. The
-regions were circles drawn at random, with a trust of 9 in 10 unless the table says something else. Each recording was
-asked with the date alone, with the start known to half an hour, and with the start known to 15 seconds.
+the one the birds in the recording point to. `./locate --birds` does that, and [what it
+brings](../sound-cues/#what-they-change) was measured with real birds. Before that, the region itself was tested by a
+rule of its own, again written down before measuring, on all 35 recordings that the program was built on or has been
+changed after. The regions were circles drawn at random, with a trust of 9 in 10 unless the table says something else.
+Each recording was asked with the date alone, with the start known to half an hour, and with the start known to 15
+seconds.
 
 | Region | Questions | "Located" at the right place | At a wrong one |
 | --- | --- | --- | --- |

@@ -16,11 +16,11 @@ fate of every early branch and a list of every path that ever held an answer, is
 | Parked code that never runs (mode K) | [`walkthrough/oyster_bay/us/parked/`](walkthrough/oyster_bay/us/parked/), explained in [`PARKED_MODE_K.md`](walkthrough/oyster_bay/us/PARKED_MODE_K.md) |
 | The two packages v3.3 is built on | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) (`afg`: sound), [`flyover-locate/`](flyover-locate/) (`flyloc`: flight data and maps; `flyby/` reads the flight archive and downloads with it too) |
 | Oyster Bay, step by step | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) |
-| Dating a recording by its mains hum, and other sound cues | [`sound-cues/`](sound-cues/), with [`seismic-enf/`](seismic-enf/), which rebuilds the power grid's pitch from public seismometers (neither is part of the pipeline yet) |
+| Dating a recording by its mains hum, and other sound cues | [`sound-cues/`](sound-cues/), with [`seismic-enf/`](seismic-enf/), which rebuilds the power grid's pitch from public seismometers (`./locate --hum`) |
 | The website, and its walkthrough of the whole project | [`site/`](site/), [`site/how/`](site/how/) |
 | Test clips, tools and run records | [`test-suite/`](test-suite/) |
 | Reports on outside tools | [`evaluations/`](evaluations/) |
-| Placing a recording by its birds (not part of the pipeline) | [`bird-locate/`](bird-locate/) |
+| Placing a recording by its birds (`./locate --birds`) | [`bird-locate/`](bird-locate/) |
 | Map tools and setup scripts | [`viz/`](viz/), [`scripts/`](scripts/) |
 | The website, and visitors' own recordings | [`site/`](site/); [`visitors/`](visitors/) searches what is sent from [`site/locate/`](site/locate/) |
 | Old plans, reviews and hand-offs | [`docs/history/`](docs/history/) (kept as a record; nothing there describes how the pipeline works today) |
