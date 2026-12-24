@@ -141,13 +141,28 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     assert path.name == job.name_of(REPLY) + ".bin"
     a = node("open", answer=base64.b64encode(path.read_bytes()).decode(), reply=REPLY)
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
-    data = json.loads(re.search(r"= (\{.*\});$", a["math"], re.M)[1])
-    assert data["run"]["asked"] == ["2026-09-08", "--start", "2026-09-08T19:17:30Z", "--tol", "15"]
-    assert data["rules"] == {"SURE": 0.02} and data["lead"] == 5.0
-    assert data["code"]["verdict"]["text"] == "def decide(x):\n    return x" and "picture" not in data["code"]
-    assert "</script>" not in re.search(r"= (\{.*\});$", a["math"], re.M)[1]
+    assert a["run"]["asked"] == ["2026-09-08", "--start", "2026-09-08T19:17:30Z", "--tol", "15"]
+    assert a["rules"] == {"SURE": 0.02} and a["lead"] == 5.0
+    assert a["code"]["verdict"]["text"] == "def decide(x):\n    return x" and "picture" not in a["code"]
+    assert a["report"].count(job.GAP) == 1 and "located" not in a["report"]      # the page fills the gap
     said = capfd.readouterr()
     assert said.out == said.err == ""          # the public log must not hold a word about it
+
+
+def test_the_report_gets_all_points(program, tmp_path):
+    """The script that is run instead of ./locate: the same packages, the same program, one number set."""
+    (program / "flyby" / "report.py").write_text("LISTED = 12\n")
+    (program / "locate").write_text("""#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# ///
+import sys
+from flyby import report
+print(report.LISTED, sys.argv[1:], __name__)
+""")
+    said = subprocess.run(["uv", "run", "--script", job.with_points(tmp_path / "d"), "a b", "--c"], capture_output=True,
+                          text=True, check=True).stdout
+    assert said == f"{job.LISTED} ['a b', '--c'] __main__\n"
 
 
 def test_a_search_that_fails_is_answered_too(pem, program, tmp_path):
@@ -300,8 +315,16 @@ def test_serve(program, tmp_path):
 @pytest.mark.skipif(not (job.REPO / "flyby" / "report.html").exists(), reason="this copy has no flyby/ yet")
 def test_the_search_is_as_expected():
     template = (job.REPO / "flyby" / "report.html").read_text(encoding="utf-8")
-    page = job.math_page(template.replace("/*DATA*/null", '{"outcome":"located"}'), 3.5)
-    data = json.loads(re.search(r"= (\{.*\});$", page, re.M)[1])
-    assert data["run"] == {"outcome": "located"}
-    assert set(data["code"]) == set(job.SHOWN)
-    assert {"SURE", "LEAD", "TAIL", "THEORY"} <= set(data["rules"])
+    data, page = job.taken_apart(template.replace(job.GAP, '{"outcome":"located"}'))
+    assert data == {"outcome": "located"} and page == template
+    assert set(job.code_shown()) == set(job.SHOWN)
+    assert {"SURE", "LEAD", "TAIL", "THEORY"} <= set(job.rules())
+
+
+@pytest.mark.skipif(not (job.REPO / "flyby" / "report.html").exists(), reason="this copy has no flyby/ yet")
+def test_the_report_lists_the_points_that_the_page_promises(tmp_path):
+    """with_points() sets a number that the search's report has, and changes nothing else."""
+    report = (job.REPO / "flyby" / "report.py").read_text(encoding="utf-8")
+    assert re.search(r"^LISTED = \d+", report, re.M) and "min(LISTED, " in report
+    script = job.with_points(tmp_path).read_text(encoding="utf-8")
+    assert f"report.LISTED = {job.LISTED}\n" in script and script.startswith("# /// script\n")

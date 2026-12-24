@@ -1,8 +1,9 @@
 # Visitors locate their own recordings
 
 On the page [`site/locate/`](../site/locate/) anyone can choose an audio file, give its date and, if they know it, about
-when it starts. They get back where in the lower 48 states it was made, a deck that goes through the mathematics with the
-numbers of their recording, and the full report. The search itself is `./locate`, unchanged. It runs on GitHub's
+when it starts. They get back where in the lower 48 states it was made, or the 15 points that fit best if no place stands
+out, then slides that go through the mathematics with the numbers of their recording, and the full report. The search
+itself is `./locate`, unchanged. It runs on GitHub's
 computers (GitHub Actions), at most 4 times a day, or on a computer of your own.
 
 **The page is closed until its owner opens it.** Until then it shows everything but says that sending isn't open yet.
@@ -19,6 +20,18 @@ computers (GitHub Actions), at most 4 times a day, or on a computer of your own.
    recording, searches and locks the answer, `answer` publishes the locked answer on the branch `answers` and tells the
    visitor under their request.
 6. The visitor opens the private link. The page fetches the answer and unlocks it in the browser.
+
+## What the answer shows
+
+- **Located:** the place on a map, with the planes that gave it away flying past.
+- **Not sure:** the 15 points that fit best, ranked, on a map and in a list with the score of each. The page says that
+  they are guesses and that the real place may be none of them. `./locate` lists 12 places in its report; `job.py` sets
+  that one number to 15 (`LISTED`) and changes nothing else, so the search and its verdict are the same.
+- **Both:** a replay of the fly-overs, eight slides with the mathematics, the code behind each slide, the full report, and
+  a button that saves all of it as one file that works without the internet.
+
+Two real answers are on the page to look at: [`#example`](../site/locate/example.json), the hour from Oyster Bay, and
+[`#example-unsure`](../site/locate/example-unsure.json), only its first 20 minutes with the start known to 30 minutes.
 
 ## Who can see what
 
@@ -86,9 +99,10 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 
 | File | What it does |
 | --- | --- |
-| [`site/locate/`](../site/locate/) | the page: `sound.js` makes the sound small, `lock.js` locks and unlocks, `when.js` reads the dates and times |
-| [`job.py`](job.py) | unlocks a request, runs `./locate`, writes the deck, locks the answer |
-| [`math.html`](math.html) | the deck; the code on its slides is read from the running search, so it can't go out of date |
+| [`site/locate/page.js`](../site/locate/page.js) | the page's flow; `sound.js` makes the sound small, `when.js` reads the dates and times, `lock.js` locks and unlocks, `sky.js`, `strip.js`, `draw.js` and `day.js` draw what moves |
+| [`site/locate/answer.js`](../site/locate/answer.js) | the answer: `finding.js` is the map, `replay.js` the fly-overs, `deck.js` the slides, `chart.js`, `place.js` and `ink.js` help them, `keep.js` saves it as one file |
+| [`site/how/`](../site/how/) | the parts that the page shares with the walkthrough: style, moving pictures, physics, maps |
+| [`job.py`](job.py) | unlocks a request, runs `./locate`, locks the answer; the code on the slides is read from the running search, so it can't go out of date |
 | [`gate.py`](gate.py) | the limit per day, and what the visitor is told |
 | [`publish.py`](publish.py) | the branch `answers` |
 | [`new_key.py`](new_key.py) | the pair of keys |

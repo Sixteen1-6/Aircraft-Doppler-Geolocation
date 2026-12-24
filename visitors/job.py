@@ -41,7 +41,9 @@ RATE = 2000                                    # Hz, of the samples that the pag
 SHORTEST, LONGEST = 15 * 60, 60 * 60           # s, as on the page (when.js)
 BIGGEST = 25_000_000                           # bytes: GitHub takes no larger attachment
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
-# The functions that each slide of the mathematics is about, shown on it as they are in the program
+LISTED = 15                                    # places that the answer lists, best first
+GAP = "/*DATA*/null"                           # stands in the report page for its data
+# The functions that the slides of the mathematics (site/locate/deck.js) show, as they are in the program
 SHOWN = {"picture": ("listen", "picture"), "curve": ("match", "curve"), "share": ("match", "share"),
          "worth": ("match", "worth"), "odds": ("match", "odds"), "solve": ("solve", "_pull"),
          "luck": ("verdict", "by_luck"), "verdict": ("verdict", "decide")}
@@ -147,25 +149,42 @@ def rules():
             and isinstance(x.targets[0], ast.Name) and isinstance(x.value, ast.Constant)}
 
 
-def math_page(report, lead):
-    """The mathematics, step by step, with the numbers of this recording: math.html with the report page's data.
-    lead: how many points the best place is ahead of any other."""
+def taken_apart(report):
+    """The report page's data, and the page with a gap where they were, which site/locate/answer.js fills again."""
     data = re.search(r"^const D = (\{.*\});$", report, re.M)
     if not data:
-        raise ValueError("the report page holds its data in another way than math_page() expects")
-    everything = json.dumps(dict(run=json.loads(data[1]), code=code_shown(), rules=rules(), lead=lead),
-                            separators=(",", ":"))
-    page = (HERE / "math.html").read_text(encoding="utf-8")
-    return page.replace("/*DATA*/null", everything.replace("<", "\\u003c"))
+        raise ValueError("the report page holds its data in another way than taken_apart() expects")
+    return json.loads(data[1]), report[:data.start(1)] + GAP + report[data.end(1):]
+
+
+def with_points(data):
+    """The path of a script that is ./locate, but its report lists the best LISTED places. Nothing else is different:
+    the search and its verdict don't know that number. The packages it needs are read from ./locate itself."""
+    program = REPO / "locate"
+    if not (REPO / "flyby" / "report.py").exists():
+        return program
+    needs = re.search(r"^# /// script\n(?:#.*\n)*?# ///\n", program.read_text(encoding="utf-8"), re.M)[0]
+    script = data / f"locate_{LISTED}.py"
+    data.mkdir(parents=True, exist_ok=True)
+    script.write_text(f"""{needs}import runpy
+import sys
+
+sys.path.insert(0, {str(REPO)!r})
+from flyby import report
+
+report.LISTED = {LISTED}
+runpy.run_path({str(program)!r}, run_name="__main__")
+""", encoding="utf-8")
+    return script
 
 
 def search(folder, data, patience=PATIENCE):
-    """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and the two pages."""
+    """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows."""
     request = json.loads((folder / "request.json").read_text())
     name, asked = name_of(request["reply"]), {k: request[k] for k in ("date", "start", "tol")}
     results = data / "results" / name
-    command = ["uv", "run", "--script", str(REPO / "locate"), str(folder / "recording.wav"), request["date"], "--start",
-               request["start"], "--tol", str(request["tol"]), "--name", name, "--data", str(data)]
+    command = ["uv", "run", "--script", str(with_points(data)), str(folder / "recording.wav"), request["date"],
+               "--start", request["start"], "--tol", str(request["tol"]), "--name", name, "--data", str(data)]
     log = folder / "log.txt"
     try:
         with open(log, "wb") as out:
@@ -177,9 +196,10 @@ def search(folder, data, patience=PATIENCE):
     said = log.read_text(encoding="utf-8", errors="replace").replace(str(folder), "").replace(str(data), "")
     if code == 0 and (results / "outcome.json").exists():
         found = json.loads((results / "outcome.json").read_text())
-        report = (results / "report" / "index.html").read_text(encoding="utf-8")
+        shown, report = taken_apart((results / "report" / "index.html").read_text(encoding="utf-8"))
         return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], luck=found["luck"],
-                    seconds=round(sum(found["seconds"].values())), report=report, math=math_page(report, found["lead"]))
+                    lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
+                    rules=rules(), report=report)
     if not why:
         last = [x[8:] for x in said.splitlines() if x.startswith("locate: ")]
         why = last[-1] if code and last and "Traceback" not in said else "the program stopped with an error"

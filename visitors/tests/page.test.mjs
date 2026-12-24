@@ -1,8 +1,11 @@
 // Tests of the upload page's parts that need no browser: node --test visitors/tests/page.test.mjs
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import {length, toUtc, when} from "../../site/locate/when.js";
 import {RATE, Reducer, readWavHeader, reduce, SoundError, toSixteenBits} from "../../site/locate/sound.js";
+import {standalone} from "../../site/locate/keep.js";
 import {nameOf, newReplyKey, toBytes, toText, zip} from "../../site/locate/lock.js";
 
 const NOW = Date.parse("2026-12-24T00:00:00Z");
@@ -128,4 +131,29 @@ test("keys, names and the zip file", async () => {
   const z = Buffer.from(zip("a.sealed", Uint8Array.of(1, 2, 3)));
   assert.equal(z.length, 30 + 8 + 3 + 46 + 8 + 22);
   assert.equal(z.readUInt32LE(14), 0x55bc801d);                    // crc32 of 1, 2, 3
+});
+
+const example = name => JSON.parse(readFileSync(new URL(`../../site/locate/${name}.json`, import.meta.url)));
+
+test("both examples are real answers with 15 ranked places", () => {
+  for (const [name, outcome] of [["example", "located"], ["example-unsure", "not located"]]) {
+    const a = example(name), values = a.run.places.map(p => p.value);
+    assert.equal(a.outcome, outcome);
+    assert.equal(values.length, 15);
+    assert.deepEqual(values, values.toSorted((x, y) => y - x));
+    assert.equal(a.report.split("/*DATA*/null").length, 2);
+  }
+});
+
+test("a saved answer is one file without anything left to load", async () => {
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => ({text: async () => readFileSync(new URL(url), "utf8")});
+  try {
+    const page = await standalone(example("example-unsure")), code = /<script type="module">\n(.*)<\/script>/s.exec(page)[1];
+    assert.doesNotMatch(code, /^(import|export) /m);
+    assert.equal(page.match(/<\/script/g).length, 1);
+    execFileSync(process.execPath, ["--check", "--input-type=module", "-"], {input: code});
+  } finally {
+    globalThis.fetch = kept;
+  }
 });

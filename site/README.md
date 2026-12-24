@@ -18,7 +18,8 @@ Its pictures come from one real run on the Oyster Bay recording, made by two scr
 | [`tools/day.py`](tools/day.py) | `data/tracks.webp` (every flight that day as one density picture), `data/day.json` (what each step left) | a finished run of steps 1 to 5 on `recordings/oyster_bay` |
 
 [`locate/`](locate/) is the page where visitors send their own recordings. [`visitors/`](../visitors/README.md) explains it,
-and how to open it; until then the front page doesn't link to it.
+and how to open it; until then the front page doesn't link to it. Its map of the states, `locate/states.json`, is made by
+[`tools/states.py`](tools/states.py). [`how/`](how/) holds the parts that it shares with the walkthrough page.
 
 Data credits are at the bottom of the page and in [`CREDITS.md`](../CREDITS.md). When a new run changes a number, update
 the text in `index.html` too: the counts in the first list are read from `day.json`, the results section is written by

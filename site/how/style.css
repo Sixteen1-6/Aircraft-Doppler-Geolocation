@@ -1,0 +1,240 @@
+/* The walkthrough page. Colours and type follow the landing page (../style.css). Everywhere on this page, in words,
+   formulas and pictures: blue is what the microphone hears, ink (white on pictures) is what the flight data says, and
+   pink is where you are, the thing the program looks for. */
+@font-face { font-family: "Fira Math"; src: url(fonts/fira-math.woff2) format("woff2"); font-display: swap }
+:root {
+  color-scheme: light dark;
+  --blue: light-dark(#14488f, #103a75);
+  --deep: light-dark(#0d3167, #0a2850);
+  --stage: #0a2850;
+  --pink: #ff6aa9;
+  --bg: light-dark(#ffffff, #0a1a33);
+  --tint: light-dark(#e6eff9, #0f2546);
+  --ink: light-dark(#10264a, #e8effa);
+  --soft: light-dark(#4a5d7d, #a9bbd6);
+  --line: light-dark(#c3d2e6, #2c4771);
+  --hear: light-dark(#0f5fc9, #7db8ff);
+  --you: light-dark(#c2126b, #ff6aa9);
+  --head: Jost, "Century Gothic", Futura, sans-serif;
+  --body: B612, Verdana, sans-serif;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+/* Whatever is scrolled to stays clear of the header. (As scroll-padding on html, every step of the Tab key through the
+   header would move the page.) No smooth scrolling: it would start every picture on a long way, and land wrong. */
+main *, footer { scroll-margin-top: 72px }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.62 var(--body); overflow-x: clip }
+.band { padding: clamp(40px, 5.4vw, 84px) max(5vw, 16px, calc(50vw - 620px)) }
+.blue { background: var(--blue); color: #fff }
+.deep { background: var(--deep); color: #fff }
+.tint { background: var(--tint) }
+h1, h2, h3, h4, .mark, .part b { font-family: var(--head); font-weight: 600; line-height: 1.08; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(32px, 4.2vw, 56px) }
+h2 { font-size: clamp(28px, 3.2vw, 42px) }
+h3 { font-size: 22px; line-height: 1.2 }
+h4 { font-size: 18px; line-height: 1.25 }
+p { margin: 0 0 1em; max-width: 66ch }
+p:last-child { margin-bottom: 0 }
+a { color: inherit; text-underline-offset: 3px }
+a:hover { text-decoration-thickness: 2px }
+ul, ol { margin: 0 0 1em; padding-left: 1.2em; max-width: 66ch }
+li { margin: 0 0 .4em }
+img, canvas { max-width: 100% }
+.small, figcaption { font-size: 14px; line-height: 1.5 }
+.scroll { overflow-x: auto }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip { position: absolute; left: -999px }
+.skip:focus { left: 8px; top: 8px; background: #fff; color: #10264a; padding: 10px; z-index: 30 }
+:focus-visible { outline: 3px solid var(--you); outline-offset: 3px }
+.hear { color: var(--hear) } .you { color: var(--you) } .know { color: inherit; font-weight: 700 }
+b.hear, b.you, output.hear, output.you { font-weight: 700 }
+output, .num { font-variant-numeric: tabular-nums }
+.nw { white-space: nowrap }
+
+/* ---- controls */
+button, .btn { font: inherit; font-size: 15px; line-height: 1.3; min-height: 44px; padding: 8px 18px; border-radius: 22px; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation }
+button:hover, .btn:hover { background: color-mix(in srgb, currentColor 12%, transparent) }
+button:disabled { opacity: .45; cursor: default }
+button.main, .btn.main { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700 }
+:is(.blue, .deep) :is(button.main, .btn.main) { background: #fff; border-color: #fff; color: #10264a }
+button.main:hover, .btn.main:hover { filter: brightness(1.12) }
+.listen::before { content: ""; width: 0; height: 0; margin-right: 9px; border-left: 10px solid currentColor; border-block: 6px solid transparent }
+.listen.on::before { width: 10px; height: 10px; border: 0; background: currentColor }
+.row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; margin-top: 16px }
+.row > .slider { flex: 1 1 150px }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; font-size: 15px }
+.slider output { font-weight: 700 }
+.slider input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: -6px 0; background: none; color: inherit; cursor: pointer; touch-action: pan-y }
+.slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, currentColor var(--at, 50%), color-mix(in srgb, currentColor 26%, transparent) var(--at, 50%)) }
+.slider input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, currentColor var(--at, 50%), color-mix(in srgb, currentColor 26%, transparent) var(--at, 50%)) }
+.slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; border: 3px solid var(--bg); background: var(--you); box-shadow: 0 0 0 1.5px var(--you) }
+.slider input::-moz-range-thumb { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--bg); background: var(--you); box-shadow: 0 0 0 1.5px var(--you) }
+.slider input:focus-visible { outline: none }
+.slider input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--you); outline-offset: 3px }
+.slider input:focus-visible::-moz-range-thumb { outline: 3px solid var(--you); outline-offset: 3px }
+.choice { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
+.choice legend { padding: 0; margin-bottom: 6px; font-size: 14px }
+.choice label { cursor: pointer; position: relative }
+.choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; font-size: 16px }
+.choice span { display: block; line-height: 1.25; padding: 11px 15px; border: 1.5px solid var(--line); border-radius: 22px; font-size: 15px }
+.choice input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff }
+.choice input:focus-visible + span { outline: 3px solid var(--you); outline-offset: 2px }
+.toggle { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; font-size: 15px }
+.toggle input { -webkit-appearance: none; appearance: none; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 12px; color: inherit; background: color-mix(in srgb, currentColor 55%, transparent); position: relative; cursor: pointer; font-size: 16px; transition: background .15s }
+.toggle input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s }
+.toggle input:checked { background: var(--you) }
+.toggle input:checked::before { transform: translateX(18px) }
+.tries { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font-size: 15px }
+.tries > span { font-weight: 700; margin-right: 6px }
+.tries button { border-color: var(--line); padding-inline: 15px; text-align: left }
+.tries button:hover { border-color: currentColor }
+.pull { display: inline-block; font-weight: 700; color: var(--you); border-bottom: 2px dotted currentColor; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums; padding: 0 2px }
+.readouts { display: flex; flex-wrap: wrap; gap: 14px 34px; margin-top: 18px }
+.readout { display: grid }
+.readout small { font-size: 14px; color: var(--soft) }
+.readout b { font: 600 30px/1.15 var(--head); font-variant-numeric: tabular-nums }
+.readout span { font-size: 14px; color: var(--soft) }
+
+/* ---- pictures: always the same night chart, in light and in dark mode */
+.fig { margin: 0 }
+.fig .wait { color: var(--soft); font-size: 14px }
+.fig .wait:not(:only-child) { display: none }
+/* It keeps about as much room as the picture and its controls will take, so that the page moves little when they come. */
+.chap .wait { height: min(86svh, 570px); max-width: none; margin: 0 0 220px; padding: 18px 22px; border-radius: 8px; background: var(--stage); color: #b7cbe8 }
+.more .wait { margin-bottom: 100px }
+.lost { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center }
+.stage { position: relative; background: var(--stage); color: #fff; border-radius: 8px; overflow: hidden; max-height: min(86svh, 720px); width: 100% }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom }
+.grip { all: unset; scroll-margin-top: 72px; box-sizing: border-box; position: absolute; left: 0; top: 0; min-height: 0; border-radius: 50%; touch-action: none; z-index: 2 }
+.grip:hover { background: #ffffff14 }
+.grip.held { cursor: grabbing !important; background: #ffffff1f }
+.grip:focus-visible { outline: 3px solid #fff; outline-offset: -2px }
+.grip.hint::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #fff; animation: hint 1.8s ease-out infinite }
+@keyframes hint { from { transform: scale(.55); opacity: .9 } to { transform: scale(1.25); opacity: 0 } }
+figcaption { color: var(--soft); margin-top: 12px }
+/* Right under a picture: what it says at this moment, in words and up to three numbers. Then the controls, then what always holds. */
+.tells { display: flex; flex-wrap: wrap; gap: 6px 40px; justify-content: space-between; align-items: start; margin-top: 14px; min-height: 52px }
+.says { font-size: 17px; line-height: 1.5; max-width: 66ch; margin: 14px 0 0 }
+.tells .says { flex: 1 1 22em; margin: 0 }
+.tells .readouts { flex: 0 1 auto; margin: 0 }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 48px; align-items: start }
+.split.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) }
+
+/* ---- a chapter */
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 48px }
+.chap > .cols:first-child { margin-bottom: 28px }
+.under { margin-top: 30px }
+.part { padding-block: clamp(56px, 7vw, 104px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 48px; align-items: end }
+.part b { font-size: clamp(38px, 6vw, 76px); font-weight: 600 }
+.part p { font-size: 18px; margin: 0 }
+.flow { columns: 2; column-gap: 48px }
+.flow > * { break-inside: avoid }
+.flow > p:last-child { margin-bottom: 0 }
+/* The thread through the page: what is known about the real recording at the end of a chapter. */
+.sofar { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 4px 30px; align-items: center; max-width: none; margin: 34px 0 0; padding: 16px 24px; border-radius: 8px; background: var(--tint) }
+.sofar > b:first-child { font: 600 20px/1.25 var(--head) }
+.sofar .left { font: 600 30px/1.1 var(--head); color: var(--you); text-align: right; font-variant-numeric: tabular-nums }
+.sofar .left small { display: block; font: 400 14px/1.3 var(--body); color: var(--soft) }
+.tint .sofar { background: var(--bg) }
+.sofar + .more { margin-top: 24px }
+.prog code, .cmd code { font: 14px/1.5 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere }
+
+/* ---- one click deeper */
+.more { margin-top: 30px; border-block: 1px solid var(--line) }
+.more + .more { margin-top: -1px }
+.more summary { list-style: none; cursor: pointer; display: flex; gap: 6px 16px; align-items: center; min-height: 60px; padding: 12px 0; font: 600 20px/1.2 var(--head) }
+.more summary::-webkit-details-marker { display: none }
+.more summary::before { content: ""; flex: none; width: 11px; height: 11px; margin: 0 5px; border: solid var(--you); border-width: 0 3px 3px 0; transform: rotate(-45deg); transition: transform .2s }
+.more[open] summary::before { transform: rotate(45deg) translate(-2px, -2px) }
+.more summary span { font: 400 15px/1.4 var(--body); color: var(--soft); margin-left: auto; text-align: right }
+.more summary:hover { text-decoration: underline; text-underline-offset: 4px }
+.more > div { padding: 6px 0 34px }
+.more h4 { margin: 26px 0 8px }
+.more > div > h4:first-child { margin-top: 6px }
+
+/* ---- formulas: real text (MathML), so they can be read aloud and copied */
+math { font-family: "Fira Math", "STIX Two Math", "Cambria Math", math; font-size: 1.06em }
+.eq { overflow-x: auto; overflow-y: hidden; padding: 12px 0; margin: 0 0 1em; font-size: clamp(18px, 2vw, 23px) }
+.eq math { display: block; width: max-content; text-align: left }
+[data-s] { cursor: help; border-radius: 3px }
+@media (hover: none) { [data-s] { cursor: pointer } }                    /* without it an iPhone sends no click */
+math [data-s]:hover, math [data-s].lit, var[data-s]:hover, var[data-s].lit { background: color-mix(in srgb, currentColor 18%, transparent) }
+var[data-s] { font: italic 1.06em "Fira Math", var(--body); padding: 0 1px }
+[data-s=f], [data-s=f0], [data-s=t], [data-s=S], [data-s=fhi], [data-s=flo] { color: var(--hear) }
+[data-s=x], [data-s=R], [data-s=d], [data-s=rate], [data-s=xhat] { color: var(--you) }
+:is(.blue, .deep) { --hear: #7db8ff; --you: #ff8dbd; --soft: #b7cbe8; --line: #ffffff40 }
+.where { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 15px; margin: 0 0 1.2em; padding: 0; max-width: 66ch }
+.where dt { text-align: right } .where dd { margin: 0 }
+#sym { --hear: #0f5fc9; --you: #c2126b; position: absolute; z-index: 20; max-width: min(270px, 100vw - 20px); background: #fff; color: #10264a; font: 14px/1.45 var(--body); padding: 9px 13px; border-radius: 6px; box-shadow: 0 3px 16px #00143a4d }
+#sym b { display: block }
+#sym dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; align-items: baseline; margin: 0 }
+#sym dt { text-align: right } #sym dd { margin: 0 }
+
+/* ---- the top of the page */
+header.top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; gap: 8px 26px; align-items: center; padding-block: 6px }
+.mark { font-size: 20px; text-decoration: none; line-height: 44px; white-space: nowrap }
+#path { flex: 1; height: 44px; max-width: 520px; margin-inline: auto; overflow: visible }
+#path a:focus-visible { outline: none }
+#path a:is(:hover, :focus-visible) circle { stroke: var(--ink); stroke-width: 4 }
+header.top nav { display: flex; gap: 10px 18px; align-items: center; margin-left: auto }
+header.top .toggle { white-space: nowrap }
+#menu { border: 0; padding: 0; margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(440px, 100vw); max-width: none; background: var(--bg); color: var(--ink); overscroll-behavior: contain }
+#menu::backdrop { background: #00143a80 }
+#menu > div { padding: 18px 26px 40px }
+#menu .head { display: flex; justify-content: space-between; align-items: center }
+#menu h2 { font-size: 26px }
+#menu h3 { font-size: 16px; color: var(--soft); margin: 22px 0 4px }
+#menu ol { list-style: none; margin: 0; padding: 0 }
+#menu li { margin: 0 }
+#menu li a { display: block; padding: 10px 0; border-top: 1px solid var(--line); text-decoration: none; line-height: 1.35 }
+#menu li a:hover { text-decoration: underline }
+footer { font-size: 15px }
+footer h2 { font-size: 26px; margin-bottom: 14px }
+.still { margin: 0; padding: 14px max(5vw, 16px, calc(50vw - 620px)); max-width: none; background: var(--tint) }
+.js .still, :root:not(.js) :is(.wait, #path, header.top nav) { display: none }      /* js: set while the scripts of the page run */
+
+/* A laptop shows the picture, its answer and the first controls together. */
+@media (min-width: 701px) { .chap > .fig .stage { max-height: clamp(330px, 100svh - 270px, 720px) } }
+@media (max-width: 960px) {
+  .split, .split.flip { grid-template-columns: minmax(0, 1fr) }
+  #path { display: none }
+}
+@media (max-width: 700px) {
+  body { font-size: 16px }
+  .cols, .duo, .part { grid-template-columns: minmax(0, 1fr) }
+  .flow { columns: 1 }
+  .sofar { grid-template-columns: minmax(0, 1fr); padding: 14px 18px }
+  .sofar .left { text-align: left }
+  .chap > .cols:first-child { margin-bottom: 20px }
+  .more summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px }
+  .more summary span { grid-column: 2; margin: 0; text-align: left }
+  .stage { max-height: none }
+  .chap .wait { height: 440px; margin-bottom: 580px }
+  .more .wait { margin-bottom: 220px }
+  .mark { font-size: 18px }
+  .mark span, header.top .toggle { display: none }
+  .readout b { font-size: 25px }
+}
+@media (max-width: 700px) and (min-height: 500px) {        /* the picture stays in view while the sliders move it; they keep 170 px */
+  .hold > .stage { position: sticky; top: min(57px, calc(100svh - 170px - var(--h, 0px))); z-index: 3 }
+  .hold > :not(.stage) :is(input, button) { scroll-margin-top: calc(72px + var(--h, 0px)) }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } .grip.hint::after { animation: none; opacity: .6 } }
+@media (forced-colors: active) {                           /* a reader's own colours: pictures keep theirs, controls take the system's */
+  .stage, #start, #steps, .funnel { forced-color-adjust: none }
+  .choice input:checked + span { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText }
+  .slider input { forced-color-adjust: none; color: CanvasText; --you: Highlight; --bg: Canvas }
+  .toggle input { forced-color-adjust: none; background: GrayText }
+  .toggle input::before { background: Canvas }
+  .toggle input:checked { background: Highlight }
+  .listen::before { forced-color-adjust: none; color: ButtonText }
+  #sym { border: 1px solid }
+}
+@media print {
+  header.top, #menu, #sym, .skip, .wait, .lost, .row, .tries, #steps .stage { display: none !important }
+  .stage, #start, #steps, .funnel { -webkit-print-color-adjust: exact; print-color-adjust: exact }     /* white lines need their navy */
+  .fig, .eq { break-inside: avoid }
+}

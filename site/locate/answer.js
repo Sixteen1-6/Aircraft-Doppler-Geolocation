@@ -1,0 +1,100 @@
+// The page of one answer, made from what the search wrote (visitors/job.py). It is the same on the website and in the
+// file that a visitor saves.
+import {h, button} from '../how/js/lib/ui.js';
+import {finding} from './finding.js';
+import {replay} from './replay.js';
+import {deck, times} from './deck.js';
+import {timed} from './chart.js';
+import {degrees, mapLink, onMap, stateOf, UNIT} from './place.js';
+
+const SAME = 2;                                                // km: closer points are the same place at another start
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const utc = s => new Date(s * 1000).toISOString().slice(11, 19);
+const day = date => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric'});
+
+/** Where the country and the chart around the place go: beside the words, or on a phone between them. */
+const frame = (first, rest) => (w, hh) => {
+  if (w >= 900) {
+    const left = first.offsetLeft + first.offsetWidth + 20, W = Math.min(w - left + 10, (hh - 40) / .626 * 1.02), r = Math.min((w - left - 40) / 2, hh / 2 - 36);
+    return {x: left + (w - left - W) / 2 - 10, y: (hh - W * .626) / 2, w: W, cx: left + (w - left) / 2, cy: hh / 2, r};
+  }
+  const top = first.offsetTop + first.offsetHeight, H = rest.offsetTop - top, W = Math.min(w * 1.04, H / .626);
+  return {x: (w - W) / 2, y: top + (H - W * .626) / 2 + 8, w: W, cx: w / 2, cy: top + H / 2, r: Math.min(w, H) / 2 - 14};
+};
+
+/** root: an empty element. a: the answer. save(): keeps the page as a file, if that is possible here. */
+export async function show(root, a, {save = null} = {}) {
+  const D = a.run, sure = a.outcome === 'located', points = D?.places || [], best = a.place, tracks = timed(D?.tracks || []);
+  const names = await Promise.all(points.map(p => stateOf(p.lat, p.lon).catch(() => null)));
+  const words = h('div', {class: 'say'}), rest = h('div', {class: 'say'}), sky = h('div', {class: 'sky'}), top = h('section', {class: `top-of-answer ${sure ? '' : 'flat'}`, 'aria-labelledby': 'says'}, sky, words, rest);
+  const count = points.length, reason = `${cap(a.reason)}.`;
+  words.append(h('p', {class: `verdict ${sure ? 'yes' : 'no'}`}, sure ? 'Located' : a.outcome === 'ambiguous' ? 'Not sure' : 'Not located'),
+    h('h1', {id: 'says', tabindex: '-1'}, sure ? (names[0] ? (names[0].startsWith('near ') ? cap(names[0]) : `In ${names[0]}`) : 'Found') : a.outcome === 'ambiguous' ? 'More than one place fits' : 'No place stands out'));
+  let map = null;
+  if (sure) {
+    const zoom = button('Show the country', () => map.zoom(!map.down));
+    words.append(h('p', {class: 'coords'}, degrees(best)));
+    rest.append(h('p', {class: 'lead'}, reason), h('p', {}, `The recording started on ${day(best.start_utc.slice(0, 10))} at ${best.start_utc.slice(11)} UTC.`),
+      h('div', {class: 'row'}, h('a', {class: 'btn main', href: mapLink(best), target: '_blank', rel: 'noopener noreferrer'}, 'Open it on a map'), zoom),
+      h('p', {class: 'small'}, 'A result is a lead, not proof.'));
+    top.zoom = down => { if (map) map.down = down; zoom.textContent = down ? 'Show the country' : 'Go down to the place'; };
+  } else {
+    if (count) words.append(h('p', {class: 'guesses'}, `The ${count} points that fit best. They are guesses, and the real place may be none of them.`));
+    rest.append(h('p', {class: 'lead'}, reason));
+    if (count) rest.append(h('div', {class: 'row'}, h('a', {class: 'btn main', href: '#', onclick: e => { e.preventDefault(); list.scrollIntoView(); }}, `See the ${count} points`)));
+  }
+  root.append(top);
+
+  // ---- the points, ranked
+  const rows = [], most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, total = D?.fly_overs?.length || 0, rivals = points.filter(p => p.value >= most - lead).length;
+  const choose = (i, from = 'list') => {
+    rows.forEach((r, j) => r.setAttribute('aria-current', j === i ? 'true' : 'false'));
+    map?.choose(i);
+    if (from === 'map') rows[i].scrollIntoView({block: 'nearest'});
+    else if (map && sky.getBoundingClientRect().bottom < 200) top.scrollIntoView();
+  };
+  const apart = (p, q) => { const [x, y] = onMap(p.lat, p.lon), [u, v] = onMap(q.lat, q.lon); return Math.hypot(x - u, y - v) * UNIT; };
+  points.forEach((p, i) => {
+    const same = points.slice(0, i).findIndex(q => apart(p, q) < SAME);
+    rows.push(h('li', {class: p.value >= most - lead ? 'close' : null},
+      h('button', {type: 'button', class: 'rank', 'aria-label': `Show point ${i + 1} on the map`, onclick: () => choose(i)}, String(i + 1)),
+      h('div', {class: 'what'}, h('b', {}, names[i] ? cap(names[i]) : 'At sea'), h('span', {class: 'num'}, degrees(p)),
+        h('small', {}, `${p.lines.length} of ${total} fly-overs fit, start at ${utc(p.start)} UTC${same >= 0 ? `. The same spot as point ${same + 1}, at another time` : ''}`)),
+      h('div', {class: 'score'}, h('span', {}, h('i', {style: `width: ${Math.max(2, 100 * p.value / most)}%`})), h('b', {}, p.value.toFixed(1))),
+      h('a', {href: mapLink(p), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Point ${i + 1} on a map`}, 'Map')));
+  });
+  const list = count ? h('section', {class: 'band points', 'aria-labelledby': 'h-points'},
+    h('h2', {id: 'h-points'}, sure ? `The ${count} points that fit best` : `The ${count} best points, ranked`),
+    h('div', {class: 'cols'},
+      h('p', {}, sure ? `Number 1 is the answer. The others show how well a wrong place can do by luck.`
+        : `These are guesses. At most one of them is right, and the real place may be none of them. ${rivals > 1 ? `The first ${rivals} are too close to tell apart.` : 'The first one does no better than luck often does.'}`),
+      h('p', {class: 'small'}, `The score says how much better a point explains the recording than luck does. Every score point makes it about 2.7 times likelier. To be the answer, one place must lead every other place by at least ${lead}, which is ${times(lead)} times likelier.`)),
+    h('ol', {}, ...rows)) : null;
+
+  // ---- the fly-overs, the mathematics, everything else
+  const second = h('section', {class: 'band tint', 'aria-labelledby': 'h-replay'}), film = h('div');
+  second.append(h('h2', {id: 'h-replay'}, sure ? 'The planes that gave it away' : 'What the best guess explains'),
+    h('p', {}, sure ? 'Left, each plane on its real path past your microphone. The blue rings are its sound. Right, the line it left in your recording, and in pink the curve that this plane must make at this place.'
+      : 'If point 1 were right, these planes would have flown past like this. The pink curve is what each must sound like there, laid on the line in your recording.'), film);
+  const slides = h('section', {class: 'deck deep band', 'aria-labelledby': 'h-deck'}, h('h2', {id: 'h-deck'}, 'The math, with your numbers')), stand = h('div', {class: 'slides'});
+  slides.append(stand);
+  const evidence = h('div', {class: 'report'}), frameOf = () => {
+    if (evidence.firstChild) return;
+    const f = h('iframe', {title: 'The report that the search wrote', sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox'});
+    f.srcdoc = a.report.replace('/*DATA*/null', () => JSON.stringify(D).replace(/</g, '\\u003c'));
+    evidence.append(f);
+  };
+  const last = h('section', {class: 'band', 'aria-labelledby': 'h-keep'}, h('h2', {id: 'h-keep'}, 'Keep it'),
+    h('p', {}, save ? 'Your answer is taken down after 30 days, when a later one is published. Save it as one file that works without the internet.' : 'This file holds the whole answer. It works without the internet.'),
+    save ? h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', onclick: e => save(e.currentTarget)}, 'Save this answer')) : null,
+    a.report ? h('details', {class: 'more', ontoggle: frameOf}, h('summary', {}, 'All the evidence on one page', h('span', {}, 'the report that the search wrote')), evidence) : null);
+
+  const planes = tracks.some(p => p.line && p.leg);
+  root.append(...[...sure ? [planes && second, slides, list] : [list, planes && second, slides], last].filter(Boolean));
+  map = await finding(sky, {points, sure, tracks, frame: frame(words, rest), picked: i => choose(i, 'map'), zoomed: down => top.zoom?.(down)});
+  map.down = false;
+  map.say(sure ? `Map of the lower 48 states. The place is in ${names[0] || 'the pink pin'}; then the planes around it.` : `Map of the lower 48 states with ${count} numbered points.`);
+  if (planes) replay(film, {run: D, tracks, sure});
+  if (D) deck(stand, {run: D, code: a.code || {}, rules: a.rules || {}, lead: a.lead, tracks});
+  return map;
+}
