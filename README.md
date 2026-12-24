@@ -65,10 +65,11 @@ On six questions, one at a time with nothing else running, version 3.3 took 8.2 
 This version, 4.1, gives the same answers as 4.0 in two thirds of the time: 74 seconds against 112, measured in turns in a
 slower hour of the same computer.
 
-The first run for a new date also downloads that day's flights (2 to 4 GB) and sorts them. Besides the download, that
-takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with nothing prepared, the recording from Oyster Bay
-took 8.4 minutes with version 4.0 and a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of
-it, the folder `adsb`, can be deleted afterwards.
+The first run for a new date also gets that day's flights and sorts them. A day of 2025 or 2026 comes as one packed file
+of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. For any other day it is the whole
+archive, 2 to 4 GB. Besides the download, that takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with
+nothing prepared, the recording from Oyster Bay took 3.6 minutes with a fast connection. The flights leave 3 GB on the
+disk, or 5 to 9 from an archive. All but about 1 GB of it, the folder `adsb`, can be deleted afterwards.
 
 ## What it needs from a recording
 
