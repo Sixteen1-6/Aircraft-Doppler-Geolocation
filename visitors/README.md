@@ -74,9 +74,9 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 
   | Length | Located | Of these, at a wrong place |
   | --- | --- | --- |
-  | 40 minutes | 7 of 8 | none |
-  | 25 minutes | 6 of 15 | none |
-  | 15 minutes | 4 of 12 | none |
+  | 40 minutes | 9 of 10 | none |
+  | 25 minutes | 9 of 20 | none |
+  | 15 minutes | 5 of 20 | none |
 
   So a short recording gets an answer less often, but it wasn't given a wrong one. The search was developed on these
   recordings, so the table compares lengths; it doesn't say how many recordings of strangers will be located. An hour is
