@@ -143,41 +143,63 @@ def box(west, south, east, north):
     return [(west, south), (west, north), (east, north), (east, south), (west, south)]
 
 
+def write_shapes(path, kind, columns, rows):
+    """A zip in the Census Bureau's format. rows: (a text for each column, the lines of the shape)."""
+    shp, shx, records = bytearray(100), bytearray(100), b""
+    for n, (texts, lines) in enumerate(rows):
+        points = [p for line in lines for p in line]
+        body = struct.pack("<i4d2i", kind, min(x for x, _ in points), min(y for _, y in points),
+                           max(x for x, _ in points), max(y for _, y in points), len(lines), len(points))
+        body += struct.pack(f"<{len(lines)}i", *(sum(map(len, lines[:i])) for i in range(len(lines))))
+        body += b"".join(struct.pack("<2d", *p) for p in points)
+        shx += struct.pack(">2i", len(shp) // 2, len(body) // 2)
+        shp += struct.pack(">2i", n + 1, len(body) // 2) + body
+        records += b" " + b"".join(t.encode().ljust(20) for t in texts)
+    named = b"".join(c.encode().ljust(11, b"\0") + b"C" + bytes(4) + bytes([20]) + bytes(15) for c in columns)
+    dbf = struct.pack("<4BIHH20x", 3, 0, 0, 0, len(rows), 32 + len(named) + 1, 1 + 20 * len(columns)) + named
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        for end, blob in (("shp", shp), ("shx", shx), ("dbf", dbf + b"\r" + records)):
+            z.writestr(f"{path.stem}.{end}", bytes(blob))
+
+
 def write_outlines(folder):
-    """Two towns, one with a hole in it, and a county, in the Census Bureau's format."""
-    folder.mkdir(parents=True)
-    towns = [(("NAME", "Lake \u00c9lan"), [box(-84.3, 39.4, -84.1, 39.6)]),
-             (("NAME", "Ring"), [box(-84.0, 39.4, -83.6, 39.6), box(-83.9, 39.45, -83.7, 39.55)[::-1]])]
-    county = [(("NAMELSAD", "Test County"), [box(-85, 39, -83.8, 40)])]
-    for kind, rows in (("place", towns), ("county", county)):
-        shp, shx, records = bytearray(100), bytearray(100), b""
-        for n, ((_, name), rings) in enumerate(rows):
-            points = [p for r in rings for p in r]
-            body = struct.pack("<i4d2i", 5, min(x for x, _ in points), min(y for _, y in points),
-                               max(x for x, _ in points), max(y for _, y in points), len(rings), len(points))
-            body += struct.pack(f"<{len(rings)}i", *(5 * i for i in range(len(rings))))
-            body += b"".join(struct.pack("<2d", *p) for p in points)
-            shx += struct.pack(">2i", len(shp) // 2, len(body) // 2)
-            shp += struct.pack(">2i", n + 1, len(body) // 2) + body
-            records += b" " + name.encode().ljust(20) + b"Ohio".ljust(20)
-        columns = b"".join(c.encode().ljust(11, b"\0") + b"C" + bytes(4) + bytes([20]) + bytes(15)
-                           for c in (rows[0][0][0], "STATE_NAME"))
-        dbf = struct.pack("<4BIHH20x", 3, 0, 0, 0, len(rows), 32 + len(columns) + 1, 41) + columns + b"\r" + records
-        with zipfile.ZipFile(folder / f"us_{kind}.zip", "w") as z:
-            for end, blob in (("shp", shp), ("shx", shx), ("dbf", dbf)):
-                z.writestr(f"us_{kind}.{end}", bytes(blob))
+    """Two towns, one with a hole in it, a county, and two of its streets."""
+    write_shapes(folder / "us_place.zip", places.AREA, ["NAME"], [
+        (["Lake \u00c9lan"], [box(-84.3, 39.4, -84.1, 39.6)]),
+        (["Ring"], [box(-84.0, 39.4, -83.6, 39.6), box(-83.9, 39.45, -83.7, 39.55)[::-1]])])
+    write_shapes(folder / "us_county.zip", places.AREA, ["NAMELSAD", "STATE_NAME", "STUSPS", "GEOID"], [
+        (["Test County", "Ohio", "OH", "39999"], [box(-85, 39, -83.8, 40)])])
+    write_shapes(folder / "streets_39999.zip", places.LINE, ["FULLNAME", "ZIPL", "ZIPR"], [
+        (["Main St", "45001", "45002"], [[(-84.2, 39.4), (-84.201, 39.5), (-84.2, 39.6)]]),       # it goes north
+        (["Far Rd", "", "45003"], [[(-84.9, 39.1), (-84.8, 39.1)]])])
 
 
-def test_the_town_and_county_of_a_place(tmp_path):
+def test_the_address_of_a_place(tmp_path):
     write_outlines(tmp_path / "p")
 
     def near(lat, lon):
         return places.near(lat, lon, tmp_path / "p")
-    assert near(39.5, -84.2) == dict(town="Lake \u00c9lan", km=0.0, county="Test County", state="Ohio")
+    county = dict(county="Test County", state="Ohio", code="OH")
+    assert near(39.5, -84.2) == dict(county, town="Lake \u00c9lan", km=0.0, street="Main St", zip="45002")
+    assert near(39.5, -84.202)["zip"] == "45001"                                  # the other side of the street
     in_the_hole = near(39.5, -83.88)
     assert in_the_hole["town"] == "Ring" and in_the_hole["km"] == pytest.approx(.02 * 111.32 * .7716, abs=.06)
     assert near(39.5, -84.06)["town"] == "Lake \u00c9lan"                          # 3.4 km away; Ring is 5.2
-    assert near(30.0, -84.2) == dict(town=None, km=None, county=None, state=None)
+    on_the_field = near(39.12, -84.85)                                             # 2.2 km from a street, one side of
+    assert (on_the_field["street"], on_the_field["zip"]) == (None, "45003")        # which has no addresses
+    assert near(39.9, -84.6)["zip"] is None
+    assert not any(near(30.0, -84.2).values())
+
+
+def test_an_address_without_the_streets(tmp_path, monkeypatch):
+    write_outlines(tmp_path / "p")
+
+    def offline(county, folder):
+        raise subprocess.CalledProcessError(6, "curl")
+    monkeypatch.setattr(places, "streets", offline)
+    found = places.near(39.5, -84.2, tmp_path / "p")
+    assert found["county"] == "Test County" and found["street"] is found["zip"] is None
 
 
 def test_an_answer_without_a_town_is_still_an_answer(tmp_path, monkeypatch):
@@ -210,7 +232,8 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
     assert a["run"]["asked"] == ["2026-09-08", "--start", "2026-09-08T19:17:30Z", "--tol", "15"]
     assert a["rules"] == {"SURE": 0.02, "PLANES": 100_000} and a["lead"] == 5.0
-    assert a["near"] == dict(town="Lake \u00c9lan", km=0, county="Test County", state="Ohio")
+    assert a["near"] == dict(town="Lake \u00c9lan", km=0, county="Test County", state="Ohio", code="OH",
+                             street="Main St", zip="45002")
     assert a["code"]["verdict"]["text"] == "def decide(x):\n    return x" and "picture" not in a["code"]
     assert a["report"].count(job.GAP) == 1 and "located" not in a["report"]      # the page fills the gap
     said = capfd.readouterr()

@@ -202,11 +202,14 @@ const example = name => JSON.parse(readFileSync(new URL(`../../site/locate/${nam
 
 test("the place in words", () => {
   const words = (near, state) => Object.values(inWords(near, state));
-  assert.deepEqual(words({town: "Oyster Bay", km: 0, county: "Nassau County", state: "New York"}, "New York"), ["Near Oyster Bay, New York", "Nassau County"]);
-  assert.deepEqual(words({town: "Fort Klamath", km: 26.7, county: "Klamath County", state: "Oregon"}, "Oregon"), ["In Oregon", "About 27 km from Fort Klamath, Klamath County"]);
-  assert.deepEqual(words({town: null, km: null, county: null, state: null}, "near Michigan"), ["Near Michigan", ""]);
-  assert.deepEqual(words(null, "Ohio"), ["In Ohio", ""]);
-  assert.deepEqual(words(undefined, null), ["Found", ""]);
+  const bay = {town: "Oyster Bay", km: 0, county: "Nassau County", state: "New York", code: "NY"};
+  assert.deepEqual(words({...bay, street: "Bayview Ave", zip: "11771"}, "New York"), ["Near Oyster Bay, New York", ["Bayview Ave", "Oyster Bay, NY 11771"], "Nassau County"]);
+  assert.deepEqual(words({...bay, street: null, zip: null}, "New York"), ["Near Oyster Bay, New York", [], "Nassau County"]);
+  assert.deepEqual(words({town: "Fort Klamath", km: 26.7, county: "Klamath County", state: "Oregon", code: "OR", street: null, zip: "97604"}, "Oregon"),
+    ["In Oregon", ["Oregon 97604"], "About 27 km from Fort Klamath, Klamath County"]);
+  assert.deepEqual(words({town: null, km: null, county: null, state: null, code: null, street: null, zip: null}, "near Michigan"), ["Near Michigan", [], ""]);
+  assert.deepEqual(words(null, "Ohio"), ["In Ohio", [], ""]);
+  assert.deepEqual(words(undefined, null), ["Found", [], ""]);
 });
 
 test("both examples are real answers with 15 ranked places", () => {
