@@ -101,6 +101,8 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   So a short recording gets an answer less often, but it wasn't given a wrong one. The search was developed on these
   recordings, so the table compares lengths; it doesn't say how many recordings of strangers will be located. Of longer
   ones only the first two hours are used, because a longer locked file would not fit GitHub's limit for attachments.
+  With its date alone, a file of two hours took 1 minute to be made small in the browser and 8.5 minutes to be
+  searched, on 4 cores with no flights stored before, and at most 6 GB of memory.
 
 ## The files
 
