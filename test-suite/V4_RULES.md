@@ -35,6 +35,27 @@ learned those clips, half of the new ones were set aside. This page is the rule 
 ## What happened since
 
 - **The rule and the split have not changed.**
+- **The finished version is commit `bb077022cfe28be6eeab7e8e1b74a6c6e5fa6108`.** It was named here, on GitHub, at 06:15 UTC on 2026-12-24, before its
+  run on the check clips began. If anything in `flyby/` changes after that run, the 13 check clips become build clips, and
+  only the sealed clips are still a test.
+- **Four changes after an audit, all before the run on the check clips.** Version 4 was to be frozen on the morning of
+  2026-12-24. Two independent reviewers then went through it, one looking for overfitting, one for too much caution, and
+  argued until they agreed. They changed no bar and none of the measured numbers. What they asked for, and why:
+  1. "Located" needs two different planes. Before, one plane that passed twice counted as two.
+  2. A question that leaves too few wrong places to judge luck by, a few minutes or a small area, now also looks at the
+     hours around. Before, the formula rested on theory alone there, and 16 of 800 such questions without a right
+     answer came out as "located". The questions of this test search the whole country, and none of the 198 asked about
+     the build recordings was that narrow.
+  3. If an area is given and that doesn't settle it, the whole country decides, because a part of it holds no more luck
+     than all of it. Before, giving a small area could make the answer worse. No question of this test gives an area.
+  4. 100,000 random planes instead of 20,000, because the number for luck still hung on which ones were drawn.
+
+  The build recordings were measured again with these changes, on commit `86d4587`.
+  [`docs/ACCURACY.md`](../docs/ACCURACY.md) shows the result. Between that commit and the finished one, four small things
+  changed: a comparison that is reached only if an area is given; an "ambiguous" answer with fewer than ten wrong places
+  to compare with carries no number for luck any more (each of these questions has more than 100); an error message for
+  files that aren't a recording; and a sentence on the report page. An auditor asked 64 of the questions again on another
+  machine with the last of these changes in, and got the same answers, to the digit.
 - **Two looks at the key too many.** Both lists were for all of TS21 to TS44, so the 13 check clips were among them.
   Neither held places or start times, and nothing was tuned on them, but they should have stopped at the build clips.
   - 17:30 UTC, three minutes before the rule was written: each clip's kind, when and how far away each of its planes
