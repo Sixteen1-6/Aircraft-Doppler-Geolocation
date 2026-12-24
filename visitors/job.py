@@ -14,6 +14,7 @@ what a run prints, so these print nothing about the recording: no date, no place
 that is in the answer, which only the visitor's private link opens. site/locate/lock.js is the other side.
 """
 import argparse
+import array
 import ast
 import base64
 import datetime as dt
@@ -39,7 +40,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 MAGIC, ANSWER = b"DOPPLER1", b"DOPPLERA"
 RATE = 2000                                    # Hz, of the samples that the page sends
-SHORTEST, LONGEST = 15 * 60, 60 * 60           # s, as on the page (when.js)
+BLOCK = 256                                    # samples that share a scale (lock.js)
+SHORTEST, LONGEST = 15 * 60, 120 * 60          # s, as on the page (when.js)
 BIGGEST = 25_000_000                           # bytes: GitHub takes no larger attachment
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
 LISTED = 15                                    # places that the answer lists, best first
@@ -72,8 +74,25 @@ def _checked(about, samples):
     if not isinstance(reply, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", reply):
         raise Refused("the key for the answer is missing")
     if not SHORTEST - 1 <= samples / RATE <= LONGEST + 1:
-        raise Refused(f"the recording must be {SHORTEST // 60} to {LONGEST // 60} minutes long")
+        raise Refused(f"the recording must be {SHORTEST // 60} minutes to {LONGEST // 3600} hours long")
     return dict(date=date, start=start, tol=tol, reply=reply)
+
+
+def unsqueeze(sound):
+    """The samples, 16 bits, of what squeeze() in site/locate/lock.js made of them."""
+    if len(sound) % (1 + BLOCK * 3 // 2):
+        raise Refused("this is not a file that the page made")
+    out = array.array("h")
+    for at in range(0, len(sound), 1 + BLOCK * 3 // 2):
+        halved, block = sound[at], sound[at + 1:at + 1 + BLOCK * 3 // 2]
+        if halved > 4:
+            raise Refused("this is not a file that the page made")
+        for low, both, high in zip(block[::3], block[1::3], block[2::3], strict=True):
+            out.append((low + (both & 15) * 256 - 2048) << halved)
+            out.append((both >> 4) + high * 16 - 2048 << halved)
+    if sys.byteorder == "big":
+        out.byteswap()
+    return out
 
 
 def unlock(blob, private_pem):
@@ -104,8 +123,8 @@ def unlock(blob, private_pem):
             raise ValueError
     except (ValueError, RecursionError):
         raise Refused("this is not a file that the page made") from None
-    sound = plain[4 + size:]
-    return _checked(about, len(sound) // 2), sound[:len(sound) // 2 * 2]
+    sound = unsqueeze(plain[4 + size:])
+    return _checked(about, len(sound)), sound.tobytes()
 
 
 def name_of(reply):

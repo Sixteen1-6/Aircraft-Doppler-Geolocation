@@ -14,7 +14,7 @@ from the blind test ([`docs/ACCURACY.md`](../docs/ACCURACY.md)): of 20 ordinary 
 ## The way of a recording
 
 1. **The visitor's browser** makes the sound small: one channel, and only the pitches below 1,150 Hz, which are more than
-   the search listens to. This muffles speech but doesn't remove it. An hour becomes a file of about 14 MB.
+   the search listens to. This muffles speech but doesn't remove it. Two hours become a file of 22 MB; GitHub takes 25.
 2. The browser **locks** it, together with the date and time, with the project's public key. It saves a `.zip` and shows
    the visitor a **private link**.
 3. The visitor attaches the `.zip` to a request on GitHub (an issue). They need a GitHub account for this.
@@ -88,8 +88,9 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   located". It can't notice by itself that a recording is from abroad.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
-- **Length:** 15 to 60 minutes, best 40 to 60. This was measured on ten development recordings of 40 minutes, with the
-  start known to 30 minutes: whole, and then only their first or their last part.
+- **Length:** 15 minutes to 2 hours, best 40 minutes or more: the longer it runs, the more planes pass. This was measured
+  on ten development recordings of 40 minutes, with the start known to 30 minutes: whole, and then only their first or
+  their last part.
 
   | Length | Located | Of these, at a wrong place |
   | --- | --- | --- |
@@ -98,14 +99,14 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   | 15 minutes | 5 of 20 | none |
 
   So a short recording gets an answer less often, but it wasn't given a wrong one. The search was developed on these
-  recordings, so the table compares lengths; it doesn't say how many recordings of strangers will be located. An hour is
-  the longest that was tried (Oyster Bay), and its locked file fits GitHub's limit for attachments. Longer ones are cut.
+  recordings, so the table compares lengths; it doesn't say how many recordings of strangers will be located. Of longer
+  ones only the first two hours are used, because a longer locked file would not fit GitHub's limit for attachments.
 
 ## The files
 
 | File | What it does |
 | --- | --- |
-| [`site/locate/page.js`](../site/locate/page.js) | the page's flow; `sound.js` makes the sound small, `when.js` reads the dates and times, `lock.js` locks and unlocks, `sky.js`, `strip.js`, `draw.js` and `day.js` draw what moves |
+| [`site/locate/page.js`](../site/locate/page.js) | the page's flow; `sound.js` makes the sound small (with [mediabunny](https://github.com/Vanilagy/mediabunny) in `vendor/`, which reads MP3, M4A and other files piece by piece), `when.js` reads the dates and times, `lock.js` locks and unlocks, `sky.js`, `strip.js`, `draw.js` and `day.js` draw what moves |
 | [`site/locate/answer.js`](../site/locate/answer.js) | the answer: `finding.js` is the map, `replay.js` the fly-overs, `deck.js` the slides, `chart.js`, `place.js` and `ink.js` help them, `keep.js` saves it as one file |
 | [`site/how/`](../site/how/) | the parts that the page shares with the walkthrough: style, moving pictures, physics, maps |
 | [`job.py`](job.py) | unlocks a request, runs `./locate`, locks the answer; the code on the slides is read from the running search, so it can't go out of date |

@@ -69,10 +69,10 @@ test("a recording that runs past the end of the flight day gets a note", () => {
 test("lengths", () => {
   assert.match(length(30).problem, /less than a minute/);
   assert.match(length(9 * 60).problem, /only 9 minutes long.*15 is the least/);
-  assert.match(length(25 * 60).note, /found less often than 40 to 60/);
+  assert.match(length(25 * 60).note, /found less often than 40 minutes to 2 hours/);
   assert.deepEqual(length(40 * 60), {});
-  assert.deepEqual(length(60 * 60 + 5), {});
-  assert.match(length(90 * 60).note, /first 60/);
+  assert.deepEqual(length(120 * 60 + 5), {});
+  assert.match(length(150 * 60).note, /first 2 hours/);
 });
 
 function tone(hz, rate, seconds, size = 0.5) {
