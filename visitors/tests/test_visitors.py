@@ -118,7 +118,8 @@ def test_the_page_names_the_same_lengths():
     least, good, most = map(int, re.search(r"SHORTEST = (\d+), GOOD = (\d+), LONGEST = (\d+)",
                                            (page / "when.js").read_text()).groups())
     assert (least * 60, most * 60) == (job.SHORTEST, job.LONGEST)
-    assert f"<b>{good} minutes to {most // 60} hours</b> {least} minutes is the least" in (page / "index.html").read_text()
+    words = f"<b>{good} minutes to {most // 60} hours</b> {least} minutes is the least"
+    assert words in (page / "index.html").read_text()
 
 
 # ---------------------------------------------------------------- the search
