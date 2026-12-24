@@ -75,9 +75,19 @@ by asking wrong questions, by looking at the report page, and by a review of the
 - **Rare fits looked rarer than they are.** Few random planes fit a line well, and how few was guessed from the many that
   fit badly. Now it is counted for as long as there are some ten planes to count.
 - **Jets passed for propeller planes** when the archive didn't know their type. What flies faster than 430 knots for a
-  minute is now taken for a jet.
+  minute is now taken for a jet. At first that rule also threw out the fastest turboprops when the wind was behind them,
+  and with them one of the two planes that can be heard on one clip. Planes known to be turboprops now stay.
 - **Long recordings lost points for their own planes.** Only the 16 clearest fly-overs are compared with the flights, but
   every plane beyond them counted as one that should have been heard.
+- **The right place could miss its best fit.** The way from a rough spot to the exact place sometimes ended a little
+  beside the best one, and a point or two were lost by chance. The best thousand places are now worked out once more from
+  eight sides.
+
+## Tried and left out
+
+A plane that passed a place but fits no line may still be there, too faint to be found by itself. Adding up the sound
+along its exact curve does find some of these. On the build clips that gave 2 more right answers to 66 questions. The bar,
+set before measuring, was 3, so the program stays the simpler one.
 
 ## Where every number in the code comes from
 
