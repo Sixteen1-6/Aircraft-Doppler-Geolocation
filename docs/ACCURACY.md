@@ -364,27 +364,36 @@ The rule for this change was written down before anything was measured. The righ
 bring at least 5 more. And because people can be mistaken, the same recordings were asked about each of the 48 other
 states as well, and with a wrong start or a wrong day: there at most 1 in 50 may come out as "located".
 
-| The 22 recordings it was built on | Asked | "Located" without a state | With it |
+| | Asked | "Located" without a state | With it |
 | --- | --- | --- | --- |
+| **The 22 recordings it was built on** | | | |
 | the right state, nothing else known | 22 | 12, all right | 12, all right |
 | the right state, start known to half an hour | 22 | 12, all right | 17, all right |
 | the right state, start known to 15 seconds | 22 | 15, all right | 18, all right |
 | a wrong state | 3,168 | | 8 wrong, 3 right |
 | the right state, but a wrong start or day | 132 | none | 1 wrong |
 | a wrong state and a wrong start or day | 6,336 | | 40 wrong |
+| **The 13 that were set aside for version 4.0** | | | |
+| the right state, nothing else known | 13 | 3, all right | 3, all right |
+| the right state, start known to half an hour | 13 | 3, all right | 3 right, 1 wrong |
+| the right state, start known to 15 seconds | 13 | 3, all right | 5, all right |
+| a wrong state | 1,872 | | 10 wrong, 3 right |
 
-The 13 recordings that were set aside for version 4.0 are asked last, when nothing changes any more. Their numbers will
-stand here.
+The program was built on the 22, and the 13 are no blind test any more, because the program was changed after their run.
+They were asked once, when everything else was finished. So all this doesn't say how often the program is right. It is a
+check that the change works, and it shows where a state helps: when the start is known roughly or well. With the date
+alone it brought the right place to the top five times more, 3 in the 22 and 2 in the 13, but never made it sure enough.
 
-The program was built on these recordings, so they are no test of how often it is right. They are a check that the change
-works, and they show where a state helps: when the start is known roughly or well. With the date alone it brought the
-right place to the top three times more, but never made it sure enough.
+**A state can also make a wrong place look sure enough.** In the 22 it added 8 right answers and no wrong one. In the 13 it
+added only 2 right ones, both with the start known to 15 seconds, and 1 wrong one, which was "not located" without the
+state. That must be expected now and then: "located" means that luck does as well in up to 1 of 50 recordings.
 
 **A wrong state** is found out if the right place stands out in the whole country. That was so for 1,872 of the 3,168. In
 1,869 of them the answer was "not located" or "ambiguous", and the program named the right place outside. In the other 3 it
 said "located" for the right place itself, which lies within 5 km of the state that was given. If the right place doesn't
 stand out, the program can't know that the state is wrong. It then answered "not located" as a rule, and "located" for a
-wrong place in 8 of 1,296, about 1 in 160.
+wrong place in 8 of 1,296, about 1 in 160. For the 13 it was the same: the right place named in 429 of 432, and a wrong
+one "located" in 10 of 1,440, about 1 in 140.
 
 ## What it takes for granted
 

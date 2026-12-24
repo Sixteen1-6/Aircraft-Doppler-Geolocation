@@ -176,7 +176,7 @@ not used.
 One thing was corrected before the first measurement: a state counts for 5 km over its border and 25 km out to sea, not for
 2 km all around, because the outlines turned out to miss more than that.
 
-**Result.** The 22 were asked between 14:38 and 16:19 UTC. All that is asked of A to F holds.
+**Result: passed.** The 22 were asked between 14:38 and 16:19 UTC, the 13 between 16:49 and 17:19.
 
 | Set | Result |
 | --- | --- |
@@ -186,7 +186,9 @@ One thing was corrected before the first measurement: a state counts for 5 km ov
 | D | 40 of 6,336 "located". At most 11 of 1,056 for one kind of question, 3 of 641 for the busiest states |
 | E | 107 of 132 right, where there were 86. One of these 86 is lost: by the new count its place is no better than luck. Of the 308, 2 are "located" |
 | F | all 198 the same, to the last digit |
-| G | asked last, when nothing changes any more; not done yet |
+| G | with the right state 3, 3 and 5 right (date alone, half an hour, 15 seconds) where there were 3, 3 and 3; 1 of 39 is wrong. With a wrong state 13 of 1,872 are "located", 3 of them at the right place |
 
-One search served all states and areas of a question. To see that this changes nothing, 100 questions of B and D, drawn at
-random, are asked again one by one as `./locate` does it. That isn't finished yet.
+One search served all states and areas of a question, in A, C, E and F too. To see that this changes nothing, 100 questions
+of B and D, drawn at random, were asked again one by one as `./locate` does it: all 100 answers are the same to the last
+digit. An independent session asked 82 questions of A, C, E and F and 45 of G one by one on another computer, with nothing
+shared: the same outcome, place and luck every time.

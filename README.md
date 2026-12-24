@@ -34,7 +34,8 @@ fine. The state helps too, or an area (south, west, north, east). Two states nex
 ./locate recording.flac 2024-04-06 --area 38 -80 42 -73
 ```
 
-If the state is wrong, the program notices when another place fits better, and names it.
+If the state is wrong, the program notices it only if the right place stands out in the whole country. Then it names that
+place.
 
 `./locate --help` lists the rest, such as putting it all in one input file.
 

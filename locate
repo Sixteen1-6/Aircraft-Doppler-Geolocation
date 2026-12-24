@@ -22,8 +22,8 @@
 The last line it prints is the answer: "RESULT: located: ...", "RESULT: ambiguous: ..." or "RESULT: not located: ...",
 with the reason. The page it names shows the evidence: the map, and every fly-over with the curve of the plane that
 explains it. The lower 48 states are searched every time, all of the day unless --start says otherwise, and nothing has
-to be set or looked at in between. A state or an area makes the answer surer, because luck gets fewer tries there. If a
-place outside it fits better, the program says so, because what was given may be wrong.
+to be set or looked at in between. A state or an area makes the answer surer, because luck gets fewer tries there. What
+was given may be wrong. That shows only if the right place stands out in the whole country: then the program names it.
 
 It needs a recording of some ten minutes or more in which propeller planes can be heard passing, two of them at the
 least and better four, and the UTC date on which it started. Jets don't help.
