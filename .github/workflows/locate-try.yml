@@ -16,8 +16,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
       - run: |
-          which aria2c ffmpeg node uv gh; nproc; free -g; df -h / /mnt "$RUNNER_TEMP"
-          sudo apt-get install -y -q aria2 > /dev/null
+          nproc; free -g; df -h / /mnt "$RUNNER_TEMP"
+          sudo apt-get install -y -q aria2 ffmpeg > /dev/null
       - name: The search is on another branch still
         run: |
           git fetch -q --depth=1 origin claude/project-thread-sqxboa
