@@ -40,7 +40,7 @@ what they can't tell is in [`docs/ACCURACY.md`](../docs/ACCURACY.md).
 
 The 39 runs of version 4 went from 06:25 to 07:14 UTC on 2026-12-24. None ended with an error and none was repeated. The
 checksums of all 78 answers were written at 07:14:02 and the grading began at 07:14:10. An auditor counted again on its
-own and got the same numbers.
+own and got the same numbers, and repeated all 39 runs on another machine and got the same answers.
 
 ## Three groups, never added together
 

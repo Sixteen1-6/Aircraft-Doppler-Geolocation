@@ -45,7 +45,8 @@ alone, and the answer to expect is "not located".
 ## The check: 13 recordings that were set aside
 
 Run once, after version 4 was finished. Both versions got the same 39 questions and were graded by a program that an
-auditor had read beforehand. The auditor then counted again with a program of its own and got the same numbers.
+auditor had read beforehand. The auditor then counted again with a program of its own, with the same numbers, and
+repeated all 39 runs of version 4 on another machine, with the same answers.
 
 | Version | Known besides the date | Located, right | Located, wrong | Ambiguous (right place first) | Not located (best guess right) | Right place first, all verdicts |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -82,8 +83,17 @@ recording is depends on how many of its fly-overs a plane can explain at the tru
 | 3 | 2 | 1 | 0 | |
 | 2 or fewer | 8 | 0 | 10 | 0 |
 
-No difference shows, as far as three recordings with enough planes can tell. This says nothing about other recorders,
-seasons or cities: the 13 come from the same project and the same days as the newer build recordings.
+No difference shows, as far as three recordings with enough planes can tell. But this count comes from the program itself,
+and a program that knew its recordings by heart would find more planes on them, too. So here is a count that doesn't
+depend on it: how many small planes passed near by, from the flight data.
+
+| Recordings | Small planes that passed near by | Fly-overs the program explains at the true place |
+| --- | --- | --- |
+| the 11 newer build recordings | 33 | 22 |
+| the 13 set aside | 41 | 30 |
+
+It finds the planes just as often on recordings that had no part in building it. All this says nothing about other
+recorders, seasons or cities: the 13 come from the same project and the same days as the newer build recordings.
 
 ## The blind tests
 

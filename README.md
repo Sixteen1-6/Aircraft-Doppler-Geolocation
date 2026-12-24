@@ -70,7 +70,7 @@ deleted afterwards.
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
-- Longer is better. Our tests use 40 to 60 minutes.
+- Longer is better. Our tests use 25 to 60 minutes.
 
 ## How well it works
 
