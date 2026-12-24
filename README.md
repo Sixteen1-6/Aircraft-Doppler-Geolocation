@@ -46,7 +46,7 @@ RESULT: not located: no place fits better than luck does (best guess ...)
 ```
 
 - **Located:** one place stands alone. Luck makes one this good in fewer than 1 of 50 recordings, no other place comes
-  close, and at least two planes fit there.
+  close, and at least two different planes fit there. It can still be wrong: see [how well it works](#how-well-it-works).
 - **Ambiguous:** several places explain the sound about as well, or the best one could still be luck.
 - **Not located:** nothing fits better than luck does. You still get the best guess, but it is only a guess.
 
@@ -60,8 +60,8 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## What it needs from a recording
 
-- At least two propeller planes passing within a few kilometres, better four or more. Jets roar without a steady tone
-  and don't help.
+- At least two different propeller planes passing within a few kilometres, better four or more. Jets roar without a
+  steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
 - Longer is better. Our tests use 40 to 60 minutes.

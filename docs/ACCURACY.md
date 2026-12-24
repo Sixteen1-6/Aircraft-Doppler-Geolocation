@@ -26,9 +26,14 @@ To find out whether that has happened here, the rules were written down before v
 [`test-suite/V4_RULES.md`](../test-suite/V4_RULES.md) has the rules word for word, which clip is in which group, and what
 happened since that a reader should know.
 
-**What this can't tell.** Thirteen recordings are few: one more or one less would change the picture. They all come from
-volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who recorded by day in the spring of
-2024. And a clip with planes was only kept when its planes can be heard, so a random recording is a little harder.
+**What this can't tell.** Thirteen recordings are few: one more or one less would change the picture. All but Oyster Bay
+come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who recorded with one model
+of recorder, by day, in one week of April 2024, mostly in quiet places. Phones, cities, winter and the West are untested.
+
+**Most ordinary recordings are harder.** A clip with planes was only kept when its planes can be heard. By the flight data
+of those days, only 5 to 20 of 100 ordinary stretches of 40 minutes by day have as many small planes near by as the richer
+clips here. With two or three planes the date alone is rarely enough. So most recordings can't be located from their date
+alone, and the answer to expect is "not located".
 
 ## The check: 13 recordings that were set aside
 
@@ -69,6 +74,10 @@ microphone can be matched with a line in the recording:
 | 2 | 6 | 0 | 0 | 2 |
 | 1 or none | 2 | 0 | 0 | 0 |
 
+The points show why. A plane that fits is worth about 10 of them. The best wrong place usually gets to 17 points when the
+start is known to 15 seconds, to 22 when it is known to half an hour, and to 24 from the date alone, because luck has more
+tries. Two planes can stand out from the first of these, hardly from the others; four stand out from all of them.
+
 The older recordings (Oyster Bay and TS01 to TS10) all have four planes or more, because they were picked for that. Of
 the 11 newer ones only one has. That is reason enough for the older ones to do so much better. Whether the program also
 suits them better, because it was built on them first, can't be read off this table; the next section looks at that.
@@ -81,7 +90,28 @@ They are measurements: no number was changed because of them.
 **Measured on some, tried on others.** All of these numbers were measured again on a part of the recordings, by a fixed
 recipe and nothing by hand, and the search was run again on the others, which come from other microphones.
 
-@@HALVES@@
+| Measured on | Tried on | Questions | Located, right: before | after | Located, wrong: before | after | Located although no answer was right |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| the 11 older recordings | the 11 newer ones | 33 | 9 | 8 | 0 | 1 | 0 of 66 |
+| the 11 newer ones | the 11 older ones | 33 | 30 | 24 | 0 | 0 | 1 of 55 |
+| 12, every second microphone | the other 10 | 20 | 13 | 12 | 0 | 0 | 0 of 50 |
+| the other 10 | those 12 | 24 | 14 | 15 | 0 | 0 | 0 of 60 |
+
+"Before" is the program as it is, with numbers from all 22 recordings; "after" uses the first group only.
+
+Recordings that had no part in the numbers do about as well: in the two mixed halves together 27 right answers before and
+27 after. Only the newer recordings are too few to measure from. They hold 19 planes that can be matched with a line, the
+older ones 49, and with numbers from those 19 the older recordings lose 6 of their 30 right answers. Even then they do far
+better than the newer ones. So the older recordings are easier because of their planes, not because the numbers were
+measured on them.
+
+Both wrong answers have one cause. The recipe also picks anew how luck is estimated, and what it picks leans on the 10 to 15
+best wrong places, where the program takes 50 and lets theory have a say. From so few places, a gap of a few points already
+looks very rare. With the program's own rule for luck, all four trials are free of wrong answers, and they give 7, 23, 12
+and 13 right ones. But that rule was picked with all 22 recordings in view, so the table is the fairer measure.
+
+This tests the numbers, not the design. What is measured and how it is put together was decided with all 22 recordings in
+view; only recordings that nobody looked at can test that.
 
 **Moved up and down.** Every number that was measured or set by hand was made smaller and larger, one at a time, and all
 198 questions were judged again.
@@ -110,13 +140,32 @@ small in so many of the 132 runs:
 | 0.2 (the bar for "ambiguous") | 23.9 | 16 |
 | 1 | 83.4 | 75 |
 
-So luck does as well a little less often than the program says. It errs on the careful side.
+@@PROMISE@@
+
+One number for luck is good to a factor of about 1.3, because it rests on random planes: with other planes, "1 in 100" may
+come out as 1 in 80 or 1 in 130. Between two draws the same question differed by up to a factor of 3.
+
+**One in 50 of what?** Of the recordings without a right answer, not of the answers. Suppose 17 of 100 recordings can be
+located, and luck "locates" 1 in 50 of the others. That makes 1 or 2 wrong places beside 17 right ones: about 1 in 10 of
+the answers that say "located" are then wrong.
+
+## What it takes for granted
+
+- **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
+  city hears less, and the planes it couldn't hear count against the right place.
+- **What falls in pitch is mostly planes.** Many equal sounds, such as the cars that pass on one road, are untested.
+- **The date is right, and so is the start if one is given.** Nothing warns of a wrong clock.
+- **The recording has no gaps.** If a webm or MP4 recording was interrupted, everything after the gap is taken to be
+  earlier than it was.
+- **All planes fly on one UTC day.** Those after midnight UTC aren't loaded.
+- **There is something to compare with.** A small area with the whole day open can hold too few wrong places to say how
+  far luck gets. The answer then stays "ambiguous", however well the best place fits.
 
 ## Mistakes found on the way
 
 Each of these made the program look better than it was, or work worse than it could. They were found on the build clips,
-by asking wrong questions, by looking at the report page, and by a review of the finished code. Each now has a test in
-`flyby/tests`:
+by asking wrong questions, by looking at the report page, by a review of the finished code, and by two auditors who tried
+to prove the program wrong. Each now has a test in `flyby/tests`:
 
 - **Planes that jump.** The flight data holds errors: positions 20 km off, speeds of 1000 m/s. They make curves that no
   plane makes, and such a curve can fit anything. One of them led to a wrong "located" when a recording was asked with
@@ -125,6 +174,17 @@ by asking wrong questions, by looking at the report page, and by a review of the
   known to 15 seconds, many of those explain a single line, and a single line can only ever be worth so much. They piled
   up just below that limit and hid how far luck gets. Now only places that explain at least two lines count, and one
   plane alone is never enough for "located".
+- **Luck hung on the draw.** 20,000 random planes said how often luck fits a line. With another 20,000 the number for luck
+  of the same question changed by a factor of 1.5, in one case by 15, and one draw in four called a wrong place "located".
+  Now it is 100,000 planes.
+- **One plane could be two witnesses.** A plane that passes twice explains two lines. "Located" now needs two different
+  planes. The price is paid beside a training airfield, where one plane goes round and round: such a recording can't be
+  "located" any more unless another plane passes as well.
+- **A narrow question had nothing to compare with.** Asked about a few minutes or a small area, the program found hardly
+  any wrong places. Then its number for luck rested on theory alone, and called a wrong place "1 in 1,400". Of 360 such
+  questions without a right answer, asked by an auditor, five came out as "located". Now the hours around are looked at
+  as well, until there is enough to compare with. The same 360 questions give no wrong "located" any more, and as many
+  right ones as before.
 - **The approach of a plane counted too much.** What a plane does while it comes closer is heard in quick motion, so its
   4-second samples arrive every 2 or 3 seconds. Each still counted as 4 seconds, and a fast plane could seem to explain a
   line by its approach alone. The report for Oyster Bay showed a curve that plainly didn't fit and had nearly full marks.
@@ -187,8 +247,8 @@ simulated sound. They decide which lines are found, not where a recording is pla
 **Measured anew in every run.** How often a random plane fits a line; how many lines clutter alone draws; how far luck
 gets. These decide what "good" means, and they come from the recording and the day at hand, never from another clip.
 
-**Chosen for speed.** One spot every 500 m, the best 200,000 of them worked out exactly, 20,000 random planes. More of
-each gives the same answers more slowly.
+**Chosen for speed.** One spot every 500 m, the best 200,000 of them worked out exactly, and 100,000 random planes, because
+the time allows that many. @@KEEP@@
 
 **Chosen as odds.** "Located" needs luck to do as well at most once in 50 recordings, and the best place to be 3 points
 ahead of the next one. If the points were exact odds, 3 of them would be 20 to 1. They aren't quite: luck alone came out 3
