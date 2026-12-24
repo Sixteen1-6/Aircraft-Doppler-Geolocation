@@ -12,7 +12,7 @@ Recordings and data are not covered by it: each keeps its owner's terms.
 | Flight history | [adsb.lol](https://www.adsb.lol/docs/open-data/historical/) and its volunteer receivers | ODbL 1.0: credit adsb.lol when you publish a result. The packed days in [`flight-data/`](flight-data/) are a changed copy, under the same licence |
 | Aircraft types | [tar1090-db](https://github.com/wiedehopf/tar1090-db) | see that repository |
 | Ground heights | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) | see the attribution its page asks for |
-| Ground motion for the grid logs in [`sound-cues/`](sound-cues/) | the seismic networks each log's JSON file lists, through EarthScope, SCEDC and NCEDC | credit [those networks](https://www.fdsn.org/networks/) when you publish a result |
+| Ground motion for the grid logs in [`sound-cues/`](sound-cues/) and on the website's walkthrough | the seismic networks each log's JSON file lists (the walkthrough names its own at the end), through EarthScope, SCEDC and NCEDC | credit [those networks](https://www.fdsn.org/networks/) when you publish a result |
 | The website's coastline | OpenStreetMap contributors, through [geo-maps](https://github.com/simonepri/geo-maps) | ODbL 1.0 |
 | The website's state outlines | US Census Bureau, through [us-atlas](https://github.com/topojson/us-atlas) | public domain; us-atlas is ISC |
 | The website's fonts | [Jost](https://fonts.google.com/specimen/Jost), [B612](https://fonts.google.com/specimen/B612), [Fira Math](https://github.com/firamath/firamath) | SIL Open Font License |

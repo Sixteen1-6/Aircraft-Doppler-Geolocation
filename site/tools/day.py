@@ -86,7 +86,7 @@ def main():
     pairs = [[round(float(a), 1), round(float(b), 1), int(s in kept)] for a, b, s in zip(x, y, spots)]
     run = json.loads((work / "holdout.json").read_text())
     key = json.loads((US / "recordings" / "oyster_bay" / "answer_key.json").read_text())      # public: colsto's video
-    prim = [i for i, r in enumerate(run["candidates"]) if r["search"] == 0][:15]
+    prim = [i for i, r in enumerate(run["candidates"]) if r["search"] == 0]
     top = []
     for i in sorted({*prim, *run["finalists"]}):
         r = run["candidates"][i]

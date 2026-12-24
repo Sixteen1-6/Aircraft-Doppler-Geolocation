@@ -1,0 +1,608 @@
+/* Styles of single chapters. The shared ones are in style.css. */
+/* The opening: exactly the first screen on wide windows. The strip's height comes from sea.js. */
+#start { --tall: clamp(560px, calc(100svh - 57px), 960px); --gut: max(5vw, 16px, calc(50vw - 620px)); --hear: #7db8ff; --you: #ff8dbd; --soft: #b7cbe8; --line: #ffffff40; position: relative; background: #05152d; color: #fff }
+#start .stage { max-height: none; border-radius: 0; background: #05152d }
+#start .wait { margin: 0; padding: 60vh var(--gut) 0 }
+#start .btn.main { background: #fff; border-color: #fff; color: #10264a }
+#start .go, #start .play { display: flex; flex-wrap: wrap; gap: 10px }
+#start .play button { border-color: #ffffff6b; background: #05152d8c }
+#start .play button:hover { border-color: #fff }
+#start .lead { font: 600 23px/1.32 var(--head) }
+#start .lead span { display: inline-block; text-wrap: balance }              /* a new line starts after the comma, or in the middle */
+@media (min-width: 961px) {
+  #start .fig { position: relative; height: var(--tall) }
+  #start .stage { height: calc(100% - 48px) }
+  #start figcaption { display: flex; align-items: center; height: 48px; margin: 0; padding-inline: var(--gut) }
+  #start .play { position: absolute; z-index: 3; right: var(--gut); bottom: calc(48px + var(--strip, 172px) - 32px) }
+  #start .say { position: absolute; z-index: 3; left: 0; top: 0; height: calc(var(--tall) - 48px - var(--strip, 172px)); padding-left: var(--gut); display: flex; flex-direction: column; justify-content: center; pointer-events: none }
+  #start .say :is(a, .lead, .how) { pointer-events: auto }
+  #start h1 { font-size: clamp(34px, min(3.9vw, 7.6vh), 60px); max-width: 12.3em }
+  #start .lead { max-width: 21.8em; margin: min(2.4vh, 20px) 0 0 }
+  #start .how { max-width: min(30.5em, 53vw - var(--gut)); margin: min(1.6vh, 14px) 0 0; color: #dbe7f8 }
+  #start .go { margin-top: min(3vh, 26px) }
+}
+@media (max-width: 960px) {                                   /* title and one sentence, the picture and what belongs to it, then the rest */
+  #start { display: flex; flex-direction: column; padding-bottom: 12px }
+  #start .say { display: contents }
+  #start .say > * { margin: 0; padding-inline: var(--gut); max-width: none }
+  #start h1 { padding-top: 22px; font-size: clamp(23px, 7.3vw, 50px) }
+  #start .lead { padding-block: 10px 16px; font-size: clamp(18px, 4.75vw, 23px) }
+  #start .fig { --pic: clamp(380px, 58svh, 680px); order: 1; min-height: calc(var(--pic) + 112px) }        /* room for all of it before it has loaded */
+  #start .stage { height: var(--pic) }
+  #start .play { padding: 14px var(--gut) 0 }
+  #start figcaption { padding-inline: var(--gut) }
+  #start .how { order: 2; padding-top: 20px }
+  #start .go { order: 3; padding-block: 18px 6px }
+}
+
+@media (max-width: 480px) { #start .fig { min-height: calc(var(--pic) + 133px) } }
+
+/* The riddle, and the idea in five steps: one long drawing over five sentences */
+#steps { background: #05152d; color: #fff; --hear: #7db8ff; --you: #ff8dbd; --soft: #b7cbe8; --line: #ffffff40 }
+#steps > .cols { margin-bottom: clamp(20px, 2.6vw, 34px) }
+#steps [data-fig=story] { position: relative }
+#steps [data-fig=story] .stage { position: absolute; top: -40px; left: calc(50% - 50vw); width: 100vw; height: calc(100% + 40px); max-height: none; border-radius: 0; background: none; pointer-events: none; overflow: visible }
+.tale { list-style: none; margin: 0; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.36fr); gap: 0 26px }
+.tale li { position: relative; margin: 0; padding-top: clamp(170px, 17vw, 226px); font-size: 15px; line-height: 1.5; color: var(--soft) }
+.tale a { display: block; text-decoration: none; color: #fff; margin-bottom: 6px }
+.tale a::after { content: ""; position: absolute; inset: 0; z-index: 1 }
+.tale b { font: 600 21px/1.15 var(--head) }
+.tale li:hover b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px }
+@media (max-width: 860px) {
+  .tale { grid-template-columns: minmax(0, 1fr) }
+  .tale li { padding: 16px 0 16px 148px; min-height: 118px; border-top: 1px solid #ffffff1f; display: flex; flex-direction: column; justify-content: center }
+  .tale li:first-child { border: 0 }
+}
+
+/* The one line, here and in the last part */
+.eq.big { font-size: clamp(24px, 3.1vw, 41px); padding: 22px 0 26px; margin: 6px 0 10px }
+.eq.short { display: none }
+[data-piece] { transition: background .15s; border-radius: 4px }
+math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparent) }
+.reads { font: 500 clamp(22px, 2.4vw, 33px)/1.42 var(--head); margin: 0 }
+.reads [data-piece] { cursor: help; text-decoration: underline 2px color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: 6px; text-decoration-skip-ink: none }
+.reads .on { background: color-mix(in srgb, var(--you) 20%, transparent); text-decoration-color: var(--you) }
+#again .pieces { list-style: none; margin: 14px 0 0; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px }
+#again .pieces li { margin: 0; padding: 14px 12px; border-top: 1px solid var(--line) }
+#again .pieces li.on { background: color-mix(in srgb, var(--you) 12%, transparent) }
+#again .pieces a { white-space: normal }
+@media (max-width: 700px) {
+  #oneline .says { min-height: 4.5em }                        /* three lines: the place moves by itself, and the words with it */
+  .eq.full { display: none } .eq.short { display: block }
+  .eq.big { font-size: 21px } .eq.short math + math { margin-top: 14px }
+  #again .pieces { grid-template-columns: minmax(0, 1fr) }
+}
+@media print { #start .play { display: none } #steps [data-fig=oneline] .stage { display: block !important } }
+
+#wave figcaption { max-width: 122ch }
+#wave .says { min-height: 3em }                               /* as many lines as the longest usual sentence: nothing below moves */
+#wave .under h3 { margin-bottom: 8px }
+#wave .eq.big { font-size: clamp(21px, 2.5vw, 29px) }
+#wave .eq + .small { margin-top: -.4em; color: var(--soft) }
+#wave [data-s=T] { color: var(--hear) }
+#wave .split h4:first-child { margin-top: 0 }
+#wave .num { white-space: nowrap }
+@media (min-width: 1100px) and (min-height: 600px) {          /* held beside the four steps, and low enough to keep its sliders in the window */
+  #wave [data-fig=ladder] { position: sticky; top: 72px }
+  #wave [data-fig=ladder] .stage { max-height: calc(100svh - 318px) }
+}
+@media (max-width: 700px) {
+  #wave .says { min-height: 4.5em }
+  #wave .row > .slider { flex-basis: 260px }
+  #wave .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: start }
+  #wave .readouts > :only-child { grid-column: 1 / -1 }
+  #wave .tells .readouts { flex: 1 0 100% }
+}
+@media (max-width: 380px) { #wave .says { min-height: 6em } }
+
+/* A formula in pieces that can stand under each other where there is no room beside */
+:is(#curve, #line) .eq.fold { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 1.2em }
+/* On a phone the picture stays under the header while the sliders move it (.hold in style.css): never taller than what they leave */
+@media (max-width: 700px) { :is(#wave, #curve, #picture, #line, #cross) .hold > .stage { max-height: max(400px, calc(100svh - 227px)) } }
+
+#curve .tells { min-height: 78px; column-gap: 48px }
+#curve .real .tells .readouts { flex: 1 1 22em }              /* with a real plane a second sentence stands there, as wide as the first */
+@media (min-width: 1100px) {                                  /* the two columns of the page. The numbers keep their places while they change */
+  #curve .tells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #curve .tells .readout:first-child { min-width: 264px }
+}
+@media (min-width: 701px) and (max-width: 1099px) { #curve .tells { min-height: 136px } }
+#curve .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) }
+@media (min-width: 701px) { #curve .real .knobs { grid-template-columns: 1fr 1fr } }
+@media (min-width: 1100px) { #curve .real .knobs { grid-template-columns: 1fr 1fr 1fr 1.35fr } }
+@media (max-width: 700px) {
+  #curve .tells { min-height: 186px }
+  #curve .tells .readouts { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px }
+  #curve .real .tells .readouts { display: block }
+}
+@media (max-width: 345px), (min-width: 701px) and (max-width: 760px) { #curve .eq { font-size: 16.5px } }          /* where the columns are narrowest */
+
+#picture [data-fig=slice] .slider { flex-basis: 230px }
+#picture .hour-head { margin-top: clamp(48px, 6vw, 80px); margin-bottom: 24px }
+#picture .hour-head h3 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12 }
+/* the words under a picture change with what is shown: room for the longest, so that nothing below them moves */
+#picture :is([data-fig=wind], [data-fig=multiples]) figcaption:first-of-type { min-height: 3em }
+@media (max-width: 480px) {
+  #picture [data-fig=wind] figcaption:first-of-type { min-height: 6em }
+  #picture [data-fig=multiples] figcaption:first-of-type { min-height: 4.5em }
+  #picture .tells { min-height: 102px }
+}
+
+#trace .cells { position: absolute; inset: 58px 14px 12px; display: grid; z-index: 1 }
+#trace .cells button { all: unset; scroll-margin-top: 72px; box-sizing: border-box; cursor: pointer; border-radius: 9px }
+#trace .cells button:focus-visible { outline: 3px solid #fff; outline-offset: -3px }
+#trace .where dt { text-align: left }
+/* Room for the numbers that come at the end, so that nothing below them moves */
+#trace [data-fig=trace] .tells { min-height: 81px }
+#trace [data-fig=trace] .says { flex-basis: 15em }               /* narrow enough for three numbers beside it on a small laptop */
+#trace [data-fig=trace] .readouts { column-gap: clamp(18px, 2.2vw, 28px) }
+#trace [data-fig=trace] .row > .main { min-width: 12.4em }        /* its longest words */
+#trace [data-fig=route] .says { min-height: 4.5em }                /* three lines, more where the column is narrow */
+@media (min-width: 701px) and (max-width: 960px) { #trace .eq { font-size: min(18px, 2vw) } }
+@media (max-width: 560px) {
+  #trace [data-fig=trace] .says { min-height: 6em }
+  #trace [data-fig=route] .says { min-height: 9em }
+  #trace [data-fig=trace] .readouts { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+  #trace [data-fig=trace] .readouts > :last-child { grid-column: 1 / -1 }
+  #trace .row { column-gap: 12px }
+  #trace .eq { font-size: min(18px, 4.2vw) }
+}
+
+#sky .later { margin: 58px 0 22px }
+#sky .eq mtd { text-align: left }
+@media (min-width: 624px) and (max-width: 900px) { #sky [data-fig=day] .stage { aspect-ratio: 1.05 !important } }
+#sky [data-fig=lineup] .stage { min-height: 272px }
+#sky [data-fig=between] .slider { flex-basis: 290px }
+@media (max-width: 345px), (min-width: 701px) and (max-width: 760px) { #sky .eq { font-size: 16.5px } }            /* where the columns are narrowest */
+@media (max-width: 560px) {                                    /* room for the longest answers, so that nothing below them moves */
+  #sky .tells { min-height: 4.8em }
+  #sky [data-fig=overhead] .tells { min-height: 6.4em }
+}
+
+/* one under the other: beside each other they would fit for some numbers and not for others */
+#line [data-fig=angle] .readouts { display: grid }
+#line [data-fig=places] .row button { min-width: 178px }                       /* "Clear the colour" is as wide as "Colour in all places" */
+/* the words under the map change with what is shown: room for the longest, so that nothing below them moves */
+@media (max-width: 800px) { #line .tells { min-height: 77px } }
+@media (max-width: 480px) { #line .tells { min-height: 128px } }
+
+#cross .fig .slider { flex-basis: 260px }
+#cross .eq math { font-variant-numeric: tabular-nums }
+#cross mtd { text-align: right; padding: .28em 0 .28em .3em }
+#cross mtd:first-child { padding-left: 0 }
+#cross mtd:last-child { text-align: left }
+/* room for the longest of the words under the map, so that nothing below them moves */
+@media (max-width: 480px) { #cross .tells { min-height: 102px } }
+
+#country .funnel { display: grid; grid-template-columns: 284px minmax(0, 1fr); background: var(--stage); border-radius: 8px; overflow: hidden }
+#country .funnel .stage { border-radius: 0; background: none }
+#country .run { position: absolute; z-index: 3; left: 50%; top: 37%; translate: -50% -50%; min-height: 52px; padding-inline: 24px; border: 0; border-radius: 26px; background: #fff; color: #10264a; font-size: 17px; font-weight: 700; white-space: nowrap }
+#country .run:hover { background: #dbe9fb }
+#country [data-fig=coincidence] .tells { min-height: 80px }                    /* the number at the end of the run needs it */
+#country [data-fig=coincidence] .readout { min-width: 292px }                  /* so the number stays where it is when the words under it change */
+@media (max-width: 760px) {                                    /* no room beside the sentence: the number stands under it, in front of its words */
+  #country [data-fig=coincidence] .tells { min-height: 98px }
+  #country [data-fig=coincidence] .readouts { flex: 1 1 100% }
+  #country [data-fig=coincidence] .readout { min-width: 0; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; align-items: center }
+  #country [data-fig=coincidence] .readout b { grid-area: 1 / 1 / 3; min-width: 1.9em }
+  #country [data-fig=coincidence] .readout :is(small, span) { grid-column: 2; line-height: 1.35 }
+}
+@media (max-width: 480px) { #country [data-fig=coincidence] .tells { min-height: 124px } }
+@media (max-width: 375px) { #country [data-fig=coincidence] .tells { min-height: 142px } }
+#country .steps { list-style: none; margin: 0; padding: 20px 0 20px 22px; display: grid; align-content: space-between }
+#country .steps button { all: unset; scroll-margin-top: 72px; box-sizing: border-box; width: 100%; display: block; cursor: pointer; padding: 6px 0 6px 16px; border-left: 3px solid transparent; color: #fff; opacity: .7; transition: opacity .4s }
+#country .steps button[data-done] { opacity: .85 }
+#country .steps button[aria-current], #country .steps button:hover { opacity: 1 }
+#country .steps button[aria-current] { border-color: var(--pink) }
+#country .steps button:focus-visible { outline: 3px solid var(--pink); outline-offset: -3px }
+#country .steps b { display: block; font: 600 28px/1.1 var(--head); font-variant-numeric: tabular-nums }
+#country .steps li:last-child b { color: var(--pink) }
+#country .steps span { display: block; font-size: 14.5px; line-height: 1.4; color: #b7cbe8; text-wrap: balance }
+#country .eq mtd { text-align: left }
+#country [data-fig=birthday] .slider { flex-basis: 250px }
+@media (max-width: 900px) {
+  #country .funnel { grid-template-columns: minmax(0, 1fr) }
+  #country .funnel .stage { order: -1 }
+  #country .steps { padding: 8px 12px 14px }
+  #country .steps button { padding: 7px 0 7px 12px; display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 2px 12px; align-items: baseline; min-height: 44px }
+  #country .steps b { font-size: 20px }
+}
+@media (min-width: 561px) and (max-width: 900px) {              /* two columns, so that the choices stay near the map */
+  #country .steps { grid-template: repeat(3, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 0 16px }
+  #country .steps button { display: block }
+}
+@media (max-width: 560px) {                                    /* on phones the map stays in view above the steps and the choices */
+  #country [data-fig=coincidence] { display: flex; flex-direction: column }
+  #country .funnel { display: contents }
+  #country .funnel .stage { order: -2; background: var(--stage); border-radius: 8px 8px 0 0 }
+  #country .steps { order: -1; background: var(--stage); border-radius: 0 0 8px 8px }
+  #country [data-fig=boxes] .row { gap: 8px }
+  #country [data-fig=boxes] .choice { display: contents }
+}
+@media (max-width: 560px) and (min-height: 500px) {            /* not in a low or enlarged window, where it would cover the choices */
+  #country .funnel .stage { position: sticky; top: min(57px, calc(100svh - 170px - var(--h, 0px))); z-index: 3 }
+  #country [data-fig=coincidence] :is(button, input):not(.grip) { scroll-margin-top: calc(72px + 100vw) }
+}
+@media (min-width: 701px) and (max-width: 767px) { #country .more .eq { font-size: 16.5px } }
+
+/* ---- the places left (js/fig/left.js): one night map in five chapters, and beside it how many places are still in */
+.fig.left { --you: #ff6aa9; --soft: #b7cbe8; position: relative; margin-top: 34px; border-radius: 8px; overflow: hidden; background: #05152d; color: #fff }
+.fig.left .stage { position: absolute; inset: 0; height: 100%; max-height: none; border-radius: 0; background: none }
+.fig.left figcaption { position: relative; margin: 0; padding: 30px 36px; font-size: 17px; line-height: 1.5; color: #fff }
+.fig.left figcaption > b { display: block; font: 600 20px/1.25 var(--head); color: var(--soft) }
+.fig.left .count { margin: 8px 0 12px; font: 600 22px/1.2 var(--head) }
+.fig.left strong { display: block; font: 600 clamp(64px, 7.8vw, 100px)/1.05 var(--head); color: var(--you); font-variant-numeric: tabular-nums }
+.fig.left figcaption p:not(.count) { max-width: 24em; margin: 0; text-wrap: pretty }
+.fig.left button { margin: 18px 0 0; font-size: 14px; border-color: #ffffff59 }
+.fig.left .lost { position: absolute; left: max(5vw, 16px); top: 30px; margin: 0 }
+.fig.left + .more { margin-top: 24px }
+.js .fig.left { display: grid; align-items: center; min-height: clamp(290px, 100svh - 90px, 470px) }
+.js .fig.left figcaption { margin-left: 64%; padding: 24px 32px 24px 4px }
+@media (max-width: 700px) {                                 /* a phone: the map from edge to edge, the words under it */
+  .fig.left { margin-inline: calc(-1 * max(5vw, 16px)); border-radius: 0 }
+  .fig.left .stage { inset: 0 0 auto; height: 78vw }
+  .js .fig.left { display: block; min-height: 0; padding-top: 78vw }
+  .fig.left figcaption, .js .fig.left figcaption { margin: 0; padding: 28px max(5vw, 16px) 30px; font-size: 16px }
+  .js .fig.left figcaption { padding-top: 0 }
+}
+@media (forced-colors: active) { .fig.left { forced-color-adjust: none } }
+@media print { .fig.left button { display: none } .fig.left { -webkit-print-color-adjust: exact; print-color-adjust: exact } }
+
+@media (max-width: 700px) { #quiet [data-fig=quiet] .tells, #quiet [data-fig=quiet-map] .says { min-height: 102px } }        /* room for the longest answer, so that nothing below moves */
+@media (min-width: 620px) and (max-width: 960px) { #quiet [data-fig=quiet] .stage { min-height: 410px } }
+#quiet [data-fig=quiet-map] .row > button { min-width: 10.2em }        /* its longest words */
+#quiet [data-fig=quiet-odds] .stage { min-height: 236px }
+@media (min-width: 701px) and (max-width: 767px) { #quiet .more .eq { font-size: 16.5px } }
+
+#score [data-fig=judge] .row > .main { min-width: 23.4em }    /* its longest words */
+#score .more .eq { font-size: min(4.6vw, 18px) }
+@media (min-width: 701px) { #score .more .eq { font-size: clamp(14.5px, 2.1vw, 23px) } }
+@media (min-width: 620px) and (max-width: 960px) { #score [data-fig=judge] .stage { min-height: 460px } }
+@media (max-width: 700px) {
+  #score .fig .tells { min-height: 77px }                     /* room for the longest answer, so that nothing below moves */
+  #score [data-fig=judge] .row > .main { min-width: 0; width: 100%; min-height: 57px }
+  #score .fig .row { gap: 10px 8px }
+}
+
+@media (min-width: 701px) {                                   /* each as wide as its name and its longest number */
+  #luck [data-fig=clues] .row { column-gap: 16px }
+  #luck [data-fig=clues] .slider { flex-basis: 208px }
+  #luck [data-fig=clues] .slider + .slider { flex-basis: 213px }
+  #luck [data-fig=clues] .slider + .slider + .slider { flex-basis: 234px }
+}
+@media (max-width: 700px) {
+  #luck .tells .readouts { flex: 0 1 auto }
+  #luck [data-fig=luck] .says { min-height: 6em }               /* room for the longest answer, so that nothing below moves */
+  #luck [data-fig=clues] .slider { flex-basis: 100% }
+}
+@media (min-width: 701px) and (max-width: 767px) { #luck .more .eq { font-size: 16.5px } }
+
+#exact .tells .readout { min-width: 196px }                    /* the numbers change, their places don't */
+#exact .limits { margin: 0; max-width: none }
+#exact .limits div { padding-bottom: 16px }
+#exact .limits dt { font: 600 18px/1.25 var(--head); margin-bottom: 4px }
+#exact .limits dd { margin: 0 }
+@media (max-width: 700px) {
+  #exact .tells .readouts { flex: 0 1 auto; column-gap: 16px }
+  #exact .tells .readout { min-width: 0 }
+  #exact .says { min-height: 4.5em }
+  #exact .slider { flex-basis: 100% }
+}
+@media (min-width: 701px) and (max-width: 767px) { #exact .more .eq { font-size: 16.5px } }
+
+#tests .gap { margin-top: clamp(40px, 4.6vw, 64px) }
+#tests .blind { list-style: none; padding: 0; margin: 18px 0 0; max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 34px }
+#tests .blind li { margin: 0; font-size: 15px; line-height: 1.55; color: var(--soft) }
+#tests .blind b { display: block; margin-bottom: 5px; font: 600 18px/1.25 var(--head); color: var(--ink) }
+#tests .limits { list-style: none; padding: 0; margin: 14px 0 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px }
+#tests .limits li { margin: 0; padding: 14px 0; border-top: 1px solid var(--line) }
+
+/* The end of the story: four answers about the same hour, and on the right how far off each one is. */
+#tests .ours { margin-top: clamp(44px, 5vw, 72px); padding: clamp(24px, 3vw, 40px) clamp(18px, 3vw, 40px); border-radius: 8px; background: var(--tint) }
+#tests .ours h3 { font-size: clamp(26px, 2.7vw, 34px) }
+#tests .ours > svg { position: absolute }
+#tests .ours table { width: 100%; margin: 26px 0 20px; border-collapse: collapse; table-layout: fixed }
+#tests .ours :is(th, td) { padding: 22px 0; font-weight: 400; text-align: left; vertical-align: baseline; line-height: 1.5; text-wrap: pretty; border-top: 1px solid var(--line) }
+#tests .ours :is(th, td):not(.far) { padding-right: 34px }
+#tests .ours thead :is(th, td) { padding-block: 0 10px; border: 0; font-size: 14px; color: var(--soft); vertical-align: bottom }
+#tests .ours tr > :first-child { width: 30.5% }
+#tests .ours tr > :last-child { width: 34% }
+#tests .ours small { display: block; margin-top: 4px; font-size: 14px; color: var(--soft) }
+#tests .ours td b { display: block; font: 600 30px/1.1 var(--head); margin-bottom: 6px }
+/* The scale: ten times as far at every line. It begins at 50 metres, so 100 metres stand at 6 %, and 1 kilometre 20 % further on. */
+#tests .far { --one: linear-gradient(var(--line) 0 0); position: relative; background: var(--one) 6% 0, var(--one) 26% 0, var(--one) 46% 0, var(--one) 66% 0, var(--one) 86% 0;
+  background-size: 1px 100%; background-repeat: no-repeat }
+#tests thead .far { background: none }
+#tests tbody .far span { display: none }
+#tests .far span { display: block; position: relative; height: 1.5em; margin-top: 6px; font-size: 13px }
+#tests .far i { position: absolute; font-style: normal; white-space: nowrap; transform: translateX(-50%) }
+#tests .far i:nth-child(1) { left: 6% } #tests .far i:nth-child(2) { left: 26% } #tests .far i:nth-child(3) { left: 46% }
+#tests .far i:nth-child(4) { left: 66% } #tests .far i:nth-child(5) { left: 86% }
+#tests tbody .far { color: var(--you) }
+#tests tbody .far::before { content: ""; position: absolute; left: 0; bottom: 34px; width: var(--to); border-top: 2px solid }
+#tests tbody .far::after { content: ""; position: absolute; left: 0; bottom: 30px; width: 10px; height: 10px; border-radius: 50%; background: currentColor }      /* the microphone */
+#tests .far svg { position: absolute; bottom: 33px; width: 28px; height: 40px; margin-left: -14px; overflow: visible; --in: var(--tint); --eye: currentColor }
+#tests .sure svg { --in: currentColor; --eye: var(--tint) }
+#spot path { fill: var(--in); stroke: currentColor; stroke-width: 2.5 }
+#spot circle { fill: var(--eye) }
+@media (max-width: 960px) {
+  #tests .blind { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  /* The scale goes below its answer, over the whole width, with its own numbers. */
+  #tests .ours thead { display: none }
+  #tests .ours :is(table, tbody) { display: block }
+  #tests .ours tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: baseline; padding: 18px 0 14px; border-top: 1px solid var(--line) }
+  #tests .ours tr > * { width: auto !important; padding-block: 0; border: 0 }
+  #tests .ours .far { grid-column: 1 / -1; height: 74px; margin-top: 12px; background-size: 1px calc(100% - 22px) }
+  #tests tbody .far span { display: block; position: absolute; inset: auto 0 0; height: 18px; margin: 0; font-size: 12px; color: var(--soft) }
+}
+@media (max-width: 700px) {
+  #tests .blind, #tests .limits { grid-template-columns: minmax(0, 1fr) }
+  #tests .ours tr { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  #tests .ours :is(th, td):not(.far) { padding-right: 0 }
+  #tests .ours .far { margin-top: 0 }
+}
+
+/* the picture of the results: always room for the longer answer, so that the buttons stay where they are */
+#tests [data-fig=results] .tells { min-height: 57px; align-content: start }
+@media (max-width: 1100px) { #tests [data-fig=results] .tells { min-height: 77px } }
+@media (max-width: 960px) { #tests [data-fig=results] .tells { min-height: 140px } }
+@media (max-width: 560px) { #tests [data-fig=results] .tells { min-height: 159px } }
+@media (max-width: 480px) { #tests [data-fig=results] .tells { min-height: 192px } }
+@media (max-width: 375px) { #tests [data-fig=results] .tells { min-height: 217px } }
+@media (min-width: 620px) and (max-width: 1000px) { #tests [data-fig=results] .stage { min-height: 352px } }
+
+/* the picture in the maths */
+#tests [data-fig=sample] { margin-top: 26px }
+#tests [data-fig=sample] .readouts { display: grid; grid-template-columns: repeat(3, 146px); gap: 12px 20px }      /* the numbers change, their places don't */
+@media (max-width: 960px) { #tests [data-fig=sample] .tells { min-height: 146px } }
+@media (max-width: 700px) {
+  #tests [data-fig=sample] .tells { min-height: 162px; align-content: start }
+  #tests [data-fig=sample] .readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100% }
+  #tests [data-fig=sample] .readout b { font-size: 20px }
+  #tests [data-fig=sample] .row { gap: 12px 8px }
+  #tests [data-fig=sample] .row > .choice { flex: 0 0 100% }
+  #tests [data-fig=sample] .row > button { flex: 1 1 auto; padding-inline: 10px }
+}
+#tests [data-s=hit] { color: var(--you) }
+
+/* numbers that change in place: room for the widest, and for the longest usual answer beside them */
+#hum .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 9.4em)); column-gap: 22px }
+#hum .choice i { font-style: normal }
+
+/* the other sounds */
+#hum .else { margin-top: clamp(40px, 4.6vw, 64px); align-items: baseline }
+#hum .else > * { margin-bottom: 0 }
+#hum .cues { width: 100%; margin: 24px 0 20px; border-collapse: collapse }
+#hum .cues :is(th, td) { padding: 17px 40px 17px 0; font-weight: 400; text-align: left; vertical-align: baseline; line-height: 1.5; text-wrap: pretty; border-top: 1px solid var(--line) }
+#hum .cues thead th { padding-block: 0 10px; border: 0; font-size: 14px; color: var(--soft) }
+#hum .cues tbody th { width: 19%; font: 600 20px/1.3 var(--head) }
+#hum .cues td:nth-child(2) { width: 34% }
+
+/* folds */
+#hum [data-fig=hum-add] { margin-top: 26px }
+#hum .tiles { border: 0; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px }
+#hum .tiles legend { padding: 0; margin-bottom: 10px; font-size: 15px }
+#hum .tiles label { position: relative; font-size: 14px; text-align: center; color: var(--soft) }
+#hum .tiles input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px }
+#hum .tiles canvas { display: block; width: 100%; height: 46px; margin-bottom: 4px; border-radius: 4px; opacity: .4; outline: 2.5px solid transparent }
+#hum .tiles input:checked + canvas { opacity: 1; outline-color: var(--hear) }
+#hum .tiles input:checked ~ span { color: var(--ink) }
+#hum .tiles input:focus-visible + canvas { outline: 3px solid var(--you); outline-offset: 2px }
+#hum .eq math + math { margin-top: 16px }
+#hum .whole { white-space: nowrap }
+/* the letters in the formulas, coloured like the picture: the strip, and the start that is tried */
+#hum :is([data-s=hum], [data-s=usual], [data-s=wobble], [data-s=loud], [data-s=around]) { color: var(--hear) }
+#hum [data-s=start] { color: var(--you) }
+
+/* a tablet held upright: wide and low would be too crowded */
+@media (min-width: 560px) and (max-width: 1000px) and (min-height: 720px) { #hum .stage { min-height: 460px } }
+@media (max-width: 960px) { #hum .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)) } }
+@media (max-width: 700px) {
+  #hum .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px }
+  #hum .says { min-height: 4.5em }
+  #hum .choice i { display: none }
+  #hum .cues thead { display: none }
+  #hum .cues, #hum .cues :is(tbody, tr, th, td) { display: block; width: auto !important; padding: 0; border: 0 }
+  #hum .cues tr { padding: 16px 0; border-top: 1px solid var(--line) }
+  #hum .cues td { margin-top: 6px }
+}
+
+/* the scene "Your turn": the whole picture can be tapped, and a long press marks or opens nothing */
+#part-turn canvas { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent }
+
+#again .line .says { margin: 0; max-width: none; min-height: 1.5em }
+#again .gap { margin-top: clamp(40px, 4.6vw, 64px) }
+#again .unsaid { list-style: none; padding: 0; margin: 14px 0 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px }
+#again .unsaid li { margin: 0; padding: 14px 0; border-top: 1px solid var(--line) }
+@media (min-width: 701px) { #again .eq.big { font-size: clamp(30px, 4.35vw, 57px); padding: 26px 0 22px } }      /* here it fills the page */
+@media (max-width: 1200px) { #again .line .says { min-height: 3em } }
+@media (max-width: 700px) {
+  #again .line { position: relative; z-index: 2; margin-inline: calc(-1 * max(5vw, 16px)); padding: 0 max(5vw, 16px) 10px; background: var(--bg); border-bottom: 1px solid var(--line) }
+  #again .line .eq { padding: 10px 0 8px; margin: 0 }
+  #again .line .says { min-height: 4.35em; font-size: 14px; line-height: 1.45 }
+  #again .unsaid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 700px) and (min-height: 560px) {
+  #again .line { position: sticky; top: 57px }
+  #again .pieces a { scroll-margin-top: 280px }
+}
+
+/* chapter "play" */
+#play .fig > .left, #play .fig > .right { min-width: 0 }
+#play .fig { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 14px 30px; align-items: start }
+@media (min-width: 961px) { #play .sky { max-height: clamp(330px, 100svh - 100px, 760px) } }       /* the answer and the buttons stand beside it, so it may use the height */
+#play .talk { min-height: 150px }
+#play .say { font: 600 25px/1.18 var(--head); margin: 0 0 7px; text-wrap: balance }
+#play .fine { font-size: 15px; line-height: 1.45; margin: 0 }
+#play .go { display: flex; flex-wrap: wrap; gap: 8px }
+#play .go .main { min-width: 10em }                           /* as wide as their longest words, so that nothing moves when they change */
+#play .go .listen { min-width: 7.2em }
+#play .tally { flex-basis: 100%; min-height: 24px; font-size: 15px; margin: 2px 0 0 }
+#play .road { list-style: none; margin: 10px 0 0; padding: 0 }
+#play .road li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; margin: 0; padding: 9px 0 10px; border-top: 1px solid var(--line) }
+#play .road li { font-size: 14px; line-height: 1.45; color: var(--soft) }
+#play .road b { font: 600 17px/1.2 var(--head); color: var(--ink) }
+#play .road button { margin: -12px -8px; padding: 0 8px; border: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; color: var(--ink) }
+#play .road :is(p, .chart) { grid-column: 1 / -1; margin: 0 }
+#play .road li.now { box-shadow: inset 0 3px 0 -1px var(--you) }
+#play .road li:is(.now, .past) { color: var(--ink) }
+#play .road .chart { margin-top: 9px }
+#play .harder > p { font: 600 18px/1.2 var(--head); margin: 20px 0 0 }
+#play .harder .row { margin-top: 10px }
+#play .sheet, #play .compare { font-size: 15px; line-height: 1.45; margin: 0 0 1.2em }
+#play table { border-collapse: collapse; width: 100% }
+#play :is(th, td) { text-align: left; vertical-align: top; font-weight: 400; padding: 7px 12px 7px 0; border-top: 1px solid var(--line) }
+#play thead th { font-weight: 700; border: 0 }
+#play .compare tbody th { font-weight: 700 }
+#play .sheet td { white-space: nowrap }
+#play .sheet :is(th, td):last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums }
+#play .sheet tbody tr:nth-last-child(2) :is(th, td) { font-weight: 700 }
+@media (max-width: 960px) {
+  #play .fig { grid-template-columns: minmax(0, 1fr) }
+  #play .fig > :is(.left, .right) { display: contents }
+  #play .sky { order: 1 }
+  #play .talk { order: 2; min-height: 124px }
+  #play .go { order: 3 }
+  #play .harder { order: 4 }                                  /* close to the picture and the button it is meant for */
+  #play .harder > p { margin-top: 8px }
+  #play .road { order: 5 }
+  #play figcaption { order: 6 }
+}
+@media (min-width: 701px) and (max-width: 960px) { #play .talk { min-height: 84px } #play .road { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px } }
+@media (max-width: 700px) {                                   /* two and two, so that no button moves when its neighbour's words change */
+  #play .go { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #play .go > button { padding-inline: 8px; justify-content: center }
+  #play .tally { grid-column: 1 / -1 }
+}
+#play .more .eq { font-size: min(4.45vw, 18px) }
+@media (min-width: 701px) { #play .more .eq { font-size: clamp(14.5px, 2.1vw, 23px) } }
+@media (max-width: 380px) { #play .say { font-size: 23px } }  /* the first sentence in two lines */
+
+/* chapter "log", and what js/stamps.js shows on the whole page: the slip at the lower edge and the counter in the header */
+#log { background: #05152d }
+#log p { text-wrap: pretty }
+#log .cover, #slip .paper { --hear: #14488f; --you: #c2126b; --soft: #4a5d7d; --sheet: light-dark(#f7f4ea, #e9e5d8); color: #10264a; forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+@supports not (color: light-dark(#000, #fff)) { #log .cover, #slip .paper { --sheet: #f7f4ea } }
+#log .leaf, #slip .paper { background: repeating-linear-gradient(#0000 0 27px, #14488f26 27px 28px) var(--sheet); isolation: isolate }
+.ink, .place { display: block; width: 100%; overflow: visible }
+.ink { mask-size: 190px }
+.ink text { font-family: var(--head); font-weight: 600 }
+.block { position: absolute; inset: -7%; width: 114%; height: 114%; color: #0a2850; filter: drop-shadow(0 8px 7px #00143a66) }
+.block .knob { fill: #c2126b } .block .top { fill: #ff6aa9 }
+.print { position: relative; transform: rotate(var(--turn, -5deg)); mix-blend-mode: multiply }
+.print.soon .ink { opacity: 0 }
+
+/* the book. A line of its paper is 28 px high; three stamps, the gaps and the margins come to a whole number of lines. */
+#log .cover { padding: 7px; border-radius: 12px; background: #14488f; box-shadow: 0 24px 60px #0008 }
+#log .book { --s: min(168px, 25vw - 44px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 4px 4px; border-radius: 5px; background: repeating-linear-gradient(to right, #cfc8b5 0 1px, #f0ebdd 1px 2px); overflow: hidden }
+@supports (width: round(down, 9px, 2px)) { #log .book { --s: round(down, min(168px, 25vw - 44px), 9.3333px) } }
+#log .leaf { position: relative; padding: 12px 34px 14px }
+#log .leaf::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 46px; pointer-events: none; background: linear-gradient(to left, #10264a60, #10264a1c 30%, #0000) }
+#log .leaf + .leaf::after { inset: 0 auto 0 0; background: linear-gradient(to right, #10264a30, #fff9 5%, #0000 60%) }
+#log ul { list-style: none; margin: 18px 0 22px; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 8px; justify-items: center }
+#log li { margin: 0; width: var(--s) }
+#log li:nth-child(3) { grid-column: 1 / -1; width: calc(2.1 * var(--s)) }
+#log li a { display: grid; border-radius: 10px }
+#log li a > * { grid-area: 1 / 1 }
+#log .place { fill: var(--sheet); stroke: #6b82a8; stroke-width: 3; stroke-dasharray: 0 8 }
+#log li.has .place { stroke: #6b82a873 }
+#log li span { place-self: center; padding: 0 17%; text-align: center; font-size: 14px; line-height: 1.3; text-wrap: balance }
+#log [data-stamp=places] span { padding: 0 20% }
+#log [data-stamp=lock] span { padding: 37% 14% 0 }
+#log [data-stamp=hum] span { justify-self: start; width: 41%; padding: 0 0 0 4% }
+#log [data-stamp=found] span { padding: 0 28% 17% 12% }
+#log dl { display: flex; gap: 0 28px; margin: 0 }
+#log dl > div { flex: 1 }
+#log dt { font-size: 12px; line-height: 16px; color: var(--soft) }
+#log dd { margin: 0; font: 500 18px/28px var(--head); color: var(--hear) }
+#log .row { align-items: center }
+
+/* a stamp has just been earned: a corner of the log comes up */
+#slip { position: fixed; z-index: 9; right: max(5vw, 16px, calc(50vw - 620px)); bottom: -14px; width: min(430px, 100vw - 24px); pointer-events: none }
+#slip.left { right: auto; left: max(5vw, 16px, calc(50vw - 620px)) }
+#slip.top { bottom: auto; top: calc(var(--top) - 14px) }          /* its upper edge stays under the header */
+#slip .paper { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; padding: 12px 18px 26px 16px; border-radius: 8px; box-shadow: 0 4px 30px #00143a80 }
+#slip.top .paper { padding-block: 26px 12px }
+#slip .paper:has(.wide) { grid-template-columns: 200px 1fr }
+#slip p { margin: 0; font-size: 15px; line-height: 1.4; text-wrap: balance; opacity: 0; transition: opacity .15s }
+#slip p b { display: block; font: 600 23px/1.2 var(--head) }
+#slip.hit { pointer-events: auto; cursor: pointer }
+#slip.hit p { opacity: 1 }
+
+/* the counter */
+#stamps { position: relative; width: 44px; padding: 0; font: 600 16px/1 var(--head); font-variant-numeric: tabular-nums }
+#stamps svg { position: absolute; inset: -1.5px; stroke: var(--line); stroke-width: 3; stroke-linecap: round }
+#stamps .on { stroke: var(--you) }
+
+@media (max-width: 960px) { #slip.top .paper { padding-top: 38px } }              /* there the header hangs down by 10 px at the right */
+@media (max-width: 700px) {
+  #log .book { --s: calc(50vw - 41px); grid-template-columns: minmax(0, 1fr) }
+  @supports (width: round(down, 9px, 2px)) { #log .book { --s: round(down, 50vw - 37px, 9.3333px) } }
+  #log .leaf { padding: 12px 12px 14px }
+  #log .leaf::after { inset: auto 0 0; width: auto; height: 34px; background: linear-gradient(to top, #10264a60, #10264a1c 30%, #0000) }
+  #log .leaf + .leaf::after { inset: 0 0 auto; background: linear-gradient(to bottom, #10264a30, #fff9 5%, #0000 60%) }
+  #log li span { font-size: 13px }
+  #log dl { gap: 0 16px }
+  #slip, #slip.left { left: 12px; right: 12px; width: auto }
+  #slip .paper { grid-template-columns: 94px 1fr }
+  #slip .paper:has(.wide) { grid-template-columns: min(172px, 100vw - 190px) 1fr }
+}
+@media (max-width: 350px) { #stamps { margin-right: -4px } }       /* as far from the name of the page as from the button */
+@media print { .print.soon .ink { opacity: 1 } #slip { display: none } }
+
+#use .run { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) }
+#use .run figure p { font-size: 15px; margin: 18px 0 10px }
+#use .cmd { background: var(--deep); color: #fff; border-radius: 8px; padding: 12px 12px 12px 18px; display: flex; gap: 12px; align-items: start }
+#use .cmd pre { flex: 1; margin: 0; padding: 9px 0; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 ui-monospace, Consolas, Menlo, monospace }
+#use .cmd :is(code, samp) { font: inherit }
+#use .cmd button { flex: none }
+#use .cmd span { white-space: nowrap }
+#use .answers { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 18px; margin: 0; max-width: 66ch }
+#use .answers dt { font: 600 18px/1.5 var(--head); white-space: nowrap }
+#use .answers dd { margin: 0 }
+#use .files { list-style: none; margin: 18px 0 0; padding: 0; max-width: none }
+#use .files li { margin: 0; padding: 13px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 4fr) minmax(148px, 3fr) minmax(0, 8fr); gap: 4px 28px; align-items: baseline }
+#use .files li > a:nth-child(2) { font: 15px/1.5 ui-monospace, Consolas, Menlo, monospace; text-underline-offset: .4em }
+@media (max-width: 960px) { #use .run { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 700px) {
+  #use .row > .slider { flex-basis: 100% }
+  #use .cmd { flex-direction: column; align-items: stretch }
+  #use .answers { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  #use .answers dd { margin-bottom: 10px }
+  #use .files li { grid-template-columns: minmax(0, 1fr); gap: 3px }
+}
+#use [data-fig=cut] .row > button { min-width: 11.9em }       /* wide enough for all their words, so that nothing moves when they change */
+#use .cmd button { min-width: 6.6em }
+@media (min-width: 620px) and (max-width: 960px) { #use [data-fig=cut] .stage { min-height: 400px } }
+@media (max-width: 700px) {
+  #use .tells { min-height: 131px }                           /* room for the longest words, so that nothing below moves */
+  #use [data-fig=cut] .row { gap: 12px 8px }
+  #use [data-fig=cut] .row > button { flex: 1 1 0; min-width: 0; padding-inline: 8px }
+}
+@media (max-width: 545px) { #use .tells { min-height: 157px } }
+@media (max-width: 370px) { #use .tells { min-height: 182px } }
+
+#words .terms { columns: 2; column-gap: 48px; margin: 0 }
+#words .terms > div { break-inside: avoid; padding: 12px 0; border-top: 1px solid var(--line) }
+#words .terms dt { font: 600 19px/1.3 var(--head) }
+#words .terms dd { margin: 2px 0 0; font-size: 15px; line-height: 1.55 }
+#words dd { text-wrap: pretty }
+#words dd a { color: var(--soft); white-space: nowrap; margin: 0 -8px; padding: 13px 8px }        /* room for a finger, without moving the words around it */
+#words .symbols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; margin: 22px 0 0 }
+#words .symbols > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); align-items: baseline }
+#words .symbols dt { font-size: 22px }
+#words .symbols dd { margin: 0; font-size: 15px; line-height: 1.5 }
+#words .symbols b { display: block }
+@media (max-width: 960px) { #words .symbols { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 700px) { #words .terms { columns: 1 } #words .symbols { grid-template-columns: minmax(0, 1fr) } }
+
+#end h2 { font-size: clamp(28px, 3.2vw, 42px); margin: 0 }
+#end .go { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: end }
+#end .fall { display: block; width: 100%; height: auto; margin: 30px 0 36px; overflow: visible }
+#end ul { list-style: none; margin: 14px 0 22px; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 48px; font-size: 14px }
+#end li { margin: 0 }
+#end > p { font-size: 14px }
+@media (max-width: 700px) { #end ul { grid-template-columns: minmax(0, 1fr) } #end .go { justify-content: start } }
+#end li span { white-space: nowrap }
+@media (max-width: 960px) { #end .fall path + path { transform: translate(1204px, 141.5px) rotate(91deg) scale(2.6) } }
+@media (max-width: 700px) { #end .fall path + path { transform: translate(1184px, 141.5px) rotate(91deg) scale(4.2) } }
