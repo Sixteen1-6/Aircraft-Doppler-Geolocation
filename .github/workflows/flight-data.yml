@@ -4,6 +4,9 @@
 name: flight-data
 
 on:
+  push:                                 # TEMPORARY, until this file is on main and can be started by hand
+    branches: [claude/project-thread-qabn8j]
+    paths: [.github/workflows/flight-data.yml]
   workflow_dispatch:
     inputs:
       first:
@@ -25,8 +28,8 @@ jobs:
       groups: ${{ steps.missing.outputs.groups }}
     env:
       GH_TOKEN: ${{ github.token }}
-      FIRST: ${{ inputs.first }}
-      LAST: ${{ inputs.last }}
+      FIRST: ${{ inputs.first || '2025-12-30' }}
+      LAST: ${{ inputs.last || '2026-01-02' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install "numpy>=1.26"
@@ -38,7 +41,7 @@ jobs:
           done
       - id: missing
         run: |
-          groups=$(python flight-data/build.py missing "$FIRST" "$LAST")
+          groups=$(python flight-data/build.py missing "$FIRST" "$LAST" --per-job 1)
           echo "$groups"
           echo "groups=$groups" >> "$GITHUB_OUTPUT"
 
