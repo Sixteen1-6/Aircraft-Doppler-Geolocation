@@ -45,6 +45,15 @@ def test_wrong_start_finds_nothing_clear(search, place):
         assert verdict.decide(search.sky, places).outcome != verdict.LOCATED
 
 
+def test_a_rough_candidate_is_enough(search, whole_day, place):
+    rng = np.random.default_rng(4)
+    for north, east, later in zip(rng.uniform(-900, 900, 12), rng.uniform(-900, 900, 12), rng.uniform(-15, 15, 12)):
+        rough = sweep.Candidates(np.array([place[0] + north]), np.array([place[1] + east / cos_lat(place[0])]),
+                                 np.array([START + later]), np.zeros(1), 1)
+        found = solve.solve(search.sky, search.lines, search.tables, search.notes, rough, (0, run.MIDNIGHT), LENGTH)
+        assert away(found, place) < 60 and found.value[0] == pytest.approx(whole_day.value[0], abs=0.3)
+
+
 def test_unheard_planes_cost(search, place):
     """The same place without two of its lines: their planes now count as not heard."""
     y, x = place

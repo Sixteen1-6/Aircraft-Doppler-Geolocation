@@ -28,7 +28,7 @@ Each step is one file, and each says on the screen what came out of it.
 | [`flights`](flights.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day, without the jumps and speeds that no plane can make. The heights of the ground, every 500 m. |
 | [`match`](match.py), [`engines`](engines.py) | Does this plane explain that line? | It lays the plane's curve on the line and measures how much of the line lies on it. Then 20,000 random planes of the same day are laid on the same line, to see how often luck does as well. |
 | [`sweep`](sweep.py) | Where do several planes fit at once? | It tries every plane at every spot of the country, one spot every 500 m, for every start time of the day. |
-| [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. |
+| [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. The best thousand get there once more from eight sides, in case the first way ended beside the best fit. |
 | [`verdict`](verdict.py) | Is that place clearly the one? | It compares the best place with all the wrong ones the same search has found. |
 | [`report`](report.py) | Why? | One page with the map, the recording, and each fly-over with its plane's curve drawn over it. |
 
@@ -71,7 +71,7 @@ tries, so its best is worse, and the right place stands out more.
 
 ## What it can't do
 
-- **Jets** roar without a note. Only propeller planes and helicopters help.
+- **Jets** roar without a note. Only propeller planes, turboprops among them, and helicopters help.
 - **Planes that send no position** can't be found. The report shows their lines as "no plane fits".
 - **One plane** is never enough for a place. Two sometimes are, four usually are.
 - **Another country, or the wrong date**: it searches the lower 48 states on the UTC date it is given, nothing else.

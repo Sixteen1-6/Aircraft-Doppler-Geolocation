@@ -4,8 +4,9 @@ The public archive (adsb.lol) holds what the planes broadcast: every few seconds
 a climb rate. Between two such points the plane is put on the smooth curve that has the right place and the right speed
 at both ends. Short holes in the reception are bridged when the speeds on both sides agree with the distance between
 them, and each track is carried on for a few seconds past its ends. Jets are left out: they roar without a steady note.
-What is not known to be a jet, but flies as fast as only jets do, is one too. Positions and speeds that can't be right
-are left out as well: a plane that seems to jump makes a curve that no plane makes, and such a curve can fit anything.
+What flies as fast as a jet is taken for one too, unless it is known to be a turboprop. Positions and speeds that can't
+be right are left out as well: a plane that seems to jump makes a curve that no plane makes, and such a curve can fit
+anything.
 """
 import datetime as dt
 import gzip
@@ -27,7 +28,7 @@ JOIN, BRIDGE = 45.0, 90.0      # s: holes up to JOIN are always closed, up to BR
 EXTEND = 16.0                  # s: tracks go on straight this long past their first and last point
 SHORTEST = 30.0                # s: shorter tracks are left out
 TOP_SPEED = 300.0              # m/s: a point with a higher speed is an error
-JET = 220.0                    # m/s (430 knots): no propeller plane keeps this up for a minute, even with the wind
+JET = 220.0                    # m/s (430 knots): only jets and the fastest turboprops keep this up for a minute
 TURN = 12.0                    # m/s per s: a speed that changes faster is an error; 12 is a turn at 50 degrees of bank
 LATE = 2.5                     # s: a speed and a position that the archive puts at one moment can be this far apart
 MISPLACED = 400.0              # m: a position that is further off is an error
@@ -208,10 +209,11 @@ def _resample(points, start, length, rows, midnight, ground):
     return flight, s, plane
 
 
-def _without_fast_ones(flight, s, plane):
-    """_resample's samples and flights without the aircraft that fly like jets, whatever is known of their type."""
-    seconds = np.bincount(plane[flight[np.hypot(s[4], s[5]) > JET]], minlength=plane.max(initial=0) + 1) * DT
-    kept = seconds[plane] < 60
+def _without_fast_ones(flight, s, plane, turboprop):
+    """_resample's samples and flights without the aircraft that fly like jets. turboprop: which aircraft are known to
+    be one; with the wind behind them the fastest of these do so too."""
+    seconds = np.bincount(plane[flight[np.hypot(s[4], s[5]) > JET]], minlength=len(turboprop)) * DT
+    kept = (seconds < 60)[plane] | turboprop[plane]
     number, keep = np.cumsum(kept, dtype=np.int32) - 1, kept[flight]
     return number[flight[keep]], s[:, keep], plane[kept]
 
@@ -288,10 +290,12 @@ def _build(folder, data, date, ground):
         adsb.extract(date, box)
     z = adsb.read_cache(archive)
     shapes = _types(data)
-    kind = np.array([adsb.classify(str(t), str(c), shapes) for t, c in zip(z["type"], z["cat"])])
+    shape = np.array([shapes.get(str(t), "") for t in z["type"]])
+    jet = np.array([adsb.classify(str(t), str(c), shapes) == "jet" for t, c in zip(z["type"], z["cat"])])
+    turboprop = np.array([len(v) == 3 and v[0] not in "HG" and v[2] == "T" for v in shape])
     midnight = dt.datetime.fromisoformat(date + "T00:00:00+00:00").timestamp()
-    flight, s, plane = _without_fast_ones(*_resample(z["pts"], z["start"], z["length"], np.flatnonzero(kind != "jet"),
-                                                     midnight, ground))
+    flight, s, plane = _without_fast_ones(*_resample(z["pts"], z["start"], z["length"], np.flatnonzero(~jet), midnight,
+                                                     ground), turboprop)
     factor = (SOUND / sound_speed(SOUTH + s[1] / M_LAT, s[3], date)).astype(np.float32)
     s[4:7] *= factor                         # a plane's shift depends on its speed in units of the speed of sound
     cells = _cells(s[1], s[2], s[7])
@@ -301,7 +305,7 @@ def _build(folder, data, date, ground):
     for name, a in zip(COLUMNS_SAVED, (flight, *s, order)):
         np.save(tmp / f"{name}.npy", a)
     np.savez(tmp / "about.npz", code=CODE, date=date, midnight=midnight, plane=plane, icao=z["icao"],
-             registration=z["reg"], type=z["type"], shape=np.array([shapes.get(str(t), "") for t in z["type"]]),
+             registration=z["reg"], type=z["type"], shape=shape,
              cell_start=np.searchsorted(cells[order], np.arange(CELL_ROWS * CELL_COLUMNS + 1)))
     if folder.exists() and not _is_made(folder):
         shutil.rmtree(folder)

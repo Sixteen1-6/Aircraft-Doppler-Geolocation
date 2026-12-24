@@ -3,7 +3,8 @@
 For each candidate two questions are answered in turns: which plane made which line, and at which place and start do all
 their curves fit best at once? Planes are handed to lines, best match first; then place, start and the engines' notes
 move to where the lines lie closest to the curves (weighted least squares). It begins with a wide tolerance and ends
-with the ones that judge.
+with the ones that judge. That can end a little beside the best fit, so the best places are solved once more, starting
+from eight sides around each.
 
 What a place is worth is one sum of natural logarithms:
 
@@ -16,6 +17,7 @@ So a place gains by planes that explain the lines, and loses by planes that shou
 import math
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, fields
+from itertools import product
 
 import numba as nb
 import numpy as np
@@ -36,6 +38,7 @@ POINTS = 200                   # of a curve
 ROOM = 300                     # passes near one place
 CHECKED = 20_000               # places for which the planes that were not heard are counted
 APART, APART_START = 2000.0, 20.0      # m, s: closer places are the same answer
+AROUND, AROUND_START = 400.0, 4.0      # m, s: how far beside a place its second solution starts
 
 
 @dataclass
@@ -359,41 +362,46 @@ def unheard(sky, y, x, start, length, samples, kept=1.0):
     return who[:n], chance[:n], cost, likely
 
 
-def _distinct(y, x, start, most):
-    """Positions of the places that differ from all better ones."""
-    keep = []
-    cosine = np.array([cos_lat(v) for v in y])
-    for i in range(len(y)):
+def _distinct(places, most):
+    """The places that differ from all better ones, best first."""
+    places, keep = join([places]), []
+    cosine = np.array([cos_lat(v) for v in places.y])
+    for i in range(len(places)):
         k = np.array(keep, int)
-        if len(k) and np.any((np.hypot((x[k] - x[i]) * cosine[i], y[k] - y[i]) < APART)
-                             & (np.abs(start[k] - start[i]) < APART_START)):
+        if len(k) and np.any((np.hypot((places.x[k] - places.x[i]) * cosine[i], places.y[k] - places.y[i]) < APART)
+                             & (np.abs(places.start[k] - places.start[i]) < APART_START)):
             continue
         keep.append(i)
         if len(keep) == most:
             break
-    return np.array(keep, int)
+    return places.take(np.array(keep, int))
 
 
 def solve(sky, lines, tables, notes, candidates, starts, length, cores=1, most=1000, kept=1.0):
     """The best distinct places. starts: the earliest and latest start; length: of the recording, s; kept: see
     match.silence()."""
-    heard, n = match.as_arrays(lines), len(candidates.value)
-    place = np.column_stack([np.zeros(n), candidates.y, candidates.x, candidates.start]).astype(float)
-    sample = np.full((n, len(lines)), -1, np.int64)
-    shares, worth, note = (np.zeros((n, len(lines))) for _ in range(3))
-    with ThreadPoolExecutor(cores) as ex:
+    heard = match.as_arrays(lines)
+
+    def solved(y, x, start):
+        n = len(y)
+        place = np.column_stack([np.zeros(n), y, x, start]).astype(float)
+        sample = np.full((n, len(lines)), -1, np.int64)
+        shares, worth, note = (np.zeros((n, len(lines))) for _ in range(3))
         list(ex.map(lambda a: _solve(sky, heard, tables, notes, a, min(n, a + 500), place, sample, shares, worth, note),
                     range(0, n, 500)))
         good = np.flatnonzero((place[:, 0] > 0) & (place[:, 3] >= starts[0] - 3) & (place[:, 3] <= starts[1] + 3))
         good = good[np.argsort(-place[good, 0], kind="stable")][:CHECKED]
         missed = ex.map(lambda i: unheard(sky, *place[i, 1:], length, sample[i], kept)[2:], good)
         missed = np.array(list(missed)).reshape(-1, 2)
-    value = place[good, 0] + missed[:, 0]
-    order = np.argsort(-value, kind="stable")
-    i = good[order]
-    places = Places(value[order], place[i, 1], place[i, 2], place[i, 3], missed[order, 0], missed[order, 1].astype(int),
-                    sample[i], shares[i], worth[i], note[i])
-    return places.take(_distinct(places.y, places.x, places.start, most))
+        return Places(place[good, 0] + missed[:, 0], place[good, 1], place[good, 2], place[good, 3], missed[:, 0],
+                      missed[:, 1].astype(int), sample[good], shares[good], worth[good], note[good])
+
+    with ThreadPoolExecutor(cores) as ex:
+        places = _distinct(solved(candidates.y, candidates.x, candidates.start), most)
+        east = AROUND / np.array([cos_lat(v) for v in places.y])
+        around = [solved(places.y + a * AROUND, places.x + b * east, places.start + c * AROUND_START)
+                  for a, b, c in product((-1, 1), repeat=3)]
+    return _distinct(join([places, *around]), most)
 
 
 def join(found):

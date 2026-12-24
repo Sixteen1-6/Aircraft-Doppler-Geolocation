@@ -70,12 +70,13 @@ def test_flights_of_one_plane_do_not_overlap(land):
 
 
 def test_what_flies_like_a_jet_is_left_out(land):
-    planes = [points(40.0 + 0.1 * i, -90.0, 30_000, speed, 45, 5000) for i, speed in enumerate((60, 240, 150, 215))]
+    """But not a fast turboprop: with the wind behind it, a Piaggio P180 is as fast as an airliner."""
+    planes = [points(40.0 + 0.1 * i, -90.0, 30_000, v, 45, 5000) for i, v in enumerate((60, 240, 150, 215, 230))]
     pts, start = np.concatenate(planes), np.cumsum([0] + [len(p) for p in planes])
-    flight, s, plane = flights._without_fast_ones(*flights._resample(pts, start[:-1], np.diff(start), np.arange(4),
-                                                                     MIDNIGHT, land))
-    assert list(plane) == [0, 2, 3] and list(np.unique(flight)) == [0, 1, 2] and s.shape[1] == len(flight)
-    assert np.allclose([np.hypot(*s[4:6, flight == f]).mean() for f in range(3)], [60, 150, 215], rtol=0.01)
+    day = flights._resample(pts, start[:-1], np.diff(start), np.arange(5), MIDNIGHT, land)
+    flight, s, plane = flights._without_fast_ones(*day, turboprop=np.arange(5) == 4)
+    assert list(plane) == [0, 2, 3, 4] and list(np.unique(flight)) == [0, 1, 2, 3] and s.shape[1] == len(flight)
+    assert np.allclose([np.hypot(*s[4:6, flight == f]).mean() for f in range(4)], [60, 150, 215, 230], rtol=0.01)
 
 
 def test_two_runs_may_read_the_same_day_at_once(land, tmp_path, monkeypatch):
