@@ -5,14 +5,28 @@ import {fitPass, clamp, mix} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 
 const V = [90, 190], D = [1000, 15000], NX = 48, NY = 42;
-const OK = {v: [106, 173], k: [2.04, 4.15]};                  // from this run's step 2: speed in m/s, v²/d in m/s²
+const loose = d => .15 + 350 / d;                             // flyby/sweep.py: how far the logarithms of the steepest falls may be apart
+
+/** How steeply the note falls at its steepest, for a plane at v metres a second that passes d metres away: v²/d times what the
+ *  sound's own travelling adds. */
+function steep(v, d) {
+  const b = v / 343, s = (Math.sqrt(9 - 8 * b * b) - 3) / (2 * b);                    // the sine of the direction in which it is steepest
+  return v * v / d * (1 - s * s) ** 1.5 / (1 + b * s) ** 2;
+}
+/** The speed at which a plane d metres away makes a fall as steep as k. */
+function speedAt(k, d) {
+  let low = 5, high = 340;
+  for (let i = 0; i < 24; i++) { const v = (low + high) / 2; if (steep(v, d) < k) low = v; else high = v; }
+  return low;
+}
 
 export default async function mount(root) {
   const p = (await json('planes.json')).planes[0], all = p.heard.map(([t, f]) => [t - p.closest, f]), pts = all.filter((_, i) => i % 5 === 0);
   const best = fitPass(all, {v: 120, d: 5000, f0: 115, tc: -15}), you = {v: 120, d: 9000};      // the same best pair as in the picture above
   const grid = new Float32Array(NX * NY).fill(NaN), px = new Uint8Array(NX * NY);
   const misfit = (v, d) => fitPass(pts, {v, d, f0: best.f0, tc: best.tc + (best.d - d) / 343}, {fixed: ['v', 'd'], steps: 7, soft: 0}).rms;
-  const least = misfit(best.v, best.d);
+  const least = misfit(best.v, best.d), as = steep(best.v, best.d), far = Array.from({length: 57}, (_, i) => D[0] + i * 250);
+  const edge = side => far.map(d => [speedAt(as * Math.exp(side * loose(d)), d), d]), edges = [edge(-1), edge(1)];       // as steep as the heard line
   let picture = null, B = null;
 
   const box = h('div');
@@ -22,16 +36,13 @@ export default async function mount(root) {
     const P = {x: 52, y: 34, w: w - 68, h: h - 84};
     if (picture) { g.imageSmoothingEnabled = true; g.drawImage(picture, P.x, P.y, P.w, P.h); }
     B = axes(g, {...P, tr: V, fr: D, fy: y => y / 1000, yName: 'Closest distance, km', xName: 'Speed, m/s', grid: false});
-    const edge = [];                                          // what the program lets through for this curve
-    for (let v = OK.v[0]; v <= OK.v[1]; v += 1) edge.push([v, v * v / OK.k[0]]);
-    for (let v = OK.v[1]; v >= OK.v[0]; v -= 1) edge.push([v, v * v / OK.k[1]]);
     g.save();
     g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip();
-    line(g, [...edge, edge[0]], {X: B.X, Y: B.Y, color: C.ink, width: 1.5, dash: [5, 5]});
+    for (const e of edges) line(g, e, {X: B.X, Y: B.Y, color: C.ink, width: 1.5, dash: [5, 5]});
     g.restore();
-    const y = B.Y(12600), x = B.X(Math.sqrt(B.F(y + 18) * OK.k[0])) - 10;            // beside the upper edge
-    text(g, 'flights the search', x, y, {size: 12, align: 'right', halo: C.bg});
-    text(g, 'lets through', x, y + 16, {size: 12, align: 'right', halo: C.bg});
+    const y = B.Y(12600), x = B.X(speedAt(as * Math.exp(-loose(12600)), B.F(y + 18))) - 10;                    // beside the upper edge
+    text(g, 'as steep as', x, y, {size: 12, align: 'right', halo: C.bg});
+    text(g, 'the heard line', x, y + 16, {size: 12, align: 'right', halo: C.bg});
     dot(g, B.X(best.v), B.Y(best.d), 5, C.ink, C.bg);
     text(g, 'best', B.X(best.v) - 10, B.Y(best.d) - 6, {bold: true, align: 'right', halo: C.bg});
     dot(g, B.X(you.v), B.Y(you.d), 10, C.you, C.ink);

@@ -235,12 +235,24 @@ addEventListener('resize', () => {
   clearTimeout(settled);
   settled = setTimeout(() => { goal = null; }, 1000);
 });
+const aim = () => $(location.hash.slice(1));
+/** A link into a fold opens it. True if something was closed. */
+const unfold = el => {
+  const shut = [];
+  for (let d = el?.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open) shut.push(d);
+  for (const d of shut) d.open = true;
+  return shut.length > 0;
+};
 addEventListener('hashchange', () => {
-  const el = $(location.hash.slice(1));
-  if (el && Math.abs(el.getBoundingClientRect().top - under(el)) < 5) hold(el); else goal = null;
+  const el = aim();
+  if (el && (unfold(el) || Math.abs(el.getBoundingClientRect().top - under(el)) < 5)) hold(el); else goal = null;
+});
+document.addEventListener('click', e => {                                                      // the same link once more changes no address
+  const el = e.target.closest?.('a[href^="#"]')?.hash === location.hash && aim();
+  if (el && unfold(el)) hold(el);
 });
 new ResizeObserver(() => { if (goal) land(); }).observe($('main'));
 if (location.hash && !/reload|back/.test(performance.getEntriesByType('navigation')[0]?.type)) {
-  const el = $(location.hash.slice(1));
-  if (el) hold(el);
+  const el = aim();
+  if (el) { unfold(el); hold(el); }
 }

@@ -2,6 +2,7 @@
 // White is where the ink leaves the paper free: the prints are laid over the paper by multiplying (.print in chapters.css).
 import {mix, clamp} from '../lib/physics.js';
 
+let ids = 0;                                                  // names for the parts of a drawing that others refer to
 const DATE = '8 SEP 2026', INK = 'fill="currentColor" stroke="none"', PAPER = 'fill="#fff" stroke="none"', TAU = 2 * Math.PI;
 const PLANE = 'M0 -13L2.4 -8L2.4 -4L14 0L14 3L2.2 2L1.6 8L6 11L6 13L0 12L-6 13L-6 11L-1.6 8L-2.2 2L-14 3L-14 0L-2.4 -4L-2.4 -8Z';
 const PIN = 'M0 0C-5 -11 -12 -16 -12 -24A12 12 0 0 1 12 -24C12 -16 5 -11 0 0Z';
@@ -25,13 +26,14 @@ const plane = (x, y, turn, span, rim = 0) => {
   const where = at(x, y, turn, span / 28), edge = `<path ${where} d="${PLANE}" fill="#fff" stroke="#fff" stroke-width="${56 * rim / span}"/>`;
   return (rim ? edge : '') + fill(PLANE, INK, where);
 };
+/** Only what of a drawing lies inside a shape. */
+const inside = (shape, art) => { const id = `cut${++ids}`; return `<clipPath id="${id}"><path d="${shape}"/></clipPath><g clip-path="url(#${id})">${art}</g>`; };
 const pin = (x, y, k, turn = 0) => fill(PIN, INK, at(x, y, turn, k)) + `<circle ${at(x, y, turn, k)} cy="-24" r="4.6" ${PAPER}/>`;
 /** A line of words, in the middle of x (or beginning or ending there). */
 const text = (words, y, size, {x = 0, gap = .07, side = 'middle', how = INK} = {}) => {
   const from = n1(x + {start: 0, middle: .5, end: 1}[side] * gap * size);                    // the gap after the last letter doesn't count
   return `<text x="${from}" y="${y}" font-size="${size}" letter-spacing="${n1(gap * size)}" text-anchor="${side}" ${how}>${words}</text>`;
 };
-let ids = 0;
 /** Words on a circle round x, y: over the top, or below it (low) and still the right way up. */
 const bow = (words, r, size, {low = false, gap = .1, x = 0, y = 0} = {}) => {
   const id = `bow${++ids}`, s = low ? 0 : 1, a = low ? -r : r;
@@ -69,9 +71,12 @@ const ART = {
     + bow('FIRST NOTE', 63, 25, {gap: .13}) + bow(`OYSTER BAY, ${DATE}`, 82.5, 13.5, {low: true, gap: .08})
     // the rings of a plane that flies: close in front, wide behind
     + `<g transform="rotate(45)">${[22.5, 34, 46].map(r => ring(r, 3, 0, .42 * r - 19)).join('')}${plane(0, -18, 0, 40, 3)}</g>`},
-  four: {ink: 'hear', edge: teeth(94, 9, 6), place: box(-92, -92, 184, 184, 3), art: () => line(box(-78, -78, 156, 156, 2), 1.8)
-    + text('ALL FOUR', -45, 28) + text(DATE, 69, 13, {x: -68, side: 'start'}) + text('4/4', 69, 21, {x: 68, gap: 0, side: 'end'})
-    + [[34, -20], [52, -5], [36, 10], [20, 25]].map(([x, y]) => line(fall(-68, x, 11, 7, y), 3.4) + plane(x + 6, y + 11, 90, 24)).join('')},
+  lines: {ink: 'hear', edge: teeth(94, 9, 6), place: box(-92, -92, 184, 184, 3), art: () => line(box(-78, -78, 156, 156, 2), 1.8)
+    + text('SHARP EYES', -48, 23) + text(DATE, 68, 13, {x: -68, side: 'start'}) + text('5/5', 68, 21, {x: 68, gap: 0, side: 'end'})
+    // an eye with its lashes. What it sees falls: five lines, one below the other
+    + line('M-70 10C-42 -40 42 -40 70 10C42 58 -42 58 -70 10Z', 3.6) + ring(33, 3.4, 0, 9)
+    + inside(disc(31, 0, 9), [-26, -13, 0, 13, 26].map(y => line(fall(-34, 34, 9, 9, 9 + y), 4)).join(''))
+    + [[-51, -13], [-29, -25], [0, -31], [29, -25], [51, -13]].map(([x, y]) => line(`M${x} ${y}l${n1(x / 7)} -9`, 3.4)).join('')},
   trace: {wide: true, ink: 'you', edge: eight(206, 88, 32), art: () => line(eight(198, 80, 28.7), 1.6) + line(fall(-176, 140, 46, 8), 5)
     + text('BEAT THE', -22, 36, {x: 187, side: 'end'}) + text('COMPUTER', 44, 30, {x: -187, side: 'start'})
     + text('OYSTER BAY', -57, 14, {x: -162, side: 'start'}) + text(DATE, 69, 14, {x: 158, side: 'end'})
@@ -81,14 +86,14 @@ const ART = {
     + pin(0, -14, 1.15) + fill(box(-99, -10, 198, 32, 3)) + text('COULD BE HERE', 13.5, 20.5, {how: PAPER}) + text('8 SEP', 42, 15) + text('2026', 59, 15)},
   lock: {ink: 'hear', knob: [0, 37], edge: SHACKLE + box(-90, -20, 180, 114, 13), art: () => fill(SHACKLE) + line(box(-83, -13, 166, 100, 8), 1.6)
     + text('LOCK OPEN', 18, 24.5) + text('4:17:30 PM', 46, 20) + text(DATE, 72, 20)},
+  vote: {ink: 'you', edge: seal(97, 18, 9), dots: 90, art: () => ring(81, 1.6) + bow('ALL AGREE', 57, 24) + bow(DATE, 75, 14.5, {low: true})
+    + text('4:17', 6, 17, {gap: 0}) + [0, 72, 144, 216, 288].map(a => plane(33.5 * Math.sin(a / 360 * TAU), -33.5 * Math.cos(a / 360 * TAU), a + 180, 29)).join('')},
   judge: {ink: 'hear', edge: box(-94, -94, 188, 188, 24), art: () => bow('STRAIGHT', 61, 24) + bow('AND LEVEL', 78, 24, {low: true})
     + ring(53, 3) + fill('M-53 0A53 53 0 0 0 53 0Z') + line('M-44 15H44M-20 38H20', 2, 'stroke="#fff"') + text(DATE, 30.5, 12.5, {how: PAPER})
     + [-60, -40, -20, 0, 20, 40, 60].map(a => line(a % 60 ? 'M0 -46V-40' : 'M0 -46V-36', 2.4, `transform="rotate(${a})"`)).join('')
     + line('M-40 -5H40M0 -5V-22M-12 -17H12', 7, 'stroke="#fff"') + line('M-40 -5H40', 4) + line('M0 -5V-22M-12 -17H12', 3)
     + spot(7.5, 0, -5) + spot(3, 0, -5, PAPER)
     + [[-1, -1, 20], [1, -1, 75], [1, 1, 130], [-1, 1, 50]].map(([a, b, turn]) => ring(8, 2, 76 * a, 76 * b) + line('M-5 0H5', 2, at(76 * a, 76 * b, turn))).join('')},
-  luck: {ink: 'you', edge: seal(97, 18, 9), dots: 90, art: () => ring(81, 1.6) + bow('PURE LUCK', 55, 25) + bow(DATE, 75, 14.5, {low: true})
-    + line('M0 2C3 16 6 30 0 46', 4.5) + [45, 135, 225, 315].map(a => pin(0, 0, 1.18, a)).join('')},
   hum: {wide: true, ink: 'hear', edge: disc(92, -114), block: box(-207, -94, 414, 188, 24),
     place: `${disc(91.7, -114)}${[-60, -36, -12, 12, 36, 60].map(y => `M-6 ${y}H204`).join('')}`,
     art: () => ring(62, 1.6, -114) + bow('RIGHT ON TIME', 68, 19, {x: -114}) + bow('OYSTER BAY', 85, 14, {low: true, x: -114})

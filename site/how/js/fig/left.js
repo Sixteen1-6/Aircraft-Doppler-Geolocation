@@ -1,20 +1,20 @@
-// The story that runs through five chapters: how many places are left. It is the same night map every time. When it comes into
-// view it plays once what the chapter has done to the places, and the number beside it runs along.
+// "Our hour so far", the story that runs through the five chapters of the search: the same night map of the country at the end of
+// each, with fewer and fewer lights on it. When it comes into view it plays once what the chapter has done to them, and the number
+// beside it runs along.
 import {stage, watch, calm} from '../lib/stage.js';
 import {button, h} from '../lib/ui.js';
 import {json} from '../lib/data.js';
-import {country, night, sizes} from './night.js';
-import {rain, pops, bars, blinks} from './left-acts.js';
+import {country, night, thin} from './night.js';
+import {rain, rise, cuts, dark} from './left-acts.js';
 import {dive} from './left-dive.js';
 
 // Each act gives: long, its length in seconds; label, what it shows, for people who can't see it; count(t), the number at the
 // time t, and words(t), what it counts; draw(g, V, t).
-const ACTS = {country: rain, quiet: pops, score: bars, luck: blinks, exact: dive};
+const ACTS = {country: rain, score: rise, quiet: cuts, luck: dark, exact: dive};
 
 export default async function mount(root) {
-  const [us, data] = await Promise.all([json('us.json'), json('spots.json')]), land = country(us);
-  const act = await ACTS[root.dataset.step]({...data, land}), words = root.querySelector('figcaption'), line = words.querySelector('.count');
-  const [number, what] = line.children, last = line.textContent, box = h('div');
+  const land = country(await json('us.json')), act = await ACTS[root.dataset.step](land);
+  const words = root.querySelector('figcaption'), line = words.querySelector('.count'), [number, what] = line.children, last = line.textContent, box = h('div');
   line.replaceChildren(h('span', {class: 'sr'}, last), h('span', {'aria-hidden': 'true'}, number, ' ', what));      // read aloud is only the last number
   root.prepend(box);
   let age = calm.matches ? act.long : 0, V = null;
@@ -34,12 +34,11 @@ export default async function mount(root) {
   s.tap(go);
 
   // The map stands in the part of the panel that the words leave free: at their left on a laptop, above them on a phone.
-  // at: x, y, x, y … of all places; made: what the acts keep as long as the panel has this size (see kept in night.js).
+  // made: what the acts keep as long as the panel has this size (see kept in night.js).
   function layout(w, hh) {
     const free = words.offsetLeft > 40 ? words.offsetLeft : w, small = w < 560, side = small ? 10 : 24;
     const k = Math.min((free - 2 * side) / 975, (hh - (small ? 34 : 56)) / 610), x0 = (free - 975 * k) / 2, y0 = (hh - 610 * k) / 2 + 4;
-    const at = Float32Array.from(data.spots.flatMap(([x, y]) => [x0 + k * x, y0 + k * y]));
-    return {w, h: hh, free, small, k, x0, y0, at, ...sizes(k), sheet: night(w, hh, land, {k, x0, y0}), made: new Map()};
+    return {w, h: hh, free, small, k, x0, y0, thin: thin(k), sheet: night(w, hh, land, {k, x0, y0}), made: new Map()};
   }
 }
 

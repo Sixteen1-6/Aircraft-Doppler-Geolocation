@@ -1,4 +1,4 @@
-// Titles made of points, for "The search": where the points stand in the letters, and which goes where when they fly.
+// A title made of points, for "The answer": where the points stand in the letters.
 import {HEAD} from '../lib/stage.js';
 
 export const face = size => `600 ${size}px ${HEAD}`;
@@ -45,26 +45,4 @@ export async function inked(words, n) {
     await pause();
   }
   return at.map((v, i) => (v - (i % 2 ? SIZE : PAD)) / SIZE);
-}
-
-/** Which of the points b each of the points a goes to, so that neighbours stay neighbours and few ways cross. */
-export async function matched(a, b) {
-  const n = a.length / 2, A = Int32Array.from({length: n}, (_, i) => i), B = A.slice(), to = new Int32Array(n);
-  // both clouds are halved again and again, across the longer side of the first one
-  const halve = ([lo, hi]) => {
-    const p = A.subarray(lo, hi), q = B.subarray(lo, hi), mid = (lo + hi) >> 1;
-    const side = o => { let l = 1e9, m = -1e9; for (const i of p) { l = Math.min(l, a[2 * i + o]); m = Math.max(m, a[2 * i + o]); } return m - l; };
-    const o = side(0) >= side(1) ? 0 : 1;
-    p.sort((i, j) => a[2 * i + o] - a[2 * j + o]);
-    q.sort((i, j) => b[2 * i + o] - b[2 * j + o]);
-    return [[lo, mid], [mid, hi]];
-  };
-  for (let parts = [[0, n]]; parts.length; parts = parts.flatMap(halve).filter(([lo, hi]) => hi - lo > 1)) await pause();
-  A.forEach((i, k) => { to[i] = B[k]; });
-  // then two points swap their goals wherever that makes their ways shorter
-  for (let turn = 0; turn < 4; turn++) for (let k = 0; k < n; k++) for (let m = 1; m <= 12 && k + m < n; m++) {
-    const i = A[k], j = A[k + m], p = to[i], q = to[j];
-    if ((a[2 * i] - a[2 * j]) * (b[2 * p] - b[2 * q]) + (a[2 * i + 1] - a[2 * j + 1]) * (b[2 * p + 1] - b[2 * q + 1]) < 0) { to[i] = q; to[j] = p; }
-  }
-  return to;
 }
