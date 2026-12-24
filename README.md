@@ -80,6 +80,25 @@ took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the dis
 
 Tested on real recordings only. Right means within 2 km of the microphone.
 
+**The blind test.** When the program was finished, it was run once on 67 sealed recordings that it had never heard, with
+nothing but the sound and its date. Claude wrote the program; a separate Claude session, without the answers, ran the test,
+and another one counted. It named a place for 23 of the 67, and all 23 are right, within 750 m.
+
+| Sealed recordings | Number | "Located", all right | "Ambiguous" or "not located" |
+| --- | --- | --- | --- |
+| made like the ones it was built on | 27 | 7 | 20 |
+| from other recorders, places and years | 40 | 16 | 24 |
+| of these 40, ordinary hours, drawn without looking at the flights | 20 | 3 | 17 |
+
+Most of the others were picked because enough planes passed. So the last row is the nearest there is to a number for an
+ordinary recording, and it is a rough one.
+
+**What decides is how many small planes pass near by.** Of the 27 sealed recordings with four or more fly-overs that a plane
+explains it located 21, of the 5 with three it located 2, and of the 35 with two or fewer none.
+
+There is no sign that it learned its own recordings by heart: of those made and picked the same way it located 7 of 22 new
+ones, and 2 of the 9 it was built on.
+
 **On 13 recordings that were set aside while it was built,** each asked in three ways:
 
 | Known besides the date | "Located" | The right place first, whatever it said | Version 3.3: "located" | Right place first |
@@ -88,21 +107,19 @@ Tested on real recordings only. Right means within 2 km of the microphone.
 | the start, to half an hour | 3, all right | 4 | 0 | 0 |
 | the start, to 15 seconds | 3, all right | 8 | 1, right | 1 |
 
-The three it located are the same ones each time. One of the 8 lies exactly on the limit of 2 km.
-
-**What decides is how many small planes pass near by.** From the date alone it found all 3 of these recordings where four
-or more fly-overs can be matched with a plane, and none of the 10 with two or fewer.
+The three it located are the same ones each time, and the only ones with four or more fly-overs that a plane explains. One
+of the 8 lies exactly on the limit of 2 km.
 
 **On the 22 recordings it was built on** it said "located" to 39 of 66 questions, always at the right place. That is no
 test: it was measured and corrected on them.
 
-**A blind test is still to come:** other people run it on 27 sealed recordings. Version 3.3 had one, on ten recordings and
-with the date alone. It located 1 of them, and named a wrong place for another. Version 4 locates 6 of the same ten, none
-wrong. For version 4 that is no blind test, because its design started from how version 3.3 had done on them.
+**Version 3.3** had a blind test on ten recordings, with the date alone. It located 1 of them, and named a wrong place for
+another. Version 4 locates 6 of the same ten, none wrong. For version 4 that is no blind test, because its design started
+from how version 3.3 had done on them.
 
 "Located" can be wrong too. Luck makes a place this good in up to 1 of 50 recordings that can't be located. If 17 of 100
-recordings can be, about 1 in 10 of the "located" answers is then wrong. All test recordings but one come from quiet
-places in one week of April. Phones, cities, winter and the West are untested.
+recordings can be, about 1 in 10 of the "located" answers is then wrong. None wrong in the blind test fits that, but
+doesn't prove it. Phones and winter are untested, and the West hardly.
 
 [`docs/ACCURACY.md`](docs/ACCURACY.md) has the whole story: how it was tested, what it takes for granted, the mistakes
 found on the way, and where every number in the code comes from.

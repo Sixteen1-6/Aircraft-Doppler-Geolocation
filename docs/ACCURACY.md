@@ -1,31 +1,40 @@
 # How often is it right?
 
-**In short.** Version 4 was run once on 13 recordings that had been set aside while it was built. It said "located" for 3
-of them, always at the right place, whatever was known about the start. With the start known to 15 seconds, the first
-place it offered was right for 8 of the 13 (one of the 8 lies exactly on the limit of 2 km); version 3.3 had 1. On the ten
-recordings on which version 3.3 was tested blind, version 4 located 6 from the date alone, none wrong; version 3.3 had 1
-right and 1 wrong. On the 22 recordings it was built on it said "located" to 39 of 66 questions, all at the right place,
-which is no test.
+**In short.** When version 4 was finished, it was run once on 67 sealed recordings that it had never heard, with nothing
+but the sound and its date. It named a place for 23 of them, and all 23 are right, within 750 m. For the other 44 it said
+that it wasn't sure. Of the 67, 20 are ordinary hours, drawn without looking at the flights. It located 3 of these: that is
+the nearest there is to a number for an ordinary recording, and it is a rough one.
 
-What decides is how many small planes pass near by. From the date alone it found all 3 set-aside recordings where four or
-more fly-overs can be matched with a plane, and none of the 10 with two or fewer. A blind test, on 27 sealed recordings
-and run by other people, is still to come.
+What decides is how many small planes pass near by. With four or more fly-overs that a plane explains the date alone is
+usually enough: it located 21 of 27 such recordings in the blind test. With two or fewer it never was: 0 of 35 in the blind
+test, 0 of 10 that were set aside, 0 of 8 that it was built on.
+
+It was also run once on 13 recordings that had been set aside while it was built. It said "located" for 3 of them, always
+at the right place, whatever was known about the start. With the start known to 15 seconds, the first place it offered was
+right for 8 of the 13 (one of the 8 lies exactly on the limit of 2 km); version 3.3 had 1. On the ten recordings on which
+version 3.3 was tested blind, version 4 located 6 from the date alone, none wrong; version 3.3 had 1 right and 1 wrong. On
+the 22 recordings it was built on it said "located" to 39 of 66 questions, all at the right place, which is no test.
 
 ## How it was tested
 
 A program that is tuned on a few recordings learns those recordings. It then does well on them and badly on the next one.
 To find out whether that has happened here, the rules were written down before version 4 was measured:
 
-- **Real recordings only.** Every clip is 25 to 60 minutes of outdoor sound with a known place and start time. No number
-  on this page comes from a simulated recording.
-- **Three groups, never added together.** 22 clips were for building: looked at, taken apart, used to measure how sound
-  behaves. 13 others were set aside for one check of the finished program. 27 more are sealed: other people run them,
-  without the answers. Only those are a blind test, because the author of version 4 had the answers to the other two
-  groups and had seen lists with a few facts about the 13 clips.
+- **Real recordings only.** Every clip is 25 minutes to 3 hours of outdoor sound with a known place and start time. No
+  number on this page comes from a simulated recording.
+- **Groups that are never added together.** 22 clips were for building: looked at, taken apart, used to measure how sound
+  behaves. 13 others were set aside for one check of the finished program. 67 more were sealed: 27 made like the build
+  clips, and 40 from other recorders, places and years. Only those are a blind test, because the author of version 4 had
+  the answers to the other two groups and had seen lists with a few facts about the 13 clips.
+- **Separate sessions.** Version 4 was written by Claude, an AI. The two auditors, the run on the sealed clips and the count
+  were separate sessions of it. The one that ran the sealed clips had no answers, and the one that counted got them after
+  the records were closed. They are the same model, though, so they can share the same blind spots.
 - **Three questions for each clip:** the date alone; the start known to half an hour; the start known to 15 seconds. The
-  start handed over is wrong by a random amount within that, as a real one would be.
+  start handed over is wrong by a random amount within that, as a real one would be. The sealed clips got only the first
+  and hardest one.
 - **Right means within 2 km** of the microphone.
-- **A bar to pass.** Version 4 replaces version 3.3 only if, on the 13 clips that were set aside,
+- **A bar to pass**, and for the blind test a list of what would count as bad (below). Version 4 replaces version 3.3 only
+  if, on the 13 clips that were set aside,
   1. it says "located" for a wrong place no more often than version 3.3 does, and at most once in all three questions
      together;
   2. it says "located" for the right place at least as often on each question, and more often in total;
@@ -35,14 +44,71 @@ To find out whether that has happened here, the rules were written down before v
 [`test-suite/V4_RULES.md`](../test-suite/V4_RULES.md) has the rules word for word, which clip is in which group, and what
 happened since that a reader should know.
 
-**What this can't tell.** Thirteen recordings are few: one more or one less would change the picture. All but Oyster Bay
-come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who recorded with one model
-of recorder, by day, in one week of April 2024, mostly in quiet places. Phones, cities, winter and the West are untested.
+**What this can't tell.** Phones and winter are untested, and the West hardly. All clips but Oyster Bay and the 40 sealed
+ones from elsewhere come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who
+recorded with one model of recorder, by day, in one week of April 2024, mostly in quiet places. And every group is small:
+one recording more or less can change its picture.
 
 **Most ordinary recordings are harder.** A clip with planes was only kept when its planes can be heard. By the flight data
 of those days, only 5 to 20 of 100 ordinary stretches of 40 minutes by day have as many small planes near by as the richer
-clips here. With two or three planes the date alone is rarely enough. So most recordings can't be located from their date
-alone, and the answer to expect is "not located".
+clips here. With two or three planes the date alone is rarely enough. The blind test says the same: of 20 ordinary hours it
+located 3. So most recordings can't be located from their date alone, and the answer to expect is "not located".
+
+## The blind test: 67 sealed recordings
+
+A session of its own had collected them and locked the answers away. When version 4 was finished, another one, without the
+passphrase, ran it once on all 67, with nothing but the sound and the date. No run ended with an error, and none was
+repeated. Then the records were closed, and a third session counted. The author of version 4 knows only the totals on this
+page.
+
+| Sealed recordings | Number | Located, right | Located, wrong | Ambiguous or not located | First guess right among those |
+| --- | --- | --- | --- | --- | --- |
+| **made like the build recordings** (TS45 to TS71) | **27** | **7** | **0** | **20** | 6 |
+| two or more fly-overs that can be used | 22 | 7 | 0 | 15 | 6 |
+| fewer | 5 | 0 | 0 | 5 | 0 |
+| **from other recorders, places and years** | **40** | **16** | **0** | **24** | 1 |
+| ordinary hours, drawn without looking at the flights | 20 | 3 | 0 | 17 | 0 |
+| quiet places | 7 | 7 | 0 | 0 | |
+| by a street | 7 | 1 | 0 | 6 | 1 |
+| a city park, the coast, the mountains (2 of each) | 6 | 5 | 0 | 1 | 0 |
+
+The farthest of the 23 places is 744 m from the microphone. Of the other 44 answers 5 are "ambiguous" and 39 "not located".
+
+What would count as bad was written down before the first sealed recording was run:
+
+| What would count as bad | What it would mean | Found |
+| --- | --- | --- |
+| 5 or more of the 67 "located" at a wrong place | "at most 1 in 50 by luck" can't be true | **0** |
+| 0 or 1 of the 22 richer ones made like the build recordings located (about 5 were expected) | it does better on the recordings it was built on than on new ones | **7** |
+| fewer than half located of those where a plane explains four or more fly-overs at the true place | the points it gives don't hold for new recordings | **21 of 27** |
+
+None of the three came. What the last one counts says best when the program works. So here it is for all three groups, from
+the date alone. All that were located are right:
+
+| Fly-overs that a plane explains at the true place | Sealed | Located | Set aside | Located | Built on | Located |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 or more | 27 | **21** | 3 | **3** | 12 | **11** |
+| 3 | 5 | **2** | 0 | | 2 | **1** |
+| 2 or fewer | 35 | **0** | 10 | **0** | 8 | **0** |
+
+How to read this:
+
+- **There is no sign that it learned its own recordings by heart.** Of those made and picked the same way it located 7 of 22
+  new ones, and 2 of the 9 it was built on. Both numbers are small.
+  [Two other ways to look at it](#did-it-learn-its-own-recordings-by-heart) say the same.
+- **For "how often will it work" take the 3 of 20 ordinary hours, not the 23 of 67.** Most of the others were picked because
+  enough planes passed. And the 3 of 20 rest on very little: some of these recorders ran at the same time, so the 20 are 18
+  separate stretches of time, and the 3 come from two of them, both on the same day.
+- **None wrong fits what the program promises, but doesn't prove it.** If it were wrong in exactly 1 of 50, none wrong in 67
+  would still happen 1 time in 4. What the test rules out is more than about 1 in 16.
+- **Few ordinary hours have enough planes.** Of the 20, 4 have four or more such fly-overs, and it located 3 of these.
+- **By a street it located 1 of 7, in quiet places all 7.** That need not be the noise: the seven by a street come from one
+  area and one year, the quiet ones from other places and another year.
+- **Eight of the 40 are three hours long,** and 6 of the 23 come from them. The other 17 are an hour long or less.
+- **Two of the 22 hold the same sound,** 37 minutes of it, because one recorder had been taken for two. Neither was located.
+  Without the copy it is 7 of 21.
+- **Two of the 40 run past midnight UTC,** where version 4 can't match planes. Neither was located.
+- **Version 3.3 was not run on these 67,** so they say nothing about how much better version 4 is. The 13 below do.
 
 ## The check: 13 recordings that were set aside
 
@@ -74,30 +140,36 @@ How to read this:
 - **One of the 8 lies exactly on the limit:** 1,999 m from the microphone if the Earth is a ball, 2,000.1 m if it is
   flattened as it really is. So it is 7 or 8. The bar is cleared either way.
 - **No wrong "located" fits what the program promises, but doesn't prove it.** After 13 recordings, up to 1 wrong in 5
-  can't be ruled out. The sealed recordings will show more.
+  can't be ruled out. The 67 sealed ones [narrow that down](#the-blind-test-67-sealed-recordings).
 
-**Did it learn its build recordings by heart?** Then it would do worse on others that are just as hard. How hard a
-recording is depends on how many of its fly-overs a plane can explain at the true place:
+## Did it learn its own recordings by heart?
 
-| Fly-overs that fit at the true place | Build recordings | Located from the date alone | Set aside | Located from the date alone |
-| --- | --- | --- | --- | --- |
-| 4 or more | 12 | 11 | 3 | 3 |
-| 3 | 2 | 1 | 0 | |
-| 2 or fewer | 8 | 0 | 10 | 0 |
+Then it would do worse on others that are just as hard. Three ways to look at that:
 
-No difference shows, as far as three recordings with enough planes can tell. But this count comes from the program itself,
-and a program that knew its recordings by heart would find more planes on them, too. So here is a count that doesn't
-depend on it: how many small planes passed near by, from the flight data.
+- **Recordings made and picked the same way.** From the date alone it located 7 of 22 sealed ones, and 2 of the 9 it was
+  built on.
+- **Recordings with as many fly-overs that a plane explains,** also from the date alone
+  ([the table is above](#the-blind-test-67-sealed-recordings)). With four or more it located 21 of 27 sealed ones and all 3
+  that were set aside, against 11 of 12 of its own. 21 of 27 is a little less. That was to be expected, because the numbers
+  in the program were measured on its own recordings, and it can be chance (p = 0.4).
+- **How many planes it recognises.** The count above comes from the program itself, and a program that knew its recordings by
+  heart would explain more of the fly-overs on them. So here is a count that doesn't depend on it: how many small planes
+  passed within 6 km, by the flight data.
 
-| Recordings | Small planes that passed near by | Fly-overs the program explains at the true place |
+| Recordings | Small planes that passed within 6 km | Fly-overs the program explains at the true place |
 | --- | --- | --- |
 | the 11 newer build recordings | 33 | 22 |
 | the 13 set aside | 41 | 30 |
+| the 27 sealed ones made the same way (TS45 to TS71) | 122 | 79 |
 
-It finds the planes just as often on recordings that had no part in building it. All this says nothing about other
-recorders, seasons or cities: the 13 come from the same project and the same days as the newer build recordings.
+These are sums, not matched plane by plane. The program also explains planes that aren't in the middle column, so the
+shares are no hit rates. But they are alike, 67, 73 and 65 in 100: it recognises the planes on new recordings as well as on
+its own.
 
-## The blind tests
+All three rows come from the same project and the same week of April. What there is to say about other recorders and places
+is in the blind test: of 40 such recordings it located 16, none wrong.
+
+## The ten recordings of version 3.3's blind test
 
 Version 3.3 was tested blind on ten recordings (TS11 to TS20) with nothing but their date: it found the right place for
 1 of the 10. It said "located" twice, and one of the two was wrong.
@@ -112,14 +184,14 @@ had them.
 | version 3.3, the same ten | 1 | 1 | |
 | to compare: version 4 on TS01 to TS10, which it was built on | 9 of 10 | 0 | 9 |
 
-All twenty come from the same day and the same kind of recorder, so this is the closest there is to a like-for-like test
-of whether the program suits its own recordings better. It does better on those: 9 against 6. The planes explain that, as
-far as ten recordings can show. TS01 to TS10 all have four or more fly-overs that fit a plane at the true place. Of these
-ten, 3 have, and it located all 3; of the others it located all 3 with exactly three, and none of the 4 with two or fewer.
-Ten are few: by chance alone, 6 of 10 can stand for anything from 26 to 88 in 100.
+All twenty come from the same day and the same kind of recorder, so this compares like with like, too. It does better on
+its own: 9 against 6. The planes explain that, as far as ten recordings can show. TS01 to TS10 all have four or more
+fly-overs that a plane explains at the true place. Of these ten, 3 have, and it located all 3; of the others it located all
+3 with exactly three, and none of the 4 with two or fewer. Ten are few: by chance alone, 6 of 10 can stand for anything
+from 26 to 88 in 100.
 
 It was not a blind test, because the design of version 4 started from how version 3.3 had done on these ten, and it is no
-part of the rule above. Version 4 has not been tested blind yet. The 27 sealed recordings are there for that.
+part of the rule above.
 
 ## The recordings it was built on
 
@@ -209,9 +281,10 @@ and "located", none was wrong.
 
 So no single number carries the result. 4 answers in 100 got another verdict, nearly always the one next to it. Two wrong
 places came out as "located": one with other random planes, which is a reason why a run now uses five times as many, and
-one when lines were followed further into the noise. That question stands just short of the bar as it is, with luck of 1 in
-39 where 1 in 50 is asked for. Of 5,852 answers to questions without a right one, 10 came out as "located", 9 of them to
-one question that is as close to the bar.
+one when lines were followed further into the noise. In that code this question stood just short of the bar: luck of 1 in
+39 where 1 in 50 is asked for. In the finished program it is 1 in 26, and the lead is 2.3 points where 3 are asked for. Of
+5,852 answers to questions without a right one, 10 came out as "located", 9 of them to one question: luck of 1 in 27 in
+that code, 1 in 15 in the finished program.
 
 What hurts most is to replace all four measured tables by round guesses at once. Even then 31 right answers are left, and
 none is wrong.
