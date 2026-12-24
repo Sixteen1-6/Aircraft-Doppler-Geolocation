@@ -72,11 +72,12 @@
 
     <section id="when" class="band tint" aria-labelledby="h2w">
       <h2 id="h2w">When did it start?</h2>
-      <p>The date is needed. The time is optional, but even a rough one helps a lot. The time stamp of a file is often when the recording ended.</p>
+      <p>The date is needed. The time is optional, but even a rough one helps a lot. The time stamp of a file is often when the recording ended. Pick a state only if you are sure of it: with a wrong one the recording can’t be located.</p>
       <div class="fields">
         <label>Date it started <input id="date" type="date" min="2023-03-10" required></label>
         <label>Time zone there <select id="zone"></select></label>
         <label><span>Start time <i>(optional)</i></span> <input id="time" type="time" step="1"></label>
+        <label><span>State <i>(optional)</i></span> <select id="state"><option value="">I don’t know</option><option>Alabama</option><option>Arizona</option><option>Arkansas</option><option>California</option><option>Colorado</option><option>Connecticut</option><option>Delaware</option><option>District of Columbia</option><option>Florida</option><option>Georgia</option><option>Idaho</option><option>Illinois</option><option>Indiana</option><option>Iowa</option><option>Kansas</option><option>Kentucky</option><option>Louisiana</option><option>Maine</option><option>Maryland</option><option>Massachusetts</option><option>Michigan</option><option>Minnesota</option><option>Mississippi</option><option>Missouri</option><option>Montana</option><option>Nebraska</option><option>Nevada</option><option>New Hampshire</option><option>New Jersey</option><option>New Mexico</option><option>New York</option><option>North Carolina</option><option>North Dakota</option><option>Ohio</option><option>Oklahoma</option><option>Oregon</option><option>Pennsylvania</option><option>Rhode Island</option><option>South Carolina</option><option>South Dakota</option><option>Tennessee</option><option>Texas</option><option>Utah</option><option>Vermont</option><option>Virginia</option><option>Washington</option><option>West Virginia</option><option>Wisconsin</option><option>Wyoming</option></select></label>
       </div>
       <div id="ribbon"></div>
       <div id="tol"></div>
@@ -87,7 +88,7 @@
       <h2 id="h2p">Who will see it?</h2>
       <div class="see">
         <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>On its way it looks like this</h3><p>A locked file. A mailbox at Cloudflare holds it until the search is done, 3 days at most, and then deletes it. Everyone can see on GitHub that a search ran, not whose or of what.</p></div>
-        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key, so while the file is there the owner could read the sound below 1,150&nbsp;Hz, the date and the time you gave.</p></div>
+        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key, so while the file is there the owner could read the sound below 1,150&nbsp;Hz, the date, and the time and state if you gave them.</p></div>
         <div><canvas id="see-you" role="img" aria-label="A pin on the map"></canvas><h3>Only you get the answer</h3><p>It opens with your private link and nothing else. It is taken down after 30 days, when a later answer is published.</p></div>
       </div>
       <p class="small">Your browser cuts everything above 1,150&nbsp;Hz. That muffles speech but doesn't remove it. The file's name and whatever else is stored in it are left out.</p>

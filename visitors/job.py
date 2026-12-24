@@ -39,6 +39,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+STATES = REPO / "site" / "locate" / "states.json"      # the names that the page offers
 MAGIC, ANSWER = b"DOPPLER1", b"DOPPLERA"
 RATE = 2000                                    # Hz, of the samples that the page sends
 BLOCK = 256                                    # samples that share a scale (lock.js)
@@ -62,7 +63,7 @@ class Refused(Exception):
 
 def _checked(about, samples):
     """The request, checked: nothing in it is believed because the page would never send it."""
-    date, start, tol, reply = (about.get(k) for k in ("date", "start", "tol", "reply"))
+    date, start, tol, reply, state = (about.get(k) for k in ("date", "start", "tol", "reply", "state"))
     try:
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", date) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", start):
             raise ValueError
@@ -75,9 +76,11 @@ def _checked(about, samples):
         raise Refused("the give or take can't be right")
     if not isinstance(reply, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", reply):
         raise Refused("the key for the answer is missing")
+    if state is not None and state not in list(json.loads(STATES.read_text(encoding="utf-8"))):
+        raise Refused("the state can't be right")
     if not SHORTEST - 1 <= samples / RATE <= LONGEST + 1:
         raise Refused(f"the recording must be {SHORTEST // 60} minutes to {LONGEST // 3600} hours long")
-    return dict(date=date, start=start, tol=tol, reply=reply)
+    return dict(date=date, start=start, tol=tol, reply=reply) | (dict(state=state) if state else {})
 
 
 def unsqueeze(sound):
@@ -257,10 +260,12 @@ def search(folder, data, patience=PATIENCE, tell=None):
     """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows. tell
     is called with steps() whenever it has got further."""
     request = json.loads((folder / "request.json").read_text())
-    name, asked = name_of(request["reply"]), {k: request[k] for k in ("date", "start", "tol")}
+    name, asked = name_of(request["reply"]), {k: v for k, v in request.items() if k != "reply"}
     results = data / "results" / name
     command = ["uv", "run", "--script", str(program(data)), str(folder / "recording.wav"), request["date"],
                "--start", request["start"], "--tol", str(request["tol"]), "--name", name, "--data", str(data)]
+    if "state" in request:
+        command += ["--state", request["state"]]
     log = folder / "log.txt"
     try:
         (code, said), why = follow(command, log, patience, tell), None
@@ -273,7 +278,7 @@ def search(folder, data, patience=PATIENCE, tell=None):
         shown, report = taken_apart((results / "report" / "index.html").read_text(encoding="utf-8"))
         near = named(found["guess"], data) if found["outcome"] == "located" else None
         return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
-                    luck=found["luck"],
+                    outside=found.get("outside"), luck=found["luck"],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:

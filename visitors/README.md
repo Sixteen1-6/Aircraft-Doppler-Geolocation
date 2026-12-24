@@ -94,6 +94,10 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 
 - **Place:** the lower 48 states. The search looks nowhere else, so for a recording from elsewhere it should answer "not
   located". It can't notice by itself that a recording is from abroad.
+- **State:** optional, `./locate --state`. Only places there count then, or a little beyond the border. With a
+  wrong state the answer is never the right place. If the right one stands out in the whole country, or explains the
+  same planes better, the page shows it; otherwise it only says "not located". The state is locked with the recording,
+  so nobody else reads it.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
 - **Length:** 15 minutes to 2 hours, best 40 minutes or more: the longer it runs, the more planes pass. This was measured
