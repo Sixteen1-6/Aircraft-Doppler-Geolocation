@@ -143,3 +143,16 @@ installation. All runs shared one process; started one by one as a person would,
 the hum. For TS36, which the hum clock can't date, the wrong start was counted from a random one. The runs were made
 before one change to the command: it now shows the whole search's best guess beside an "ambiguous" answer too, as step 4
 says. That changes no verdict.
+
+### To be repeated on the finished search, written on 2026-12-24 before any run of it
+
+All of the above was measured with commit 2ff73d7 of the search. Two audits have changed it since: "located" now needs two
+different planes, luck is measured with five times as many random planes, and a question about a few minutes or a part of
+the country is judged by the hours and the country around it too. The hum asks just that kind of question, so **these
+numbers don't describe the search that this command will be merged with.**
+
+All three measurements are repeated once, when the search's commit has been named and its one run on the set-aside clips
+is over: the 11 clips without and with the hum, the 11 wrong hums, and the 198 wrong hums. Same clips, same seeds, same
+kind of computer, one timed run at a time. The new numbers go beside the old ones. The rule for the hum (15 s, the grid's
+area, the whole search as fallback) and the four conditions stay as they are, whatever comes out. A rule changed after
+seeing these results would need new clips to test it.

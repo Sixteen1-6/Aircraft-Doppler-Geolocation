@@ -77,6 +77,9 @@ python -m soundcues.locate recording.flac 2024-04-06
 
 ### What it changes
 
+**These numbers are from an earlier state of the search** (commit 2ff73d7). It has since become stricter about just the
+kind of question the hum asks. They will be measured again when it is finished ([`PROTOCOL.md`](PROTOCOL.md)).
+
 The 11 build clips of the search, given the sound and the date, on one computer with 4 cores:
 
 | | Without the hum | With the hum |
