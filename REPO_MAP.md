@@ -17,6 +17,7 @@ fate of every early branch and a list of every path that ever held an answer, is
 | Dating a recording by its mains hum, and other sound cues | [`sound-cues/`](sound-cues/), with [`seismic-enf/`](seismic-enf/), which rebuilds the power grid's pitch from public seismometers (neither is part of the pipeline yet) |
 | Test clips, tools and run records | [`test-suite/`](test-suite/) |
 | Reports on outside tools | [`evaluations/`](evaluations/) |
+| Placing a recording by its birds (not part of the pipeline) | [`bird-locate/`](bird-locate/) |
 | Map tools and setup scripts | [`viz/`](viz/), [`scripts/`](scripts/) |
 | Old plans, reviews and hand-offs | [`docs/history/`](docs/history/) (kept as a record; nothing there describes how the pipeline works today) |
 | Flight data, decoded audio, map layers, results | `$FLYOVER_DATA` (default `~/flyover-data`), never this repository |

@@ -1,0 +1,118 @@
+{
+  "schema": "birdloc.truth/1",
+  "_comment": "True places, FOR GRADING ONLY. Opened by birdloc/grade.py and by nothing else; never pass any of it to `locate`. Field list: cases/README.md.",
+  "truth": {
+    "BL01": {
+      "lat": 36.1691,
+      "lon": -86.7309,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC1067093, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL02": {
+      "lat": 35.4001,
+      "lon": -84.9899,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC70215, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL03": {
+      "lat": 42.4768,
+      "lon": -76.4527,
+      "uncertainty_km": 1.5,
+      "precision": "one point for the whole dataset, 4 decimals; about 30 recorders within roughly 1 km of it",
+      "provenance": "recording_location.txt of Zenodo record 7079380 (42.4768, -76.4527), read on 2026-11-28; the record's own 'locations' field is empty",
+      "use": "for grading only"
+    },
+    "BL04": {
+      "lat": 40.16,
+      "lon": -79.272,
+      "uncertainty_km": 5.0,
+      "precision": "site-level only, and NOT from the dataset: the dataset gives a place name and no coordinates",
+      "provenance": "SECONDARY SOURCE. The dataset (Zenodo 4656848 / Dryad) names the reserve and gives no coordinates (README has none; the record's 'locations' field is empty). 40.160, -79.272 is the reserve's position as a web search summary reports it from the Carnegie Museum of Natural History page (the page itself was not opened by the checker); Wikipedia gives about 40.158, -79.269. The reserve covers about 9 km2 and the recorder's position inside it is unknown, hence the wider tolerance.",
+      "use": "for grading only"
+    },
+    "BL05": {
+      "lat": 32.1791,
+      "lon": -81.1679,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC397765, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL06": {
+      "lat": 42.9525,
+      "lon": -85.3094,
+      "uncertainty_km": 2.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC493655, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder) The page's locality text names one county; the point falls in the neighbouring county, inside the same game area.",
+      "use": "for grading only"
+    },
+    "BL07": {
+      "lat": 38.0741,
+      "lon": -98.4944,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC777673, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL08": {
+      "lat": 39.04366489,
+      "lon": -95.70796875,
+      "uncertainty_km": 0.1,
+      "precision": "positional accuracy 8 m as reported by iNaturalist; not obscured",
+      "provenance": "'location' field of iNaturalist observation 260001759 (api.inaturalist.org/v1), re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL09": {
+      "lat": 32.2643,
+      "lon": -110.8883,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC1070496, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL10": {
+      "lat": 40.5114,
+      "lon": -106.0103,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC313529, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL11": {
+      "lat": 37.8224,
+      "lon": -122.1382,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC592713, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL12": {
+      "lat": 48.0229,
+      "lon": -122.8014,
+      "uncertainty_km": 1.0,
+      "precision": "point entered by the recordist, 4 decimals as published; locality-level in practice",
+      "provenance": "Latitude and Longitude fields of the xeno-canto recording page XC1073376, equal to the GBIF occurrence record; re-read by a second check on 2026-11-28; the point falls in the stated US state (US Census geocoder)",
+      "use": "for grading only"
+    },
+    "BL13": {
+      "lat": 47.832201,
+      "lon": -123.981915,
+      "uncertainty_km": 1.0,
+      "precision": "map pin placed by the uploader; published to 12 decimals, real precision perhaps 10-100 m",
+      "provenance": "'coverage' field of the Internet Archive item aporee_27256_31407 (archive.org/metadata), re-read by a second check on 2026-11-28; the point falls in the stated US state",
+      "use": "for grading only"
+    },
+    "BL14": {
+      "lat": 36.650242,
+      "lon": -96.448975,
+      "uncertainty_km": 1.0,
+      "precision": "map pin placed by the uploader; published to 12 decimals, real precision perhaps 10-100 m",
+      "provenance": "'coverage' field of the Internet Archive item aporee_38588_44101 (archive.org/metadata), re-read by a second check on 2026-11-28; the point falls in the stated US state",
+      "use": "for grading only"
+    }
+  }
+}

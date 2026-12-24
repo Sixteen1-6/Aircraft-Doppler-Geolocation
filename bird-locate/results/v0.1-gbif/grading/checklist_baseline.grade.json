@@ -1,0 +1,940 @@
+{
+  "schema": "birdloc.grade/1",
+  "created_utc": "2026-11-29T06:24:31Z",
+  "summary": {
+    "n_cases": 14,
+    "n_failed": 0,
+    "abstention_rate": 1.0,
+    "outside_search_area": [],
+    "median_error_km": 952.95,
+    "median_baseline_error_km": 1333.45,
+    "n_closer_than_baseline": 6,
+    "mean_area_rank": 0.2279,
+    "mean_log_score_bits": 0.706,
+    "u_values": [
+      0.6659,
+      0.8432,
+      0.2859,
+      0.4133,
+      0.279,
+      0.4334,
+      0.9385,
+      0.6909,
+      0.8706,
+      0.8437,
+      0.1895,
+      0.2636,
+      0.9353,
+      0.965
+    ],
+    "inside_50_all": 6,
+    "inside_90_all": 11,
+    "by_verdict": {
+      "checklist_baseline": {
+        "n": 14,
+        "inside_50": 6,
+        "inside_90": 11,
+        "median_error_km": 952.95,
+        "mean_area_rank": 0.2279
+      }
+    },
+    "clusters": {
+      "n": 12,
+      "link_km": 200.0,
+      "first_case_per_cluster": [
+        "BL01",
+        "BL03",
+        "BL04",
+        "BL05",
+        "BL06",
+        "BL07",
+        "BL08",
+        "BL09",
+        "BL10",
+        "BL11",
+        "BL12",
+        "BL14"
+      ]
+    },
+    "calibration_one_case_per_cluster": {
+      "n": 12,
+      "k50": 6,
+      "k90": 10,
+      "p_over_confident": 0.34099774821099993,
+      "p_too_wide": 0.61279296875,
+      "ci50": [
+        0.2109446382392967,
+        0.7890553617607032
+      ],
+      "ci90": [
+        0.515862251314033,
+        0.9791374745399075
+      ],
+      "verdict": "not shown to be miscalibrated (n = 12)"
+    },
+    "skill_test": {
+      "n_clusters": 12,
+      "t_obs": 0.2273208671320142,
+      "mean_off_diagonal": 0.2158726756544984,
+      "diagonal_minus_off_diagonal": 0.011448191477515773,
+      "p_value": 0.8191,
+      "method": "9999 random permutations, seed 20261128",
+      "claim": "not shown to carry location information (p >= 0.05)"
+    },
+    "cluster_matrix": [
+      [
+        0.221,
+        0.0261,
+        0.0767,
+        0.0272,
+        0.0624,
+        0.5072,
+        0.1598,
+        0.335,
+        0.3095,
+        0.0154,
+        0.1727,
+        0.6923
+      ],
+      [
+        0.2085,
+        0.0294,
+        0.0658,
+        0.0246,
+        0.0543,
+        0.5275,
+        0.1656,
+        0.3261,
+        0.3577,
+        0.0148,
+        0.2463,
+        0.6701
+      ],
+      [
+        0.2549,
+        0.0127,
+        0.0557,
+        0.0599,
+        0.0519,
+        0.5289,
+        0.127,
+        0.2995,
+        0.2966,
+        0.0323,
+        0.1694,
+        0.665
+      ],
+      [
+        0.2269,
+        0.0306,
+        0.078,
+        0.027,
+        0.0624,
+        0.5121,
+        0.1585,
+        0.3266,
+        0.3711,
+        0.016,
+        0.2458,
+        0.6295
+      ],
+      [
+        0.2416,
+        0.0224,
+        0.0626,
+        0.0426,
+        0.0717,
+        0.5375,
+        0.1792,
+        0.3077,
+        0.0697,
+        0.0205,
+        0.0915,
+        0.773
+      ],
+      [
+        0.2668,
+        0.0173,
+        0.0505,
+        0.0435,
+        0.0677,
+        0.5876,
+        0.1944,
+        0.3829,
+        0.107,
+        0.0212,
+        0.1177,
+        0.7824
+      ],
+      [
+        0.2269,
+        0.0306,
+        0.078,
+        0.027,
+        0.0624,
+        0.5121,
+        0.1585,
+        0.3266,
+        0.3711,
+        0.016,
+        0.2458,
+        0.6295
+      ],
+      [
+        0.2269,
+        0.0306,
+        0.078,
+        0.027,
+        0.0624,
+        0.5121,
+        0.1585,
+        0.3266,
+        0.3711,
+        0.016,
+        0.2458,
+        0.6295
+      ],
+      [
+        0.2369,
+        0.016,
+        0.0682,
+        0.0323,
+        0.0507,
+        0.5118,
+        0.1356,
+        0.2763,
+        0.3245,
+        0.0223,
+        0.1971,
+        0.6222
+      ],
+      [
+        0.2151,
+        0.0215,
+        0.0754,
+        0.0273,
+        0.0623,
+        0.5022,
+        0.1611,
+        0.3433,
+        0.248,
+        0.0148,
+        0.0996,
+        0.7551
+      ],
+      [
+        0.2177,
+        0.03,
+        0.0719,
+        0.0258,
+        0.0584,
+        0.5198,
+        0.162,
+        0.3263,
+        0.3644,
+        0.0154,
+        0.246,
+        0.6498
+      ],
+      [
+        0.2549,
+        0.0127,
+        0.0557,
+        0.0599,
+        0.0519,
+        0.5289,
+        0.127,
+        0.2995,
+        0.2966,
+        0.0323,
+        0.1694,
+        0.665
+      ]
+    ],
+    "q_bands": [
+      {
+        "q_from": 0.317,
+        "q_to": 0.6,
+        "n_species": 0,
+        "n_in_range": 0,
+        "share_in_range": null
+      },
+      {
+        "q_from": 0.6,
+        "q_to": 0.8,
+        "n_species": 0,
+        "n_in_range": 0,
+        "share_in_range": null
+      },
+      {
+        "q_from": 0.8,
+        "q_to": 0.95,
+        "n_species": 0,
+        "n_in_range": 0,
+        "share_in_range": null
+      }
+    ],
+    "weeks": null,
+    "paired_with_date_known": null
+  },
+  "cases": [
+    {
+      "case_id": "BL01",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 36.1691,
+        "lon": -86.7309,
+        "cell_index": 4175,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 526.3,
+      "baseline_error_km": 1152.2,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5053,
+          "area_km2": 642004,
+          "share_of_conus": 0.082,
+          "n_cells": 1258
+        },
+        "90": {
+          "mass": 0.901,
+          "area_km2": 3211869,
+          "share_of_conus": 0.4102,
+          "n_cells": 5671
+        }
+      },
+      "u": 0.6659,
+      "area_rank": 0.1529,
+      "percentile": 15.29,
+      "cells_denser": 2213,
+      "cells_tied": 30,
+      "n_cells": 13566,
+      "p_true_cell": 0.000137591,
+      "log_score_bits": 0.787,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 0
+    },
+    {
+      "case_id": "BL02",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 35.4001,
+        "lon": -84.9899,
+        "cell_index": 3627,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 643.5,
+      "baseline_error_km": 1330.5,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5056,
+          "area_km2": 619636,
+          "share_of_conus": 0.0791,
+          "n_cells": 1206
+        },
+        "90": {
+          "mass": 0.9008,
+          "area_km2": 2949338,
+          "share_of_conus": 0.3767,
+          "n_cells": 5188
+        }
+      },
+      "u": 0.8432,
+      "area_rank": 0.2899,
+      "percentile": 28.99,
+      "cells_denser": 4037,
+      "cells_tied": 25,
+      "n_cells": 13566,
+      "p_true_cell": 6.51304e-05,
+      "log_score_bits": -0.305,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 0
+    },
+    {
+      "case_id": "BL03",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 42.4768,
+        "lon": -76.4527,
+        "cell_index": 9149,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 735.7,
+      "baseline_error_km": 1921.5,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5027,
+          "area_km2": 640941,
+          "share_of_conus": 0.0819,
+          "n_cells": 1231
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 2966064,
+          "share_of_conus": 0.3788,
+          "n_cells": 5207
+        }
+      },
+      "u": 0.2859,
+      "area_rank": 0.0294,
+      "percentile": 2.94,
+      "cells_denser": 441,
+      "cells_tied": 27,
+      "n_cells": 13566,
+      "p_true_cell": 0.000487512,
+      "log_score_bits": 2.741,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 1
+    },
+    {
+      "case_id": "BL04",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 40.16,
+        "lon": -79.272,
+        "cell_index": 7279,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 689.3,
+      "baseline_error_km": 1691.3,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5051,
+          "area_km2": 664632,
+          "share_of_conus": 0.0849,
+          "n_cells": 1294
+        },
+        "90": {
+          "mass": 0.901,
+          "area_km2": 3486783,
+          "share_of_conus": 0.4454,
+          "n_cells": 6175
+        }
+      },
+      "u": 0.4133,
+      "area_rank": 0.0557,
+      "percentile": 5.57,
+      "cells_denser": 848,
+      "cells_tied": 30,
+      "n_cells": 13566,
+      "p_true_cell": 0.000289469,
+      "log_score_bits": 1.939,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 2
+    },
+    {
+      "case_id": "BL05",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 32.1791,
+        "lon": -81.1679,
+        "cell_index": 1515,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1114.0,
+      "baseline_error_km": 1812.3,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5056,
+          "area_km2": 619636,
+          "share_of_conus": 0.0791,
+          "n_cells": 1206
+        },
+        "90": {
+          "mass": 0.9008,
+          "area_km2": 2949338,
+          "share_of_conus": 0.3767,
+          "n_cells": 5188
+        }
+      },
+      "u": 0.279,
+      "area_rank": 0.027,
+      "percentile": 2.7,
+      "cells_denser": 421,
+      "cells_tied": 12,
+      "n_cells": 13566,
+      "p_true_cell": 0.000563835,
+      "log_score_bits": 2.754,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 3
+    },
+    {
+      "case_id": "BL06",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 42.9525,
+        "lon": -85.3094,
+        "cell_index": 9520,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 313.7,
+      "baseline_error_km": 1210.5,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5024,
+          "area_km2": 750730,
+          "share_of_conus": 0.0959,
+          "n_cells": 1460
+        },
+        "90": {
+          "mass": 0.9004,
+          "area_km2": 3599901,
+          "share_of_conus": 0.4598,
+          "n_cells": 6414
+        }
+      },
+      "u": 0.4334,
+      "area_rank": 0.0717,
+      "percentile": 7.17,
+      "cells_denser": 1099,
+      "cells_tied": 25,
+      "n_cells": 13566,
+      "p_true_cell": 0.000233702,
+      "log_score_bits": 1.692,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 4
+    },
+    {
+      "case_id": "BL07",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 38.0741,
+        "lon": -98.4944,
+        "cell_index": 5625,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 990.3,
+      "baseline_error_km": 180.9,
+      "inside": {
+        "50": false,
+        "90": false
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5017,
+          "area_km2": 796928,
+          "share_of_conus": 0.1018,
+          "n_cells": 1545
+        },
+        "90": {
+          "mass": 0.9005,
+          "area_km2": 3765140,
+          "share_of_conus": 0.4809,
+          "n_cells": 6714
+        }
+      },
+      "u": 0.9385,
+      "area_rank": 0.5876,
+      "percentile": 58.76,
+      "cells_denser": 8116,
+      "cells_tied": 36,
+      "n_cells": 13566,
+      "p_true_cell": 2.29117e-05,
+      "log_score_bits": -1.761,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 5
+    },
+    {
+      "case_id": "BL08",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 39.0437,
+        "lon": -95.708,
+        "cell_index": 6415,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 738.5,
+      "baseline_error_km": 300.9,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5056,
+          "area_km2": 619636,
+          "share_of_conus": 0.0791,
+          "n_cells": 1206
+        },
+        "90": {
+          "mass": 0.9008,
+          "area_km2": 2949338,
+          "share_of_conus": 0.3767,
+          "n_cells": 5188
+        }
+      },
+      "u": 0.6909,
+      "area_rank": 0.1585,
+      "percentile": 15.85,
+      "cells_denser": 2253,
+      "cells_tied": 36,
+      "n_cells": 13566,
+      "p_true_cell": 0.000133361,
+      "log_score_bits": 0.8,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 6
+    },
+    {
+      "case_id": "BL09",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 32.2643,
+        "lon": -110.8883,
+        "cell_index": 1533,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 2298.2,
+      "baseline_error_km": 1336.4,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5056,
+          "area_km2": 619636,
+          "share_of_conus": 0.0791,
+          "n_cells": 1206
+        },
+        "90": {
+          "mass": 0.9008,
+          "area_km2": 2949338,
+          "share_of_conus": 0.3767,
+          "n_cells": 5188
+        }
+      },
+      "u": 0.8706,
+      "area_rank": 0.3266,
+      "percentile": 32.66,
+      "cells_denser": 4523,
+      "cells_tied": 30,
+      "n_cells": 13566,
+      "p_true_cell": 5.65793e-05,
+      "log_score_bits": -0.559,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 7
+    },
+    {
+      "case_id": "BL10",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 40.5114,
+        "lon": -106.0103,
+        "cell_index": 7577,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 1568.7,
+      "baseline_error_km": 594.0,
+      "inside": {
+        "50": false,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5038,
+          "area_km2": 693812,
+          "share_of_conus": 0.0886,
+          "n_cells": 1322
+        },
+        "90": {
+          "mass": 0.9006,
+          "area_km2": 3307824,
+          "share_of_conus": 0.4225,
+          "n_cells": 5837
+        }
+      },
+      "u": 0.8437,
+      "area_rank": 0.3245,
+      "percentile": 32.45,
+      "cells_denser": 4505,
+      "cells_tied": 30,
+      "n_cells": 13566,
+      "p_true_cell": 5.6109e-05,
+      "log_score_bits": -0.417,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 8
+    },
+    {
+      "case_id": "BL11",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 37.8224,
+        "lon": -122.1382,
+        "cell_index": 5339,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 2988.6,
+      "baseline_error_km": 2000.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5053,
+          "area_km2": 642004,
+          "share_of_conus": 0.082,
+          "n_cells": 1258
+        },
+        "90": {
+          "mass": 0.901,
+          "area_km2": 3211869,
+          "share_of_conus": 0.4102,
+          "n_cells": 5671
+        }
+      },
+      "u": 0.1895,
+      "area_rank": 0.0148,
+      "percentile": 1.48,
+      "cells_denser": 218,
+      "cells_tied": 31,
+      "n_cells": 13566,
+      "p_true_cell": 0.000723332,
+      "log_score_bits": 3.215,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 9
+    },
+    {
+      "case_id": "BL12",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 48.0229,
+        "lon": -122.8014,
+        "cell_index": 13063,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 2893.9,
+      "baseline_error_km": 2104.9,
+      "inside": {
+        "50": true,
+        "90": true
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5056,
+          "area_km2": 619636,
+          "share_of_conus": 0.0791,
+          "n_cells": 1206
+        },
+        "90": {
+          "mass": 0.9008,
+          "area_km2": 2949338,
+          "share_of_conus": 0.3767,
+          "n_cells": 5188
+        }
+      },
+      "u": 0.2636,
+      "area_rank": 0.0248,
+      "percentile": 2.48,
+      "cells_denser": 378,
+      "cells_tied": 23,
+      "n_cells": 13566,
+      "p_true_cell": 0.000229064,
+      "log_score_bits": 2.857,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 10
+    },
+    {
+      "case_id": "BL13",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 47.8322,
+        "lon": -123.9819,
+        "cell_index": 12916,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 3271.1,
+      "baseline_error_km": 2183.2,
+      "inside": {
+        "50": false,
+        "90": false
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5027,
+          "area_km2": 640941,
+          "share_of_conus": 0.0819,
+          "n_cells": 1231
+        },
+        "90": {
+          "mass": 0.9001,
+          "area_km2": 2966064,
+          "share_of_conus": 0.3788,
+          "n_cells": 5207
+        }
+      },
+      "u": 0.9353,
+      "area_rank": 0.4615,
+      "percentile": 46.15,
+      "cells_denser": 6325,
+      "cells_tied": 10,
+      "n_cells": 13566,
+      "p_true_cell": 2.34521e-05,
+      "log_score_bits": -1.497,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 10
+    },
+    {
+      "case_id": "BL14",
+      "status": "ok",
+      "error": null,
+      "mode": "checklist_baseline",
+      "verdict": "checklist_baseline",
+      "n_species_used": 0,
+      "truth": {
+        "lat": 36.6502,
+        "lon": -96.449,
+        "cell_index": 4507,
+        "snap_km": 0.0,
+        "truth_outside_grid": false,
+        "outside_search_area": false
+      },
+      "error_km": 915.6,
+      "baseline_error_km": 405.2,
+      "inside": {
+        "50": false,
+        "90": false
+      },
+      "regions": {
+        "50": {
+          "mass": 0.5051,
+          "area_km2": 664632,
+          "share_of_conus": 0.0849,
+          "n_cells": 1294
+        },
+        "90": {
+          "mass": 0.901,
+          "area_km2": 3486783,
+          "share_of_conus": 0.4454,
+          "n_cells": 6175
+        }
+      },
+      "u": 0.965,
+      "area_rank": 0.665,
+      "percentile": 66.5,
+      "cells_denser": 9104,
+      "cells_tied": 30,
+      "n_cells": 13566,
+      "p_true_cell": 1.53961e-05,
+      "log_score_bits": -2.363,
+      "week": null,
+      "species_at_truth": null,
+      "cluster": 11
+    }
+  ]
+}
