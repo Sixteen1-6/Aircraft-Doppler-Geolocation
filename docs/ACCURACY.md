@@ -180,9 +180,9 @@ the answers that say "located" are then wrong.
   earlier than it was.
 - **All planes fly on one UTC day.** Those after midnight UTC aren't loaded.
 
-One weakness is known and left for a later version. If the town is given but not the time, and only two or three planes
-fit, the answer is at most "ambiguous" even where nothing else in that town comes close, because luck is then judged by
-the whole country. That is too cautious.
+One weakness is known and left for a later version. If the town is given and only two or three planes fit, the answer is
+often only "ambiguous" even where nothing else in that town comes close, most of all without a start time, because luck is
+then judged by the whole country. That is too cautious.
 
 ## Mistakes found on the way
 
