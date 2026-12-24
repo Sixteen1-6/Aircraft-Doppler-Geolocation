@@ -7,8 +7,8 @@
 A program that is tuned on a few recordings learns those recordings. It then does well on them and badly on the next one.
 To find out whether that has happened here, the rules were written down before version 4 was measured:
 
-- **Real recordings only.** Every clip is 25 to 60 minutes of outdoor sound with a known place and start time. Nothing was
-  simulated.
+- **Real recordings only.** Every clip is 25 to 60 minutes of outdoor sound with a known place and start time. No number
+  on this page comes from a simulated recording.
 - **Three groups, never added together.** 22 clips were for building: looked at, taken apart, used to measure how sound
   behaves. 13 others were set aside for one check of the finished program. 27 more are sealed: other people run them,
   without the answers. Only those are a blind test, because the author of version 4 had the answers to the other two
@@ -47,14 +47,70 @@ Version 4 has not been tested blind yet. The 27 sealed recordings are there for 
 These numbers show that it works as meant. They are no test, because the program was measured and corrected on these very
 recordings.
 
-@@BUILD@@
+| Recordings | Known besides the date | Located, right | Located, wrong | Ambiguous (right place first) | Not located (best guess right) | Right place first, all verdicts |
+| --- | --- | --- | --- | --- | --- | --- |
+| 11 older ones | nothing | 10 | 0 | 0 | 1 (0) | 10 |
+|  | the start, to half an hour | 10 | 0 | 1 (1) | 0 | 11 |
+|  | the start, to 15 seconds | 10 | 0 | 1 (1) | 0 | 11 |
+| 11 newer ones | nothing | 2 | 0 | 2 (0) | 7 (2) | 4 |
+|  | the start, to half an hour | 2 | 0 | 2 (2) | 7 (2) | 6 |
+|  | the start, to 15 seconds | 5 | 0 | 2 (2) | 4 (0) | 7 |
+
+When it said "located", the place was 40 to 360 m from the microphone, half of the time less than 145 m.
+
+**What decides is how many planes pass near by.** The same results, sorted by how many of the planes that passed the
+microphone can be matched with a line in the recording:
+
+| Planes that fit at the true place | Recordings | Located from the date alone | Start known to half an hour | Start known to 15 seconds |
+| --- | --- | --- | --- | --- |
+| 5 or more | 7 | 7 | 7 | 7 |
+| 4 | 5 | 4 | 4 | 4 |
+| 3 | 2 | 1 | 1 | 2 |
+| 2 | 6 | 0 | 0 | 2 |
+| 1 or none | 2 | 0 | 0 | 0 |
+
+The older recordings (Oyster Bay and TS01 to TS10) all have four planes or more, because they were picked for that. Of
+the 11 newer ones only one has. That is reason enough for the older ones to do so much better. Whether the program also
+suits them better, because it was built on them first, can't be read off this table; the next section looks at that.
+
+## Would other recordings have given other numbers?
+
+Some numbers in the program were measured on the build recordings (last section). Two checks show how much hangs on them.
+They are measurements: no number was changed because of them.
+
+**Measured on some, tried on others.** All of these numbers were measured again on a part of the recordings, by a fixed
+recipe and nothing by hand, and the search was run again on the others, which come from other microphones.
+
+@@HALVES@@
+
+**Moved up and down.** Every number that was measured or set by hand was made smaller and larger, one at a time, and all
+198 questions were judged again.
+
+@@MOVED@@
 
 ## Does it stay quiet when every answer is wrong?
 
 The surest way to test the word "located" is to ask questions that have no right answer: give the program a start time
 that is wrong by more than an hour, or the flights of another day. Every place it then finds is wrong.
 
-@@WRONG@@
+| Question without a right answer | Runs | Located | Ambiguous | Not located |
+| --- | --- | --- | --- | --- |
+| a start wrong by more than an hour, said to be right to 15 seconds | 88 | 0 | 13 | 75 |
+| the same, said to be right to half an hour | 22 | 0 | 1 | 21 |
+| the flights of another day, start not known | 22 | 0 | 2 | 20 |
+
+These runs also show whether the number for luck means what it says. If it did exactly, the luck stated would be this
+small in so many of the 132 runs:
+
+| Luck stated at most | Expected | Seen |
+| --- | --- | --- |
+| 0.02 (the bar for "located") | 2.6 | 0 |
+| 0.05 | 6.4 | 1 |
+| 0.1 | 12.6 | 4 |
+| 0.2 (the bar for "ambiguous") | 23.9 | 16 |
+| 1 | 83.4 | 75 |
+
+So luck does as well a little less often than the program says. It errs on the careful side.
 
 ## Mistakes found on the way
 
@@ -108,10 +164,10 @@ them, each says something general, and none is about a single clip:
 
 | What was measured | From | Numbers | Where |
 | --- | --- | --- | --- |
-| How much of a line lies on the curve of the plane that made it | 72 fly-overs whose planes are known | 2 for each of 6 tolerances | `match.py`, `RIGHT` |
+| How much of a line lies on the curve of the plane that made it | 68 fly-overs whose planes are known; two fits, and the numbers were set by hand between them | 2 for each of 6 tolerances | `match.py`, `RIGHT` |
 | Which passing planes are heard, by distance, height above the horizon and speed | 119 planes that passed the microphones | 4 | `match.py`, `ODDS` |
-| How often the strongest line, the second strongest and so on is a plane near by | the same clips | 4 | `match.py`, `from_near` |
-| Which engine hums at which pitch | 64 fly-overs whose planes are known | a table of 3 by 4 | `engines.py`, `CHANCE` |
+| How often the strongest line, the second strongest and so on is a plane near by | the same clips; a smooth curve drawn through the counts | 4 | `match.py`, `from_near` |
+| Which engine hums at which pitch | 64 fly-overs whose planes are known, smoothed by hand | a table of 3 by 4 | `engines.py`, `CHANCE` |
 
 **Picked after comparing several on the build clips.** How far luck gets is read off the 50 best wrong places that explain
 at least two lines, with a pull towards what theory says that is worth 5 places (`TAIL`, `THEORY` in `verdict.py`).
@@ -122,12 +178,22 @@ number matched how often luck really did as well, while the right places still s
 a stretch of a line counts for where the plane's flight data has a gap (`UNSEEN` in `match.py`). Each was set by looking
 at the pictures of the build clips, not by trying which value gives the best score.
 
+**Adjusted on made-up recordings.** The settings of the search that finds a falling line in the first place
+(`templates.py`): which speeds and distances are tried, what a harmonic has to add, how a curve is cut into five pieces.
+During the review that came before version 4, they were adjusted several times on simulated fly-overs in straight lines,
+and twice after looking at build clips. They have not been touched since, and nothing else in version 4 was set on
+simulated sound. They decide which lines are found, not where a recording is placed.
+
 **Measured anew in every run.** How often a random plane fits a line; how many lines clutter alone draws; how far luck
 gets. These decide what "good" means, and they come from the recording and the day at hand, never from another clip.
 
 **Chosen for speed.** One spot every 500 m, the best 200,000 of them worked out exactly, 20,000 random planes. More of
 each gives the same answers more slowly.
 
-**Chosen as odds.** "Located" needs luck to do as well at most once in 50 recordings, and the next place to be 20 times
-less likely. These two say how sure an answer has to be. They were set once and not moved to make a clip come out right,
-but the estimate of luck that they are held against was picked as described above.
+**Chosen as odds.** "Located" needs luck to do as well at most once in 50 recordings, and the best place to be 3 points
+ahead of the next one. If the points were exact odds, 3 of them would be 20 to 1. They aren't quite: luck alone came out 3
+points ahead in 9 of the 132 runs above that had no right answer,
+where exact odds would give 6 or 7, so 10 to 1 is nearer. These two bars say how sure an answer has to be. They are
+round numbers that were written down when the first results on the build clips had already been seen, so they weren't set
+blind. They have not been moved since, but the estimate of luck that one of them is held against was picked as described
+above.
