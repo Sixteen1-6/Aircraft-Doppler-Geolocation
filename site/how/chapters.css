@@ -8,6 +8,7 @@
 #start .play button { border-color: #ffffff6b; background: #05152d8c }
 #start .play button:hover { border-color: #fff }
 #start .lead { font: 600 23px/1.32 var(--head) }
+#start .how { text-wrap: pretty }
 #start .lead span { display: inline-block; text-wrap: balance }              /* a new line starts after the comma, or in the middle */
 @media (min-width: 961px) {
   #start .fig { position: relative; height: var(--tall) }
@@ -42,7 +43,7 @@
 #steps > .cols { margin-bottom: clamp(20px, 2.6vw, 34px) }
 #steps [data-fig=story] { position: relative }
 #steps [data-fig=story] .stage { position: absolute; top: -40px; left: calc(50% - 50vw); width: 100vw; height: calc(100% + 40px); max-height: none; border-radius: 0; background: none; pointer-events: none; overflow: visible }
-.tale { list-style: none; margin: 0; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.36fr); gap: 0 26px }
+.tale { list-style: none; margin: 0; padding: 0; max-width: none; display: grid; grid-template-columns: minmax(0, .95fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr) minmax(0, 1.3fr); gap: 0 26px }
 .tale li { position: relative; margin: 0; padding-top: clamp(170px, 17vw, 226px); font-size: 15px; line-height: 1.5; color: var(--soft) }
 .tale a { display: block; text-decoration: none; color: #fff; margin-bottom: 6px }
 .tale a::after { content: ""; position: absolute; inset: 0; z-index: 1 }
@@ -56,6 +57,7 @@
 
 /* The one line, here and in the last part */
 .eq.big { font-size: clamp(24px, 3.1vw, 41px); padding: 22px 0 26px; margin: 6px 0 10px }
+.eq.full math + math { font-size: .62em; margin-top: 14px }
 .eq.short { display: none }
 [data-piece] { transition: background .15s; border-radius: 4px }
 math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparent) }
@@ -67,9 +69,9 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #again .pieces li.on { background: color-mix(in srgb, var(--you) 12%, transparent) }
 #again .pieces a { white-space: normal }
 @media (max-width: 700px) {
-  #oneline .says { min-height: 4.5em }                        /* three lines: the place moves by itself, and the words with it */
+  #oneline .says { font-size: 16px; min-height: 4.5em }       /* three lines: the place moves by itself, and the words with it */
   .eq.full { display: none } .eq.short { display: block }
-  .eq.big { font-size: 21px } .eq.short math + math { margin-top: 14px }
+  .eq.big { font-size: 21px } .eq.short math + math { margin-top: 14px } .eq.short math:last-child { font-size: .8em }
   #again .pieces { grid-template-columns: minmax(0, 1fr) }
 }
 @media print { #start .play { display: none } #steps [data-fig=oneline] .stage { display: block !important } }
@@ -121,38 +123,81 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #picture .hour-head { margin-top: clamp(48px, 6vw, 80px); margin-bottom: 24px }
 #picture .hour-head h3 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12 }
 /* the words under a picture change with what is shown: room for the longest, so that nothing below them moves */
-#picture :is([data-fig=wind], [data-fig=multiples]) figcaption:first-of-type { min-height: 3em }
+#picture [data-fig=wind] figcaption:first-of-type { min-height: 3em }
+#picture [data-fig=tones] .tells { row-gap: 14px }
+#picture [data-fig=tones] .says { flex-basis: 100%; min-height: 3em }
+#picture [data-fig=tones] .readouts { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px }
+/* the strips stand beside both halves of the text; in one column they come between them, right after the words that speak of them */
+@media (min-width: 961px) {
+  #picture .strips { grid-template-rows: auto 1fr; row-gap: 0 }
+  #picture .strips > .fig { grid-area: 1 / 2 / 3 / 3 }
+}
 @media (max-width: 480px) {
   #picture [data-fig=wind] figcaption:first-of-type { min-height: 6em }
-  #picture [data-fig=multiples] figcaption:first-of-type { min-height: 4.5em }
   #picture .tells { min-height: 102px }
+  #picture [data-fig=tones] .says { min-height: 6em }
 }
 
 #trace .cells { position: absolute; inset: 58px 14px 12px; display: grid; z-index: 1 }
 #trace .cells button { all: unset; scroll-margin-top: 72px; box-sizing: border-box; cursor: pointer; border-radius: 9px }
 #trace .cells button:focus-visible { outline: 3px solid #fff; outline-offset: -3px }
 #trace .where dt { text-align: left }
-/* Room for the numbers that come at the end, so that nothing below them moves */
+#trace .next { margin-top: clamp(48px, 6vw, 80px); margin-bottom: 24px }
+#trace .next h3 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12 }
+/* Room for the longest words and for the numbers that come at the end, so that nothing below them moves */
 #trace [data-fig=trace] .tells { min-height: 81px }
 #trace [data-fig=trace] .says { flex-basis: 15em }               /* narrow enough for three numbers beside it on a small laptop */
 #trace [data-fig=trace] .readouts { column-gap: clamp(18px, 2.2vw, 28px) }
-#trace [data-fig=trace] .row > .main { min-width: 12.4em }        /* its longest words */
+#trace [data-fig=trace] .row > .main { min-width: 13.2em }        /* its longest words */
+#trace [data-fig=stencil] .tells { min-height: 77px }
+#trace [data-fig=stencil] .row > .main { min-width: 14.4em }
 #trace [data-fig=route] .says { min-height: 4.5em }                /* three lines, more where the column is narrow */
+@media (min-width: 701px) { #trace [data-fig=stencil] .row > .slider { max-width: 440px } }
+@media (max-width: 940px) { #trace [data-fig=stencil] .tells { min-height: 102px } }
 @media (min-width: 701px) and (max-width: 960px) { #trace .eq { font-size: min(18px, 2vw) } }
+@media (max-width: 780px) {                                    /* the sliders below the button, side by side */
+  #trace [data-fig=stencil] .row > .main { margin-right: calc(100% - 14.4em) }
+  #trace [data-fig=stencil] .row > .slider { flex: 1 1 40% }
+}
+@media (max-width: 700px) {
+  #trace [data-fig=stencil] .stage { max-height: min(86svh, 540px) }
+  #trace [data-fig=stencil] .readouts { display: none }          /* they stand in the picture as well */
+}
 @media (max-width: 560px) {
   #trace [data-fig=trace] .says { min-height: 6em }
   #trace [data-fig=route] .says { min-height: 9em }
   #trace [data-fig=trace] .readouts { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
   #trace [data-fig=trace] .readouts > :last-child { grid-column: 1 / -1 }
+  #trace [data-fig=stencil] .row > .slider { flex-basis: 100% }
   #trace .row { column-gap: 12px }
   #trace .eq { font-size: min(18px, 4.2vw) }
 }
+@media (max-width: 380px) { #trace [data-fig=stencil] .tells { min-height: 128px } }
 
 #sky .later { margin: 58px 0 22px }
 #sky .eq mtd { text-align: left }
 @media (min-width: 624px) and (max-width: 900px) { #sky [data-fig=day] .stage { aspect-ratio: 1.05 !important } }
 #sky [data-fig=lineup] .stage { min-height: 272px }
 #sky [data-fig=between] .slider { flex-basis: 290px }
+#sky .cases { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px }
+#sky .cases button { display: grid; justify-items: center; gap: 0; min-height: 0; padding: 0 0 4px; border: 0; border-radius: 8px; font-size: 14px; line-height: 1.35 }
+#sky .cases canvas { width: 100%; aspect-ratio: 216 / 152; border-radius: 6px; margin-bottom: 5px }
+#sky .cases button[aria-pressed=true] canvas { outline: 3px solid var(--hear); outline-offset: 2px }
+#sky .cases b { white-space: nowrap }
+#sky .desk { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto 1fr; gap: 0 30px; margin-top: 20px }
+#sky .desk .tells { grid-column: 1; align-self: start }
+#sky .who { grid-area: 1 / 2 / 3 / 3; display: grid; gap: 8px; align-content: start }
+#sky .who h4 { margin: 0 0 4px }
+#sky .suspect { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 1px 10px; justify-content: stretch; min-height: 64px; padding: 8px 14px 8px 8px; border-color: var(--line); border-radius: 8px; text-align: left }
+#sky .suspect svg { grid-row: 1 / 3; place-self: center; fill: currentColor }
+#sky .suspect svg.open { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-dasharray: 2.4 2 }
+#sky .suspect small { grid-column: 2 / 4; font-size: 14px; line-height: 1.4; color: var(--soft) }
+#sky .suspect output { font: 600 22px/1 var(--head) }
+#sky .suspect[aria-pressed=true] { border-color: var(--you) }
+#sky .suspect.yes :is(output, svg) { color: var(--you) }
+#sky .suspect.no :is(output, svg) { color: var(--soft) }
+@media (max-width: 960px) { #sky .desk { display: block } #sky .desk > .who { margin-top: 16px } }
+@media (max-width: 700px) { #sky .cases { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 6px } }
 @media (max-width: 345px), (min-width: 701px) and (max-width: 760px) { #sky .eq { font-size: 16.5px } }            /* where the columns are narrowest */
 @media (max-width: 560px) {                                    /* room for the longest answers, so that nothing below them moves */
   #sky .tells { min-height: 4.8em }
@@ -174,22 +219,28 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 /* room for the longest of the words under the map, so that nothing below them moves */
 @media (max-width: 480px) { #cross .tells { min-height: 102px } }
 
+#country [data-fig=vote] .tells { min-height: 52px }           /* room for the longest sentence, so that the buttons stay where they are */
+@media (max-width: 660px) { #country [data-fig=vote] .tells { min-height: 78px } }
+@media (max-width: 440px) { #country [data-fig=vote] .tells { min-height: 103px } }
+
 #country .funnel { display: grid; grid-template-columns: 284px minmax(0, 1fr); background: var(--stage); border-radius: 8px; overflow: hidden }
 #country .funnel .stage { border-radius: 0; background: none }
 #country .run { position: absolute; z-index: 3; left: 50%; top: 37%; translate: -50% -50%; min-height: 52px; padding-inline: 24px; border: 0; border-radius: 26px; background: #fff; color: #10264a; font-size: 17px; font-weight: 700; white-space: nowrap }
 #country .run:hover { background: #dbe9fb }
 #country [data-fig=coincidence] .tells { min-height: 80px }                    /* the number at the end of the run needs it */
-#country [data-fig=coincidence] .readout { min-width: 292px }                  /* so the number stays where it is when the words under it change */
-@media (max-width: 760px) {                                    /* no room beside the sentence: the number stands under it, in front of its words */
-  #country [data-fig=coincidence] .tells { min-height: 98px }
+#country [data-fig=coincidence] .readout { min-width: 330px }                  /* so the number stays where it is when the words under it change */
+#country [data-fig=coincidence] .row > .slider { flex-basis: 300px }
+@media (max-width: 900px) {                                    /* no room beside the sentence: the number stands under it, in front of its words */
+  #country [data-fig=coincidence] .tells { min-height: 120px }
   #country [data-fig=coincidence] .readouts { flex: 1 1 100% }
   #country [data-fig=coincidence] .readout { min-width: 0; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; align-items: center }
-  #country [data-fig=coincidence] .readout b { grid-area: 1 / 1 / 3; min-width: 1.9em }
+  #country [data-fig=coincidence] .readout b { grid-area: 1 / 1 / 3; min-width: 4.4em }
   #country [data-fig=coincidence] .readout :is(small, span) { grid-column: 2; line-height: 1.35 }
 }
-@media (max-width: 480px) { #country [data-fig=coincidence] .tells { min-height: 124px } }
-@media (max-width: 375px) { #country [data-fig=coincidence] .tells { min-height: 142px } }
+@media (max-width: 600px) { #country [data-fig=coincidence] .tells { min-height: 146px } }
+@media (max-width: 440px) { #country [data-fig=coincidence] .tells { min-height: 190px } }
 #country .steps { list-style: none; margin: 0; padding: 20px 0 20px 22px; display: grid; align-content: space-between }
+#country .steps li { margin: 0 }
 #country .steps button { all: unset; scroll-margin-top: 72px; box-sizing: border-box; width: 100%; display: block; cursor: pointer; padding: 6px 0 6px 16px; border-left: 3px solid transparent; color: #fff; opacity: .7; transition: opacity .4s }
 #country .steps button[data-done] { opacity: .85 }
 #country .steps button[aria-current], #country .steps button:hover { opacity: 1 }
@@ -200,11 +251,14 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #country .steps span { display: block; font-size: 14.5px; line-height: 1.4; color: #b7cbe8; text-wrap: balance }
 #country .eq mtd { text-align: left }
 #country [data-fig=birthday] .slider { flex-basis: 250px }
+#country [data-fig=ballot] .row > .slider { flex: 0 1 420px }
+#country .next { margin-top: clamp(48px, 6vw, 80px); margin-bottom: 24px }
+#country .next h3 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12 }
 @media (max-width: 900px) {
   #country .funnel { grid-template-columns: minmax(0, 1fr) }
   #country .funnel .stage { order: -1 }
   #country .steps { padding: 8px 12px 14px }
-  #country .steps button { padding: 7px 0 7px 12px; display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 2px 12px; align-items: baseline; min-height: 44px }
+  #country .steps button { padding: 7px 0 7px 12px; display: grid; grid-template-columns: 122px minmax(0, 1fr); gap: 2px 14px; align-items: baseline; min-height: 44px }
   #country .steps b { font-size: 20px }
 }
 @media (min-width: 561px) and (max-width: 900px) {              /* two columns, so that the choices stay near the map */
@@ -215,23 +269,24 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
   #country [data-fig=coincidence] { display: flex; flex-direction: column }
   #country .funnel { display: contents }
   #country .funnel .stage { order: -2; background: var(--stage); border-radius: 8px 8px 0 0 }
-  #country .steps { order: -1; background: var(--stage); border-radius: 0 0 8px 8px }
-  #country [data-fig=boxes] .row { gap: 8px }
-  #country [data-fig=boxes] .choice { display: contents }
+  #country .steps { order: -1; padding-block: 6px 10px; background: var(--stage); border-radius: 0 0 8px 8px }
+  #country .steps button { padding-block: 4px; align-items: center }
+  #country .steps span { line-height: 1.25 }
 }
 @media (max-width: 560px) and (min-height: 500px) {            /* not in a low or enlarged window, where it would cover the choices */
   #country .funnel .stage { position: sticky; top: min(57px, calc(100svh - 170px - var(--h, 0px))); z-index: 3 }
   #country [data-fig=coincidence] :is(button, input):not(.grip) { scroll-margin-top: calc(72px + 100vw) }
 }
-@media (min-width: 701px) and (max-width: 767px) { #country .more .eq { font-size: 16.5px } }
+@media (max-width: 340px), (min-width: 701px) and (max-width: 767px) { #country .more .eq { font-size: 16.5px } }
+#country .eq.two { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px .3em }      /* in one line, or in two where it is narrow */
 
-/* ---- the places left (js/fig/left.js): one night map in five chapters, and beside it how many places are still in */
+/* ---- "Our hour so far" (js/fig/left.js): one night map in five chapters, and beside it how many places are left */
 .fig.left { --you: #ff6aa9; --soft: #b7cbe8; position: relative; margin-top: 34px; border-radius: 8px; overflow: hidden; background: #05152d; color: #fff }
 .fig.left .stage { position: absolute; inset: 0; height: 100%; max-height: none; border-radius: 0; background: none }
 .fig.left figcaption { position: relative; margin: 0; padding: 30px 36px; font-size: 17px; line-height: 1.5; color: #fff }
 .fig.left figcaption > b { display: block; font: 600 20px/1.25 var(--head); color: var(--soft) }
 .fig.left .count { margin: 8px 0 12px; font: 600 22px/1.2 var(--head) }
-.fig.left strong { display: block; font: 600 clamp(64px, 7.8vw, 100px)/1.05 var(--head); color: var(--you); font-variant-numeric: tabular-nums }
+.fig.left strong { display: block; font: 600 clamp(46px, 8vw - 10px, 96px)/1.05 var(--head); color: var(--you); font-variant-numeric: tabular-nums }
 .fig.left figcaption p:not(.count) { max-width: 24em; margin: 0; text-wrap: pretty }
 .fig.left button { margin: 18px 0 0; font-size: 14px; border-color: #ffffff59 }
 .fig.left .lost { position: absolute; left: max(5vw, 16px); top: 30px; margin: 0 }
@@ -244,40 +299,101 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
   .js .fig.left { display: block; min-height: 0; padding-top: 78vw }
   .fig.left figcaption, .js .fig.left figcaption { margin: 0; padding: 28px max(5vw, 16px) 30px; font-size: 16px }
   .js .fig.left figcaption { padding-top: 0 }
+  .fig.left strong { font-size: min(84px, 21vw) }
 }
 @media (forced-colors: active) { .fig.left { forced-color-adjust: none } }
 @media print { .fig.left button { display: none } .fig.left { -webkit-print-color-adjust: exact; print-color-adjust: exact } }
 
-@media (max-width: 700px) { #quiet [data-fig=quiet] .tells, #quiet [data-fig=quiet-map] .says { min-height: 102px } }        /* room for the longest answer, so that nothing below moves */
-@media (min-width: 620px) and (max-width: 960px) { #quiet [data-fig=quiet] .stage { min-height: 410px } }
-#quiet [data-fig=quiet-map] .row > button { min-width: 10.2em }        /* its longest words */
-#quiet [data-fig=quiet-odds] .stage { min-height: 236px }
-@media (min-width: 701px) and (max-width: 767px) { #quiet .more .eq { font-size: 16.5px } }
-
-#score [data-fig=judge] .row > .main { min-width: 23.4em }    /* its longest words */
+#score .under.flow { margin-top: 24px }
 #score .more .eq { font-size: min(4.6vw, 18px) }
 @media (min-width: 701px) { #score .more .eq { font-size: clamp(14.5px, 2.1vw, 23px) } }
+#score .bill { border-collapse: collapse; margin: 0 0 1.2em; font-size: 15px; font-variant-numeric: tabular-nums }
+#score .bill :is(th, td) { padding: 6px 0 6px 22px; text-align: right; font-weight: 400; border-bottom: 1px solid var(--line) }
+#score .bill :is(th, td):first-child { padding-left: 0; text-align: left }
+#score .bill thead th { color: var(--soft); font-size: 14px }
+#score .bill td:last-child, #score .bill tfoot :is(th, td) { font-weight: 700 }
+#score .bill td:last-child { color: var(--you) }
 @media (min-width: 620px) and (max-width: 960px) { #score [data-fig=judge] .stage { min-height: 460px } }
+@media (min-width: 600px) and (max-width: 1100px) { #score [data-fig=top] .stage { min-height: min(470px, 100svh) } }          /* room for the names, which are turned there */
 @media (max-width: 700px) {
-  #score .fig .tells { min-height: 77px }                     /* room for the longest answer, so that nothing below moves */
-  #score [data-fig=judge] .row > .main { min-width: 0; width: 100%; min-height: 57px }
+  #score [data-fig=judge] .tells { min-height: 142px; gap: 4px }                      /* room for the longest answer, so that nothing below moves */
+  #score [data-fig=judge] .readout { grid-template-columns: auto auto; gap: 10px; align-items: baseline }
+  #score [data-fig=judge] .readout b { font-size: 21px }
+  #score [data-fig=top] .tells { min-height: 128px }
   #score .fig .row { gap: 10px 8px }
+  #score [data-fig=judge] .row button { padding-inline: 15px }
+  #score .bill :is(th, td) { padding-left: 14px }
 }
+@media (max-width: 375px) { #score [data-fig=judge] .tells { min-height: 166px } #score [data-fig=top] .tells { min-height: 154px } }
 
-@media (min-width: 701px) {                                   /* each as wide as its name and its longest number */
-  #luck [data-fig=clues] .row { column-gap: 16px }
-  #luck [data-fig=clues] .slider { flex-basis: 208px }
-  #luck [data-fig=clues] .slider + .slider { flex-basis: 213px }
-  #luck [data-fig=clues] .slider + .slider + .slider { flex-basis: 234px }
-}
+/* dice: throw planes at a line. The words under the picture change all the time, and nothing below them may jump. */
+[data-fig="dice"] .tells { min-height: 88px }
+[data-fig="dice"] .readout { align-content: start }
+[data-fig="dice"] .row .main { min-width: 11.6em }
 @media (max-width: 700px) {
-  #luck .tells .readouts { flex: 0 1 auto }
-  #luck [data-fig=luck] .says { min-height: 6em }               /* room for the longest answer, so that nothing below moves */
-  #luck [data-fig=clues] .slider { flex-basis: 100% }
+  [data-fig="dice"] .tells { gap: 10px }
+  [data-fig="dice"] .says { min-height: 4.5em; flex-basis: 100% }
+  [data-fig="dice"] .readouts { flex: 1 1 100%; flex-wrap: nowrap; gap: 14px; min-height: 90px }
+  [data-fig="dice"] .readout { flex: none }
+  [data-fig="dice"] .readout:last-child { flex: 1 1 0 }
+  [data-fig="dice"] .readout b { font-size: 18px; white-space: nowrap }
 }
-@media (min-width: 701px) and (max-width: 767px) { #luck .more .eq { font-size: 16.5px } }
+/* climb: the planes that count, each to be switched on and off */
+[data-fig="climb"] .tells { min-height: 88px }
+[data-fig="climb"] .readout { align-content: start }
+[data-fig="climb"] .row .main { min-width: 11.6em }
+[data-fig="climb"] .chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: 480px }
+[data-fig="climb"] .chips small { flex: 1 0 100%; font-size: 14px }
+[data-fig="climb"] .chip { border-color: var(--line); padding-inline: 15px }
+[data-fig="climb"] .chip[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: #fff }
+@media (max-width: 700px) {
+  [data-fig="climb"] .says { min-height: 4.5em; flex-basis: 100% }
+  [data-fig="climb"] .chip { min-width: 52px }
+  [data-fig="climb"] .chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+}
+/* the fold: what five planes earn, item by item */
+#dice-maths table { width: 100%; margin: 26px 0 1.2em; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums }
+#dice-maths :is(th, td) { padding: 7px 0 7px 8px; text-align: right; font-weight: 400; border-bottom: 1px solid var(--line) }
+#dice-maths :is(th, td):first-child { padding-left: 0; text-align: left }
+#dice-maths thead th { color: var(--soft) }
+#dice-maths mtd { padding-inline: 0 }
+#dice-maths tfoot :is(th, td) { font-weight: 700 }
+#dice-maths tfoot td { color: var(--you) }
 
-#exact .tells .readout { min-width: 196px }                    /* the numbers change, their places don't */
+/* room for the longest answer, so that nothing below moves */
+#quiet [data-fig=account] .says { min-height: 77px }
+@media (max-width: 960px) {
+  #quiet [data-fig=account] .stage { min-height: 480px }
+  #quiet [data-fig=account] .says { min-height: 102px }
+}
+@media (min-width: 600px) and (max-width: 960px) {
+  #quiet [data-fig=hearing] .stage { min-height: 400px }
+  #quiet [data-fig=quiet-odds] .stage { min-height: 330px }
+}
+@media (max-width: 700px) { #quiet .says { min-height: 77px } }
+@media (max-width: 599px) {
+  #quiet [data-fig=account] .stage { min-height: 456px; max-height: 500px }
+  #quiet .says { min-height: 102px }
+  #quiet [data-fig=account] .says { min-height: 153px }
+  #quiet [data-fig=hearing] .says { min-height: 128px }
+}
+/* the longest formula just fits its column */
+#quiet .more .eq { font-size: min(4.4vw, 18px) }
+@media (min-width: 701px) { #quiet .more .eq { font-size: clamp(14px, 2vw, 23px) } }
+
+/* The lighthouse and the table of all the runs: side by side as one picture, or on a phone one below the other. */
+#luck .runs { margin-top: 18px }
+@media (min-width: 701px) {
+  #luck [data-fig=tower] { display: grid; grid-template-columns: 3fr 2fr }
+  #luck [data-fig=tower] > * { grid-column: 1 / -1 }
+  #luck [data-fig=tower] > .stage { grid-area: 1 / 1; border-radius: 8px 0 0 8px }
+  #luck .runs { grid-area: 1 / 2; margin: 0 }
+  #luck .runs .stage { height: 100%; aspect-ratio: auto !important; border-radius: 0 8px 8px 0 }
+}
+
+#exact .tells .readout { min-width: 180px }                    /* the numbers change, their places don't */
+#exact .says { min-height: 3em }                              /* room for the longest words: the controls below stay where they are */
+#exact .more .fig { margin: 20px 0 26px }
 #exact .limits { margin: 0; max-width: none }
 #exact .limits div { padding-bottom: 16px }
 #exact .limits dt { font: 600 18px/1.25 var(--head); margin-bottom: 4px }
@@ -285,84 +401,69 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 @media (max-width: 700px) {
   #exact .tells .readouts { flex: 0 1 auto; column-gap: 16px }
   #exact .tells .readout { min-width: 0 }
-  #exact .says { min-height: 4.5em }
+  #exact .says { min-height: 6em }
   #exact .slider { flex-basis: 100% }
 }
-@media (min-width: 701px) and (max-width: 767px) { #exact .more .eq { font-size: 16.5px } }
+@media (min-width: 701px) and (max-width: 767px) {
+  #exact .tells .readout { min-width: 130px }
+  #exact .more .eq { font-size: 16.5px }
+}
 
 #tests .gap { margin-top: clamp(40px, 4.6vw, 64px) }
 #tests .blind { list-style: none; padding: 0; margin: 18px 0 0; max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 34px }
 #tests .blind li { margin: 0; font-size: 15px; line-height: 1.55; color: var(--soft) }
 #tests .blind b { display: block; margin-bottom: 5px; font: 600 18px/1.25 var(--head); color: var(--ink) }
-#tests .limits { list-style: none; padding: 0; margin: 14px 0 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px }
+#tests .after { margin-top: 20px; font-size: 15px }
+#tests .limits { list-style: none; padding: 0; margin: 14px 0 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px }
 #tests .limits li { margin: 0; padding: 14px 0; border-top: 1px solid var(--line) }
 
-/* The end of the story: four answers about the same hour, and on the right how far off each one is. */
+/* The end of the story: three answers about the same hour. Left what it was told, right how far luck was behind. */
 #tests .ours { margin-top: clamp(44px, 5vw, 72px); padding: clamp(24px, 3vw, 40px) clamp(18px, 3vw, 40px); border-radius: 8px; background: var(--tint) }
 #tests .ours h3 { font-size: clamp(26px, 2.7vw, 34px) }
 #tests .ours > svg { position: absolute }
 #tests .ours table { width: 100%; margin: 26px 0 20px; border-collapse: collapse; table-layout: fixed }
-#tests .ours :is(th, td) { padding: 22px 0; font-weight: 400; text-align: left; vertical-align: baseline; line-height: 1.5; text-wrap: pretty; border-top: 1px solid var(--line) }
-#tests .ours :is(th, td):not(.far) { padding-right: 34px }
-#tests .ours thead :is(th, td) { padding-block: 0 10px; border: 0; font-size: 14px; color: var(--soft); vertical-align: bottom }
-#tests .ours tr > :first-child { width: 30.5% }
-#tests .ours tr > :last-child { width: 34% }
-#tests .ours small { display: block; margin-top: 4px; font-size: 14px; color: var(--soft) }
-#tests .ours td b { display: block; font: 600 30px/1.1 var(--head); margin-bottom: 6px }
-/* The scale: ten times as far at every line. It begins at 50 metres, so 100 metres stand at 6 %, and 1 kilometre 20 % further on. */
-#tests .far { --one: linear-gradient(var(--line) 0 0); position: relative; background: var(--one) 6% 0, var(--one) 26% 0, var(--one) 46% 0, var(--one) 66% 0, var(--one) 86% 0;
-  background-size: 1px 100%; background-repeat: no-repeat }
-#tests thead .far { background: none }
-#tests tbody .far span { display: none }
-#tests .far span { display: block; position: relative; height: 1.5em; margin-top: 6px; font-size: 13px }
-#tests .far i { position: absolute; font-style: normal; white-space: nowrap; transform: translateX(-50%) }
-#tests .far i:nth-child(1) { left: 6% } #tests .far i:nth-child(2) { left: 26% } #tests .far i:nth-child(3) { left: 46% }
-#tests .far i:nth-child(4) { left: 66% } #tests .far i:nth-child(5) { left: 86% }
-#tests tbody .far { color: var(--you) }
-#tests tbody .far::before { content: ""; position: absolute; left: 0; bottom: 34px; width: var(--to); border-top: 2px solid }
-#tests tbody .far::after { content: ""; position: absolute; left: 0; bottom: 30px; width: 10px; height: 10px; border-radius: 50%; background: currentColor }      /* the microphone */
-#tests .far svg { position: absolute; bottom: 33px; width: 28px; height: 40px; margin-left: -14px; overflow: visible; --in: var(--tint); --eye: currentColor }
-#tests .sure svg { --in: currentColor; --eye: var(--tint) }
-#spot path { fill: var(--in); stroke: currentColor; stroke-width: 2.5 }
-#spot circle { fill: var(--eye) }
+#tests .ours :is(th, td) { padding: 22px 40px 22px 0; border-top: 1px solid var(--line); font-weight: 400; line-height: 1.5; text-align: left; text-wrap: pretty; vertical-align: top }
+#tests .ours thead th { padding-block: 0 10px; border: 0; font-size: 14px; color: var(--soft); vertical-align: bottom }
+#tests .ours tr > :nth-child(1) { width: 34% } #tests .ours tr > :nth-child(2) { width: 32% }
+#tests .ours tr > :last-child { padding-right: 0 }
+#tests .ours small { display: block; font-size: 14px; color: var(--soft) }
+#tests .ours td:nth-child(2) b { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 600 30px/1.1 var(--head) }
+#tests .ours td svg { flex: none; width: 21px; height: 30px; color: var(--you) }
+#spot path { fill: currentColor }
+#spot circle { fill: var(--tint) }
+/* the day from midnight to midnight, and in pink the starts that were left to try */
+#tests .day { position: relative; display: block; height: 10px; margin: 13px 0 7px; border-radius: 3px; background: var(--line) }
+#tests .day::before { content: ""; position: absolute; inset: 0 auto 0 var(--from); width: var(--wide); border-radius: 3px; background: var(--you) }
+#tests .lead { position: relative }
+#tests .lead::before { content: ""; display: block; width: var(--to); height: 24px; margin: 5px 0 4px; border-radius: 3px; background: var(--you) }
+#tests .lead b { font: 600 30px/1.1 var(--head) }
 @media (max-width: 960px) {
   #tests .blind { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  /* The scale goes below its answer, over the whole width, with its own numbers. */
-  #tests .ours thead { display: none }
-  #tests .ours :is(table, tbody) { display: block }
-  #tests .ours tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: baseline; padding: 18px 0 14px; border-top: 1px solid var(--line) }
-  #tests .ours tr > * { width: auto !important; padding-block: 0; border: 0 }
-  #tests .ours .far { grid-column: 1 / -1; height: 74px; margin-top: 12px; background-size: 1px calc(100% - 22px) }
-  #tests tbody .far span { display: block; position: absolute; inset: auto 0 0; height: 18px; margin: 0; font-size: 12px; color: var(--soft) }
 }
 @media (max-width: 700px) {
   #tests .blind, #tests .limits { grid-template-columns: minmax(0, 1fr) }
-  #tests .ours tr { grid-template-columns: minmax(0, 1fr); gap: 10px }
-  #tests .ours :is(th, td):not(.far) { padding-right: 0 }
-  #tests .ours .far { margin-top: 0 }
+  #tests .ours thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #tests .ours :is(table, tbody, tr, tbody th, tbody td) { display: block; width: auto !important }
+  #tests .ours tbody tr { padding: 20px 0; border-top: 1px solid var(--line) }
+  #tests .ours tbody :is(th, td) { padding: 0; border: 0 }
+  #tests .ours tbody td { margin-top: 14px }
+  #tests .lead::before { height: 16px }
+  #tests .lead span::after { content: " ahead of the next best place" }
 }
 
-/* the picture of the results: always room for the longer answer, so that the buttons stay where they are */
-#tests [data-fig=results] .tells { min-height: 57px; align-content: start }
-@media (max-width: 1100px) { #tests [data-fig=results] .tells { min-height: 77px } }
-@media (max-width: 960px) { #tests [data-fig=results] .tells { min-height: 140px } }
-@media (max-width: 560px) { #tests [data-fig=results] .tells { min-height: 159px } }
-@media (max-width: 480px) { #tests [data-fig=results] .tells { min-height: 192px } }
-@media (max-width: 375px) { #tests [data-fig=results] .tells { min-height: 217px } }
-@media (min-width: 620px) and (max-width: 1000px) { #tests [data-fig=results] .stage { min-height: 352px } }
-
-/* the picture in the maths */
+/* Under the pictures: always room for the longest words, so that the buttons stay where they are. */
+#tests .fig .tells { min-height: 77px; align-content: start }
+@media (max-width: 690px) { #tests [data-fig=results] .tells { min-height: 102px } }
+@media (max-width: 590px) { #tests [data-fig=sample] .tells { min-height: 102px } }
+@media (max-width: 520px) { #tests [data-fig=results] .tells { min-height: 128px } }
+@media (max-width: 425px) { #tests [data-fig=results] .tells { min-height: 153px } #tests [data-fig=sample] .tells { min-height: 128px } }
+@media (max-width: 355px) { #tests [data-fig=results] .tells { min-height: 179px } #tests [data-fig=sample] .tells { min-height: 153px } }
+/* on tablets their usual shape would be too low for them */
+@media (min-width: 560px) and (max-width: 1000px) and (min-height: 600px) {
+  #tests [data-fig=results] .stage { min-height: 400px }
+  #tests [data-fig=sample] .stage { min-height: 420px }
+}
 #tests [data-fig=sample] { margin-top: 26px }
-#tests [data-fig=sample] .readouts { display: grid; grid-template-columns: repeat(3, 146px); gap: 12px 20px }      /* the numbers change, their places don't */
-@media (max-width: 960px) { #tests [data-fig=sample] .tells { min-height: 146px } }
-@media (max-width: 700px) {
-  #tests [data-fig=sample] .tells { min-height: 162px; align-content: start }
-  #tests [data-fig=sample] .readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100% }
-  #tests [data-fig=sample] .readout b { font-size: 20px }
-  #tests [data-fig=sample] .row { gap: 12px 8px }
-  #tests [data-fig=sample] .row > .choice { flex: 0 0 100% }
-  #tests [data-fig=sample] .row > button { flex: 1 1 auto; padding-inline: 10px }
-}
 #tests [data-s=hit] { color: var(--you) }
 
 /* numbers that change in place: room for the widest, and for the longest usual answer beside them */
@@ -414,11 +515,18 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #again .gap { margin-top: clamp(40px, 4.6vw, 64px) }
 #again .unsaid { list-style: none; padding: 0; margin: 14px 0 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px }
 #again .unsaid li { margin: 0; padding: 14px 0; border-top: 1px solid var(--line) }
-@media (min-width: 701px) { #again .eq.big { font-size: clamp(30px, 4.35vw, 57px); padding: 26px 0 22px } }      /* here it fills the page */
+@media (min-width: 701px) { #again .eq.big { font-size: clamp(30px, 4.2vw, 57px); padding: 26px 0 22px } }      /* here it fills the page */
 @media (max-width: 1200px) { #again .line .says { min-height: 3em } }
+@media (min-width: 701px) and (min-height: 860px) {          /* the line stays in view while you read its pieces */
+  #again .line { position: sticky; top: 57px; z-index: 2; padding-bottom: 8px; background: var(--bg); border-bottom: 1px solid var(--line) }
+  #again .pieces { margin-top: 0 }
+  #again .pieces li:nth-child(-n + 2) { border-top-color: transparent }
+  #again .pieces a { scroll-margin-top: 500px }
+}
 @media (max-width: 700px) {
   #again .line { position: relative; z-index: 2; margin-inline: calc(-1 * max(5vw, 16px)); padding: 0 max(5vw, 16px) 10px; background: var(--bg); border-bottom: 1px solid var(--line) }
-  #again .line .eq { padding: 10px 0 8px; margin: 0 }
+  #again .line .eq { padding: 10px 0 8px; margin: 0; font-size: 19px }
+  #again .line .eq math + math { margin-top: 8px }
   #again .line .says { min-height: 4.35em; font-size: 14px; line-height: 1.45 }
   #again .unsaid { grid-template-columns: minmax(0, 1fr) }
 }
@@ -569,7 +677,8 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
   #use .cmd { flex-direction: column; align-items: stretch }
   #use .answers { grid-template-columns: minmax(0, 1fr); gap: 0 }
   #use .answers dd { margin-bottom: 10px }
-  #use .files li { grid-template-columns: minmax(0, 1fr); gap: 3px }
+  #use .files li { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  #use .files li > a { padding: 8px 0; justify-self: start }     /* room for a finger */
 }
 #use [data-fig=cut] .row > button { min-width: 11.9em }       /* wide enough for all their words, so that nothing moves when they change */
 #use .cmd button { min-width: 6.6em }

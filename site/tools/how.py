@@ -1,14 +1,15 @@
-"""Build the walkthrough's data files, site/how/data/, from one real run of the Oyster Bay example.
+"""Build the walkthrough's older data files, site/how/data/, from the Oyster Bay example: the traces of its first three
+planes, the flights around the microphone and a day of flights over the US. What the search saw comes from search.py.
 
     WALK_DATA=... python site/tools/how.py SPEC.npz [PART ...]
 
 SPEC.npz: `afg_cli.py spectrogram audio/oyster_bay.webm --out ob` (afg's default settings). WALK_DATA: the folder with
-the day's flights (step 1) and us/oyster_bay, what steps 2 to 5 left for recordings/oyster_bay.
-PART: pictures, planes, day, us, spots, quiet, luck. All of them when none is named: 3 minutes, 5 GB.
+the day's flights (step 1 of walkthrough/oyster_bay/us). PART: pictures, planes, day, us; without one, all of them.
 
 Every picture is plain 8-bit grey, one level per pixel; the page gives it its colours, and pictures.json says which
 time, pitch and loudness a pixel stands for. No aircraft is named by more than its type.
 """
+import csv
 import gzip
 import json
 import os
@@ -17,22 +18,24 @@ from pathlib import Path
 
 import numpy as np
 from day import albers  # site/tools/day.py: the US map's projection
-from local import BOX, LAT0, LON0, OB, START, curve, east_north  # site/tools/local.py: the local map's scale
-from local import PLANES as TRACED
+from local import BOX, LAT0, LON0, east_north  # site/tools/local.py: the local map's scale
 from PIL import Image
 from scipy.ndimage import gaussian_filter1d, map_coordinates, uniform_filter1d
 
 SITE = Path(__file__).resolve().parents[1]
 REPO = SITE.parent
-US = REPO / "walkthrough" / "oyster_bay" / "us"
+OB = REPO / "walkthrough" / "oyster_bay"
+US = OB / "us"
 AFG = REPO / "audio-flyover-geolocation" / "skills" / "en" / "audio-flyover-geolocation" / "scripts"
 OUT = SITE / "how" / "data"
-RUN = Path(os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA") or US / "data") / "us" / "oyster_bay"
 sys.path[:0] = [str(US), str(REPO / "flyover-locate"), str(AFG)]
 
 C = 343.0                                     # m/s, the program's speed of sound
+START = 1788898650.0                          # the recording's start, UTC
 MIC = (0.0, 0.0, 5.0)                         # m: the answer, a little above the sea
-PLANES = [*TRACED, ("aa61d2", None, "Piper PA-30", 1407.9)]     # its trace, traced curve, type, s when heard closest
+# a plane's trace, its curve as traced in the picture, its type, and when it was closest (s)
+PLANES = [("a1dfeb", "E1.csv", "Pilatus PC-12", 2155.7), ("ace391", "E2.csv", "King Air 350", 3078.6),
+          ("aa61d2", None, "Piper Twin Comanche", 1407.9)]
 KINDS = {"jet": "jet", "prop": "propeller", "rotor": "helicopter", "unknown": "unknown"}
 FMIN, FMAX = 60.0, 210.0                      # Hz: the band of the hour's picture
 COLUMN = 1.8                                  # s, one column of the hour's picture
@@ -94,28 +97,17 @@ def window(t, middle, half, n):
 def pictures(spec):
     from afg.audio import remove_steady
     with np.load(spec) as z:
-        f, t, flat, raw = z["f"], z["t"], z["W"], z["Pdb"]
+        f, t, flat = z["f"], z["t"], z["W"]
     clean = remove_steady(flat, float(t[1] - t[0]), STEADY)
-    axes = {}
-
     k, band = rows(f, FMIN, FMAX, 2)
-    a = hour(raw, t, k)
-    lo, hi = (float(np.round(v)) for v in np.percentile(a, [1, 99.7]))
-    axes["hour-raw.webp"] = picture("hour-raw.webp", grey(a, lo, hi), (0, 3600), band, 60, db=[lo, hi], gamma=1)
-    for name, b in (("hour-flat.webp", flat), ("hour-clean.webp", clean)):
-        axes[name] = picture(name, grey(hour(b, t, k), 1.5, 8, 0.7), (0, 3600), band, 40, db=[1.5, 8], gamma=0.7)
-
-    k, band = rows(f, 18, 600, 4)                        # the first plane has the clearer ladder of harmonics
-    j, span = window(t, PLANES[0][3], 120, 2)
-    a = uniform_filter1d(shrink(clean[np.ix_(k, j)], 4, 2), 3, axis=1)
-    axes["wide.webp"] = picture("wide.webp", grey(a, 1.2, 10, 0.7), span, band, db=[1.2, 10], gamma=0.7)
-
+    axes = {"hour-clean.webp": picture("hour-clean.webp", grey(hour(clean, t, k), 1.5, 8, 0.7), (0, 3600), band, 40,
+                                       db=[1.5, 8], gamma=0.7)}
     for i, (plane, low) in enumerate(zip(PLANES, (60, 60, 50)), 1):
         k, band = rows(f, low, low + 140, 1)
         j, span = window(t, plane[3], 120, 2)
-        for name, a in ((f"crop{i}.webp", flat), (f"crop{i}-clean.webp", clean)):
-            db = np.clip(shrink(a[np.ix_(k, j)], 1, 2), 0, 30)
-            axes[name] = picture(name, (np.round(db * 2) * 4).astype(np.uint8), span, band, exact=True, per_db=8)
+        db = np.clip(shrink(clean[np.ix_(k, j)], 1, 2), 0, 30)
+        name = f"crop{i}-clean.webp"
+        axes[name] = picture(name, (np.round(db * 2) * 4).astype(np.uint8), span, band, exact=True, per_db=8)
     save("pictures.json", axes)
 
 
@@ -144,6 +136,13 @@ def flight(hexid, middle, half=300.0, step=4.0):
     x = gaussian_filter1d(x, 2, axis=0, mode="nearest")
     keep = np.arange(8, len(s) - 8, int(step))
     return np.c_[s, x][keep]
+
+
+def curve(name):
+    """A plane's pitch as it was traced in the picture: [s, Hz], every fourth point."""
+    with open(US / "recordings" / "oyster_bay" / name) as f:
+        rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
+    return [[round(float(r["t"]), 1), round(float(r["f"]), 2)] for r in rows][::4]
 
 
 def heard(track, mic=MIC, dt=0.5):
@@ -322,263 +321,13 @@ def outlines(_):
     save("us.json", json.loads((SITE / "data" / "us.json").read_text()))
 
 
-# ---- the search --------------------------------------------------------------------------------------------------
-
-def run_files():
-    """What steps 3 to 5 left behind: the spots, their scores, the last check, how the search was run."""
-    pairs, coarse = (dict(np.load(RUN / n)) for n in ("pairs_checked.npz", "coarse.npz"))
-    return pairs, coarse, *(json.loads((RUN / n).read_text()) for n in ("holdout.json", "limit.json"))
-
-
-def away(lat, lon):
-    """km from the microphone, along the ground."""
-    from flyloc import geo
-    a, b = geo.ecef(np.array([lat, LAT0], float), np.array([lon, LON0], float), np.zeros(2))
-    return float(2 * 6371 * np.arcsin(np.linalg.norm(a - b) / 2 / 6371e3))
-
-
-def on_map(lat, lon):
-    x, y = albers(np.atleast_1d(lat), np.atleast_1d(lon))
-    return [round(float(x[0]), 1), round(float(y[0]), 1)]
-
-
-def fast_enough():
-    """Step 2's first cut: propeller flights, and the ones that at some moment fly as each measured curve asks."""
-    import step2_pairs as step2
-
-    from common import PAIR_CLASSES, day_samples, events, load_cache
-    z, kinds = load_cache()
-    s = day_samples(z, kinds, PAIR_CLASSES)
-    n = {"flights": len(s["src"]), "moments": len(s["t"])}
-    for name, e in zip(("plane1", "plane2"), events()[0]):
-        i = step2.pick(s, e, s["hagl"], step2.prefilter(s, e))[0]
-        n[f"{name}_flights"], n[f"{name}_moments"] = int(np.count_nonzero(np.bincount(s["fid"][i]))), len(i)
-    return n
-
-
-def spots(_):
-    from common import TOP_PAIRS, load_cache
-    pairs, coarse, last, limit = run_files()
-    kept = np.flatnonzero(pairs["quiet_violations"] == 0)
-    score = np.full(len(pairs["lat"]), -np.inf)
-    score[kept] = coarse["pair_score"]
-    x, y = albers(pairs["lat"], pairs["lon"])
-    hour0 = (pairs["rec0"] - midnight()) / 3600
-    table = [[round(float(a), 1), round(float(b), 1), int(k), round(float(v), 2) if np.isfinite(v) else None,
-              round(float(h), 2)] for a, b, k, v, h in zip(x, y, pairs["quiet_violations"] == 0, score, hour0)]
-    top = []
-    for i, r in enumerate(last["candidates"]):
-        (x0, y0), km = on_map(r["lat"], r["lon"]), away(r["lat"], r["lon"])
-        top.append({"rank": i + 1, "x": x0, "y": y0, "score": round(r["total"], 2),
-                    "each": [round(v, 2) for v in r["events"]], "first_score": round(r["coarse"], 2),
-                    "third": bool(r["holdout_confirmed"]), "km": round(km, 2) if km < 1 else round(km),
-                    "start": round((r["rec_start_utc"] - midnight()) / 3600, 3), "final": i in last["finalists"]})
-    z, _ = load_cache()
-    counts = {"aircraft": len(z["icao"]), "positions": len(z["pts"]), **fast_enough(),
-              "nearby_checked": int(limit["searches"][""]["pairs"]["n"]), "spots": len(table),
-              "one_plane_twice": int((pairs["row_a"] == pairs["row_b"]).sum()), "left_quiet": len(kept),
-              "places_tried": len(coarse["score"]), "scored": int(np.isfinite(score).sum()),
-              "refined": min(TOP_PAIRS, len(kept)), "third_checked": len(top),
-              "third_fits": sum(t["third"] for t in top), "final": len(last["finalists"]), "verdict": last["verdict"]}
-    truth = min(range(len(table)), key=lambda i: away(pairs["lat"][i], pairs["lon"][i]))
-    save("spots.json", {"spots": table, "truth": truth, "top": top, "counts": counts})
-    print(counts)
-    print("the true spot is number", int((score > score[truth]).sum()) + 1, "by the first score", score[truth])
-
-
-# ---- quiet: planes nobody heard ----------------------------------------------------------------------------------
-
-NAMES = {"A119": "Agusta A119", "ALTO": "Direct Fly Alto", "B350": "King Air 350", "B429": "Bell 429",
-         "B505": "Bell 505", "BN2P": "Islander", "C152": "Cessna 152", "C172": "Cessna 172", "C182": "Cessna 182",
-         "C208": "Cessna Caravan", "DH8D": "Dash 8", "H60": "UH-60 Black Hawk", "P28A": "Piper PA-28",
-         "PA30": "Piper PA-30", "PC12": "Pilatus PC-12", "R22": "Robinson R22", "R44": "Robinson R44",
-         "S22T": "Cirrus SR22T", "SR20": "Cirrus SR20", "SR22": "Cirrus SR22", "TEX2": "T-6 Texan II"}
-
-
-class Sky:
-    """The day's planes that make a steady tone (no jets), and the program's test of whether one is heard at a spot."""
-
-    def __init__(self):
-        import step3_quiet as step3
-
-        import quiet_heard
-        from common import EVENT_EXEMPT_S, GEOID_N, GUARD, QUIET_R, REC_LEN, events, load_cache, quiet_intervals
-        self.qh, self.len, self.geoid, self.limit = quiet_heard, REC_LEN, GEOID_N, QUIET_R
-        self.evs = events()[0]
-        self.still = quiet_intervals(self.evs)
-        self.flights, self.tree, _ = step3.load_tracks()
-        self.map, self.how = step3.load_map(), step3.heard_settings()
-        self.z, self.kinds = load_cache()
-        t = self.map.t0 + self.map.dt * np.arange(len(self.map.ok))
-        self.free = ~quiet_heard.inside(t, quiet_heard.event_spans(self.evs, GUARD)) & (t >= 0) & (t <= REC_LEN)
-        self.exempt = EVENT_EXEMPT_S
-
-    def near(self, lat, lon, elev, start, when, skip=(), radius=None):
-        """Every pass of a plane that makes a tone within its limit (or `radius`) of a spot, heard within `when`."""
-        from flyloc import geo
-        mic = geo.ecef(np.array([lat]), np.array([lon]), np.array([elev + self.geoid + 2.0]))[0]
-        idx = self.tree.query_ball_point(mic, (radius or max(self.limit.values())) + 100)
-        got = self.qh.check_spot(self.flights, idx, mic, self.qh.enu_axes(lat, lon), start, self.len, self.map, when,
-                                 self.free, self.how, {}, None, radius)
-        out = []
-        for a in got:
-            if a["row"] in skip:
-                continue
-            c = min(a["passes"], key=lambda c: c["r"])
-            kind, code = KINDS[str(self.kinds[a["row"]])], str(self.z["type"][a["row"]])
-            out.append({"kind": kind, "type": NAMES.get(code, code or None), "d": round(c["r"]), "t": round(c["heard"]),
-                        "heard": c["verdict"], "z": round(float(c["z"]), 1) if np.isfinite(c["z"]) else None,
-                        "track": self.track(c["piece"], lat, lon, elev, start, c["heard"])})
-        return out
-
-    def track(self, piece, lat, lon, elev, start, heard, half=90.0):
-        """[s into the recording, east, north, height above the spot (m)] around the moment it is closest."""
-        f = self.flights
-        a, b = f.first[piece], f.first[piece + 1]
-        t = f.t[a:b] - start
-        i = np.flatnonzero(np.abs(t - heard) <= half + 10)[::2]
-        la, lo, h = lla(f.X[a:b][i])
-        return np.round(np.c_[t[i], (lo - lon) * 111320 * np.cos(np.radians(lat)), (la - lat) * 110950,
-                              h - (elev + self.geoid)]).astype(int).tolist()
-
-
-def lla(X):
-    """Latitude, longitude and height above the ellipsoid of ECEF positions (Bowring's formula)."""
-    a, e2 = 6378137.0, 6.69437999014e-3
-    b = a * np.sqrt(1 - e2)
-    r = np.hypot(X[:, 0], X[:, 1])
-    u = np.arctan2(X[:, 2] * a, r * b)
-    lat = np.arctan2(X[:, 2] + e2 / (1 - e2) * b * np.sin(u) ** 3, r - e2 * a * np.cos(u) ** 3)
-    return (np.degrees(lat), np.degrees(np.arctan2(X[:, 1], X[:, 0])),
-            r / np.cos(lat) - a / np.sqrt(1 - e2 * np.sin(lat) ** 2))
-
-
-def quiet(_):
-    sky = Sky()
-    pairs = run_files()[0]
-    n = pairs["quiet_violations"]
-    lost = np.flatnonzero(n > 0)
-    words = np.array([(["", ""] + w.split())[-2:] for w in pairs["first_violator"]])     # type code, kind
-    km = np.array([away(a, b) for a, b in zip(pairs["lat"], pairs["lon"])])
-
-    def look(i):
-        return sky.near(pairs["lat"][i], pairs["lon"][i], pairs["elev"][i], pairs["rec0"][i], sky.still,
-                        (pairs["row_a"][i], pairs["row_b"][i]))
-
-    def pick(why, order, want):
-        """The first spot in this order whose plane is within its limit and left no line in the recording."""
-        for i in order[:40]:
-            planes_ = look(i)
-            good = [p for p in planes_ if p["heard"] == "unheard" and want(p)]
-            if good:
-                p = min(good, key=lambda p: p["d"])
-                x, y = on_map(pairs["lat"][i], pairs["lon"][i])
-                return {"why": why, "x": x, "y": y, "lat": round(float(pairs["lat"][i]), 2),
-                        "lon": round(float(pairs["lon"][i]), 2), "km": round(km[i]), "flights": int(n[i]),
-                        "start": round((pairs["rec0"][i] - midnight()) / 3600, 2), "plane": p,
-                        "others": [q for q in planes_ if q is not p]}
-        raise SystemExit(f"no example for: {why}")
-
-    one = np.random.default_rng(7).permutation(lost[n[lost] == 1])                # dropped for a single plane
-    code, sort = words[one].T
-    shown = [
-        pick("nearest to the microphone", lost[np.argsort(km[lost])], lambda p: True),
-        pick("a helicopter", one[sort == "rotor"], lambda p: p["kind"] == "helicopter" and p["d"] < 1500),
-        pick("a trainer", one[code == "TEX2"], lambda p: p["type"] == NAMES["TEX2"] and p["d"] < 1500),
-        pick("an airliner with propellers", one[code == "DH8D"],
-             lambda p: p["type"] == NAMES["DH8D"] and p["d"] < 2500),
-        pick("just inside the limit", one[code != "DH8D"], lambda p: 2900 < p["d"] <= 3000 and p["type"]),
-        pick("the most planes", lost[np.argsort(-n[lost], kind="stable")], lambda p: True),
-    ]
-    true = sky.near(LAT0, LON0, 2.0, START, [(0.0, sky.len)], radius=10e3)
-    save("quiet.json", {
-        "quiet": [[round(a, 1), round(b, 1)] for a, b in sky.still],
-        "limit": {KINDS[k]: v for k, v in sky.limit.items()}, "spots": len(n), "dropped": len(lost),
-        "by": {KINDS[k]: int((words[lost, 1] == k).sum()) for k in ("prop", "rotor", "unknown")},
-        "examples": shown, "true": true,
-        "rule": "Between the two planes of the search nothing was picked out of the recording, so that stretch counts "
-                "as quiet. A spot is dropped when a propeller plane or an aircraft of unknown type would have been "
-                "heard there within 3 km, or a helicopter within 2.5 km, during the quiet stretch. Jets don't count. "
-                "The rule looks only at the time and the distance. 'heard' and 'z' come from a second test that is not "
-                "part of the search: how many steps of noise the recording stands out along the line this plane would "
-                "have drawn (5 or more is heard)."})
-    for e in shown:
-        print(e["why"], e["lat"], e["lon"], e["flights"], {k: v for k, v in e["plane"].items() if k != "track"})
-    for p in true:
-        print("true spot:", {k: v for k, v in p.items() if k != "track"})
-
-
-# ---- luck --------------------------------------------------------------------------------------------------------
-
-def luck(_):
-    """Could the third plane fit by luck? Every plane that passes each of the last spots, and how often a wrong moment
-    finds one, with the rule of step 5 for a fly-over that has a time but no traced curve."""
-    import step5_holdout as step5
-    from scipy.spatial import cKDTree
-
-    from common import GEOID_N, HOLD_R, HOLD_TOL, HOLD_V, QUIET_R, REC_LEN, day_samples, ecef_day, load_cache
-
-    from flyloc import geo
-    last = run_files()[2]
-    z, kinds = load_cache()
-    s = dict(day_samples(z, kinds, tuple(QUIET_R)))
-    X = ecef_day(s["lat"], s["lon"], s["h"])
-    tree = cKDTree(X)
-    third = next(f for f in last["flyovers"] if f["fit"] is None)
-    known = [f["t"] for f in last["flyovers"] if f is not third]
-    shifts = [float(v) for v in step5.SHIFTS if all(abs(third["t"] + v - k) > HOLD_TOL + 5 for k in known)]
-    spots_, hits = [], 0
-    for i, r in enumerate(last["candidates"]):
-        o = geo.ecef(np.array([r["lat"]]), np.array([r["lon"]]), np.array([r["elev"] + GEOID_N + 2.0]))[0]
-        idx = np.asarray(tree.query_ball_point(o, HOLD_R), np.int64)
-        d = np.linalg.norm(X[idx] - o, axis=1)
-        order = np.lexsort((d, s["fid"][idx]))
-        near = order[np.r_[True, np.diff(s["fid"][idx][order]) != 0]]                  # each flight where it is closest
-        speed, t = s["gs"][idx[near]], s["t"][idx[near]] + d[near] / C - r["rec_start_utc"]
-        ok = (speed >= HOLD_V[0]) & (speed <= HOLD_V[1]) & (t >= -3600) & (t <= REC_LEN + 3600)
-        t, d = t[ok], d[near][ok]
-        wrong = [int(np.any(np.abs(t - third["t"] - v) <= HOLD_TOL)) for v in shifts]
-        hits += sum(wrong)
-        chance = min(1.0, len(t) / (REC_LEN + 7200) * 2 * HOLD_TOL)
-        assert abs(chance - r["holdout_chance_each"]) < 1e-9                            # the program's own number
-        by_time = np.argsort(t)
-        spots_.append({"rank": i + 1, "xy": on_map(r["lat"], r["lon"]), "km": round(away(r["lat"], r["lon"]), 1),
-                       "third": bool(r["holdout_confirmed"]), "chance": round(chance, 4),
-                       "planes": [[round(float(t[j])), round(float(d[j]))] for j in by_time], "wrong": wrong})
-    tries = len(shifts) * len(spots_)
-    save("luck.json", {
-        "third": third["t"], "window": HOLD_TOL, "reach": HOLD_R, "from": -3600, "to": REC_LEN + 3600, "spots": spots_,
-        "shifts": [round(v, 1) for v in shifts], "tries": tries, "hits": hits,
-        "chance": round(last["best_p_luck"], 4), "others": round(last["expected_chance_others"], 2), "bar": 0.05,
-        "verdict": last["verdict"],
-        "notes": {
-            "third": "When the third plane is heard closest, in s. It was kept out of the search.",
-            "window": "A plane counts as the third one when it is heard closest within this many s of that moment ...",
-            "reach": "... and within this many m of the spot.",
-            "spots": "The best 25 spots by sound. planes: every slow enough aircraft without jet engines that came "
-                     "within reach, from an hour before to an hour after the recording: when it is heard closest (s) "
-                     "and how far away it was (m). third: whether one of them fits. chance: number of planes x 30 s / "
-                     "3 hours, the program's estimate that any moment catches one. wrong: 1 where a wrong moment does.",
-            "shifts": "The wrong moments: the third plane's time moved by this many s.",
-            "tries": "Wrong moments tried, over all 25 spots, and hits: how many caught a plane. Counted for this "
-                     "page; in this run the program used the estimate, because the third plane's curve was not traced.",
-            "chance": "The estimate averaged over the 25 spots: how often luck alone finds a third plane at one spot.",
-            "others": "How many of the other 24 spots should find a third plane by luck alone.",
-            "bar": "The program says located only when fewer than this many others are expected, and one spot is "
-                   "best."}})
-    print(tries, "wrong moments,", hits, "catch a plane:", round(hits / tries, 4), "against", last["best_p_luck"])
-
-
-PARTS = {"pictures": pictures, "planes": planes, "day": timelapse, "us": outlines, "spots": spots, "quiet": quiet,
-         "luck": luck}
+PARTS = {"pictures": pictures, "planes": planes, "day": timelapse, "us": outlines}
 
 
 def main():
     if len(sys.argv) < 2 or set(sys.argv[2:]) - set(PARTS):
         raise SystemExit(__doc__)
     spec, *parts = sys.argv[1:]
-    if set(parts or PARTS) - {"pictures", "us"} and not (RUN / "holdout.json").exists():
-        raise SystemExit(f"no finished run in {RUN}: set WALK_DATA, or run steps 1 to 5 first")
     os.environ["SPEC"] = str(Path(spec).resolve())           # the program's own steps read it too
     OUT.mkdir(parents=True, exist_ok=True)
     for name in parts or PARTS:

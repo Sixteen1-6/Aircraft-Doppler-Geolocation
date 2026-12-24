@@ -9,9 +9,9 @@ import {stamp} from '../stamps.js';
 
 // For each plane: what is shown (seconds around its closest moment, hertz) and the stretch to follow.
 const SHOW = [
-  {words: '1, clear', t: [-92, 96], f: [72, 196], run: [-76, 62]},
-  {words: '2, harder', t: [-75, 65], f: [92, 196], run: [-44, 40]},
-  {words: '3, faint', t: [-40, 40], f: [62, 106], run: [-16, 24], turning: true},
+  {words: '1, clear', name: 'Pilatus PC-12', t: [-92, 96], f: [72, 196], run: [-76, 62]},
+  {words: '2, harder', name: 'King Air 350', t: [-75, 65], f: [92, 196], run: [-44, 40]},
+  {words: '3, turning', name: 'Piper Twin Comanche', t: [-40, 40], f: [62, 106], run: [-16, 24], turning: true},
 ];
 // What the computer's line may do from one column (0.4 s) to the next, in rows of 0.24 Hz: fall by up to 16, rise by 1.
 // Every row of change costs it 1.6 dB of brightness.
@@ -198,7 +198,7 @@ export default async function mount(root) {
   root.append(tells(tale, you, machine, real), row(main, again, which), tries([
     ['Let the computer go first', () => { reset(); main.click(); }],
     ['Trust only the brightest points', () => { dots = !dots; say(); s.redraw(); }],
-    ['Follow the faint one', () => pick(2)],
+    ['Follow the one that turns', () => pick(2)],
   ]), h('figcaption', {}, 'Bright means loud. The computer’s line may fall by up to 10 hertz a second and creep up a little, but it may not jump. '
     + 'The white line comes from the plane’s real flight. Only its height was measured in the recording, because no flight data holds a plane’s own note.'));
 
@@ -232,14 +232,15 @@ export default async function mount(root) {
     if (dots) return ['The brightest points alone', C.hear, `The brightest point of every moment: ${Math.round(100 * d.on)}\u00a0% of them lie on the plane’s line. `
       + `The rest are noise, a boat or a pump, and nothing holds them together.${step === 2 ? ` On average they are ${hz(miss(d, d.brightest))} off.` : ''}`];
     if (step === 0 && part > .95) return ['Your line is complete', C.you, 'Your line is complete. Draw over it to correct it, or let the computer try the same stretch.'];
-    if (step === 0) return ['Draw along the falling line', C.you, `This is the real recording while plane ${d.i + 1} flew by, a ${d.p.name}. ${
+    if (step === 0) return ['Draw along the falling line', C.you, `This is the real recording while plane ${d.i + 1} flew by, a ${d.q.name}. ${
       best[d.i] ? `Your best line so far was ${hz(best[d.i])} off.` : 'Drag the pencil along the falling line, or draw anywhere between the marks.'}`];
     if (sweep < 1) return ['Looking for the brightest path', C.hear, 'The computer keeps the line that has gathered the most brightness so far. Watch it change its mind.'];
     if (step === 1) return [part ? 'Who is closer?' : 'How close is it?', C.ink, `That is the line with the most brightness in total. ${
       part ? 'The plane’s real flight can tell who is closer.' : 'You can still draw yours before the plane’s real flight is shown.'}`];
     if (show < 1) return ['The real flight', C.know, 'The white line comes from the plane’s real flight.'];
     const hump = d.q.turning ? ' The hump at the start is real: this plane was turning.' : '';
-    if (!part) return [`The computer is ${hz(b)} off`, C.ink, `The computer’s line lies close to the white one, the real flight. Press “Start again” and try to do better.${hump}`];
+    if (!part) return [`The computer is ${hz(b)} off`, C.ink,
+      `The computer’s line lies close to the white one, the real flight. Press “Start again” and try to do better.${hump}`];
     const won = a < b - .05 ? 'You win' : a < b + .4 ? 'A draw' : 'The computer wins', some = part < .9 ? `, on the ${Math.round(part * 100)}\u00a0% that you drew` : '';
     return [`${won}: you ${hz(a)} off, the computer ${hz(b)}`, C.ink, `${won}${some}. ${won === 'A draw' ? 'Both lines lie about equally close to the white one, the real flight.'
       : `${won === 'You win' ? 'Your' : 'Its'} line lies closer to the white one, the real flight.`}${hump}`];
@@ -251,7 +252,7 @@ export default async function mount(root) {
     machine.hidden = real.hidden = !over;
     if (part) you.set(`${hz(a)} off`, flown(d.mine));
     if (over) machine.set(`${hz(b)} off`, flown(d.machine));
-    real.set(`${d.p.speed.toFixed(0)} m/s, ${(d.p.d / 1000).toFixed(1)} km`, d.q.turning ? 'and turning as it passed' : `a ${d.p.name}`);
+    real.set(`${d.p.speed.toFixed(0)} m/s, ${(d.p.d / 1000).toFixed(1)} km`, d.q.turning ? 'and turning as it passed' : `a ${d.q.name}`);
     const [head, color, words] = story(part, a, b), ms = Math.max(1, Math.round(d.ms));
     headline = [head, color];
     grip.el.style.visibility = away() ? 'hidden' : '';

@@ -5,9 +5,9 @@ import {row, slider, choice, tries, says, tells, readout, h} from '../lib/ui.js'
 import {clamp, random, solve, nearest, ease, mix} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
+import {pitch} from './springs.js';
 
 const DEG = Math.PI / 180, IN = Math.sqrt(-2 * Math.log(.05));   // an ellipse this many errors wide holds 19 answers of 20
-const FOUND = [39, -99];                                      // the program's answer from the microphone, m east and north
 const RING = 4600;                                            // m: how far away the invented planes pass
 
 /** The spot two planes leave. Each measurement is one row: how it changes with the place (east, north) and with the
@@ -37,7 +37,7 @@ export function crossing([a, b]) {
 }
 
 export default async function mount(root) {
-  const data = await json('planes.json');
+  const [data, {answer}] = await Promise.all([json('planes.json'), json('places.json')]);
   const real = data.planes.slice(0, 2).map((p, i) => {
     const n = nearest(p.track, [0, 0, 5]), at = n.at.slice(0, 2);
     return {name: `plane ${i + 1}`, heading: n.heading, v: n.speed, at, tilt: Math.hypot(...at) / n.d, path: p.track.map(q => [q[1], q[2]])};
@@ -88,7 +88,7 @@ export default async function mount(root) {
       const side = close ? ((a[0] <= b[0]) === (i === 0) ? -1 : 1) : 0, [dx, dy] = beside(i, two[i].at[1] < -200, side, small);
       text(g, two[i].name, clamp(x + dx, 32, w - 32), y + dy, {align: 'center', bold: true, halo: now.real ? C.land : C.sea});
     });
-    pin(g, X(0), Y(0), {size: small ? .8 : 1});
+    pin(g, X(0), Y(0), {size: small ? .8 : 1, color: now.real ? C.know : C.you});
     const at = `at ${crossing(two).toFixed(0)}°`, say = small ? ['the lines cross', at] : [`the lines cross ${at}`];
     say.forEach((t, i) => text(g, t, 14, hh - 14 - 18 * (say.length - 1 - i), {color: C.you, bold: true, halo: C.sea}));
     text(g, 'From above', 14, 24, {color: C.soft, halo: C.sea});
@@ -111,20 +111,22 @@ export default async function mount(root) {
     for (const b of bands()) soft(g, x0, y0, v.k, b);
     g.globalCompositeOperation = 'source-over';
     for (const [x, y] of spot.cloud) dot(g, v.X(x), v.Y(y), small ? 1.3 : 1.8, '#ffd3e5');
-    g.strokeStyle = C.ink; g.lineWidth = 2;
+    g.strokeStyle = C.you; g.lineWidth = 2.5;
     g.beginPath(); g.ellipse(x0, y0, spot.long * v.k, spot.wide * v.k, -spot.turn, 0, 7); g.stroke();
-    pin(g, x0, y0, {size: small ? .8 : 1});
+    pin(g, x0, y0, {size: now.real ? .75 : small ? .8 : 1, color: now.real ? C.know : C.you});
     if (now.real) {
-      const [x, y] = [v.X(FOUND[0]), v.Y(FOUND[1])];
-      pin(g, x, y, {size: small ? .7 : .85, hollow: true});
-      text(g, w - x < 235 ? 'the program’s answer' : 'the program’s answer, 110 m off', x + 15, y - 5, {bold: true, halo: C.bg});
-      text(g, 'the microphone', x0 + 17, y0 - 22, {bold: true, halo: C.bg});
+      const [x, y] = [v.X(answer.east), v.Y(answer.north)];
+      dot(g, x, y, small ? 4 : 6, C.you, C.ink);
+      text(g, 'the program’s answer', x - 12, y + 16, {bold: true, align: 'right', halo: C.bg});
+      if (!small) text(g, `with all five planes, ${answer.off} m off`, x - 12, y + 34, {align: 'right', halo: C.bg});
+      text(g, 'the microphone', x0 + 14, y0 - 18, {bold: true, halo: C.bg});
     }
     text(g, w < 450 ? 'Close-up' : 'Close-up around the microphone', 14, 24, {color: C.soft, halo: C.bg});
     const words = w < 600 ? ['dots: made-up answers'] : ['each dot: one made-up answer,', '19 of 20 land inside the line'];
     words.forEach((t, i) => text(g, t, w - 14, 24 + 17 * i, {size: 12, color: C.soft, align: 'right', halo: C.bg}));
     const bar = [200, 500, 1000, 5000, 10000][[900, 2600, 9000, 26000].filter(m => half >= m).length];
-    scale(g, v, bar, 16, hh - 16, bar < 1000 ? `${bar} m` : `${bar / 1000} km`);
+    if (half < 900) pitch(g, 16, hh - 16, v.k);
+    else scale(g, v, bar, 16, hh - 16, bar < 1000 ? `${bar} m` : `${bar / 1000} km`);
   }
 
   // What each measurement leaves open: turned by t (from east, anticlockwise), a is the usual error that way, b across it.
@@ -154,8 +156,9 @@ export default async function mount(root) {
     ['Cross at a right angle', () => go()],
     ['Nearly side by side', () => go({bearing: 10})],
     ['A sloppy clock', () => go({time: 2})],
-    ['Our two real planes', () => go({real: true, start: 'open'})],
-  ]), h('figcaption', {}, 'How large the errors are is our assumption. Each dot is worked out from its own random errors. The white line comes from the formulas further down, which say that it holds 19 of 20 dots.'));
+    ['Planes 1 and 2 at Oyster Bay', () => go({real: true, start: 'open'})],
+  ]), h('figcaption', {}, 'How large the errors are is our assumption. Each dot is worked out from its own random errors. '
+    + 'The pink line comes from the formulas below, which say that it holds 19 of 20 dots.'));
 
   const grip = s.handle({
     at: () => map && !now.real ? invented('', now.bearing).at.map((x, i) => (i ? map.Y : map.X)(x)) : [0, 0],
@@ -189,7 +192,10 @@ export default async function mount(root) {
       : `The lines cross well, so the spot stays round. But each line can be ${off.toFixed(0)} m off, so it is large.`;
     if (spot.long < 1.5 * spot.wide) return `The lines cross at only ${deg} degrees, but the distances are as sharp as the lines here, and keep the spot nearly round.`;
     if (now.far < off) return 'Here the distances are sharper than the lines, so the spot is long the other way, along the flights.';
-    if (now.real) return `The real lines cross at only ${deg} degrees, so the spot is a needle. ${open ? 'The program’s answer is 110 m off, mostly along it.' : 'Not knowing the start makes it even longer.'}`;
+    if (now.real) {
+      const more = open ? 'The other three cut it short.' : 'Not knowing the start makes it even longer.';
+      return `The real lines cross at only ${deg} degrees, so these two planes leave a needle. ${more}`;
+    }
     return th > 25 ? 'The flatter the crossing, the longer the spot.' : 'Two planes that fly almost the same way say almost the same thing, so the spot becomes a long needle.';
   }
   function show() {
@@ -202,7 +208,7 @@ export default async function mount(root) {
     found.set(`${spot.start.toFixed(1)} s`, 'a typical error');
     move.hidden = open; found.hidden = !open;
     say.set(words(th));
-    s.say(`Two lines cross at ${th.toFixed(0)} degrees. The microphone is within a spot ${round(2 * spot.long)} by ${round(2 * spot.wide)} metres.`);
+    s.say(`Two lines cross at ${th.toFixed(0)} degrees. 19 answers of 20 fall in a spot ${round(2 * spot.long)} by ${round(2 * spot.wide)} metres.`);
     s.redraw();
   }
   show();

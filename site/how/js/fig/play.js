@@ -51,7 +51,7 @@ export default async function mount(root) {
       h('ol', {class: 'road'}, ...steps.map(k => k.li))));
 
   const s = stage(box, {ratio: 1.14, narrow: .86, auto: true, draw});
-  const luck = stage(chart, {ratio: 2.7, narrow: 2.7, label: 'The best scores by luck and the score of this place, on one scale.', draw(g, w, high) {
+  const luck = stage(chart, {ratio: 2.7, narrow: 2.7, label: 'How well the best places fit by luck, and how well this one does, on one scale.', draw(g, w, high) {
     if (run.best !== undefined) drawLuck(g, {x: 0, y: 6, w, h: high - 12}, run, 1);
   }});
   const grip = s.handle({

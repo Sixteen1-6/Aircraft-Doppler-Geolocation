@@ -1,8 +1,22 @@
-// The map for a camera that comes down on it (the last two acts of "The places left"). It is made of pieces, each finer than
-// the one before: the whole country, the coast from New Jersey to Cape Cod, and the coast around Oyster Bay.
+// Two cameras for "Our hour so far". One leans back, so that lights can stand on the map as high as their points; the other comes down on the
+// map until the last 200 metres fill the view. For that one the map is made of pieces, each finer than the one before: the whole
+// country, the coast from New Jersey to Cape Cod, and the coast around Oyster Bay.
 import {json} from '../lib/data.js';
-import {C} from '../lib/stage.js';
-import {GROUND, LAND, COAST, LIGHT, part, slow, paper, disc} from './night.js';
+import {mix} from '../lib/physics.js';
+import {GROUND, LAND, COAST, LIGHT, part, slow, paper, kept} from './night.js';
+
+const FLAT = .3;                                             // how high the map is when it leans back, as a part of its height
+/** The map that leans back: e = 0 is the flat one, e = 1 the leaning one. It is seen from so far away that all heights are drawn to
+ *  one scale. tall: [[y on the map, points], …] of what must find room above it.
+ *  Returns at(e): {y(v): the height on the screen of a place v on the map, up: pixels a point, flat: how much lower things look, draw(g, picture)}. */
+export const leaning = tall => kept(V => {
+  const {k, y0, h, small} = V, foot = small ? 12 : 26, room = small ? 26 : 34;
+  const most = Math.min(small ? 5 : 7, ...tall.map(([y, p]) => (h - foot - k * FLAT * (610 - y) - room) / p));
+  return e => {
+    const a = e * Math.acos(FLAT), flat = Math.cos(a), top = mix(y0 + 610 * k, h - foot, e) - 610 * k * flat, y = v => top + flat * k * v;
+    return {y, flat, up: most * Math.sin(a) / Math.sin(Math.acos(FLAT)), draw(g, picture) { g.drawImage(picture, 0, top - flat * y0, V.w, V.h * flat); }};
+  };
+});
 
 export const put = (g, m) => g.transform(m.a, m.b, m.c, m.d, m.e, m.f);
 const size = m => Math.hypot(m.a, m.b);
@@ -40,18 +54,6 @@ export function shade(g, {w, h, free}, on) {
   const fade = free < w ? g.createLinearGradient(free * .78, 0, free * 1.03, 0) : g.createLinearGradient(0, h - 44, 0, h);
   for (let i = 0; i <= 5; i++) fade.addColorStop(i / 5, `rgba(5, 21, 45, ${slow(i / 5)})`);
   g.globalAlpha = Math.min(1, on); g.fillStyle = fade; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
-}
-
-/** What is left of the places that are out, seen by the camera m. */
-export function dust(g, {w, h, r}, m, spots, alpha = .2) {
-  const px = g.getTransform().a;
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = C.soft; g.globalAlpha = alpha;
-  for (const [x, y] of spots) {
-    const p = m.a * x + m.c * y + m.e, q = m.b * x + m.d * y + m.f;
-    if (p > 0 && p < w && q > 0 && q < h) disc(g, px * p, px * q, px * r * .7);
-  }
-  g.restore();
 }
 
 /** view(e): the camera's matrix, from the units of the country's map to pixels, for 0 <= e <= 1. Its scale grows evenly in e,

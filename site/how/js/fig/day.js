@@ -272,7 +272,7 @@ export default async function mount(root) {
   // ---- what this time of day is like
   const say = says(), moment = i => newYork((i + .5) * air.step);
   function story() {
-    if (T >= FROM && T < TO) return 'This is the hour of the recording. Two of these aircraft are the ones we are looking for.';
+    if (T >= FROM && T < TO) return 'This is the hour of the recording. Five of these aircraft are the ones we are looking for.';
     if (only.on) return 'The jets are gone. What is left can hum a steady note, like the planes that the microphone heard.';
     const hour = (T / 3600 + 20) % 24;                        // in New York
     if (hour < 5.75 || hour >= 23) return `Night. At ${moment(least)} only ${total[least]} aircraft are in the air, the fewest of the day. Five in six of them are jets.`;
