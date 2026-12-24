@@ -12,7 +12,7 @@ export default function mount(root) {
   function draw(g, w, hh) {
     const small = w < 560, x = 20, wide = w - 40, top = small ? 62 : 70, each = (hh - top - 12) / 2, thick = Math.min(40, each - 40), a = share();
     shown.a += (a - shown.a) * .18; shown.b = 1 - shown.a;
-    text(g, `Of 20 planes that close, ${Math.round(now.heard / 5)} are heard`, x, 26, {size: 13, color: C.soft});
+    text(g, `Of 20 planes that close, ${Math.round(now.heard / 5)} ${now.heard > 5 ? 'are' : 'is'} heard`, x, 26, {size: 13, color: C.soft});
     const step = Math.min(27, wide / 20);
     for (let i = 0; i < 20; i++) plane(g, x + step * (i + .5), 47, 0, {size: step * .82, color: i < Math.round(now.heard / 5) ? C.hear : '#ffffff26', edge: null});
     const passed = ['no plane passed', 'one plane passed, nobody heard it'][now.n] || `${now.n} planes passed, nobody heard them`;

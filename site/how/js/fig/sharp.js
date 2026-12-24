@@ -44,7 +44,7 @@ export default async function mount(root) {
   });
   const invented = (name, bearing) => {
     const b = bearing * DEG, at = [RING * Math.sin(b), RING * Math.cos(b)], u = [Math.cos(b), -Math.sin(b)];
-    return {name, heading: b + Math.PI / 2, v: 100, at, tilt: 1, path: [-3, 3].map(k => at.map((x, i) => x + k * 5000 * u[i]))};
+    return {name, heading: b + Math.PI / 2, v: 100, at, tilt: 1, path: [-4, 4].map(k => at.map((x, i) => x + k * 5000 * u[i]))};
   };
   const now = {real: false, bearing: 90, time: .5, far: 300, start: 'known'};
   const pair = () => now.real ? real : [invented('plane A', 0), invented('plane B', now.bearing)];
@@ -54,7 +54,7 @@ export default async function mount(root) {
   const box = h('div');
   root.classList.add('hold');
   root.append(box);
-  const s = stage(box, {ratio: 1.95, narrow: .7, draw});
+  const s = stage(box, {ratio: 1.95, narrow: .84, draw});
 
   function draw(g, w, hh) {
     const small = w < 560, cut = small ? hh * .43 : w * .42;
@@ -71,7 +71,7 @@ export default async function mount(root) {
 
   // the whole scene: both flights, and the line of places each one leaves
   function above(g, w, hh, small) {
-    const two = pair(), {X, Y, k} = map = view(small ? [-9000, -7300, 9000, 7300] : [-6400, -6400, 6400, 6400], w, hh, {cover: false});
+    const two = pair(), {X, Y, k} = map = view(small ? [-12400, -7150, 5600, 7500] : [-6400, -6400, 6400, 6400], w, hh, {cover: false});
     if (now.real) coast(g, data.land, map, w, hh);
     else {
       g.fillStyle = C.sea; g.fillRect(0, 0, w, hh);
@@ -83,19 +83,29 @@ export default async function mount(root) {
       line(g, [p.at, p.at.map(x => -.9 * x)], {X, Y, color: C.you, width: 2, dash: [6, 5]});
     }
     for (const p of two) plane(g, X(p.at[0]), Y(p.at[1]), p.heading, {size: small ? 26 : 34});
-    const [a, b] = two.map(p => [X(p.at[0]), Y(p.at[1]) + (p.at[1] > -200 ? -24 : 34)]), close = Math.hypot(a[0] - b[0], a[1] - b[1]) < 70;
+    const [a, b] = two.map(p => [X(p.at[0]), Y(p.at[1])]), close = Math.hypot(a[0] - b[0], a[1] - b[1]) < 70;
     [a, b].forEach(([x, y], i) => {                           // names next to each other when the planes are
-      const side = close ? ((a[0] <= b[0]) === (i === 0) ? -1 : 1) : 0;
-      text(g, two[i].name, clamp(x + side * 34, 32, w - 32), y, {align: 'center', bold: true, halo: now.real ? C.land : C.sea});
+      const side = close ? ((a[0] <= b[0]) === (i === 0) ? -1 : 1) : 0, [dx, dy] = beside(i, two[i].at[1] < -200, side, small);
+      text(g, two[i].name, clamp(x + dx, 32, w - 32), y + dy, {align: 'center', bold: true, halo: now.real ? C.land : C.sea});
     });
     pin(g, X(0), Y(0), {size: small ? .8 : 1});
-    text(g, `the lines cross at ${crossing(two).toFixed(0)}°`, 14, hh - 14, {color: C.you, bold: true, halo: C.sea});
+    const at = `at ${crossing(two).toFixed(0)}°`, say = small ? ['the lines cross', at] : [`the lines cross ${at}`];
+    say.forEach((t, i) => text(g, t, 14, hh - 14 - 18 * (say.length - 1 - i), {color: C.you, bold: true, halo: C.sea}));
     text(g, 'From above', 14, 24, {color: C.soft, halo: C.sea});
+  }
+
+  // where a plane's name goes: clear of the other name, and of the ring round the plane that can be dragged
+  function beside(i, south, side, small) {
+    if (side) return [side * 44, small ? -20 : -26];
+    if (i === 1 && !now.real) return !south ? [0, -31] : small ? [52, 20] : [0, 41];
+    return [0, south ? (small ? 25 : 34) : small ? -18 : -24];
   }
 
   // the last few hundred metres: the soft bands, the made-up answers and the ellipse around 19 of 20 of them
   function near(g, w, hh, small) {
-    const half = Math.max(640, spot.long * .82), v = view([-half * w / hh, -half, half * w / hh, half], w, hh), x0 = v.X(0), y0 = v.Y(0);
+    const [c, d] = [Math.cos(spot.turn), Math.sin(spot.turn)], high = Math.hypot(spot.long * d, spot.wide * c), broad = Math.hypot(spot.long * c, spot.wide * d);
+    const half = Math.max(640, 1.16 * high, 1.16 * broad * hh / w);     // the whole ellipse fits, whichever way it lies
+    const v = view([-half * w / hh, -half, half * w / hh, half], w, hh), x0 = v.X(0), y0 = v.Y(0);
     g.fillStyle = C.bg; g.fillRect(0, 0, w, hh);
     g.globalCompositeOperation = 'lighter';
     for (const b of bands()) soft(g, x0, y0, v.k, b);
@@ -107,23 +117,23 @@ export default async function mount(root) {
     if (now.real) {
       const [x, y] = [v.X(FOUND[0]), v.Y(FOUND[1])];
       pin(g, x, y, {size: small ? .7 : .85, hollow: true});
-      text(g, small ? 'the program’s answer' : 'the program’s answer, 110 m off', x + 15, y - 5, {bold: true, halo: C.bg});
+      text(g, w - x < 235 ? 'the program’s answer' : 'the program’s answer, 110 m off', x + 15, y - 5, {bold: true, halo: C.bg});
       text(g, 'the microphone', x0 + 17, y0 - 22, {bold: true, halo: C.bg});
     }
-    text(g, 'Close-up around the microphone', 14, 24, {color: C.soft, halo: C.bg});
-    const words = small ? 'dots: made-up answers' : 'each dot: one made-up answer, 19 of 20 land inside the line';
-    text(g, words, w - 14, small ? hh - 14 : 24, {size: 12, color: C.soft, align: 'right', halo: C.bg});
-    const bar = half < 900 ? 200 : half < 2600 ? 500 : 1000;
-    scale(g, v, bar, 16, hh - 16, bar < 1000 ? `${bar} m` : '1 km');
+    text(g, w < 450 ? 'Close-up' : 'Close-up around the microphone', 14, 24, {color: C.soft, halo: C.bg});
+    const words = w < 600 ? ['dots: made-up answers'] : ['each dot: one made-up answer,', '19 of 20 land inside the line'];
+    words.forEach((t, i) => text(g, t, w - 14, 24 + 17 * i, {size: 12, color: C.soft, align: 'right', halo: C.bg}));
+    const bar = [200, 500, 1000, 5000, 10000][[900, 2600, 9000, 26000].filter(m => half >= m).length];
+    scale(g, v, bar, 16, hh - 16, bar < 1000 ? `${bar} m` : `${bar / 1000} km`);
   }
 
   // What each measurement leaves open: turned by t (from east, anticlockwise), a is the usual error that way, b across it.
   function bands() {
-    const two = pair();
+    const two = pair(), b = Math.max(6000, spot.long);
     if (now.start === 'known') return two.map(p => ({t: Math.PI / 2 - p.heading, a: p.v * now.time, b: now.far / p.tilt, light: .42}));
     const [e, n] = [Math.sin, Math.cos].map(f => f(two[0].heading) / two[0].v - f(two[1].heading) / two[1].v);
-    const gap = {t: Math.atan2(n, e), a: Math.min(20000, Math.SQRT2 * now.time / Math.max(1e-9, Math.hypot(e, n))), b: 6000, light: .42};
-    return [gap, ...two.map(p => ({t: Math.atan2(p.at[1], p.at[0]), a: now.far / p.tilt, b: 6000, light: .11}))];
+    const gap = {t: Math.atan2(n, e), a: Math.min(20000, Math.SQRT2 * now.time / Math.max(1e-9, Math.hypot(e, n))), b, light: .42};
+    return [gap, ...two.map(p => ({t: Math.atan2(p.at[1], p.at[0]), a: now.far / p.tilt, b, light: .11}))];
   }
   function soft(g, x, y, k, {t, a, b, light}) {
     g.save();

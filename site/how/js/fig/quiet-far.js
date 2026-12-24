@@ -1,12 +1,12 @@
 // How a plane's line sinks into the noise with distance. Left: the four planes we heard, and what they would be at other
 // distances. Right: an invented picture of a line that loud.
-import {stage, C, text, line, dot, plane, axes, colour} from '../lib/stage.js';
+import {stage, C, FONT, text, line, dot, plane, axes, colour} from '../lib/stage.js';
 import {row, choice, readout, h} from '../lib/ui.js';
 import {pass, random, clamp, km} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 
 // How far each line stood above the background, dB: the mean along it from a minute before to a minute after.
-const HEARD = [['Plane 1', 6060, 16], ['Plane 2', 3620, 10.7], ['Plane 3', 8190, 6.4], ['The Caravan', 8410, 7]];
+const HEARD = [['Plane 1', 6110, 15], ['Plane 2', 3640, 10.7], ['Plane 3', 8200, 6.5], ['The Caravan', 8410, 7]];
 const NEAR = 500, FAR = 32000, LOST = 3, W = 160, H = 100;
 
 export default async function mount(root) {
@@ -34,16 +34,19 @@ export default async function mount(root) {
     P = axes(g, {...L, tr: [lx, hx], fr: [-4, 40], xs: [500, 1000, 2000, 4000, 8000, 16000, 32000].filter((_, i) => !small || i % 2).map(Math.log10), ys: [0, 10, 20, 30, 40],
       fx: v => `${+(10 ** v / 1000).toFixed(1)} km`, yName: 'How far the line stands above the noise, dB'});
     g.fillStyle = '#ffffff12'; g.fillRect(L.x, P.Y(LOST), L.w, L.y + L.h - P.Y(LOST));
-    text(g, 'lost in the noise', L.x + L.w - 6, P.Y(-3), {size: 12, color: C.soft, align: 'right', halo: '#1b375c'});
+
     line(g, [[P.X(Math.log10(limit)), L.y], [P.X(Math.log10(limit)), L.y + L.h]], {color: C.you, width: 1.5, dash: [5, 5]});
     text(g, km(limit, 0), P.X(Math.log10(limit)) + 6, L.y + 12, {size: 12, color: C.you});
+    text(g, 'lost in the noise', P.X(Math.log10(limit)) + 9, P.Y(-3), {size: 12, color: C.soft});
     g.save(); g.beginPath(); g.rect(L.x, L.y, L.w, L.h); g.clip();
     HEARD.forEach((_, i) => line(g, [[lx, loud(i, NEAR)], [hx, loud(i, FAR)]], {X: P.X, Y: P.Y, color: C.hear, ...i === who ? {width: 2.5} : {width: 1, alpha: .45}}));
     g.restore();
     HEARD.forEach(([name, at, dB], i) => {
       dot(g, P.X(Math.log10(at)), P.Y(dB), i === who ? 5 : 3.5, C.hear, C.bg);
-      const [dx, dy, align] = i === 2 ? [-9, 17, 'right'] : [9, -7, 'left'];
-      if (!small || i === who) text(g, `${name}, heard`, P.X(Math.log10(at)) + dx, P.Y(dB) + dy, {size: 12, color: C.hear, align, halo: C.bg});
+      if (small && i !== who) return;
+      g.font = `400 12px ${FONT}`;
+      const words = `${name}, heard`, x = Math.min(P.X(Math.log10(at)) + 11, w - 8 - g.measureText(words).width);
+      text(g, words, x, P.Y(dB) + [-7, -7, 3, -12][i], {size: 12, color: C.hear, halo: C.bg});           // the last two stand close together
     });
     for (const m of missed) dot(g, P.X(Math.log10(m)), P.Y(-1), 4, null, C.ink);
     text(g, 'passed, not heard', P.X(Math.log10(Math.min(...missed))) + (small ? -4 : 8), P.Y(-1) - 10, {size: 12});

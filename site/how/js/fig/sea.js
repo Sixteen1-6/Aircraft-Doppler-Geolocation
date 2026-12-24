@@ -1,6 +1,6 @@
 // The opening: a real flight over Long Island Sound, its sound spreading over the water, and the note one microphone
 // hears of it. A small program on the graphics chip works out, for every pixel, when the sound arriving there now was sent.
-import {stage, calm, C, FONT, HEAD, text, line, dot, plane, pin} from '../lib/stage.js';
+import {stage, watch, calm, C, FONT, HEAD, text, line, dot, plane, pin} from '../lib/stage.js';
 import {h, button} from '../lib/ui.js';
 import {hear, at, where, nearest, clamp, SOUND} from '../lib/physics.js';
 import {hold, listen, stop} from '../lib/sound.js';
@@ -70,15 +70,26 @@ export default async function mount(root) {
 
   // ---- the map: the same place in every size, with the flight in the open part of the picture
   function layout(w, h) {
-    const wide = w > 960, km = wide ? 52 : clamp(w / 24, 21, 32), k = w / km / 1000, strip = wide && h > 610 ? 164 : 126;
+    const wide = w > 960, km = wide ? 52 : clamp(w / 24, 21, 32), k = w / km / 1000, strip = wide && h > 610 ? 172 : 138;
     const east = wide ? -6000 : -1200, north = (h - strip) * (wide ? .57 : .55) / k;
-    v = {w, h, k, strip, wide, gut: wide ? Math.max(w * .05, w / 2 - 620) : 16,
+    v = {w, h, k, strip, wide, gut: Math.max(w * .05, 16, wide ? w / 2 - 620 : 0),
       X: x => w / 2 + (x - east) * k, Y: y => (north - y) * k, E: a => east + (a - w / 2) / k, N: b => north - b / k};
     every = GAP / (k * SOUND);
+    measure();
     paint();
     listenAt(mic.x, mic.y);
     home.querySelector('.waves').textContent = `about ${Math.round(every * king.f0 / 10) * 10}`;
     home.style.setProperty('--strip', `${strip}px`);
+  }
+  // How far the words reach that stand on the picture on wide screens: the pin stays out from under them.
+  function measure() {
+    const {left, top} = box.getBoundingClientRect(), r = document.createRange();
+    v.words = [0, 0];
+    for (const e of v.wide ? home.querySelectorAll('.say > :not(.fine)') : []) {
+      r.selectNodeContents(e);
+      const {right, bottom} = r.getBoundingClientRect();
+      v.words = [Math.max(v.words[0], right - left), Math.max(v.words[1], bottom - top)];
+    }
   }
   function paint() {
     const {w, h, k, X, Y, wide} = v, res = Math.min(2, devicePixelRatio || 1), g = chart.getContext('2d');
@@ -178,7 +189,7 @@ export default async function mount(root) {
 
   // The strip along the bottom: the note over time, and one tick for every ring as it arrives.
   function strip(g, w, h, T, f) {
-    const top = h - v.strip, pad = v.wide ? 40 : 32, foot = 30, x = t => (t - from) / (to - from) * w;
+    const top = h - v.strip, pad = v.wide ? 54 : 49, foot = 30, x = t => (t - from) / (to - from) * w;
     const y = n => top + pad + (HIGH - n) / (HIGH - LOW) * (v.strip - pad - foot);
     const shade = g.createLinearGradient(0, top - 26, 0, top + 34);
     shade.addColorStop(0, '#05152d00'); shade.addColorStop(1, '#05152de0');
@@ -197,13 +208,18 @@ export default async function mount(root) {
     }
     g.globalAlpha = 1;
     dot(g, x(T), y(f), 6.5, C.hear, C.ink);
-    text(g, `${f.toFixed(0)} Hz`, Math.min(x(T) + 12, w - 60), y(f) + (f > 138 ? 25 : -12), {size: v.wide ? 19 : 16, head: true, color: C.hear, halo: '#05152d'});
+    const late = x(T) > w - 86;
+    text(g, `${f.toFixed(0)} Hz`, x(T) + (late ? -10 : 10), y(f) - 12, {size: v.wide ? 19 : 16, head: true, color: C.hear, halo: '#05152d', align: late ? 'right' : 'left'});
     text(g, 'The note at the microphone', v.gut, top + 18, {size: v.wide ? 14 : 13, color: C.ink, halo: '#05152d99'});
     if (v.wide) text(g, 'one tick for each ring that arrives', w - v.gut, h - 27, {size: 12, color: C.soft, align: 'right', halo: '#05152d'});
   }
 
   // ---- hands on
-  const place = (x, y) => listenAt(v.E(clamp(x, 14, v.w - 14)), v.N(clamp(y, 40, v.h - v.strip - 6)));
+  function place(x, y) {
+    const right = v.words[0] + 26, bottom = v.words[1] + 66;
+    if (x < right && y < bottom) { if (right - x < bottom - y) x = right; else y = bottom; }
+    listenAt(v.E(clamp(x, 18, v.w - 18)), v.N(clamp(y, v.wide ? 56 : 48, v.h - v.strip - 6)));
+  }
   const told = h('p', {class: 'sr', 'aria-live': 'polite'});
   const tell = () => {
     const near = nearest(track, [mic.x, mic.y, 5]);
@@ -229,9 +245,9 @@ export default async function mount(root) {
     if (s.playing) { s.pause(); stop(); } else s.play();
     pause.textContent = s.playing ? 'Pause' : 'Play';
   });
-  bar.append(hear1, pause);
+  bar.append(h('div', {class: 'play'}, hear1, pause));
   root.append(told);
-  new IntersectionObserver(([e]) => { if (!e.isIntersecting && held) stop(); }).observe(box);
+  watch(box, 0, on => { if (!on && held) stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && held) stop(); });
 
   // ---- the graphics chip
@@ -280,6 +296,6 @@ export default async function mount(root) {
     return me;
   }
   sea = chip();
-  document.fonts?.ready.then(() => { if (v) { paint(); s.redraw(); } });
+  document.fonts?.ready.then(() => { if (v) { measure(); paint(); s.redraw(); } });
   s.redraw();
 }

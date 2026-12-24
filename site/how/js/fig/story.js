@@ -15,12 +15,15 @@ const bend = u => u * u * (3 - 2 * u);
 // The line in five parts. Each gives [x, y] from 0 to 1 across its own picture for u from 0 to 1; a part ends where the
 // next one begins.
 const [hi, lo] = limits(FLY), shape = u => (pass(mix(-46, 46, u), FLY).f - lo) / (hi - lo);
-let sound = 0;                                               // the wave: its note falls just as it does in the next picture
-const wave = Array.from({length: 241}, (_, i) => {
-  const u = i / 240, x = mix(.36, 1, u);
-  sound += mix(.34, .17, bend(u)) * 1.02;
-  return [x, mix(.6, .2, bend(clamp((u - .62) / .38, 0, 1))) + Math.sin(sound) * .12 * Math.min(1, u * 9) * (1 - bend(clamp((u - .55) / .4, 0, 1)))];
-});
+const hum = alone => {                                       // the wave: its note falls just as it does in the next picture
+  let sound = 0;
+  return Array.from({length: 241}, (_, i) => {
+    const u = i / 240, rise = alone ? 0 : bend(clamp((u - .62) / .38, 0, 1)), calmer = alone ? clamp((u - .7) / .3, 0, 1) : clamp((u - .55) / .4, 0, 1);
+    sound += mix(.34, .17, bend(u)) * 1.02;
+    return [mix(.36, alone ? .94 : 1, u), mix(.6, .2, rise) + Math.sin(sound) * .12 * Math.min(1, u * 9) * (1 - bend(calmer))];
+  });
+};
+const wave = hum(false), alone = hum(true);                   // alone: in a picture of its own, with no next one to run into
 const first = shape(0), end = shape(1);
 const curve = Array.from({length: 81}, (_, i) => [i / 80, mix(.82, .2, (shape(i / 80) - end) / (first - end))]);
 const flight = Array.from({length: 61}, (_, i) => { const u = i / 60; return [u, .82 - .6 * bend(u) - .05 * Math.sin(u * Math.PI)]; });
@@ -48,13 +51,14 @@ export default function mount(root) {
   new ResizeObserver(() => { measure(); s.redraw(); }).observe(list);
 
   function draw(g, W, H, t) {
-    const now = calm.matches ? 4.6 : t % ROUND / ROUND * 5.9;            // which picture the light is in, and how far
+    if (t >= ROUND) s.pause();                               // once is enough
+    const now = calm.matches ? 4.6 : Math.min(t / ROUND, 1) * 5.9;            // which picture the light is in, and how far
     cells.forEach(([x, y, w, k], i) => {
       const X = a => x + a * w, Y = b => y + b * k, u = clamp(now - i, 0, 1);
       g.save();
       if (!wide) { g.beginPath(); if (i) g.rect(x, y + 5, w, k - 10); else g.rect(0, y - 40, x + w, k + 35); g.clip(); }
       [plays, picture, sky, places, answer][i](g, X, Y, w, k, u, t);
-      const [pts, color] = PARTS[i];
+      const color = PARTS[i][1], pts = i || wide ? PARTS[i][0] : alone;
       line(g, pts, {X, Y, color, width: wide ? 2.6 : 2.2, alpha: .9});
       if (u > 0 && u < 1 && !calm.matches) {                  // the light
         const n = Math.floor(u * (pts.length - 1)), tail = Math.max(0, n - Math.round(pts.length * .22));

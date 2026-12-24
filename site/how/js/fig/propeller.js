@@ -1,11 +1,12 @@
 // Where a propeller's note comes from: every blade that comes by pushes the air once. Shown sixty times slower than
 // life, so the blades that pass in one second of the picture, times sixty, are the hertz.
-import {stage, C, text, line, dot} from '../lib/stage.js';
-import {h, row, slider, choice, readout} from '../lib/ui.js';
+import {stage, watch, C, text, line, dot} from '../lib/stage.js';
+import {h, row, slider, choice, readout, pausing} from '../lib/ui.js';
 import {TIMBRE, hold, listen} from '../lib/sound.js';
+import {clamp} from '../lib/physics.js';
 
 const SLOW = 60, PARTS = TIMBRE.propeller, SUM = PARTS.reduce((a, b) => a + b, 0);
-// Settings that would give the measured notes (planes.json: 113.4, 126.3 and 84.2 Hz). The settings themselves are not known.
+// Settings that would give the measured notes (planes.json: 113.4, 126.2 and 84.2 Hz). The settings themselves are not known.
 const FITS = {1: {blades: 4, turns: 1700}, 2: {blades: 5, turns: 1515}, 3: {blades: 2, turns: 2525}};
 const push = u => PARTS.reduce((s, a, i) => s + a * Math.cos(2 * Math.PI * (i + 1) * u), 0) / SUM;      // one push each time u passes a whole number
 
@@ -40,8 +41,8 @@ export default function mount(root) {
     g.restore();
 
     // the push as it travels away: 120 pixels a second, whatever the note
-    const pts = [];
-    for (let x = x0; x <= w - 14; x += 1.5) pts.push([x, cy - push(passed - (x - x0) / 120 * wide) * H * .34]);
+    const pts = [], step = clamp(2 / wide, .4, 1.5);         // fine enough for every peak to reach its full height
+    for (let x = x0; x <= w - 14; x += step) pts.push([x, cy - push(passed - (x - x0) / 120 * wide) * H * .34]);
     line(g, pts, {color: C.hear, width: 2.5});
     text(g, 'one push for each blade', w - 14, 22, {size: 12, color: C.hear, align: 'right'});
 
@@ -64,7 +65,7 @@ export default function mount(root) {
   const turns = slider({label: 'Turns a minute', min: 1000, max: 2800, step: 5, value: now.turns, kind: 'know', write: a => a.toLocaleString('en-GB'), change: a => set({turns: a})});
   const hear = listen('Hear it', () => { tone = hold({done: () => { tone = null; }}); tone.set(note()); });
   const sum = readout('The note', 'hear');
-  root.append(row(which, hear), row(blades, turns), h('div', {class: 'readouts'}, sum));
+  root.append(row(which, hear, pausing(s)), row(blades, turns), h('div', {class: 'readouts'}, sum));
 
   function set(change) {
     Object.assign(now, change);
@@ -76,5 +77,5 @@ export default function mount(root) {
     s.redraw();
   }
   set({});
-  new IntersectionObserver(([e]) => { if (!e.isIntersecting) tone?.stop(); }).observe(box);
+  watch(box, 0, on => { if (!on) tone?.stop(); });
 }

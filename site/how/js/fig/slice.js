@@ -125,10 +125,11 @@ export default function mount(root) {
 
     g.imageSmoothingEnabled = true;
     g.drawImage(sheet, P.x, P.y, P.w, P.h);
-    g.fillStyle = '#ffffff1c'; g.fillRect(x0, W.y + W.h, x1 - x0, P.y + P.h - W.y - W.h);
+    const below = x0 < P.x + (small ? 100 : 256) ? P.y : W.y + W.h;           // not through the title between the two
+    g.fillStyle = '#ffffff1c'; g.fillRect(x0, below, x1 - x0, P.y + P.h - below);
     g.strokeStyle = C.ink; g.lineWidth = 1.5;
     g.strokeRect(x0, W.y, x1 - x0, W.h);
-    line(g, [[px, W.y + W.h], [px, P.y + P.h]], {width: 1.2, alpha: .85});
+    line(g, [[px, below], [px, P.y + P.h]], {width: 1.2, alpha: .85});
     const {Y} = axes(g, {...P, tr: [0, SECS], fr: [LO, HI], fx: v => `${v} s`, grid: false,
       xs: small ? [0, 10, 20, 30] : [0, 5, 10, 15, 20, 25, 30], ys: small ? [80, 120, 160, 200] : [60, 80, 100, 120, 140, 160, 180, 200, 220]});
 
@@ -144,14 +145,14 @@ export default function mount(root) {
     g.lineTo(bx, B.y); g.closePath();
     g.fillStyle = C.hear; g.fill();
     line(g, [[bx, B.y], [bx, B.y + B.h]], {color: C.line, width: 1});
-    for (const [name, f] of [['the plane', pass(pos, PLANE).f], ['the hum', (HUMS[0] + HUMS[1]) / 2]]) {
+    for (const [name, f, off] of [['the plane', pass(pos, PLANE).f, small ? -11 : -15], ['the hum', (HUMS[0] + HUMS[1]) / 2, small ? 18 : 22]]) {
       const near = now.subarray(Math.max(0, Math.floor((f - 3 - LO) / (HI - LO) * NF)), Math.floor((f + 3 - LO) / (HI - LO) * NF)), top = Math.max(...near);
-      if (top > 7.5) text(g, small ? name.slice(4) : `${name}, ${f.toFixed(0)} Hz`, B.x + B.w, Y(f) - (small ? 11 : 15), {size: 12, align: 'right', halo: C.bg});
+      if (top > 7.5) text(g, small ? name.slice(4) : `${name}, ${f.toFixed(0)} Hz`, B.x + B.w, Y(f) + off, {size: 12, align: 'right', halo: C.bg});
     }
 
     const label = (words, bx0, y) => text(g, words, bx0, y, {size: small ? 12 : 13, color: C.soft});
     label(small ? 'The sound' : 'The sound: 30 seconds, one long wiggly line', W.x, W.y - 10);
-    label(small ? 'Up close' : `Inside the window, up close: ${words(win)}`, Z.x, Z.y - 10);
+    label(small ? 'Up close' : Z.w < 230 ? `Up close: ${words(win)}` : `Inside the window, up close: ${words(win)}`, Z.x, Z.y - 10);
     label(small ? 'The picture, Hz' : 'The picture: pitch in hertz, against time', P.x, P.y - 10);
     label(small ? 'How much' : 'How much of each pitch', B.x, B.y - 10);
     const note = (str, at, f, dy, align = 'left') => { if (seen[index(at)] === 1) text(g, str, X(at), Y(f) + dy, {size: 12, halo: C.bg, align}); };

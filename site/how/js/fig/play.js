@@ -1,7 +1,7 @@
 // Chapter "play": hide a microphone, and watch the page find it from the sound and the flight log. This file keeps the
 // state, the clock and the controls. The search is play-solve.js, started by play-job.js.
 import {stage, calm, colour} from '../lib/stage.js';
-import {row, choice, button, h} from '../lib/ui.js';
+import {row, choice, button, h, pausing} from '../lib/ui.js';
 import {clamp, random} from '../lib/physics.js';
 import {listen, play, stop} from '../lib/sound.js';
 import {json} from '../lib/data.js';
@@ -58,6 +58,7 @@ export default async function mount(root) {
     value: () => `${metres(Math.abs(run.pin.x))} ${run.pin.x < 0 ? 'west' : 'east'}, ${metres(Math.abs(run.pin.y))} ${run.pin.y < 0 ? 'south' : 'north'} of the middle`,
     move: (x, y) => put(x, y + 18),
   });
+  whole.after(pausing(s));
   s.tap((x, y) => { if (run.phase === 'idle' && y < layout(s.w, s.h).map.h) put(x, y); });
   function put(x, y) {
     const {map} = layout(s.w, s.h);
@@ -100,6 +101,7 @@ export default async function mount(root) {
   /** Shows one step of the finished search once more, and stops at its end. */
   function replay(i) {
     again = i; skip = false;
+    if (!calm.matches) s.play();
     enter(PARTS[i][0]);
     if (calm.matches) { enter(PARTS[i].at(i === 1 || isMet(run) ? -1 : 0)); run.t = last(); run.front = 1; }
     talk.scrollIntoView({block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth'});
@@ -107,6 +109,7 @@ export default async function mount(root) {
 
   // ---- one search
   function press() {
+    if (!calm.matches) s.play();
     if (run.phase === 'idle') go();
     else if (run.phase === 'done') reset();
     else if (again !== null) enter('done');

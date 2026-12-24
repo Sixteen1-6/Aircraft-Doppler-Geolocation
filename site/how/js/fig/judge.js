@@ -27,7 +27,7 @@ export default async function mount(root) {
 
   const box = h('div');
   root.append(box);
-  const s = stage(box, {ratio: 1.86, narrow: .5, draw, label: ''});
+  const s = stage(box, {ratio: 1.86, narrow: .6, draw, label: ''});
 
   function level(k) {                                         // the picture straightened along the line of plane k
     const {ax, image, strip} = parts[k], {f0, curve, late} = now.each[k], mid = planes[k].closest;
@@ -50,7 +50,7 @@ export default async function mount(root) {
   }
 
   function map(g, M, small) {
-    V = view(BOX, M.w, M.h);
+    V = {...view(BOX, M.w, M.h), w: M.w, h: M.h};
     g.save();
     g.beginPath(); g.rect(0, 0, M.w, M.h); g.clip();
     coast(g, data.land, V, M.w, M.h);
@@ -65,8 +65,8 @@ export default async function mount(root) {
       const near = nearest(p.track, [mic.x, mic.y, MIC]);
       line(g, [[V.X(mic.x), V.Y(mic.y)], [V.X(near.at[0]), V.Y(near.at[1])]], {color: C.you, width: 1.5, dash: [4, 5]});
       plane(g, V.X(near.at[0]), V.Y(near.at[1]), near.heading, {size: small ? 24 : 32});
-      const inside = p.track.filter(v => V.X(v[1]) > 10 && V.X(v[1]) < M.w - 90 && V.Y(v[2]) > 30 && V.Y(v[2]) < M.h - 40), q = inside[k ? 0 : inside.length - 1];
-      text(g, `Plane ${k + 1}`, V.X(q[1]) + (k ? 14 : -4), V.Y(q[2]) + (k ? 4 : -14), {bold: true, align: k ? 'left' : 'right', halo: C.sea});
+      const inside = p.track.filter(v => V.X(v[1]) > 10 && V.X(v[1]) < M.w - 10 && V.Y(v[2]) > 30 && V.Y(v[2]) < M.h - 40), q = inside[k ? 0 : inside.length - 1];
+      text(g, `Plane ${k + 1}`, k ? V.X(q[1]) + 14 : M.w - 10, V.Y(q[2]) + (k ? 4 : -14), {bold: true, align: k ? 'left' : 'right', halo: C.sea});
     });
     if (walk) for (const [x, y] of walk.around) { g.strokeStyle = C.ink; g.lineWidth = 1; g.strokeRect(V.X(x) - 3, V.Y(y) - 3, 6, 6); }
     if (state === 'shown') { dot(g, V.X(0), V.Y(0), 7, null, C.ink); }
@@ -110,7 +110,7 @@ export default async function mount(root) {
     text(g, feel, B.x + (small ? 86 : 138), B.y + (small ? 15 : 27), {size: small ? 13 : 17, bold: true});
     g.fillStyle = '#ffffff1c'; g.fillRect(B.x, y, B.w, high);
     g.fillStyle = C.you; g.fillRect(B.x, y, X(now.total) - B.x, high);
-    const [any, real] = small ? ['random places', 'real microphone'] : [`random places get about ${RANDOM}`, `the real microphone gets ${best.toFixed(1)}`];
+    const [any, real] = B.w < 440 ? ['random places', 'real microphone'] : [`random places get about ${RANDOM}`, `the real microphone gets ${best.toFixed(1)}`];
     for (const [v, words, align] of [[RANDOM, any, 'center'], [best, real, 'right']]) {
       g.fillStyle = C.ink; g.fillRect(X(v) - 1, y - 4, 2, high + 8);
       text(g, words, X(v), y + high + 8, {size: 12, color: C.soft, align, base: 'top'});
@@ -119,7 +119,8 @@ export default async function mount(root) {
 
   // ---- moving
   function put(x, y, detail = 'quick') {
-    mic.x = clamp(x, BOX[0], BOX[2]); mic.y = clamp(y, BOX[1], BOX[3]);
+    const [west, south, east, north] = V ? [V.E(16), V.N(V.h - 8), V.E(V.w - 16), V.N(46)] : BOX;             // the pin stays on the map
+    mic.x = clamp(x, west, east); mic.y = clamp(y, south, north);
     now = score(mic.x, mic.y, detail);
     level(0); level(1);
     const key = `${Math.round(mic.x / 450)},${Math.round(mic.y / 450)}`, old = trail.get(key);
@@ -128,23 +129,25 @@ export default async function mount(root) {
     if (now.total > best - 1.2) feel = 'That is it.';
     s.redraw();
   }
+  const show = () => { if (s.w < 560) box.scrollIntoView({block: 'nearest'}); };             // on a phone some buttons are far below the picture
   const away = () => Math.hypot(mic.x, mic.y);
   function words() {
     const [a, b] = now.each.map((e, k) => e.s / score.best[k]);
     const both = a > .85 && b > .85, one = a > .7 && b < .6, two = b > .7 && a < .6;
-    say.textContent = state === 'stuck' ? `Stuck at ${now.total.toFixed(1)} dB: a step in any direction makes it worse. This is a small hill far from the big one, `
+    const what = state === 'stuck' ? `Stuck at ${now.total.toFixed(1)} dB: a step in any direction makes it worse. This is a small hill far from the big one, `
       + `${km(away())} from the real microphone. That is why the search starts only where two planes fit.`
       : both ? `Both strips hold a straight, bright bar. ${state === 'shown' ? 'This is where the recording was made.'
         : `You are ${away() < 1000 ? `${Math.max(10, Math.round(away() / 10) * 10)} m` : km(away())} from the real microphone.`}`
         : one ? 'The first strip is bright and level, the second is not. Plane 1 fits here, plane 2 doesn’t.'
           : two ? 'The second strip is bright and level, the first is not. Plane 2 fits here, plane 1 doesn’t.'
             : 'Neither line lies on the bright curves yet. Move the microphone so that both strips turn into a straight bright bar.';
+    if (say.textContent !== what) say.textContent = what;
     grip.el.setAttribute('aria-valuetext', `${now.total.toFixed(1)} decibels`);
     s.say(`Map with a microphone you can move, and the recording around both planes. Score ${now.total.toFixed(1)} decibels. ${say.textContent}`);
   }
   function stop() { walk = null; go.textContent = 'Let the program climb'; }
   function glide(x, y, done = () => {}) {                     // move there so the eye can follow
-    stop(); state = 'free';
+    stop(); state = 'free'; show();
     const from = {...mic}, t0 = performance.now(), mine = ++trip;
     const step = t => {
       if (mine !== trip) return;
@@ -157,7 +160,7 @@ export default async function mount(root) {
   function climbing() {
     trip++;
     if (walk) { stop(); words(); s.redraw(); return; }
-    state = 'free';
+    state = 'free'; show();
     const w = walk = climb(score, mic.x, mic.y);
     go.textContent = 'Stop';
     let last = 0;

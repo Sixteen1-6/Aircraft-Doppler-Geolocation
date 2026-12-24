@@ -38,15 +38,17 @@ export default async function mount(root) {
   let tween = 0, timer = 0, B = null;
   const moments = () => now.ask === 'both' ? [FOURTH, THIRD] : [now.m], pair = () => now.ask === 'both' ? 2 : 1;
 
-  const box = h('div');
+  const box = h('div'), low = h('div'), below = h('div', {class: 'below', hidden: true}, low);         // below: the tally's own picture on narrow screens
   root.classList.add('hold');
   root.append(box);
-  const s = stage(box, {ratio: 1.72, narrow: .62, draw});
+  const s = stage(box, {ratio: 1.72, narrow: .96, draw});
+  const s2 = stage(low, {ratio: 2.8, narrow: 1.6, label: 'How many of the 25 places have a plane at a random moment: none, one, two or more.',
+    draw: (g, w, hh) => tally(g, {x: 16, y: 72, w: w - 32, h: hh - 130}, w < 560, 26)});
 
   function draw(g, w, hh) {
-    const small = w < 560, R = small ? {y: 92, h: hh * .62 - 92} : {y: 104, h: hh - 104 - 46}, ms = moments();
-    const O = small ? {x: 26, w: w * .47 - 26} : {x: 46, w: w * .42}, Z = small ? {x: w * .47 + 16, w: w * .53 - 28} : {x: O.x + O.w + 34, w: w * .215};
-    const H = small ? {x: 16, y: hh * .62 + 84, w: w - 32, h: hh * .38 - 146} : {x: Z.x + Z.w + 48, y: 104, w: w - Z.x - Z.w - 74, h: hh - 104 - 98};
+    const small = w < 560, apart = w < 1060, R = small ? {y: 92, h: hh - 92 - 32} : {y: 104, h: hh - 104 - 46}, ms = moments();
+    const O = small ? {x: 26, w: w * .47 - 26} : {x: 46, w: apart ? w * .56 - 46 : w * .4};
+    const x = O.x + O.w + (small ? 16 : 34), Z = {x, w: apart ? w - x - (small ? 12 : 20) : w * .19};
     const all = ms.map(fits);
     B = {
       small, R, O, Z, ms, all, lit: spots.map((_, i) => all.every(f => f[i])), rh: R.h / N, end: R.y + R.h, sec: 2 * NEAR / Z.w,
@@ -56,24 +58,25 @@ export default async function mount(root) {
     closeup(g);
     matches(g);
     marker(g);
-    tally(g, H);
+    below.hidden = !apart;
+    if (apart) s2.redraw(); else tally(g, {x: Z.x + Z.w + 44, y: 104, w: w - Z.x - Z.w - 70, h: hh - 104 - 98}, false, 26);
   }
 
   // three hours, 25 places
   function hours(g) {
-    const {small, O, R, X, Y, lit, end} = B, tiny = {size: 12, color: C.soft};
+    const {small, O, R, X, Y, lit, end, ms, rh} = B, tiny = {size: 12, color: C.soft}, tight = O.w < 450, mid = X((SEARCH[0] + SEARCH[1]) / 2) + 12;
     g.fillStyle = C.sea; g.fillRect(O.x, R.y - 4, O.w, R.h + 8);
     g.fillStyle = C.lift; g.fillRect(X(0), R.y - 4, X(3600) - X(0), R.h + 8);
-    text(g, small ? '25 places' : '25 places, the best-sounding one on top. A dot is a plane passing by', O.x, small ? 20 : 26, {color: C.soft, size: small ? 12 : 13});
+    text(g, small ? '25 places' : `25 places, the best-sounding one on top${tight ? '' : '. A dot is a plane passing by'}`, O.x, small ? 20 : 26, {color: C.soft, size: small ? 12 : 13});
     for (const t of SEARCH) line(g, [[X(t), R.y - 4], [X(t), end + 4]], {color: C.hear, width: 1, alpha: .45});
-    if (small) SEARCH.forEach((t, i) => text(g, i + 1, X(t), R.y - 10, {size: 12, color: C.hear, align: 'center'}));
-    else text(g, 'planes 1 and 2', X((SEARCH[0] + SEARCH[1]) / 2) + 12, R.y - 11, {size: 12, color: C.hear, align: 'center', halo: C.bg});
+    if (small) SEARCH.forEach((t, i) => ms.every(m => Math.abs(X(m) - X(t)) > 9) && text(g, i + 1, X(t), R.y - 10, {size: 12, color: C.hear, align: 'center'}));
+    else if (ms.every(m => Math.abs(X(m) - mid) > 60)) text(g, 'planes 1 and 2', mid, R.y - 11, {size: 12, color: C.hear, align: 'center', halo: C.bg});
     spots.forEach((p, i) => {
       line(g, [[O.x, Y(i)], [O.x + O.w, Y(i)]], {color: C.faint, width: 1});
-      if (!small || i % 5 === 4 || !i) text(g, i + 1, O.x - 7, Y(i), {size: 12, color: lit[i] ? C.you : C.soft, bold: lit[i], align: 'right', base: 'middle'});
+      if (rh > 14 || i % 5 === 4 || !i) text(g, i + 1, O.x - 7, Y(i), {size: 12, color: lit[i] ? C.you : C.soft, bold: lit[i], align: 'right', base: 'middle'});
       for (const [t, d] of p.planes) dot(g, X(t), Y(i), mix(small ? 2.2 : 3.1, small ? 1.2 : 1.5, d / 10000), '#ffffffc0');
     });
-    const names = small ? ['−1 h', 'start', 'end', '+1 h'] : ['an hour before', 'recording starts', 'recording ends', 'an hour after'];
+    const names = tight ? ['−1 h', 'start', 'end', '+1 h'] : ['an hour before', 'recording starts', 'recording ends', 'an hour after'];
     [from, 0, 3600, to].forEach((t, i) => text(g, names[i], X(t), end + 11, {...tiny, align: ['left', 'center', 'center', 'right'][i], base: 'top'}));
     if (thrown.length) for (const m of thrown.at(-1).ms) dot(g, X(m), end + 4, 2, C.ink);
   }
@@ -108,14 +111,16 @@ export default async function mount(root) {
   // the places that fit, named when they are few
   function matches(g) {
     const {small, O, Z, Y, rh, lit, ms} = B, few = lit.filter(Boolean).length < (small ? 4 : 9);
+    let left = false;                                         // rows close together: every second name goes to the left
     spots.forEach((p, i) => {
       if (!lit[i]) return;
       g.fillStyle = `${C.you}40`;
       g.fillRect(O.x, Y(i) - rh / 2, O.w, rh); g.fillRect(Z.x, Y(i) - rh / 2, Z.w, rh);
       if (!few) return;
-      const real = i === TRUE, x = ms.length > 1 ? O.x + O.w - 6 : Z.x + Z.w - 6, words = real ? `${small ? '' : 'the '}real place` : `${far(p)}${small ? '' : ' away'}`;
-      const tw = text(g, words, x, Y(i), {size: 12, align: 'right', base: 'middle', bold: true, halo: C.sea});
-      if (real && !small) pin(g, x - tw - 11, Y(i) + 7, {size: .45});
+      left = rh < 14 && lit[i - 1] && !left;
+      const real = i === TRUE, E = ms.length > 1 ? O : Z, x = left ? E.x + 6 : E.x + E.w - 6, words = real ? `${small ? '' : 'the '}real place` : `${far(p)}${small ? '' : ' away'}`;
+      const tw = text(g, words, x, Y(i), {size: 12, align: left ? 'left' : 'right', base: 'middle', bold: true, halo: C.sea});
+      if (real && E.w > 215) pin(g, left ? x + tw + 11 : x - tw - 11, Y(i) + 7, {size: .45});
     });
   }
 
@@ -124,35 +129,36 @@ export default async function mount(root) {
     const {small, O, R, X, ms, end} = B, look = {size: 13, color: C.hear, bold: true, halo: C.bg};
     for (const m of ms) line(g, [[X(m), R.y - 20], [X(m), end + 4]], {color: C.hear, width: 2.5});
     for (const m of ms) dot(g, X(m), R.y - 24, 7, C.hear, C.ink);
-    if (ms.length > 1) ms.forEach((m, j) => text(g, short(m), X(m) + (j ? -7 : 7), R.y - 52, {...look, align: j ? 'left' : 'right'}));
+    if (ms.length > 1) ms.forEach((m, j) => text(g, short(m), X(m) + (j ? 1 : -1), R.y - 52, {...look, align: j ? 'left' : 'right'}));
     else text(g, small ? short(ms[0]) : when(ms[0]), clamp(X(ms[0]), O.x + (small ? 18 : 78), O.x + O.w - (small ? 20 : 78)), R.y - 53, {...look, align: 'center'});
   }
 
   // how often luck does it: one dot for each random moment, the outline is where 100 dots end up on average
-  function tally(g, H) {
-    const {small, ms} = B, two = ms.length > 1, v = share[ms.length], cols = v.length, cw = H.w / cols, n = two ? 6 : 2;
-    const sp = Math.min(cw * .84 / n, H.h / Math.ceil(Math.max(...v) * 100 / n + 2)), base = H.y + H.h, mid = k => H.x + (k + .5) * cw;
+  function tally(g, H, small, top) {
+    const ms = moments(), two = ms.length > 1, v = share[ms.length], cols = v.length, cw = H.w / cols, most = Math.max(...v) * 100;
+    const size = n => Math.min(cw * .84 / n, H.h / (most / n + 2)), n = [2, 3, 4, 5, 6, 7, 8, 9, 10].reduce((a, b) => size(b) > size(a) ? b : a);   // dots in a row
+    const sp = Math.min(24, size(n)), base = H.y + H.h, mid = k => H.x + (k + .5) * cw;
     const real = two ? count(FOURTH, THIRD) : count(now.ask === 'fourth' ? FOURTH : THIRD), got = Array(cols).fill(0);
-    text(g, two ? 'Asked at 100 random pairs of moments' : 'Asked at 100 random moments', H.x, small ? H.y - 40 : 26, {bold: true, size: 13});
-    text(g, thrown.length ? `${thrown.length} asked so far, one dot each` : 'The outlines show what to expect', H.x, small ? H.y - 22 : 46, {size: 12, color: C.soft});
+    text(g, two ? 'Asked at 100 random pairs of moments' : 'Asked at 100 random moments', H.x, top, {bold: true, size: 13});
+    text(g, thrown.length ? `${thrown.length} asked so far, one dot each` : 'The outlines show what to expect', H.x, top + 20, {size: 12, color: C.soft});
     for (const {k: many} of thrown) {
       const k = Math.min(cols - 1, many), i = got[k]++;
       dot(g, mid(k) + (i % n - (n - 1) / 2) * sp, base - (Math.floor(i / n) + .5) * sp, sp * .38, C.know);
     }
     v.forEach((x, k) => {
-      const top = x * 100 / n * sp, here = k === real;
+      const high = x * 100 / n * sp, here = k === real;
       g.strokeStyle = C.line; g.lineWidth = 1.5;
-      g.strokeRect(mid(k) - n * sp / 2 - 2, base - top - 1, n * sp + 4, top + 1);
-      if (x >= .005) text(g, (x * 100).toFixed(0), mid(k), base - Math.max(top, Math.ceil(got[k] / n) * sp) - 8, {size: 12, color: C.soft, align: 'center'});
+      g.strokeRect(mid(k) - n * sp / 2 - 2, base - high - 1, n * sp + 4, high + 1);
+      if (x >= .005) text(g, (x * 100).toFixed(0), mid(k), base - Math.max(high, Math.ceil(got[k] / n) * sp) - 8, {size: 12, color: C.soft, align: 'center'});
       text(g, k === cols - 1 ? `${k}+` : k, mid(k), base + 8, {size: 13, align: 'center', base: 'top', bold: here, color: here ? C.ink : C.soft});
     });
     const rx = mid(real), words = two ? 'the two real moments' : `at ${short(now.ask === 'fourth' ? FOURTH : THIRD)}`;
     line(g, [[rx - 9, base + 27], [rx + 9, base + 27]], {color: C.hear, width: 3});
     text(g, words, clamp(rx, H.x + 34, H.x + H.w - 60), base + 35, {size: 12, color: C.hear, align: 'center', base: 'top', bold: true});
-    text(g, 'places that have a plane', H.x + H.w, base + (small ? 35 : 58), {size: 12, color: C.soft, align: 'right', base: 'top'});
+    text(g, small && two ? 'places' : 'places that have a plane', H.x + H.w, base + (H.y > 90 ? 58 : 35), {size: 12, color: C.soft, align: 'right', base: 'top'});
   }
 
-  const mmss = m => clock(m === THIRD ? m : Math.round(m));   // 23:28.8 is written 23:28, as everywhere on the page
+  const mmss = m => clock(m === THIRD ? Math.floor(m) : m);   // 23:28.8 is written 23:28, as everywhere on the page
   const short = m => m < 0 ? `−${mmss(-m)}` : m > 3600 ? `+${mmss(m - 3600)}` : mmss(m);
   const when = m => NAMES[m] ? `${short(m)}, ${NAMES[m]}` : m < 0 ? `${mmss(-m)} before the start` : m > 3600 ? `${mmss(m - 3600)} after the end` : `at ${mmss(m)}`;
   const far = p => `${Math.round(p.km).toLocaleString('en-GB')} km`;
@@ -178,7 +184,7 @@ export default async function mount(root) {
   const one = button('One random moment', () => throwAt(1)), many = button('100 random moments', () => throwAt(100), {main: true});
   const here = readout('Places with a plane now', 'you'), usual = readout('Measured at random moments'), wrong = readout('Estimated from the traffic');
   const note = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(ask, many, one), h('div', {class: 'readouts'}, here, usual, wrong), tries([
+  root.append(row(ask, many, one), below, h('div', {class: 'readouts'}, here, usual, wrong), tries([
     [`Ask at ${mmss(SEARCH[0])}, plane 1’s own moment`, () => slide(SEARCH[0])],
     ['Find the luckiest second', () => slide(luckiest)],
     ['Now ask with two planes', () => { ask.value = 'both'; pick('both'); throwAt(100); }],

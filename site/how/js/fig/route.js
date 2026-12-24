@@ -80,13 +80,14 @@ export default function mount(root) {
       g.restore();
     }
     for (let i = 0; i < N; i++) for (let j = 0; j < ROWS; j++) {
-      const v = L[i][j], known = i < done, fresh = i === done - 1 && done > 1 ? ease(grow) : 1, c = Math.round(34 + v / 9 * 221) * 4;
+      const v = L[i][j], known = i < done, fresh = i === done - 1 && done > 1 ? ease(grow) : 1, c = Math.round(34 + (v / 9) ** 1.25 * 221) * 4;
+      const lit = !walk || on(i, j) || look(i, j) || source(i, j);
       g.save();
-      g.globalAlpha = !walk || on(i, j) || look(i, j) || source(i, j) ? 1 : .36;
+      g.globalAlpha = lit ? 1 : .36;
       g.fillStyle = `rgb(${BLUES[c]}, ${BLUES[c + 1]}, ${BLUES[c + 2]})`;
       g.beginPath(); g.roundRect(X(i) - bw / 2, Y(j) - bh / 2, bw, bh, 6); g.fill();
       if (look(i, j)) ring(i, j, 4, 2);
-      const color = v >= 5 ? INK : C.ink, dx = -bw / 2 + 7, dy = -bh / 2 + 14, u = known ? fresh : 0;
+      const color = lit && v >= 5 ? INK : C.ink, dx = -bw / 2 + 7, dy = -bh / 2 + 14, u = known ? fresh : 0;
       text(g, String(v), X(i) + dx * u, Y(j) + (dy - 5) * u, {size: known ? 12 + 5 * (1 - u) : small ? 16 : 17, color, align: u > .5 ? 'left' : 'center', base: 'middle'});
       if (known) {
         g.globalAlpha *= fresh;

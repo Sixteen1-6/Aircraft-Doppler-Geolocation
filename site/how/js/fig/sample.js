@@ -31,14 +31,14 @@ export default function mount(root) {
   const s = stage(box, {ratio: 2.2, narrow: .9, draw, label: ''});
 
   function draw(g, w, h, t, dt) {
-    const small = w < 560, m = small ? 20 : 64, W = w - 2 * m, foot = h - (small ? 136 : 142), top = small ? 74 : 72, bw = W / (now.n + 1);
+    const small = w < 560, stack = w < 900, m = small ? 26 : stack ? 40 : 64, W = w - 2 * m, foot = h - (small ? 142 : 148), top = stack ? 74 : 72, bw = W / (now.n + 1);
     if (left && (goal += dt * 34) >= 1) while (goal >= 1 && left) { one = invent(); made.push(one.filter(Boolean).length); left--; goal--; }
     if (!left && s.playing) s.pause();
 
     // the last invented test: one box for each recording
-    const size = Math.min(26, (W - 4 * now.n) / now.n), rowY = small ? 34 : 24;
-    text(g, one.length ? `Invented test ${made.length}: ${made.at(-1)} of ${now.n} right` : `One test: ${now.n} recordings`, m, small ? 22 : rowY + size / 2, {size: small ? 13 : 15, color: C.soft, base: small ? 'alphabetic' : 'middle'});
-    const x0 = small ? m : w - m - now.n * (size + 4) + 4;
+    const size = Math.min(stack ? 22 : 26, (W - 4 * now.n) / now.n), rowY = stack ? 34 : 24, about = {size: small ? 13 : 15, color: C.soft, base: stack ? 'alphabetic' : 'middle'};
+    text(g, one.length ? `Invented test ${made.length}: ${made.at(-1)} of ${now.n} right` : `One test: ${now.n} recordings`, m, stack ? 24 : rowY + size / 2, about);
+    const x0 = stack ? m : w - m - now.n * (size + 4) + 4;
     for (let i = 0; i < now.n; i++) {
       g.beginPath(); g.roundRect(x0 + i * (size + 4), rowY, size, size, 4);
       if (one[i]) { g.fillStyle = C.ink; g.fill(); } else { g.strokeStyle = C.line; g.lineWidth = 1.5; g.stroke(); }
@@ -46,15 +46,20 @@ export default function mount(root) {
 
     // the bars, in tests out of 100
     const all = Array.from({length: now.n + 1}, (_, r) => chance(r, now.n, p)), tallest = Math.max(...all, .16);
-    const unit = Math.min(small ? 7 : 14, (foot - top - 26) / (tallest * 104)), tally = all.map((_, r) => made.filter(x => x === r).length);
+    const tally = all.map((_, r) => made.filter(x => x === r).length), unit = Math.min(h < 420 ? 7 : 14, (foot - top - 26) / Math.max(tallest * 118, ...tally));
     const X = r => m + bw * (r + .5), bar = Math.min(34, bw * .78);
     all.forEach((q, r) => {
       const y = q * 100 * unit, is = r === now.r;
       g.fillStyle = is ? C.you : C.youDim;
       g.beginPath(); g.roundRect(X(r) - bar / 2, foot - y, bar, y, [4, 4, 0, 0]); g.fill();
-      if (q >= .005 && !(small && now.n > 10 && !is)) text(g, String(Math.round(q * 100)), X(r), foot - Math.max(y, tally[r] * unit) - 7, {size: is ? 15 : 12, bold: is, color: is ? C.ink : C.soft, align: 'center', halo: C.bg});
       for (let k = 0; k < tally[r]; k++) dot(g, X(r), foot - (k + .5) * unit, Math.min(4, unit * .42), C.ink);
       if (!(small && now.n > 10 && r % 5)) text(g, String(r), X(r), foot + 17, {size: is ? 15 : 13, bold: is, align: 'center', color: is ? C.ink : C.soft});
+    });
+    all.forEach((q, r) => {                                   // the number on top of each bar, above its dots and, where bars are thin, its neighbours'
+      const is = r === now.r, near = bw < 22 ? [r - 1, r, r + 1] : [r];
+      if (q < .005 || (small && now.n > 10 && !is)) return;
+      const up = Math.max(q * 100, ...near.map(i => tally[i] || 0)) * unit;
+      text(g, String(Math.round(q * 100)), X(r), foot - up - 7, {size: is ? 15 : 12, bold: is, color: is ? C.ink : C.soft, align: 'center', halo: C.bg});
     });
     line(g, [[m, foot], [w - m, foot]], {color: C.line, width: 1});
     text(g, 'right ones in the test', w - m, foot + (small ? 35 : 36), {size: 12, color: C.soft, align: 'right'});
@@ -62,13 +67,18 @@ export default function mount(root) {
     line(g, [[nx, foot + 23], [nx, foot + 28]], {width: 2});
     text(g, note, nx, foot + 42, {size: 13, bold: true, align: now.r < 2 && small ? 'left' : 'center'});
 
-    // the rate: anything from never to always
+    // the rate: anything from never to always. The words under the line make way for the handle.
     const y = h - 40, P = q => m + q * W, [a, b] = now.sure;
     line(g, [[P(0), y], [P(1), y]], {color: C.line, width: 2});
     line(g, [[P(a), y], [P(b), y]], {color: C.you, width: 9, alpha: .5});
-    for (const q of [0, .25, .5, .75, 1]) text(g, q ? q === 1 ? 'always' : pct(q) : 'never', P(q), y + 27, {size: 12, color: C.soft, align: q === 0 ? 'left' : q === 1 ? 'right' : 'center'});
+    for (const q of [0, .25, .5, .75, 1]) {
+      const side = q === 0 ? 1 : q === 1 ? -1 : 0;
+      g.globalAlpha = clamp((Math.abs(P(q) + side * 18 - P(p)) - 40) / 12, 0, 1);
+      text(g, side ? side > 0 ? 'never' : 'always' : pct(q), P(q), y + 27, {size: 12, color: C.soft, align: side ? side > 0 ? 'left' : 'right' : 'center'});
+    }
+    g.globalAlpha = 1;
     dot(g, P(p), y, 11, C.you, C.ink);
-    text(g, `true rate: ${pct(p)}`, clamp(P(p), m + 62, w - m - 62), y - 20, {size: 14, bold: true, align: 'center', color: C.you, halo: C.bg});
+    text(g, `true rate: ${pct(p)}`, clamp(P(p), m + 62, w - m - 62), y - 30, {size: 14, bold: true, align: 'center', color: C.you, halo: C.bg});
     B = {P, y, m, W};
   }
   const next = random(seed), invent = () => Array.from({length: now.n}, () => next() < p);
@@ -98,7 +108,7 @@ export default function mount(root) {
     more.set(often(high), `${r} or more`);
     said.textContent = p < a ? `If the program were right only ${pct(p)} of the time, ${r} of ${n} would be a surprise: so many right ones hardly ever happen.`
       : p > b ? `If the program were right ${pct(p)} of the time, ${r} of ${n} would be a surprise: so few right ones hardly ever happen.`
-        : `If the program were right ${pct(p)} of the time, ${r} of ${n} would be no surprise. The same is true for every rate on the pink band, from ${pct(a)} to ${pct(b)}.`;
+        : `Our result, ${r} of ${n}, fits a true rate of ${pct(p)}. It fits every other rate on the pink band too, from ${pct(a)} to ${pct(b)}.`;
     s.say(`Bars for 0 to ${n} right recordings, if the true rate were ${pct(p)}. Our result was ${r}.`);
   }
   s.handle({at: () => B ? [B.P(p), B.y] : [0, 0], label: 'The true rate', hint: true, cursor: 'ew-resize', value: () => pct(p),

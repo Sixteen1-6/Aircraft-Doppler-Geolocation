@@ -6,10 +6,13 @@ import {row, button, choice, slider, h} from '../lib/ui.js';
 import {clamp, mix, ease} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
-import {HEARD, GAP, SLACK, lockAt, bars, square} from './side.js';
+import {HEARD, GAP, SLACK, lockAt, bars, square, touch, corner} from './side.js';
 
 const STEP = .5, ENDS = 3;                                    // s between two moments of the trail; how far the scales go, in gate half-widths
-const PLACES = [['Connecticut', -8200, 14300], ['Long Island Sound', 8200, 10200], ['Long Island', 9800, -11800]];
+const PLACES = [                                              // on a wide map and on a phone
+  [['Connecticut', -8200, 14300], ['Long Island Sound', 8200, 10200], ['Long Island', 9800, -11800]],
+  [['Long Island Sound', 10400, 10200], ['Long Island', 12700, 700]],
+];
 
 /** What the lock shows now, for the picture in the deeper part: now, and functions to call when it changes. */
 export const shared = {now: null, tell: new Set()};
@@ -20,11 +23,12 @@ const minutes = t => `${Math.floor(Math.round(t) / 60)} min ${Math.round(t) % 60
 const far = d => `${(d / 1000).toFixed(d < 99500 ? 1 : 0)} km`;
 
 export default async function mount(root) {
-  const {planes, others, land} = await json('planes.json');
-  const pairs = {                                              // the jets: picked by hand from all aircraft of that hour
-    real: {a: planes[0], b: planes[1], names: ['Plane 1', 'Plane 2'], from: -60, to: 70, at: -22, see: [-19000, -15500, 17000, 15500]},
-    never: {a: others[152], b: others[71], names: ['Jet A', 'Jet B'], from: -1356, to: -1247, at: -1330, see: [-29000, -18500, 7000, 12500]},
-    luck: {a: others[88], b: others[22], names: ['Jet C', 'Jet D'], from: 408, to: 520, at: 424, see: [-20000, -25000, 16000, 6000]},
+  const {planes, others, land, box} = await json('planes.json');
+  // The jets: picked by hand from all aircraft of that hour. see: the part of the map to show, on a wide map and on a phone.
+  const pairs = {
+    real: {a: planes[0], b: planes[1], names: ['Plane 1', 'Plane 2'], from: -60, to: 70, at: -22, see: [[-19000, -15500, 17000, 15500], [-16000, -11000, 17300, 12700]]},
+    never: {a: others[152], b: others[71], names: ['Jet A', 'Jet B'], from: -1356, to: -1247, at: -1330, see: [[-29000, -18500, 7000, 12500], [-32000, -15800, 7800, 12600]]},
+    luck: {a: others[88], b: others[21], names: ['Jet C', 'Jet D'], from: 408, to: 520, at: 424, see: [[-20000, -25000, 16000, 6000], [-21000, -24500, 17000, 2500]]},
   };
   for (const p of Object.values(pairs)) {
     p.run = Array.from({length: Math.round((p.to - p.from) / STEP) + 1}, (_, i) => lockAt(p.a.track, p.b.track, p.from + i * STEP));
@@ -32,19 +36,19 @@ export default async function mount(root) {
     p.open = open.length ? [open[0].s, open.at(-1).s] : null;
     p.lo = p.hi = p.at;                                        // the start times seen so far
   }
-  let p = pairs.real, m = lockAt(p.a.track, p.b.track, p.at), cam = [...p.see], drop = 0, ring = 0, tried = false;
+  let p = pairs.real, m = lockAt(p.a.track, p.b.track, p.at), cam = p.see, drop = 0, ring = 0, tried = false;
   let V = null, M = null;
 
   const host = h('div');
   root.classList.add('hold');
   root.append(host);
-  const s = stage(host, {ratio: root.clientWidth < 900 ? 1.35 : 1.9, narrow: .66, draw});
+  const s = stage(host, {ratio: root.clientWidth < 900 ? 1.75 : 1.9, narrow: .66, draw});
 
   // ---- the drawing
   function draw(g, w, h) {
     const small = w < 560;
-    M = small ? {w, h: h * .47} : {w: w * (w < 900 ? .56 : .62), h};
-    V = view(cam, M.w, M.h);
+    M = small ? {w, h: h * .5} : {w: w * (w < 900 ? .56 : .62), h};
+    V = look(cam[+small]);
     g.save();
     g.beginPath(); g.rect(0, 0, M.w, M.h); g.clip();
     map(g, small);
@@ -53,10 +57,20 @@ export default async function mount(root) {
     lock(g, small ? {x: 16, y: M.h, w: w - 32, h: h - M.h} : {x: M.w + pad, y: 0, w: w - M.w - 2 * pad, h}, small);
   }
 
+  /** All of see on the map, moved a little where the coast in the data ends. */
+  function look(see) {
+    const k = Math.max(Math.min(M.w / (see[2] - see[0]), M.h / (see[3] - see[1])), M.w / (box[2] - box[0]), M.h / (box[3] - box[1]));
+    const half = [M.w / 2 / k, M.h / 2 / k], at = [0, 1].map(i => clamp((see[i] + see[i + 2]) / 2, box[i] + half[i], box[i + 2] - half[i]));
+    return view([at[0] - half[0], at[1] - half[1], at[0] + half[0], at[1] + half[1]], M.w, M.h);
+  }
   function map(g, small) {
     coast(g, land, V, M.w, M.h);
-    for (const [name, x, y] of PLACES) if (V.X(x) > 60 && V.X(x) < M.w - 60 && V.Y(y) > 14) text(g, name, V.X(x), V.Y(y), {size: 12, color: C.soft, align: 'center'});
-    const X = V.X(m.x), Y = V.Y(m.y), both = [[m.a, p.a, m.d1], [m.b, p.b, m.d2]];
+    const X = V.X(m.x), Y = V.Y(m.y), both = [[m.a, p.a, m.d1], [m.b, p.b, m.d2]], taken = [[X - 14, Y - 44, X + 14, Y]];      // where the pin, the planes and words stand
+    both.forEach(([q], i) => { const x = V.X(q.p[0]), y = V.Y(q.p[1]); taken.push([x - 16, y - 16, x + 16, y + 16, i]); });
+    const say = (words, x, y, style) => {
+      const long = text(g, words, x, y, {size: 12, halo: C.sea, ...style}), left = x - {left: 0, center: .5, right: 1}[style.align] * long;
+      taken.push([left - 4, y - 14, left + long + 4, y + 8]);
+    };
     for (const [, who] of both) line(g, who.track.map(q => [V.X(q[1]), V.Y(q[2])]), {color: C.know, width: 1.6, alpha: .55});
 
     const seen = p.run.filter(q => q.s >= p.lo - .01 && q.s <= p.hi + .01), at = q => [V.X(q.x), V.Y(q.y)];
@@ -75,31 +89,40 @@ export default async function mount(root) {
       if (long < 90) return;
       const other = both[1 - i][0].p, out = Math.sign((X - x) * (V.Y(other[1]) - y) - (Y - y) * (V.X(other[0]) - x)) || 1;
       const nx = out * (Y - y) / long, ny = -out * (X - x) / long, u = Math.min(.5, .3 * Math.min(M.w, M.h) / long);       // beside the line, on its outer side
-      const align = nx > .3 ? 'left' : nx < -.3 ? 'right' : 'center';
-      text(g, far(d), x + (X - x) * u + nx * 12, y + (Y - y) * u + ny * 12, {color: C.you, bold: true, align, base: 'middle', halo: C.sea});
-    });
-    both.forEach(([q], i) => {                                 // the name stands between the path and the pink line, on the free side
-      const [e, n] = q.u, x = V.X(q.p[0]), y = V.Y(q.p[1]), side = X < x ? 1 : -1, away = small ? 17 : 24;
-      const [a, b] = Math.abs(e + n) > Math.abs(e - n) ? [e + n, n - e] : [e - n, n + e], k = away * side * Math.sign(a);
-      const at = {align: side > 0 ? 'left' : 'right', halo: C.sea};
-      plane(g, x, y, Math.atan2(e, n), {size: small ? 28 : 36});
-      text(g, p.names[i], x + a * k, y - b * k + (small ? 4 : -2), {size: small ? 12 : 14, bold: true, ...at});
-      if (!small) text(g, clock(q.t), x + a * k, y - b * k + 15, {size: 12, ...at});
+      const align = nx > .3 ? 'left' : nx < -.3 ? 'right' : 'center', [before, after] = {left: [6, 62], right: [62, 6], center: [34, 34]}[align];
+      const tx = clamp(x + (X - x) * u + nx * 12, before, M.w - after), ty = clamp(y + (Y - y) * u + ny * 12, 14, M.h - 14);
+      say(far(d), tx, ty, {size: 13, color: C.you, bold: true, align, base: 'middle'});
     });
     if (tried && p === pairs.real) {
       dot(g, V.X(0), V.Y(0), 4, C.ink, C.bg);
-      ['the real', 'microphone'].forEach((w, i) => text(g, w, V.X(0) - 8, V.Y(0) + 16 + 14 * i, {size: 12, align: 'right', halo: C.sea}));
+      const x = V.X(0), y = V.Y(0), side = taken.some(q => touch(q, [x - 72, y + 4, x - 8, y + 34])) ? 1 : -1;
+      ['the real', 'microphone'].forEach((w, i) => say(w, x + 8 * side, y + 16 + 14 * i, {align: side < 0 ? 'right' : 'left'}));
+    }
+    both.forEach(([q], i) => {                                 // the name stands between the path and the pink line, on the free side if it fits there
+      const [e, n] = q.u, x = V.X(q.p[0]), y = V.Y(q.p[1]), [long, high] = small ? [44, 12] : [64, 30], free = X < x ? 1 : -1;
+      const spots = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => corner([e, -n], a, b, long, high, small ? 7 : 9)).sort((a, b) => (b[0] - a[0]) * free);
+      const box = ([a, b]) => [x + a - long / 2, y + b - high / 2, x + a + long / 2, y + b + high / 2];
+      const inside = ([a, b, c, d]) => a > 6 && b > 6 && c < M.w - 6 && d < M.h - 6, fits = c => inside(box(c)) && !taken.some(q => q[4] !== i && touch(q, box(c)));
+      const mid = spots.find(fits) || spots.find(c => inside(box(c))) || spots[0], [a, b, c, d] = box(mid), [edge, align] = mid[0] > 0 ? [a, 'left'] : [c, 'right'];
+      plane(g, x, y, Math.atan2(e, n), {size: small ? 28 : 36});
+      say(p.names[i], edge, small ? d - 1 : b + 12, {size: small ? 12 : 14, bold: true, align});
+      if (!small) say(clock(q.t), edge, d - 1, {align});
+    });
+    for (const [name, east, north] of PLACES[+small]) {
+      const x = V.X(east), y = V.Y(north), half = 3.4 * name.length;
+      if (x < half || x > M.w - half || y < 14 || y > M.h - 30 || taken.some(q => touch(q, [x - half, y - 11, x + half, y + 3]))) continue;
+      text(g, name, x, y, {size: 12, color: C.soft, align: 'center'});
     }
     if (ring > 0 && ring < 1) { g.save(); g.globalAlpha = 1 - ring; g.strokeStyle = C.you; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, 8 + ring * 70, 0, 7); g.stroke(); g.restore(); }
     pin(g, X, Y - drop, {hollow: !m.open, size: m.open ? 1.15 : .9});
-    scale(g, V, 5000, 16, M.h - 16);
+    scale(g, V, 5000, p === pairs.real ? M.w - 16 - 5000 * V.k : 16, M.h - 16);       // where no path goes
   }
 
   /** Three pins on three scales. The gate in the middle is what the sound allows. */
   function lock(g, B, small) {
-    const tight = small || B.w < 330 || B.h < 500, cx = B.x + B.w / 2, gate = B.w * .16, reach = B.w / 2 - 8, H = tight ? 11 : 15;
-    const L = small ? {head: 28, key: 47, top: 94, foot: 14} : tight ? {head: 36, key: 57, top: 130, foot: 18} : {head: 58, key: 86, top: 212, foot: 40};
-    const gap = Math.min(small ? 90 : 122, (B.h - L.top - L.foot - 50) / 2), Y = i => B.y + L.top + gap * i, size = tight ? 12 : 14;
+    const tight = small || B.w < 330 || B.h < 500, short = B.h < 250, cx = B.x + B.w / 2, gate = B.w * .16, reach = B.w / 2 - 8, H = short ? 8 : tight ? 11 : 15;
+    const L = small ? {head: 28, key: 47, top: short ? 88 : 94, foot: 13} : tight ? {head: 36, key: 57, top: 130, foot: 18} : {head: 58, key: 86, top: 212, foot: 40};
+    const gap = Math.min(small ? 90 : 122, (B.h - L.top - L.foot - (short ? 37 : 56)) / 2), Y = i => B.y + L.top + gap * i, size = tight ? 12 : 14;
     const count = ['Nothing fits here.', 'One of three fits.', 'Two of three fit.', 'All three fit.'][m.fits.filter(Boolean).length];
     text(g, m.open && p !== pairs.real ? 'All three fit, by luck.' : count, B.x, B.y + L.head, {size: tight ? 20 : 27, head: true});
     const blue = text(g, 'Blue: what the sound allows.', B.x, B.y + L.key, {size, color: C.hear});
@@ -125,7 +148,7 @@ export default async function mount(root) {
       g.strokeStyle = C.hear; g.lineWidth = 2; g.stroke();
       g.restore();
       dot(g, cx + clamp(m.off[i], -ENDS, ENDS) * reach / ENDS, y, tight ? 7 : 9, C.you, C.bg);
-      if (gap > 80) [-1, 1].forEach((k, j) => text(g, ends[j], cx + k * gate, y + H + 16, {size: 12, color: C.hear, align: 'center'}));
+      if (gap > 80) [-1, 1].forEach((k, j) => text(g, ends[j], cx + k * (gate + 5), y + H + 16, {size: 12, color: C.hear, align: k < 0 ? 'right' : 'left'}));
     });
     const end = m.open ? `The microphone was ${far(Math.hypot(m.x, m.y))} away.` : !p.open && p.lo <= p.from && p.hi >= p.to ? 'It never opens.' : '';
     text(g, end, B.x, B.y + B.h - L.foot, {size: tight ? 15 : 19, head: true});
@@ -182,8 +205,8 @@ export default async function mount(root) {
     p = pairs[v];
     tell();
     start.input.min = p.from; start.input.max = p.to;
-    const was = [...cam];
-    animate('cam', 900, u => { cam = was.map((x, i) => mix(x, p.see[i], ease(u))); });
+    const was = cam;
+    animate('cam', 900, u => { cam = was.map((see, i) => see.map((x, j) => mix(x, p.see[i][j], ease(u)))); });
     set(p.at);
   }
   [0, 1].forEach(i => s.handle({

@@ -4,7 +4,7 @@ import {stage, C, text, line, dot, plane, pin, axes} from '../lib/stage.js';
 import {h, row, slider, tries, readout, live} from '../lib/ui.js';
 import {clamp, mix, ease, SOUND} from '../lib/physics.js';
 
-const F0 = 113, TR = [-17, 24], TOP = 3000;
+const F0 = 113, TR = [-17, 24];
 
 export default function mount(root) {
   const now = {v: 120, d: 1000, k: -9};                      // speed, closest distance, and the second that is picked out
@@ -16,17 +16,18 @@ export default function mount(root) {
   root.append(box);
   const s = stage(box, {ratio: 1.24, narrow: .86, draw});
 
-  function bracket(g, a, b, y, up, words, color, L) {        // the width of a gap, with its size in words
-    const e = up ? 7 : -7, half = words.length * 3.9;
+  function bracket(g, a, b, y, up, words, color, L) {        // the width of a gap, with its size in words; gives their right end
+    const e = up ? 7 : -7, half = words.length * 3.9, x = clamp((a + b) / 2, L.x + half, L.x + L.w - half);
     line(g, [[a, y + e], [a, y], [b, y], [b, y + e]], {color, width: 2});
-    text(g, words, clamp((a + b) / 2, L.x + half, L.x + L.w - half), y + (up ? -9 : 20), {color, bold: true, align: 'center'});
+    text(g, words, x, y + (up ? -9 : 20), {color, bold: true, align: 'center'});
+    return x + half;
   }
   function draw(g, w, hh) {
     const small = w < 560, L = {x: small ? 40 : 50, y: 66, w: w - (small ? 54 : 68), h: hh - 66 - 58};
-    B = axes(g, {...L, tr: TR, fr: [0, TOP], xs: [], ys: [0, 1000, 2000, 3000], fy: a => a / 1000, grid: true});
+    const a = now.k, b = now.k + 1, top = Math.max(3000, 1.07 * dist(a), 1.07 * dist(b));
+    B = axes(g, {...L, tr: TR, fr: [0, top], xs: [], ys: [0, 1000, 2000, 3000], fy: a => a / 1000, grid: true});
     const {X, Y} = B;
     text(g, 'Distance from the microphone, km', L.x - 28, 20, {size: 12, color: C.soft});
-    const a = now.k, b = now.k + 1;
 
     g.save();
     g.beginPath(); g.rect(L.x, L.y, L.w, L.h + 1); g.clip();
@@ -51,15 +52,17 @@ export default function mount(root) {
     line(g, [[X(a), L.y], [X(a), Y(dist(a))]], {color: C.know, width: 1, dash: [2, 5], alpha: .8});
     line(g, [[X(b), L.y], [X(b), Y(dist(b))]], {color: C.know, width: 1, dash: [2, 5], alpha: .8});
     bracket(g, X(a), X(b), L.y - 11, true, `${F0} waves leave in 1.00 s`, C.know, L);
-    bracket(g, X(lands(a)), X(lands(b)), Y(0) + 13, false, `and arrive in ${(lands(b) - lands(a)).toFixed(2)} s`, C.hear, L);
+    const end = bracket(g, X(lands(a)), X(lands(b)), Y(0) + 13, false, `and arrive in ${(lands(b) - lands(a)).toFixed(2)} s`, C.hear, L);
     plane(g, X(a) - 1, Y(dist(a)) - 1, Math.PI / 2 - Math.atan2(Y(dist(a - .5)) - Y(dist(a + .5)), X(1) - X(0)), {size: 30});
     pin(g, L.x, Y(0), {size: .9});
-    const at = now.v > 60 ? 15 : 20;
-    text(g, 'the plane', X(at) - 12, Math.max(L.y + 16, Y(Math.min(TOP, dist(at))) - 8), {bold: true, align: 'right', halo: C.bg});
+    const at = now.v > 60 ? 15 : 20, left = Math.abs(now.k + .5 - at) < 4;         // its name stands on the other side when the plane is there
+    text(g, 'the plane', left ? X(-at) + 12 : X(at) - 12, Math.max(L.y + 16, Y(Math.min(top, dist(at))) - 8), {bold: true, align: left ? 'left' : 'right', halo: C.bg});
     dot(g, X(0), Y(now.d), 7, C.you, C.ink);
-    const low = now.d < 700;
-    text(g, `closest: ${(now.d / 1000).toFixed(1)} km`, X(0) + 13, low ? Y(now.d) - 12 : Y(now.d) + 24, {color: C.you, bold: true, halo: C.bg});
-    text(g, 'time', X(TR[1]), Y(0) + (small ? 40 : 34), {size: 12, color: C.soft, align: 'right'});
+    // under the dot, on the side where the picked second isn't. With no room there: above it, where the curve is wide enough.
+    const under = Y(0) - Y(now.d) > 40, each = X(1) - X(0), side = now.k > -2 && now.k * each < 110 ? 'right' : 'left', wide = dist(52 / each);
+    text(g, `closest: ${(now.d / 1000).toFixed(1)} km`, under ? X(0) + (side === 'left' ? 13 : -13) : X(0), under ? Y(now.d) + 24 : Math.min(Y(now.d) - 14, Y(wide) - 8),
+      {color: C.you, bold: true, align: under ? side : 'center', halo: C.bg});
+    if (end < X(TR[1]) - 38) text(g, 'time', X(TR[1]), Y(0) + 33, {size: 12, color: C.soft, align: 'right'});
   }
 
   s.handle({

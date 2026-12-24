@@ -7,6 +7,7 @@ import {newYork} from './day.js';
 import {joined} from '../lib/maps.js';
 
 const W = 975, H = 610, UNIT = 4900.8, STEP = 240, GAP = 918.6, NEAR = 19000 / UNIT;      // UNIT: metres in one unit of the map
+const RIM = 34;                                               // some flights reach this far beyond the map's edges
 const FROM = -1, TO = 24, BINS = 100;                         // the start times that are possible, hours UTC
 const SPEEDS = [[106, 173], [79, 130]];                       // m/s: the planes that can have drawn curve 1 and curve 2
 const HOLD = 2.6, RAIN = 3;                                   // seconds a step stays, and the time in which the places appear
@@ -18,8 +19,8 @@ const thousands = n => n.toLocaleString('en-US');
 export default async function mount(root) {
   const [us, all, {spots, truth, counts}] = await Promise.all([json('us.json'), flights(), json('spots.json')]);
   const steps = [
-    [counts.aircraft, 'aircraft flew over the country that day.'],
-    [counts.moments, 'moments: where each propeller plane was, every 4 seconds.'],
+    [counts.aircraft, 'aircraft flew over or near the country that day.'],
+    [counts.moments, 'moments: where each plane that may have a propeller was, every 4 seconds.'],
     [counts.plane1_moments, 'of them have the right speed for curve 1.'],
     [counts.plane2_moments, 'of them have the right speed for curve 2.'],
     [counts.nearby_checked, 'pairs of these, 15\u00a0min 19\u00a0s apart and near each other.'],
@@ -60,8 +61,9 @@ export default async function mount(root) {
     const room = strip.y - (small ? 24 : 32), k = Math.min(w / W, room / H) * .95, m = {k, x: (w - W * k) / 2, y: (room - H * k) * .6};
     const px = Math.min(2, devicePixelRatio || 1), sheet = () => {
       const cv = document.createElement('canvas'), g = cv.getContext('2d');
-      cv.width = Math.round(W * k * px); cv.height = Math.round(H * k * px);
-      g.scale(cv.width / W, cv.height / H);
+      cv.width = Math.round((W + 2 * RIM) * k * px); cv.height = Math.round((H + 2 * RIM) * k * px);
+      g.scale(cv.width / (W + 2 * RIM), cv.height / (H + 2 * RIM));
+      g.translate(RIM, RIM);
       g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = C.know; g.lineWidth = .7 / k;
       return g;
     };
@@ -140,7 +142,12 @@ export default async function mount(root) {
     if (s.playing && step === 5 && age > RAIN + 1.2) { running = false; s.pause(); }
     if (s.playing && !running && step < 5 && age > 1) s.pause();
     const {m} = L, swap = ease(clamp(age / .8, 0, 1)), sweep = step === 5 ? FROM + (TO - FROM) * clamp(age / RAIN, 0, 1) : FROM;
-    const sheet = (map, alpha) => { if (!map) return; g.globalAlpha = alpha; g.drawImage(map, m.x, m.y, W * m.k, H * m.k); g.globalAlpha = 1; };
+    const sheet = (map, alpha) => {
+      if (!map) return;
+      g.globalAlpha = alpha;
+      g.drawImage(map, m.x - RIM * m.k, m.y - RIM * m.k, (W + 2 * RIM) * m.k, (H + 2 * RIM) * m.k);
+      g.globalAlpha = 1;
+    };
     sheet(L.land, 1);
     if (step > 0 && swap < 1) sheet(L.maps[step - 1], 1 - swap);
     if (step < 5) sheet(L.maps[step], step ? swap : 1); else rain(g, sweep);
@@ -167,7 +174,7 @@ export default async function mount(root) {
     }
     if (shown) {
       const [x, y] = at(right);
-      pin(g, x, y, {size: small ? .8 : 1.1, edge: '#fff'});
+      pin(g, x, y, {size: small ? .8 : 1.1, edge: inside(right) ? '#fff' : C.bg, hollow: !inside(right)});           // hollow: it can't be found with this time
       text(g, 'the right place', x - (small ? 12 : 20), y - (small ? 20 : 26), {bold: true, align: 'right', size: small ? 12 : 14, halo: C.bg});
     }
     if (!over || !done) return;
@@ -198,7 +205,7 @@ export default async function mount(root) {
     line(g, [[a.x, foot], [a.x + a.w, foot]], {color: C.line, width: 1});
     for (const u of small ? [4, 10, 16, 22] : [0, 4, 8, 12, 16, 20, 24]) {
       const words = u === 4 ? 'midnight' : u === 16 ? 'noon' : newYork(u * 3600).replace(':00', '');
-      text(g, words, X(u), foot + 8, {size: 12, color: C.soft, base: 'top', align: u < 24 ? 'center' : 'right'});
+      text(g, words, X(u), foot + 11, {size: 12, color: C.soft, base: 'top', align: u < 24 ? 'center' : 'right'});
     }
     if (!narrow) return;
     const x0 = X(middle - HALF[known]), x1 = X(middle + HALF[known]);
@@ -213,7 +220,8 @@ export default async function mount(root) {
     if (L && step === 5) for (const p of places) if (inside(p)) { const [a, b] = at(p), e = Math.hypot(a - x, b - y); if (e < d) { d = e; best = p; } }
     return best;
   };
-  s.hover((x, y) => { over = x === null || y > L.strip.y - 20 ? null : closest(x, y); });
+  const point = (x, y) => { over = x === null || y > L.strip.y - 20 ? null : closest(x, y); };
+  s.hover(point); s.tap(point);                               // a tap leaves the words standing when the finger is lifted
   const slide = x => { middle = clamp(FROM + (x - L.strip.x) / L.strip.w * (TO - FROM), FROM, TO); tell(); };
   const knob = s.handle({at: () => (L && step === 5 && known !== 'date' ? [X(middle), L.strip.y + L.strip.h] : [-90, -90]),
     label: 'When the recording started', value: () => newYork(middle * 3600), move: slide,

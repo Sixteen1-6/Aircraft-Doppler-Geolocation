@@ -21,17 +21,18 @@ export default async function mount(root) {
   const expected = () => now.n / now.one ** now.m, any = () => -Math.expm1(now.n * Math.log1p(-(now.one ** -now.m)));
 
   const box = h('div');
+  root.classList.add('hold');
   root.append(box);
-  const s = stage(box, {ratio: 2.4, narrow: .82, draw});
+  const s = stage(box, {ratio: 2.4, narrow: .92, draw});
 
   function draw(g, w, hh) {
-    const small = w < 560, side = small ? 14 : 26, split = w * (small ? .6 : .68);
-    field(g, {x: side, y: 46, w: split - side, h: hh - 46 - side});
-    tower(g, {x: split + (small ? 22 : 64), y: 46, w: small ? 58 : 118, h: hh - 46 - 48}, w - side, small);
+    const small = w < 560, side = small ? 14 : 26, split = w * (small ? .6 : .68), top = small ? 54 : 46;
+    field(g, {x: side, y: top, w: split - side, h: hh - top - side}, small);
+    tower(g, {x: split + (small ? 18 : w < 900 ? 40 : 64), y: top, w: small ? 50 : w < 900 ? 94 : 118, h: hh - top - 48}, w - side, small);
   }
 
   // one dot for each wrong place: dim, brighter when some of the planes match, pink when all of them do
-  function field(g, F) {
+  function field(g, F, small) {
     let size = Math.min(84, Math.sqrt(F.w * F.h / now.n));
     while (Math.floor(F.w / size) * Math.floor(F.h / size) < now.n) size *= .99;
     let cols = Math.floor(F.w / size);
@@ -47,9 +48,9 @@ export default async function mount(root) {
       if (size > 7) dot(g, x, y, size * .3, g.fillStyle);
       else g.fillRect(x - size * .3, y - size * .3, size * .6, size * .6);
     }
-    for (const [x, y] of big) dot(g, x, y, Math.max(3.5, size * .34), C.you, size > 7 ? C.ink : null);
-    const a = text(g, `${num(now.n)} wrong places`, F.x, 26, {color: C.soft});
-    text(g, `${num(big.length)} lucky`, F.x + F.w, 26, {color: C.you, bold: true, align: 'right'});
+    for (const [x, y] of big) dot(g, x, y, Math.max(big.length < 300 ? 3.5 : 0, size * .34), C.you, size > 7 ? C.ink : null);
+    const a = text(g, `${num(now.n)} wrong places`, F.x, small ? 22 : 26, {color: C.soft});
+    text(g, `${num(big.length)} lucky`, small ? F.x : F.x + F.w, small ? 41 : 26, {color: C.you, bold: true, align: small ? 'left' : 'right'});
     if (now.m > 1 && F.w - a > 250) text(g, `${num(some)} match some planes`, F.x + a + (F.w - a) / 2 - 20, 26, {color: C.ink, align: 'center'});
   }
 
@@ -57,7 +58,7 @@ export default async function mount(root) {
   function tower(g, T, right, small) {
     const need = Math.log(now.n / bar), each = Math.log(now.one), total = each * now.m;
     const base = T.y + T.h, Y = v => base - v / Math.max(14, total * 1.03) * T.h;
-    text(g, 'Evidence', T.x, 26, {color: C.soft});
+    text(g, 'Evidence', T.x, small ? 22 : 26, {color: C.soft});
     g.fillStyle = C.faint; g.fillRect(T.x, T.y, T.w, T.h);
     for (let k = 0; k < now.m; k++) {
       const top = Y(each * (k + 1)), high = Y(each * k) - top;
@@ -65,10 +66,10 @@ export default async function mount(root) {
       const words = `${small ? '' : `plane ${k + 3}: `}${each.toFixed(2)}`;
       if (high > 17) text(g, words, T.x + T.w / 2, top + high / 2, {size: 12, color: C.bg, align: 'center', base: 'middle', bold: true});
     }
-    line(g, [[T.x - 9, Y(need)], [Math.min(right, T.x + T.w + 74), Y(need)]], {color: C.you, width: 3});
-    text(g, 'needed', T.x + T.w + 10, Y(need) - 8, {size: 12, color: C.you, bold: true});
-    text(g, need.toFixed(1), T.x + T.w + 10, Y(need) + 19, {size: small ? 14 : 16, color: C.you, bold: true});
-    text(g, `${total.toFixed(1)} is ${total >= need ? '' : 'not '}enough`, T.x, base + 24, {bold: true});
+    line(g, [[T.x - 7, Y(need)], [Math.min(right, T.x + T.w + 74), Y(need)]], {color: C.you, width: 3});
+    text(g, 'needed', T.x + T.w + (small ? 7 : 10), Y(need) - 8, {size: 12, color: C.you, bold: true});
+    text(g, need.toFixed(1), T.x + T.w + (small ? 7 : 10), Y(need) + 19, {size: small ? 14 : 16, color: C.you, bold: true});
+    text(g, `${total.toFixed(1)} is ${total >= need ? '' : 'not '}enough`, T.x, base + 24, {bold: true, size: small ? 12 : 13});
   }
 
   const num = v => v.toLocaleString('en-GB');
@@ -100,7 +101,7 @@ export default async function mount(root) {
     some.set(any() > .995 ? 'over 99 %' : any() < .01 ? 'under 1 %' : `${(any() * 100).toFixed(0)} %`, 'of all rolls');
     const words = `${k ? `${num(k)} of ${num(now.n)} wrong places match${k > 1 ? '' : 'es'}` : 'No wrong place matches'} ${what} in this roll.`
       + (tally.rolls > 1 ? ` At least one did in ${tally.hit} of your ${tally.rolls} rolls.` : ' The dice are made up. The numbers to start with are those of our run.');
-    note.textContent = words;
+    if (note.textContent !== words) note.textContent = words;
     s.say(`${now.n} wrong places as dots. ${words}`);
     s.redraw();
   }

@@ -32,17 +32,14 @@ export default async function mount(root) {
 
   function draw(g, w, hh) {
     const small = w < 560, side = small ? w - 32 : hh - 52, a = {x: small ? 16 : 26, y: small ? 16 : 26, s: side};
-    const plot = small ? {x: 44, y: a.y + side + 62, w: w - 62, h: hh - side - 122} : {x: a.x + side + 84, y: 78, w: w - side - 148, h: hh - 142};
+    const plot = small ? {x: 44, y: a.y + side + 50, w: w - 62, h: hh - side - 96} : {x: a.x + side + 84, y: 78, w: w - side - 148, h: hh - 142};
     const X = u => a.x + u * side, Y = v => a.y + v * side, now = points.slice(0, n), size = small ? 2.4 : 3.4, lit = new Set();
     g.fillStyle = '#123463'; g.fillRect(a.x, a.y, side, side);
-    g.save();
-    g.beginPath(); g.rect(a.x, a.y, side, side); g.clip();
     now.forEach((a, i) => {
       for (let j = 0; j < i; j++) if (near(a, now[j])) { lit.add(i).add(j); line(g, [a, now[j]], {X, Y, color: C.you, width: 2.5}); }
     });
     now.forEach(([x, y], i) => dot(g, X(x), Y(y), r * side / 2, lit.has(i) ? '#ff6aa92e' : '#ffffff14'));       // two discs touch when their planes match
     now.forEach(([x, y], i) => dot(g, X(x), Y(y), size, lit.has(i) ? C.you : C.know));
-    g.restore();
 
     const B = axes(g, {...plot, tr: [0, MOST], fr: [0, TOP], xs: [0, 50, 100, 150, 200], ys: small ? [0, 100, 200] : [0, 50, 100, 150, 200, 250], xName: small ? '' : 'planes'});
     text(g, small ? 'Matches by luck, by number of planes' : 'Matches by luck', plot.x, plot.y - 16, {size: 13, color: C.soft});
@@ -60,10 +57,10 @@ export default async function mount(root) {
   const many = slider({label: 'Number of planes', min: 2, max: MOST, step: 1, value: n, kind: 'know', change: set});
   const wide = slider({label: 'A match is closer than', min: 1, max: 6, step: .5, value: r * 100, write: v => `${v} % of the side`,
     change: v => { r = v / 100; earlier = []; found = stairs(); tell(); s.redraw(); }});
-  const say = h('p', {class: 'small', 'aria-live': 'polite', style: 'margin-top:14px'});
+  const say = h('p', {class: 'small', 'aria-live': 'polite', style: 'margin-top:14px;max-width:none'});
   const tell = () => {
     const luck = pairs(n) * chance(r);
-    say.textContent = `${n} planes make ${thousands(pairs(n))} pairs. One pair in ${thousands(Math.round(1 / chance(r)))} matches by luck, `
+    say.textContent = `${n} planes make ${thousands(pairs(n))} pair${n > 2 ? 's' : ''}. One pair in ${thousands(Math.round(1 / chance(r)))} matches by luck, `
       + `so expect ${luck < 10 ? luck.toFixed(1) : Math.round(luck)} matches. In the picture there are ${found[n]}.`;
   };
   shuffle(); tell();

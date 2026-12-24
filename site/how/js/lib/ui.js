@@ -19,10 +19,18 @@ export const row = (...kids) => h('div', {class: 'row'}, ...kids);
 
 export const button = (label, onclick, {main = false} = {}) => h('button', {type: 'button', class: main ? 'main' : null, onclick}, label);
 
+/** Stops a picture that moves by itself, and lets it go on. before() is called ahead of a new start. */
+export function pausing(s, before = () => {}) {
+  const b = button('', () => { if (s.playing) s.pause(); else { before(); s.play(); } });
+  s.changed = () => { b.textContent = s.playing ? 'Pause' : 'Play'; };
+  s.changed();
+  return b;
+}
+
 /** A slider with its name and value above it. write(v) turns the number into words. .value reads or sets it (setting
  *  does not call change). kind: 'hear', 'know' or 'you' colours the number like the thing it stands for. */
 export function slider({label, min, max, step = 'any', value, write = v => String(v), change = () => {}, kind = ''}) {
-  const id = `sl${++ids}`, out = h('output', {for: id, class: kind}), input = h('input', {type: 'range', id, min, max, step, value});
+  const id = `sl${++ids}`, out = h('output', {for: id, class: kind, 'aria-live': 'off'}), input = h('input', {type: 'range', id, min, max, step, value});
   const show = () => {
     out.textContent = write(+input.value);
     input.setAttribute('aria-valuetext', out.textContent);
@@ -59,7 +67,8 @@ export function toggle({label, on = false, change = () => {}}) {
 }
 
 /** "Try this": short things to do, each a button that sets the picture up. tries([['Words', f], …]) */
-export const tries = list => h('div', {class: 'tries'}, h('span', {}, 'Try this'), ...list.map(([words, f]) => h('button', {type: 'button', onclick: f}, words)));
+export const tries = list => h('div', {class: 'tries', role: 'group', 'aria-label': 'Try this'}, h('span', {}, 'Try this'),
+  ...list.map(([words, f]) => h('button', {type: 'button', onclick: f}, words)));
 
 /** A big number with a name: readout('Distance', 'you') gives an element with .set('3.6 km', 'more words'). */
 export function readout(label, kind = '') {
@@ -70,10 +79,13 @@ export function readout(label, kind = '') {
 }
 
 /** Words that change with the picture. In the text: <output data-live="speed">104 m/s</output>.
- *  live(root, {speed: '90 m/s'}) fills every one with that name in the chapter that holds root. */
+ *  live(root, {speed: '90 m/s'}) fills every one with that name in the chapter that holds root. Screen readers read the
+ *  new number with its sentence, not by itself at every change. */
 export function live(root, values) {
   const home = root.closest('.chap') || root;
-  for (const [k, v] of Object.entries(values)) for (const el of home.querySelectorAll(`[data-live="${k}"]`)) if (el.textContent !== String(v)) el.textContent = v;
+  for (const [k, v] of Object.entries(values)) for (const el of home.querySelectorAll(`[data-live="${k}"]`)) {
+    if (el.textContent !== String(v)) { el.setAttribute('aria-live', 'off'); el.textContent = v; }
+  }
 }
 
 /** A number in the text you can pull left and right: <span class="pull" data-pull="speed">104</span>. Dragging, or the
@@ -91,7 +103,7 @@ export function pull(el, {min, max, step = 1, value, write = v => String(v), per
   for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => { on = false; });
   el.addEventListener('keydown', e => {
     const d = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1}[e.key];
-    if (d) { e.preventDefault(); to(v + d * step * (e.shiftKey ? 10 : 1)); }
+    if (d && !(e.altKey || e.ctrlKey || e.metaKey)) { e.preventDefault(); to(v + d * step * (e.shiftKey ? 10 : 1)); }
   });
   show();
   return {set: n => { v = n; show(); }, get value() { return v; }};

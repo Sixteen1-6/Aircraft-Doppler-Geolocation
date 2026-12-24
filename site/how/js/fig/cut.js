@@ -1,5 +1,5 @@
 // An invented recording (two small planes, birds, hiss), its picture, and a line below which everything is taken out.
-import {stage, C, text, line, lut} from '../lib/stage.js';
+import {stage, C, FONT, text, line, lut} from '../lib/stage.js';
 import {row, slider, tries, h} from '../lib/ui.js';
 import {pass, random, clamp, mix, ease} from '../lib/physics.js';
 import {fft, spectrogram} from '../lib/dsp.js';
@@ -25,13 +25,23 @@ const birds = () => {                                          // [start, length
   return notes;
 };
 
+/** Words on a dark plate, for places where lines pass behind them. */
+function plate(g, words, x, y, align = 'left') {
+  g.font = `12px ${FONT}`;
+  const w = g.measureText(words).width;
+  g.globalAlpha = .84; g.fillStyle = C.bg;
+  g.beginPath(); g.roundRect((align === 'right' ? x - w : x) - 4, y - 8, w + 8, 16, 4); g.fill();
+  g.globalAlpha = 1;
+  text(g, words, x, y, {size: 12, align, base: 'middle'});
+}
+
 export default function mount(root) {
   const x = new Float32Array(N), hiss = random(4), song = birds(), grid = [];
   let cut = 150, picture = null, faded = null, lines = [], B = null, tween = 0, turned = null;
   const box = h('div');
   root.classList.add('hold');
   root.append(box);
-  const s = stage(box, {ratio: 2.05, narrow: .8, draw, label: ''});
+  const s = stage(box, {ratio: 2.05, narrow: .9, draw, label: ''});
 
   // ---- the sound, then its picture, a slice at a time so that the page stays quick
   let rumble = 0;
@@ -94,7 +104,7 @@ export default function mount(root) {
   const usable = (l, top = RANGE[1]) => l.level > 6 && l.pts.filter(([, f]) => f > Math.max(cut, RANGE[0]) && f < top).length > .6 * l.pts.length;
 
   function draw(g, w, h) {
-    const small = w < 560, L = {x: small ? 44 : 56, y: 16, w: w - (small ? 56 : 76), h: h - 56};
+    const small = w < 560, L = {x: small ? 44 : 56, y: 24, w: w - (small ? 56 : 76), h: h - 60}, right = L.x + L.w;
     const X = t => L.x + t / SECS * L.w, Y = f => L.y + clamp(rowOf(f) / ROWS, 0, 1) * L.h, yc = Y(Math.max(cut, LO));
     B = {L, Y, F: y => pitchOf((y - L.y) / L.h * ROWS)};
     if (picture) {
@@ -107,19 +117,23 @@ export default function mount(root) {
     } else text(g, 'Making the recording…', w / 2, h / 2, {align: 'center', color: C.soft});
     for (const f of [50, 100, 200, 400, 600, 1000, 2000, 3000]) text(g, `${f}`, L.x - 7, Y(f), {size: 12, color: f === 600 ? C.ink : C.soft, bold: f === 600, align: 'right', base: 'middle'});
     for (const t of [0, 10, 20, 30]) text(g, `${t} s`, X(t), L.y + L.h + 8, {size: 12, color: C.soft, base: 'top', align: t ? t === 30 ? 'right' : 'center' : 'left'});
-    text(g, 'Hz', L.x - 7, L.y + 4, {size: 12, color: C.soft, align: 'right', base: 'middle'});
-    line(g, [[L.x, Y(600)], [L.x + L.w, Y(600)]], {width: 1.2, dash: [6, 6], alpha: .75});
-    text(g, small ? 'the program looks below' : 'the program looks only below this line', L.x + L.w - (small ? 72 : 92), Y(600) - 8, {size: 12, align: 'right', halo: C.bg});
+    text(g, 'Hz', L.x - 7, L.y - 7, {size: 12, color: C.soft, align: 'right', base: 'middle'});
+    line(g, [[L.x, Y(600)], [right, Y(600)]], {width: 1.2, dash: [6, 6], alpha: .75});
+    if (!small || cut <= 600) plate(g, small ? 'the program looks below' : 'the program looks only below this line', right - (small ? 98 : 132), Y(600) - 12, 'right');
     if (picture) {
       text(g, 'birds', X(small ? 7.4 : 8.3), Y(2700), {color: C.hear, halo: C.bg});
-      for (const l of lines) if (usable(l)) {                  // what can still be followed
-        const [t, f] = l.pts[l.plane ? l.pts.length - 1 : 0];
-        text(g, small && l.k > 1 ? `×${l.k}` : l.k > 1 ? `× ${l.k}` : `plane ${l.plane + 1}`, X(t) + (l.plane ? 6 : -6), Y(f), {size: 12, color: C.ink, align: l.plane ? 'left' : 'right', base: 'middle', halo: C.bg});
+      const named = new Set();
+      for (const l of lines) if (usable(l)) {                  // what can still be followed. The lowest line of each plane carries its name
+        const t = l.plane ? SECS - 1 : 1, y = Y(l.k * heard(PLANES[l.plane], t).f), times = l.k > 1 ? `×${l.k}` : '';
+        if (y > yc - 9) continue;
+        const short = named.has(l.plane) || (small && Math.abs(y + 12 - Y(600)) < 17);        // no room for a name beside the words up there
+        plate(g, short ? times : `plane ${l.plane + 1} ${times}`.trim(), l.plane ? right - 5 : L.x + (small ? 2 : 5), y, l.plane ? 'right' : 'left');
+        named.add(l.plane);
       }
     }
-    line(g, [[L.x, yc], [L.x + L.w, yc]], {width: 2.5});
+    line(g, [[L.x, yc], [right, yc]], {width: 2.5});
     text(g, cut >= LO ? `cut at ${Math.round(cut)} Hz` : 'nothing cut', L.x + 10, clamp(yc + 18, 0, L.y + L.h - 8), {bold: true, halo: C.bg});
-    const gx = L.x + L.w - (small ? 48 : 60);                  // the grip on the line
+    const gx = right - (small ? 74 : 100);                     // the grip on the line, clear of the names
     g.fillStyle = C.ink; g.beginPath(); g.roundRect(gx - 15, yc - 11, 30, 22, 11); g.fill();
     for (const d of [-1, 1]) line(g, [[gx - 4, yc + 3 * d], [gx, yc + 7 * d], [gx + 4, yc + 3 * d]], {color: C.bg, width: 1.8});
     B.grip = [gx, yc];
@@ -162,7 +176,7 @@ export default function mount(root) {
       : a || b ? 'With one plane there is a whole line of possible places, and nothing to choose between them.'
         : higher ? 'The lines that are left are higher multiples. This program doesn’t look there, but another one might. Pull on to take them out too.'
           : 'No line of a plane is left. The birds are all still there.';
-    s.say(`Picture of an invented recording: birds above 2000 Hz and two planes, each with its note and its multiples from about 80 to 900 Hz. Everything below ${Math.round(cut)} Hz is taken out. ${words}`);
+    s.say(`Picture of an invented recording: birds above 2000 Hz and two planes, each with its note and its multiples from about 80 to 1000 Hz. Everything below ${Math.round(cut)} Hz is taken out. ${words}`);
   }
   s.handle({at: () => B ? B.grip : [0, 0], label: 'Remove everything below', hint: true, cursor: 'ns-resize', value: () => `${Math.round(cut)} Hz`,
     move: (px, py) => set(py > B.L.y + B.L.h - 2 ? 0 : B.F(py)), nudge: (dx, dy, big) => set(cut + (dx - dy) * (big ? 100 : 10))});

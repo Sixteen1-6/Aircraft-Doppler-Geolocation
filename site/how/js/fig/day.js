@@ -66,9 +66,10 @@ export default async function mount(root) {
 
   // ---- what stays the same while the day passes: drawn once for each size
   function layout(w, h) {
-    const small = w < 560, strip = small ? {x: 16, y: h - 98, w: w - 32, h: 66} : {x: 26, y: h - 122, w: w - 52, h: 88};
-    const area = small ? {x: 0, y: 84, w, h: w * H / W} : {x: 0, y: 8, w, h: strip.y - 30};
-    const k = Math.min(area.w / W, area.h / H), m = {k, x: (w - W * k) / 2, y: area.y + (area.h - H * k) / 2, w: W * k, h: H * k};
+    const small = w < 560, tall = w < 1.3 * h;                 // tall: a phone or tablet, with the words above the map instead of beside it
+    const strip = small ? {x: 16, y: h - 98, w: w - 32, h: 66} : {x: 26, y: h - 122, w: w - 52, h: 88};
+    const area = small ? {y: 84, h: w * H / W} : tall ? {y: 92, h: strip.y - 156} : {y: 8, h: strip.y - 30};
+    const k = Math.min(w / W, area.h / H), m = {k, x: (w - W * k) / 2 + (tall ? 0 : 16), y: area.y + (area.h - H * k) / 2, w: W * k, h: H * k};
     const px = Math.min(2, devicePixelRatio || 1), sheet = edge => {                                 // edge: map units around it
       const cv = document.createElement('canvas'), g = cv.getContext('2d');
       cv.width = Math.round((W + 2 * edge) * k * px); cv.height = Math.round((H + 2 * edge) * k * px);
@@ -84,7 +85,7 @@ export default async function mount(root) {
     g.globalAlpha = .7; g.lineWidth = 1.2 / k; g.stroke(outline);
     const paths = [sheet(EDGE), sheet(EDGE)];                 // where the drawn flights went, jets and the others
     for (const [, q] of paths) q.lineWidth = .7 / k;
-    const now = {w, h, small, strip, m, cover, paths: paths.map(([cv]) => cv), floor: small ? m.h + 12 : strip.y - 26};
+    const now = {w, h, small, tall, strip, m, cover, paths: paths.map(([cv]) => cv), floor: tall ? m.h + 12 : strip.y - 26};
     let i = 0;
     const some = () => {
       if (L !== now) return;
@@ -131,7 +132,7 @@ export default async function mount(root) {
     g.globalAlpha = jets; g.drawImage(L.paths[0], m.x - e, m.y - e, m.w + 2 * e, m.h + 2 * e);
     g.globalAlpha = 1; g.drawImage(L.paths[1], m.x - e, m.y - e, m.w + 2 * e, m.h + 2 * e);
     g.save();
-    g.beginPath(); g.rect(0, small ? L.m.y - 6 : 0, w, L.floor); g.clip();
+    g.beginPath(); g.rect(0, L.tall ? L.m.y - 6 : 0, w, L.floor); g.clip();
     planes(g, small);
     g.restore();
     words(g, w);
@@ -189,20 +190,21 @@ export default async function mount(root) {
   const NAME = {jet: 'jets', propeller: 'propeller planes', helicopter: 'helicopters', unknown: 'type not known'};
   const round = n => (Math.round(n / 10) * 10).toLocaleString('en-US');
   function words(g, w) {
-    const {small} = L, sum = kinds.reduce((a, k) => a + (k === 'jet' ? jets : 1) * count(k, T), 0), x = small ? 16 : 26;
-    text(g, jets < .5 ? 'With a steady note, now' : 'In the air now', x, small ? 24 : 40, {size: 14, color: C.soft});
-    text(g, round(sum), x - 1, small ? 62 : 84, {size: small ? 38 : 46, head: true});
-    const right = small ? w - 16 : x, align = small ? 'right' : 'left', y = small ? 24 : 122;
+    const {small, tall} = L, sum = kinds.reduce((a, k) => a + (k === 'jet' ? jets : 1) * count(k, T), 0), x = small ? 16 : 26, head = small ? 24 : tall ? 34 : 40;
+    text(g, jets < .5 ? 'With a steady note, now' : 'In the air now', x, head, {size: 14, color: C.soft});
+    text(g, round(sum), x - 1, head + (small ? 38 : 44), {size: small ? 38 : 46, head: true});
+    const right = tall ? w - x : x, align = tall ? 'right' : 'left', y = tall ? head : 122;
     text(g, small ? 'In New York' : 'In New York it is', right, y, {size: 14, color: C.soft, align});
     text(g, newYork(T), right, y + 27, {size: 23, head: true, align});
     text(g, `${String(Math.floor(T / 3600)).padStart(2, '0')}:${String(Math.floor(T / 60) % 60).padStart(2, '0')} UTC`, right, y + 47, {size: 13, color: C.soft, align});
-    kinds.forEach((k, i) => {                                 // over the Atlantic, on phones two and two under the map
-      const a = small ? 24 + (i % 2) * (w / 2 - 26) : w - 182, b = small ? L.m.y + L.m.h + 18 + (i >> 1) * 21 : L.strip.y - 138 + i * 25;
+    kinds.forEach((k, i) => {                                 // over the Atlantic, or under the map, on phones two and two
+      const a = small ? 24 + (i % 2) * (w / 2 - 26) : tall ? 32 + [0, .205, .53, .788][i] * (w - 52) : w - 182;
+      const b = tall ? L.m.y + L.m.h + 18 + (small ? i >> 1 : 0) * 21 : L.strip.y - 138 + i * 25;
       g.save();
       g.globalAlpha = k === 'jet' ? mix(.35, 1, jets) : 1;
       g.fillStyle = g.strokeStyle = C.know; g.lineWidth = 1.4;
       g.save(); mark[k](g, a, b); g.restore();
-      text(g, `${round(count(k, T))} ${NAME[k]}`, a + 13, b + .5, {size: small ? 12 : 13, base: 'middle'});
+      text(g, `${round(count(k, T))} ${NAME[k]}`, a + 13, b + .5, {size: tall ? 12 : 13, base: 'middle'});
       g.restore();
     });
   }

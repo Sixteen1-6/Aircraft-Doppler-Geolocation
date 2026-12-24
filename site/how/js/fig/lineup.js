@@ -1,4 +1,4 @@
-// The 185 aircraft that came within 25 km in the hour of the recording, each at the distance it came closest.
+// The 185 flights that came within 25 km in the hour of the recording, each at the distance it came closest.
 import {stage, C, text, line, dot, tip, calm} from '../lib/stage.js';
 import {h} from '../lib/ui.js';
 import {clamp, clock} from '../lib/physics.js';
@@ -13,11 +13,11 @@ export default async function mount(root) {
   let L = null, over = null, drawn = -1;
   const box = h('div');
   root.append(box);
-  const s = stage(box, {ratio: 3.9, narrow: 1.04, draw, label: '185 aircraft by how close they came: 120 jets, 52 propeller planes, 4 helicopters and 9 of unknown type. '
+  const s = stage(box, {ratio: 3.9, narrow: 1.04, draw, label: '185 flights by how close they came: 120 jets, 52 propeller planes, 4 helicopters and 9 of unknown type. '
     + 'Four propeller planes were heard, 3.6 to 8.4 km away. Apart from the jets, most of the others stayed beyond 10 km.'});
 
   function layout(w, hh) {
-    const small = w < 560, r = small ? 2.8 : 4.4, x0 = small ? 16 : 190, x1 = w - 26, X = d => x0 + d / REACH * (x1 - x0), gap = small ? 32 : 14, marks = [];
+    const small = w < 560, tight = w < 900, r = small ? 2.8 : tight ? 3.6 : 4.4, x0 = small ? 16 : tight ? 164 : 190, x1 = w - 26, X = d => x0 + d / REACH * (x1 - x0), gap = small ? 32 : 14, marks = [];
     let y = small ? 32 : 22;
     const rows = ROWS.map(([kind, name], i) => {
       const group = all.filter(o => o.kind === kind).sort((a, b) => a.d - b.d), tall = (small ? [66, 52, 12, 16] : [68, 62, 16, 20])[i], top = y;
@@ -25,11 +25,11 @@ export default async function mount(root) {
       y += tall + gap;
       return {top, mid: top + tall / 2, name: `${group.length} ${name}`};
     });
-    return {w, h: hh, small, r, x0, X, foot: hh - 32, marks, rows};
+    return {w, h: hh, small, tight, r, x0, X, foot: hh - 32, marks, rows};
   }
   function draw(g, w, hh) {
     if (L?.w !== w || L.h !== hh) L = layout(w, hh);
-    const {small, X, r, foot, x0} = L;
+    const {small, tight, X, r, foot, x0} = L;
     for (let d = 0; d <= 25; d += 5) {
       line(g, [[X(d * 1000), 14], [X(d * 1000), foot]], {color: C.faint, width: 1});
       text(g, small && d < 25 ? d : d ? `${d} km` : 'overhead', X(d * 1000), foot + 8, {size: 12, color: C.soft, base: 'top', align: d ? d < 25 ? 'center' : 'right' : 'left'});
@@ -41,7 +41,7 @@ export default async function mount(root) {
     }
     g.globalAlpha = 1;
     for (const m of L.marks) if (m.o.heard) {
-      const fourth = m.o.name === 'a fourth plane', name = fourth ? 'a fourth' : small ? m.o.name.slice(-1) : m.o.name;
+      const fourth = m.o.name === 'a fourth plane', name = fourth ? 'a fourth' : tight ? m.o.name.slice(-1) : m.o.name;
       text(g, name, m.x, m.y + (fourth ? 22 : -12), {size: 12, bold: true, color: C.hear, align: 'center', halo: C.bg});
     }
     if (!over) return;
@@ -59,7 +59,7 @@ export default async function mount(root) {
     document.querySelector('[data-fig="overhead"] .stage').scrollIntoView({block: 'center', behavior: calm.matches ? 'instant' : 'smooth'});
   });
   now.changed = () => { if (Math.abs(now.t - drawn) > 20) { drawn = now.t; s.redraw(); } };
-  root.append(h('figcaption', {}, 'Each point is one of the 185 aircraft, at the distance it came closest. Bright: it is within 25 km at the moment the map shows. '
+  root.append(h('figcaption', {}, 'Each point is one of the 185 flights, at the distance it came closest. Bright: it is within 25 km at the moment the map shows. '
     + 'Blue: heard in the recording. Point at one to see what it was, or press it to see it pass on the map.'));
 }
 

@@ -14,7 +14,7 @@ export default async function mount(root) {
   let gap = 20, T = 33, L = null;
   const box = h('div');
   root.append(box);
-  const s = stage(box, {ratio: 2.7, narrow: 1.4, auto: true, draw, label: 'The curved way of a plane, a few received positions on it, and straight lines between them.'});
+  const s = stage(box, {ratio: 2.7, narrow: 1.7, auto: true, draw, label: 'The curved way of a plane, a few received positions on it, and straight lines between them.'});
 
   /** The gap that holds time t: its two times, the two positions, how far through it we are, and the place on the straight line. */
   function between(t) {
@@ -35,8 +35,9 @@ export default async function mount(root) {
     for (let a = 0; a <= END + 1e-6; a += gap) dot(g, X(truly(a)[0]), Y(truly(a)[1]), small ? 4 : 5, C.know, C.bg);
     dot(g, X(END === m.b ? WIDE : m.Q[0]), Y(m.Q[1]), small ? 4 : 5, C.know, C.bg);
     const [px, py, qx, qy] = [X(m.P[0]), Y(m.P[1]), X(m.Q[0]), Y(m.Q[1])];
-    text(g, 'position 1', px, py + 26, {color: C.ink, align: 'center', halo: C.bg, bold: true, size: small ? 12 : 14});
-    text(g, 'position 2', Math.min(qx, w - 42), qy - 16, {color: C.ink, align: 'center', halo: C.bg, bold: true, size: small ? 12 : 14});
+    const name = {color: C.ink, halo: C.bg, bold: true, size: small ? 12 : 14}, far = small ? 6 : 10;
+    text(g, 'position 1', Math.min(px + far, w - (small ? 68 : 82)), py + 2 * far + 10, name);                 // the way climbs to the right, so below right and above left are free
+    text(g, 'position 2', qx - far, qy - far - 6, {...name, align: 'right'});
     if (off * k > 3) line(g, [real, m.at], {X, Y, color: C.soft, width: 1.5});
     plane(g, X(real[0]), Y(real[1]), heading(T), {size: small ? 20 : 30, alpha: .35});
     plane(g, X(m.at[0]), Y(m.at[1]), Math.atan2(qx - px, py - qy), {size: small ? 20 : 30});
@@ -45,7 +46,7 @@ export default async function mount(root) {
     text(g, `${off < .5 ? 'exactly right' : `${Math.round(off)} metres from where it truly was`}`, small ? 16 : 26, small ? 50 : 64, {size: small ? 13 : 16, color: C.soft});
   }
 
-  const knob = s.handle({at: () => { const [e, n] = between(T).at; return L ? [L.X(e), L.Y(n)] : [0, 0]; }, label: 'Time', hint: true, value: () => `${T.toFixed(0)} seconds`,
+  const knob = s.handle({at: () => { const [e, n] = between(T).at; return L ? [L.X(e), L.Y(n)] : [0, 0]; }, label: 'Time', hint: true, value: () => { const [a, b] = between(T).at, [c, d] = truly(T); return `${T.toFixed(0)} seconds, ${Math.round(Math.hypot(a - c, b - d))} metres from where it truly was`; },
     move: (x, y) => {                                         // the moment whose place is nearest to the finger
       let best = Infinity;
       for (let t = 0; t < END; t += .2) { const [e, n] = between(t).at, d = (L.X(e) - x) ** 2 + (L.Y(n) - y) ** 2; if (d < best) { best = d; T = t; } }

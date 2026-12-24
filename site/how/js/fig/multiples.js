@@ -28,6 +28,7 @@ export default async function mount(root) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(look, P.x, P.y, P.w, P.h);
     B = axes(g, {...P, tr: pic.t, fr: pic.f, ys: [100, 200, 300, 400, 500, 600], xs: [2040, 2100, 2160, 2220], fx: clock, yName: 'Pitch, Hz', grid: false});
+    const all = rungs(), x = B.X(t), side = x + 118 > P.x + P.w ? -1 : 1, words = [x, x + side * 80].sort((a, b) => a - b);
     if (whole) {                                              // brightens the dark around the lines and leaves the lines white
       const pts = Array.from({length: (END - START) / 2 + 1}, (_, i) => [START + 2 * i, note(START + 2 * i)]);
       g.save();
@@ -35,15 +36,15 @@ export default async function mount(root) {
       g.globalCompositeOperation = 'lighter';
       for (let k = 1; k <= 4; k++) line(g, pts, {X: B.X, Y: v => B.Y(k * v), width: small ? 11 : 15, color: '#1d4a86'});
       g.restore();
-      for (let k = 1; k <= 4; k++) text(g, `${k} ×`, B.X(END) + 12, B.Y(k * note(END)), {bold: true, base: 'middle', halo: C.bg});
+      const end = B.X(END) + 12, free = y => words[0] > end + 30 || words[1] < end || all.every(r => Math.abs(B.Y(r.p) - y) > 16);
+      for (let k = 1; k <= 4; k++) if (free(B.Y(k * note(END)))) text(g, `${k} ×`, end, B.Y(k * note(END)), {bold: true, base: 'middle', halo: C.bg});
     }
-    const all = rungs(), x = B.X(t), side = x + 118 > P.x + P.w ? -1 : 1;
     line(g, [[x, B.Y(all[0].p)], [x, B.Y(all.at(-1).p)]], {width: 1.5, alpha: .7});
     all.forEach(({p, on}, i) => {
       line(g, [[x - 11, B.Y(p)], [x + 11, B.Y(p)]], {width: 1.5, alpha: .7});
       dot(g, x, B.Y(p), i ? 6 : 8, on ? C.ink : C.bg, C.ink);
-      const words = i ? `${i + 1} × ${f.toFixed(0)}` : `${f.toFixed(0)} Hz`;
-      text(g, words, x + side * 18, B.Y(p), {base: 'middle', align: side > 0 ? 'left' : 'right', bold: on, size: small ? 12 : 13, halo: C.bg});
+      const sum = i ? `${i + 1} × ${f.toFixed(0)}` : `${f.toFixed(0)} Hz`;
+      text(g, sum, x + side * 18, B.Y(p), {base: 'middle', align: side > 0 ? 'left' : 'right', bold: on, size: small ? 12 : 13, halo: C.bg});
     });
   }
   s.handle({

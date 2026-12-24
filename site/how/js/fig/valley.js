@@ -4,7 +4,7 @@ import {readout, h} from '../lib/ui.js';
 import {fitPass, clamp, mix} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 
-const V = [90, 210], D = [1000, 15000], NX = 56, NY = 42;
+const V = [90, 190], D = [1000, 15000], NX = 48, NY = 42;
 const OK = {v: [106, 173], k: [2.04, 4.15]};                  // from this run's step 2: speed in m/s, v²/d in m/s²
 
 export default async function mount(root) {
@@ -28,10 +28,11 @@ export default async function mount(root) {
     g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip();
     line(g, [...edge, edge[0]], {X: B.X, Y: B.Y, color: C.ink, width: 1.5, dash: [5, 5]});
     g.restore();
-    text(g, 'flights the search', B.X(OK.v[1]) + 8, B.Y(8600), {size: 12, halo: C.bg});
-    text(g, 'lets through', B.X(OK.v[1]) + 8, B.Y(8600) + 16, {size: 12, halo: C.bg});
+    const y = B.Y(12600), x = B.X(Math.sqrt(B.F(y + 18) * OK.k[0])) - 10;            // beside the upper edge
+    text(g, 'flights the search', x, y, {size: 12, align: 'right', halo: C.bg});
+    text(g, 'lets through', x, y + 16, {size: 12, align: 'right', halo: C.bg});
     dot(g, B.X(best.v), B.Y(best.d), 5, C.ink, C.bg);
-    text(g, 'best', B.X(best.v) - 10, B.Y(best.d) - 9, {bold: true, align: 'right', halo: C.bg});
+    text(g, 'best', B.X(best.v) - 10, B.Y(best.d) - 6, {bold: true, align: 'right', halo: C.bg});
     dot(g, B.X(you.v), B.Y(you.d), 10, C.you, C.ink);
   }
   const off = readout('This pair is off by', 'you'), k = readout('v²/d', 'you');
@@ -43,8 +44,8 @@ export default async function mount(root) {
   };
   s.handle({
     at: () => B ? [B.X(you.v), B.Y(you.d)] : [0, 0], label: 'A pair of speed and distance', hint: true,
-    value: () => `${you.v.toFixed(0)} m/s, ${(you.d / 1000).toFixed(1)} km`,
-    move: (x, y) => { you.v = clamp(B.T(x), ...V); you.d = clamp(B.F(y), ...D); show(); },
+    value: () => `${you.v.toFixed(0)} m/s, ${(you.d / 1000).toFixed(1)} km, off by ${misfit(you.v, you.d).toFixed(2)} hertz`,
+    move: (x, y) => { you.v = clamp(B.T(x), V[0] + 3, V[1] - 3); you.d = clamp(B.F(y), D[0] + 300, D[1] - 400); show(); },
   });
   show();
 

@@ -1,6 +1,6 @@
 // Measuring one pitch: wind the wave around a circle so many times a second and look where its middle ends up.
 import {stage, calm, C, text, line, dot, axes, arrow} from '../lib/stage.js';
-import {row, choice, tries, h} from '../lib/ui.js';
+import {row, choice, tries, h, pausing} from '../lib/ui.js';
 import {clamp, mix, ease} from '../lib/physics.js';
 
 const NOTES = [[84, .4, .6], [113, .58, 1]], F = [60, 150], M = 1500, FAR = 4;     // [hertz, strength, where it starts]; the middle is drawn FAR times out
@@ -32,10 +32,10 @@ export default function mount(root) {
 
   function draw(g, w, hh, t, dt) {
     const small = w < 560;
-    if (sweep && dt) { f = Math.min(F[1], f + dt * (Math.min(...NOTES.map(n => Math.abs(n[0] - f))) < 5 ? 3.5 : 8)); seen[1] = Math.max(seen[1], f); if (f >= F[1]) settle(); }
+    if (sweep && dt) { f = Math.min(F[1], f + dt * (Math.min(...NOTES.map(n => Math.abs(n[0] - f))) < 5 ? 3.5 : 8)); seen[1] = Math.max(seen[1], f); if (f >= F[1]) settle(); else tell(); }
     const W = small ? {x: 14, y: 34, w: w - 28, h: hh * .13} : {x: 48, y: 40, w: w * .52 - 48, h: hh * .24};
     const P = small ? {x: 14, y: hh * .74, w: w - 28, h: hh * .26 - 36} : {x: 48, y: hh * .24 + 96, w: w * .52 - 48, h: hh * .76 - 96 - 50};
-    const R = hh * (small ? .125 : .228), cx = small ? w - 14 - 1.98 * R : w * .775, cy = hh * (small ? .45 : .53);
+    const R = hh * (small ? .122 : .228), cx = small ? w - 14 - 1.98 * R : w * .775, cy = hh * (small ? .44 : .53);
 
     g.fillStyle = C.deep; g.fillRect(W.x, W.y, W.w, W.h);     // the piece of sound
     const step = Math.max(1, Math.floor(M / (W.w * 1.5))), pts = [], X = i => W.x + i / M * W.w, Y = i => W.y + W.h / 2 - wave[i] * W.h * .47;
@@ -61,7 +61,9 @@ export default function mount(root) {
     B = axes(g, {...P, tr: F, fr: [0, top * 1.12], xs, ys: [], grid: false, xName: small ? '' : 'times a second'});
     line(g, curve.filter(p => p[0] >= seen[0] - .2 && p[0] <= seen[1] + .2), {X: B.X, Y: B.Y, color: C.hear, width: 2.5});
     line(g, [[B.X(f), P.y], [B.X(f), P.y + P.h]], {color: C.line, width: 1});
-    text(g, small ? 'How far the middle is from the centre' : 'How far the middle is from the centre: how much of this note is in there', P.x, P.y - 12, {color: C.soft});
+    const far = 'How far the middle is from the centre', much = 'how much of this note is in there', beside = P.w > 470;
+    text(g, small ? far : beside ? `${far}: ${much}` : `${far}:`, P.x, P.y - (small || beside ? 12 : 29), {color: C.soft});
+    if (!small && !beside) text(g, much, P.x, P.y - 12, {color: C.soft});
     dot(g, B.X(f), B.Y(strength(f)), 8, C.ink, C.bg);
   }
   s.handle({
@@ -87,10 +89,9 @@ export default function mount(root) {
     requestAnimationFrame(go);
   }
   const settle = () => { sweep = false; glide(113); };
-  const watch = setInterval(() => { if (sweep) tell(); else clearInterval(watch); }, 250);
   const piece = choice({label: 'Length of the piece', value: '0.12', options: [['0.06', '0.06 s'], ['0.12', '0.12 s'], ['0.24', '0.24 s']],
     change: v => { secs = +v; sound(); tell(); s.redraw(); }});
-  root.append(row(piece,
+  root.append(row(piece, pausing(s),
     tries([['Wind it 84 times', () => glide(84)], ['100 times', () => glide(100)], ['113 times', () => glide(113)]])), say,
     h('figcaption', {}, 'The arrow shows which way the middle has moved. It is drawn four times as long as it is.'));
   sound();

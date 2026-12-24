@@ -69,13 +69,14 @@ export function drawLuck(g, b, {lucky, best}, u) {
   const X = x => b.x + 14 + (x - lo) / (hi - lo) * (b.w - 28), at = (x, half) => clamp(x, b.x + half, b.x + b.w - half);
   const pile = x => Math.round(X(x) / wide), piles = new Map();
   for (const x of lucky) piles.set(pile(x), (piles.get(pile(x)) || 0) + 1);
-  const high = Math.min(wide, (y - b.y - 26) / Math.max(...piles.values())), seen = new Map();
+  const high = Math.min(wide, (y - b.y - 26) / Math.max(...piles.values())), r = high * .4, seen = new Map();
   line(g, [[b.x, y], [b.x + b.w, y]], {color: C.line, width: 1.5});
-  lucky.forEach((x, i) => {                                  // each search drops one dot on its pile
+  lucky.forEach((x, i) => {                                  // each search drops one dot on its pile, flatter where the pile gets high
     const on = clamp(u * 1.6 - i / lucky.length * .8, 0, 1), k = pile(x), n = seen.get(k) || 0;
     seen.set(k, n + 1);
     g.globalAlpha = on;
-    dot(g, k * wide, y - high * (n + .6) - 26 * (1 - on), high * .4, C.soft);
+    g.fillStyle = C.soft;
+    g.beginPath(); g.roundRect(k * wide - wide * .4, y - high * (n + .6) - 26 * (1 - on) - r, wide * .8, 2 * r, r); g.fill();
     g.globalAlpha = 1;
   });
   if (u > .5) text(g, `luck, ${most.toFixed(0)} at most`, at(X(mean), 58), y + 7, {size: 13, color: C.soft, align: 'center', base: 'top'});

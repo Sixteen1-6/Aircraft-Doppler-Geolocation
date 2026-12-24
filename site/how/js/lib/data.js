@@ -20,6 +20,7 @@ export async function picture(name) {
     cv.width = ax.w; cv.height = ax.h;
     const g = cv.getContext('2d', {willReadFrequently: true});
     g.drawImage(bmp, 0, 0);
+    bmp.close();
     const d = g.getImageData(0, 0, ax.w, ax.h).data;
     ax.px = new Uint8Array(ax.w * ax.h);
     for (let i = 0; i < ax.px.length; i++) ax.px[i] = d[i * 4];

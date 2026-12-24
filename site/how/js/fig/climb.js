@@ -23,6 +23,7 @@ export default async function mount(root) {
   for (const k of [6, 3, 1]) for (let j = 0; j < NY; j += k) for (let i = 0; i < NX; i += k) if (!seen[j * NX + i]) { seen[j * NX + i] = 1; order.push([i, j, k]); }
 
   const box = h('div');
+  root.classList.add('hold');
   root.append(box);
   const s = stage(box, {ratio: 1.95, narrow: .74, draw, label: LABEL});
 
@@ -94,7 +95,7 @@ export default async function mount(root) {
       if (!one && x.done) dot(g, V.X(x.x), V.Y(x.y), 4.5, made(x) ? C.you : C.bg, C.ink);
     }
     dot(g, V.X(0), V.Y(0), 8, null, C.ink);
-    if (one) { pin(g, V.X(one.x), V.Y(one.y)); lens(g, one, small ? 52 : 82); }
+    if (one) { pin(g, V.X(one.x), V.Y(one.y)); lens(g, one, small ? 56 : 82); }
     scale(g, V, 5000, 14, M.h - 14);
     text(g, 'Tap anywhere to start a climb', 14, 26, {size: small ? 12 : 13, halo: C.bg});
     g.restore();
@@ -128,7 +129,7 @@ export default async function mount(root) {
     dot(g, cx, cy, 5, C.you, C.ink);
     g.restore();
     dot(g, cx, cy, r, null, C.ink);
-    text(g, w.done ? 'No better place' : `Steps of ${w.step} m`, cx, cy + r - (r > 60 ? 20 : 12), {size: 12, align: 'center', halo: C.bg});
+    text(g, w.done ? 'No better place' : `Steps of ${w.step} m`, cx, cy + (r > 60 ? r - 20 : r / 2), {size: 12, align: 'center', halo: C.bg});
   }
 
   // ---- controls

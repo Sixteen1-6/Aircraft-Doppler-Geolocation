@@ -5,7 +5,7 @@ import {row, choice, button, toggle, tries, h} from '../lib/ui.js';
 import {hear, compare, nearest, clamp, clock, ease, median} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
-import {HEARD, MIC, NAMES, moving, bars, square} from './side.js';
+import {HEARD, MIC, NAMES, moving, bars, square, touch} from './side.js';
 
 const STEP = 4, REACH = 45;                                   // start times are tried every 4 s, up to 45 steps (3 minutes) either way
 const NX = 96, NY = 69, SOFT = 3.7;                           // the grid of places, and how fast the colour fades with the misfit, Hz
@@ -40,6 +40,8 @@ function misfits(p, x, y, out, from = 0) {
     out[from + s] = Math.sqrt(Math.max(0, ff - fg * fg / gg) / f.length);
   }
 }
+/** The box round words that begin (side 1) or end (side -1) at x, y: [left, top, right, bottom]. */
+const around = (x, y, side, long) => [side > 0 ? x : x - long, y - 13, side > 0 ? x + long : x, y + 4];
 // floor: what is left at the best place of all, the noise of the points themselves.
 const bright = (p, off) => Math.exp(-Math.max(0, off * off - p.floor * p.floor) / (SOFT * SOFT));
 
@@ -83,8 +85,19 @@ export default async function mount(root) {
   }
 
   function map(g, small) {
+    const c = now.close, at = moving(p.track, c.t), px = V.X(at.p[0]), py = V.Y(at.p[1]), mx = V.X(mic.x), my = V.Y(mic.y);
+    const [, ex, ey] = p.track[p.i ? 30 : 118], title = `Plane ${p.i + 1}${M.w < 480 ? '' : `, a ${p.name}`}`, out = p.i ? 1 : -1;
+    const nx = clamp(V.X(ex) + 12 * out, 8, M.w - 8), ny = clamp(V.Y(ey), 40, M.h - 60), plate = around(nx, ny, out, 7.2 * title.length);
+    const bx = (mx + px) / 2, by = (my + py) / 2, under = (mx - px) * (my - py) > 0 ? -1 : 1;
+    const spots = [[under, 20], [-under, -10]].map(([side, y]) => ({x: bx + 6 * side, y: by + y, side, box: around(bx + 6 * side, by + y, side, 60)}));
+    const km = !why && Math.hypot(mx - px, my - py) > 74 && spots.find(q => !touch(q.box, plate) && q.box[0] > 6 && q.box[2] < M.w - 6);     // under the line, or above it
+    const taken = [plate, [mx - 18, my - 46, mx + 18, my + 4], ...km ? [km.box] : []];
+
     coast(g, land, V, M.w, M.h);
-    for (const [name, x, y] of NAMES) text(g, name, V.X(x), V.Y(y), {size: 12, color: C.soft, align: 'center'});
+    for (const [name, x, y] of NAMES[p.i]) {                    // where nothing covers them
+      const half = 3.4 * name.length, box = around(V.X(x) - half, V.Y(y), 1, 2 * half);
+      if (box[1] > 0 && !taken.some(b => touch(b, box))) text(g, name, V.X(x), V.Y(y), {size: 12, color: C.soft, align: 'center'});
+    }
     if (filled && p.picture) {
       g.save();
       if (ring) { g.beginPath(); g.arc(ring.x, ring.y, ring.r, 0, 7); g.clip(); }
@@ -98,20 +111,17 @@ export default async function mount(root) {
     const shade = u => `rgba(255, ${Math.round(255 - 149 * u)}, ${Math.round(255 - 86 * u)}, ${.28 + .72 * u})`;       // from faint white to full pink
     for (const q of p.tried) if (q.date === date) dot(g, V.X(q.x), V.Y(q.y), 2.2 + 1.6 * q.glow, shade(q.glow));
 
-    const c = now.close, at = moving(p.track, c.t), px = V.X(at.p[0]), py = V.Y(at.p[1]), mx = V.X(mic.x), my = V.Y(mic.y);
     if (!why) {
       line(g, [[mx, my], [px, py]], {color: C.you, width: 2, dash: [6, 5]});
       square(g, V, at, mic.x, mic.y, {color: C.you, size: 11});
     }
     plane(g, px, py, Math.atan2(at.u[0], at.u[1]), {size: 34});
-    const bx = (mx + px) / 2, by = (my + py) / 2;
-    if (!why && Math.hypot(mx - px, my - py) > 74) text(g, `${(c.d / 1000).toFixed(1)} km`, bx + 8, by - 7, {color: C.you, bold: true, halo: C.sea});
-    const [, ex, ey] = p.track[p.i ? 30 : 118];
-    const name = `Plane ${p.i + 1}${small ? '' : `, a ${p.name}`}`, nx = clamp(V.X(ex) + (p.i ? 12 : -12), 8, M.w - 8), ny = clamp(V.Y(ey), 40, M.h - 60);
-    text(g, name, nx, ny, {size: 13, bold: true, align: p.i ? 'left' : 'right', halo: C.sea});
+    if (km) text(g, `${(c.d / 1000).toFixed(1)} km`, km.x, km.y, {color: C.you, bold: true, align: km.side < 0 ? 'right' : 'left', halo: C.sea});
+    text(g, title, nx, ny, {size: 13, bold: true, align: p.i ? 'left' : 'right', halo: C.sea});
     pin(g, mx, my, {});
-    scale(g, V, 10000, 16, M.h - 16);
-    if (small) text(g, 'Drag the microphone', M.w - 12, M.h - 13, {size: 12, color: C.soft, align: 'right', halo: C.sea});
+    const low = my > M.h - 14, wide = 10000 * V.k;             // low: the pin stands among the words at the lower edge, which make room for it
+    scale(g, V, 10000, low && mx < wide + 34 ? mx + 24 : 16, M.h - 16);
+    if (small && !(low && mx > M.w - 160)) text(g, 'Drag the microphone', M.w - 12, M.h - 13, {size: 12, color: C.soft, align: 'right', halo: C.sea});
   }
 
   /** Why these places: the plane at the moment it was heard closest, and the bars at its sides; with only the date, the
@@ -256,6 +266,7 @@ export default async function mount(root) {
     if (p.tried.length > 600) p.tried.shift();
     s.redraw();
   }
+  const put = (x, y) => { cancelAnimationFrame(running.mic); move(V.E(clamp(x, 14, M.w - 14)), V.N(clamp(y, 44, M.h - 5))); };       // all of the pin stays in the map
   function go([x, y]) {
     const a = {...mic};
     animate('mic', 1100, u => move(a.x + (x - a.x) * ease(u), a.y + (y - a.y) * ease(u)));
@@ -263,10 +274,10 @@ export default async function mount(root) {
   s.handle({
     at: () => V ? [V.X(mic.x), V.Y(mic.y) - 16] : [0, 0], label: 'Microphone', hint: true,
     value: () => `${(mic.x / 1000).toFixed(1)} km east, ${(mic.y / 1000).toFixed(1)} km north, off by ${now.miss.toFixed(1)} Hz`,
-    move: (x, y) => { cancelAnimationFrame(running.mic); move(V.E(Math.min(x, M.w - 4)), V.N(Math.min(y + 16, M.h - 4))); },
-    nudge: (dx, dy, big) => move(mic.x + dx * (big ? 2000 : 250), mic.y - dy * (big ? 2000 : 250)),
+    move: (x, y) => put(x, y + 16),
+    nudge: (dx, dy, big) => put(V.X(mic.x + dx * (big ? 2000 : 250)), V.Y(mic.y - dy * (big ? 2000 : 250))),
   });
-  s.tap((x, y) => { if (x < M.w && y < M.h) move(V.E(x), V.N(y)); });
+  s.tap((x, y) => { if (x < M.w && y < M.h) put(x, y); });
 
   tell();
   work();

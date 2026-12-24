@@ -44,3 +44,11 @@ export const SYMBOLS = {
   hits: ['How many right', 'The number of recordings it placed rightly.'],
   T: ['Time between two waves', 'One over the pitch, in seconds.'],
 };
+
+/** A symbol as it looks in a formula, by itself: el is one of the elements with data-s. */
+export const glyph = el => {
+  const math = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math');
+  math.append(el.cloneNode(true));
+  math.firstChild.classList.remove('lit');
+  return math;
+};

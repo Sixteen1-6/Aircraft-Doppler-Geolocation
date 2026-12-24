@@ -11,12 +11,12 @@ export default function mount(root) {
   const box = h('div');
   root.append(box);
   const label = 'A plane on a straight path and the direction to the microphone. When the two are at a right angle, the plane is at its closest.';
-  const s = stage(box, {ratio: 1.75, narrow: 1.6, draw, label});
+  const s = stage(box, {ratio: 2, narrow: root.clientWidth < 440 ? 1.58 : 1.88, draw, label});
   let k = 1, y0 = 0;
 
   function draw(g, w, h) {
-    k = Math.min(w / (2 * REACH), (h - 112) / FAR);
-    y0 = 66;
+    k = Math.min(w / (2 * REACH), (h - 104) / FAR);
+    y0 = 68;
     const X = m => w / 2 + m * k, my = y0 + FAR * k, px = X(along), n = Math.hypot(along, FAR);
     line(g, [[0, y0], [w, y0]], {color: C.know, width: 1.5, alpha: .55});
     line(g, [[X(0), y0], [X(0), my]], {color: C.you, width: 1.5, dash: [3, 5], alpha: .8});
@@ -25,7 +25,7 @@ export default function mount(root) {
     line(g, [[px, y0], [X(0), my]], {color: C.you, width: 2.5});
     const arm = Math.min(74, w * .16), side = along < 0 ? -1 : 1;
     arrow(g, px, y0, px + arm, y0, {color: C.know, width: 2.5, head: 10});
-    text(g, 'u', px + arm + 8, y0 - 8, {size: 15, bold: true, halo: C.bg});
+    text(g, 'u', Math.min(px + arm + 8, w - 16), y0 - 8, {size: 15, bold: true, halo: C.bg});
     const a = Math.atan2(FAR, -along), r = 40;                 // the angle between the flight and the way to you
     g.save();
     g.strokeStyle = C.ink; g.lineWidth = 1.5;
@@ -36,7 +36,7 @@ export default function mount(root) {
     pin(g, X(0), my, {});
     text(g, 'you, at x', X(0) - 18 * side, my - 10, {color: C.you, bold: true, align: side < 0 ? 'left' : 'right', halo: C.bg});
     const words = Math.abs(along) < 60 ? 'level with you' : `${(Math.abs(along) / 1000).toFixed(1)} km ${along < 0 ? 'still to go' : 'too far on'}`;
-    text(g, words, clamp((px + X(0)) / 2, 80, w - 80), y0 - 26, {color: C.you, bold: true, align: 'center', halo: C.bg});
+    text(g, words, clamp((px + X(0)) / 2, 80, w - 80), y0 - 32, {color: C.you, bold: true, align: 'center', halo: C.bg});
     text(g, `R = ${(n / 1000).toFixed(1)} km`, (px + X(0)) / 2 + 14 * side, (y0 + my) / 2 + 16, {color: C.you, bold: true, align: side < 0 ? 'right' : 'left', halo: C.bg});
     text(g, 'Drag the plane', 14, h - 14, {size: 12, color: C.soft});
   }
@@ -50,7 +50,7 @@ export default function mount(root) {
   };
   s.handle({
     at: () => [s.w / 2 + along * k, y0], label: 'The plane on its path', hint: true, size: 56,
-    value: () => `${(along / 1000).toFixed(1)} km from the closest point`,
+    value: () => `${(Math.abs(along) / 1000).toFixed(1)} km ${along < 0 ? 'before' : 'past'} the closest point, the distance is ${growing.querySelector('b').textContent}`,
     move: x => { along = clamp((x - s.w / 2) / k, -REACH * .93, REACH * .62); if (Math.abs(along) < 70) along = 0; show(); },
     nudge: (dx, dy, big) => { along = clamp(along + (dx || -dy) * (big ? 1000 : 100), -REACH * .93, REACH * .62); show(); },
   });

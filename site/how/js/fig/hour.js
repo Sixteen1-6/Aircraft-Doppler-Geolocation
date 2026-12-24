@@ -16,8 +16,8 @@ const OTHERS = [
   [470, 625, 158, 210, 'an engine', 'This line goes down, holds, and climbs again: an engine changing its speed. A plane that flies past only falls.'],
   [950, 1075, 125, 210, 'an engine', 'This one falls a little, holds, and then drops in steps: an engine being turned down, probably a boat’s.'],
   [1075, 1300, 108, 160, 'an engine', 'These lines climb or hold still: an engine speeding up. The note of a passing plane only falls.'],
-  [1560, 1730, 60, 200, 'an engine', 'It falls, but in little steps, and to a third of where it began. That is an engine slowing down. A plane’s line is smooth.'],
-  [2650, 2790, 60, 205, 'an engine', 'It falls, but in little steps, and to a third of where it began. That is an engine slowing down. A plane’s line is smooth.'],
+  [1560, 1730, 60, 200, 'an engine', 'It falls, but in little steps: an engine slowing down. A plane’s line is smooth.'],
+  [2650, 2790, 60, 205, 'an engine', 'It falls, but in little steps: an engine slowing down. A plane’s line is smooth.'],
   [2075, 2250, 108, 200, 'a boat', 'Flat pieces with jumps in between: probably a boat changing its speed. The line of a plane runs right through it.'],
   [2925, 3050, 100, 190, 'a boat', 'Flat pieces with jumps in between: probably a boat changing its speed. The line of a plane begins right after it.'],
   [3090, 3230, 95, 190, 'an engine', 'This one climbs: an engine speeding up. The note of a passing plane only falls.'],
@@ -35,7 +35,7 @@ export default async function mount(root) {
   const fourth = data.others.find(o => o.kind === 'propeller' && Math.abs(o.t - 784) < 2);
   const planes = [
     ...data.planes.map((p, i) => ({name: `Plane ${i + 1}`, track: p.track, f0: p.f0, from: p.heard[0][0], to: p.heard.at(-1)[0], when: clock(Math.round(p.closest))})),
-    {name: 'A fourth plane', track: fourth.track, f0: 93.9, from: 740, to: 862, when: 'about 13:03', below: true},
+    {name: 'A fourth plane', track: fourth.track, f0: 93.9, from: 740, to: 862, when: 'about 13:03', over: true},
   ].map(p => {
     const curve = hear(p.track, MIC), pts = [];
     for (let t = p.from; t <= p.to; t += 3) pts.push([t, p.f0 * at(curve, t)]);
@@ -78,6 +78,7 @@ export default async function mount(root) {
     const xs = small ? [0, 1, 2, 3, 4].map(i => (Math.ceil(V[0] / 180) + i) * 180).filter(t => t < V[1] - 20) : [0, 600, 1200, 1800, 2400, 3000, 3600];
     const B = axes(g, {...P, tr: V, fr: F, ys: [80, 120, 160, 200], xs, fx: clock, grid: false});
     A.X = B.X; A.Y = B.Y; A.T = B.T; A.F = B.F;
+    text(g, 'Hz', P.x - 7, P.y + 3, {size: 12, color: C.soft, align: 'right'});
 
     const seen = planes.filter(p => p.found && p.pts.at(-1)[0] > V[0] && p.pts[0][0] < V[1]);
     g.save();
@@ -93,17 +94,18 @@ export default async function mount(root) {
     }
     g.restore();
     for (const p of seen) {                                   // the name beside the line, on the side with room
-      const m = p.pts[p.below ? p.pts.length - 1 : Math.floor(p.pts.length * .62)], words = `${p.name}, ${p.when}`, left = B.X(m[0]) + 170 > P.x + P.w;
-      text(g, words, B.X(m[0]) + (left ? -20 : p.below ? -24 : 18), B.Y(m[1]) + (p.below ? 27 : -8), {bold: true, align: left ? 'right' : 'left', halo: C.bg});
+      const words = `${p.name}, ${p.when}`, on = q => p.pts[Math.floor((p.pts.length - 1) * q)];
+      const left = !p.over && B.X(on(.62)[0]) + 18 + 7.6 * words.length > P.x + P.w, m = on(p.over ? 0 : left ? .15 : .62);
+      text(g, words, B.X(m[0]) + (left ? -20 : p.over ? -8 : 18), B.Y(m[1]) + (p.over ? -17 : -8), {bold: true, align: left ? 'right' : 'left', halo: C.bg});
     }
 
     line(g, [[cut, P.y - 6], [cut, P.y + P.h]], {width: 2});  // the wipe
-    const y = P.y + P.h / 2, name = side === 'clean' && small ? 'cleaned' : WORDS[side];
-    dot(g, cut, y, 17, C.ink);
+    const y = P.y + P.h / 2, grip = Math.min(cut, w - 19);
+    dot(g, grip, y, 17, C.ink);
     g.fillStyle = C.bg;
-    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(cut + k * 12, y); g.lineTo(cut + k * 5, y - 6); g.lineTo(cut + k * 5, y + 6); g.fill(); }
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(grip + k * 12, y); g.lineTo(grip + k * 5, y - 6); g.lineTo(grip + k * 5, y + 6); g.fill(); }
     if (cut - P.x > 86) text(g, 'as recorded', cut - 10, P.y - 14, {align: 'right', color: C.soft});
-    if (P.x + P.w - cut > (small ? 60 : 160)) text(g, name, cut + 10, P.y - 14);
+    if (P.x + P.w - cut > (small ? 60 : 160)) text(g, WORDS[side], cut + 10, P.y - 14);
 
     if (O) {                                                  // on a phone: the whole hour above, a piece of it below
       show(g, side, O, 0, END, O.x, O.x + O.w);
@@ -120,19 +122,19 @@ export default async function mount(root) {
       dot(g, x, py, 9, null, C.ink);
       if (tapped.name) tip(g, tapped.name, x, py, {w: P.x + P.w});
     }
-    if (glass && !small) lens(g, glass, B, P, cut);
+    if (glass && !small) lens(g, glass, B, P, cut, w, hh);
   }
-  function lens(g, [x, y], B, P, cut) {                       // a magnifying glass over the picture
-    const r = 84, k = 2.6;
+  function lens(g, [x, y], B, P, cut, w, hh) {                // a magnifying glass over the picture
+    const r = 84, k = 2.6, cx = clamp(x, r + 4, w - r - 4), cy = clamp(y, r + 4, hh - r - 4);
     if (x < P.x || x > P.x + P.w || y < P.y || y > P.y + P.h) return;
     g.save();
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = C.bg; g.fill(); g.clip();
-    g.translate(x, y); g.scale(k, k); g.translate(-x, -y);
+    g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = C.bg; g.fill(); g.clip();
+    g.translate(cx, cy); g.scale(k, k); g.translate(-x, -y);
     show(g, 'raw', P, 0, END, P.x, cut);
     show(g, side, P, 0, END, cut, P.x + P.w);
     g.restore();
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeStyle = C.ink; g.lineWidth = 2; g.stroke();
-    text(g, `${clock(B.T(x))}, ${B.F(y).toFixed(0)} Hz`, x, y + r - 15, {align: 'center', halo: C.bg});
+    g.beginPath(); g.arc(cx, cy, r, 0, 7); g.strokeStyle = C.ink; g.lineWidth = 2; g.stroke();
+    text(g, `${clock(B.T(x))}, ${B.F(y).toFixed(0)} Hz`, cx, cy + r - 15, {align: 'center', halo: C.bg});
   }
 
   s.handle({
@@ -151,15 +153,19 @@ export default async function mount(root) {
     const t0 = from.box ? (x - A.O.x) / A.O.w * END - wide / 2 : from.view[0] - (x - from.x) / A.P.w * wide;
     if (from.box || slid) { view[0] = clamp(t0, 0, END - wide); view[1] = view[0] + wide; }
   });
-  s.hover((x, y) => { glass = x === null ? null : [x, y]; });
+  let found = null;                                           // where the last plane was found: the glass stays away from there, to let it be seen
+  s.hover((x, y) => {
+    if (x === null || found && Math.hypot(x - found[0], y - found[1]) > 40) found = null;
+    glass = x === null || found ? null : [x, y];
+  });
   s.tap((x, y) => {
     if (!A || slid || (A.O && y < A.P.y - 6)) return;
     if (x < A.P.x || x > A.P.x + A.P.w || y < A.P.y || y > A.P.y + A.P.h) return;
-    look(A.T(x), A.F(y), x);
+    if (look(A.T(x), A.F(y), x)) { found = [x, y]; glass = null; }
   });
   s.canvas.style.cursor = 'crosshair';
 
-  // ---- the hunt
+  // ---- the hunt: whether there is a plane at this time and pitch, and what to say about it
   function look(t, f, x) {
     let best = {d: A.small ? 26 : 22};
     planes.forEach((p, i) => { for (const [a, b] of p.pts) for (const k of [1, 2]) { const d = Math.hypot(A.X(a) - A.X(t), A.Y(k * b) - A.Y(f)); if (d < best.d) best = {d, i, k}; } });
@@ -174,11 +180,12 @@ export default async function mount(root) {
       const before = x < A.P.x + u * A.P.w, hum = before && HUMS.some(q => Math.abs(q - f) < 2.2);
       const stripe = before && loud[clamp(Math.floor(t / END * raw.w), 0, raw.w - 1)] > usual + 20;
       tapped = {t, f, name: other?.[4] || (hum ? 'a hum' : stripe ? 'a short noise' : 'hiss')};
-      tell(other?.[5] || (hum ? 'This line holds still for the whole hour: some machine that hums. The note of a passing plane falls.'
+      tell(other?.[5] || (hum ? 'This line holds still for most of the hour: some machine that hums. The note of a passing plane falls.'
         : stripe ? 'An upright stripe is a short noise with every pitch in it at once: wind, a bump, a voice.'
           : `Only hiss here.${planes.every(p => p.found) ? '' : ' Look for a smooth line that falls, like a stretched S.'}`));
     }
     s.redraw();
+    return best.i !== undefined;
   }
   const count = h('b'), words = h('span'), say = h('figcaption', {'aria-live': 'polite'}, count, ' ', words), step = h('figcaption', {});
   const tell = str => { count.textContent = `${planes.filter(p => p.found).length} of 4 found.`; words.textContent = str; };

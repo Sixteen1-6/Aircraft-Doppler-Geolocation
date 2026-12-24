@@ -54,5 +54,17 @@ export function square(g, v, m, tx, ty, {size = 9, color = C.ink} = {}) {
   line(g, [[x + a[0], y + a[1]], [x + a[0] + b[0], y + a[1] + b[1]], [x + b[0], y + b[1]]], {color, width: 1.5});
 }
 
-/** The three names that help to read the map. */
-export const NAMES = [['Connecticut', -9500, 18200], ['Long Island Sound', 16500, 9000], ['Long Island', -3000, -15500]];
+/** Whether two boxes [left, top, right, bottom] touch: used to keep words clear of each other. */
+export const touch = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+/** Room for words, long x high px, in a corner between a plane's path and the line at a right angle to it: the middle of
+ *  the words, seen from the plane, when they stay gap px clear of both. e, n: along the path in the picture; i, j: 1 or
+ *  -1, for ahead or behind and for the one side or the other. */
+export function corner([e, n], i, j, long, high, gap) {
+  const [a, b] = [[i * e, i * n], [-j * n, j * e]].map(([x, y]) => { const r = gap + (long * Math.abs(x) + high * Math.abs(y)) / 2; return [x * r, y * r]; });
+  return [a[0] + b[0], a[1] + b[1]];
+}
+
+/** The three names that help to read the map, for each of the two planes where its path leaves room. */
+const names = (...sound) => [['Connecticut', -19500, 18200], ['Long Island Sound', ...sound], ['Long Island', -3000, -15500]];
+export const NAMES = [names(2500, 13500), names(16500, 9000)];

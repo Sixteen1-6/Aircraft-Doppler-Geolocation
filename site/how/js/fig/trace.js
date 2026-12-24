@@ -124,33 +124,36 @@ export default async function mount(root) {
     if (step || points.on) { g.fillStyle = '#0a285066'; g.fillRect(a, P.y, b - a, P.h); }
     if (points.on) {
       line(g, Array.from(d.brightest, (f, k) => [d.T(k), f]), {X: B.X, Y: B.Y, color: C.hear, width: 1, alpha: .6});
-      d.brightest.forEach((f, k) => dot(g, B.X(d.T(k)), B.Y(f), small ? 2.2 : 3, C.hear, C.deep));
+      const r = small ? 2 : 2.6;                               // first all the dark rims, so that none lies on its neighbour
+      for (const [size, c] of [[r + 1.2, C.deep], [r, C.hear]]) d.brightest.forEach((f, k) => dot(g, B.X(d.T(k)), B.Y(f), size, c));
     }
     for (const [x, words, side] of [[a, 'from here', 'left'], [b, 'to here', 'right']]) {
       line(g, [[x, P.y], [x, P.y + P.h]], {width: 1.5, dash: [5, 5]});
       text(g, words, x + (side === 'left' ? 7 : -7), P.y + P.h - 10, {size: 13, align: side, halo: C.deep});
     }
-    const front = Math.round(ease(show) * n);
+    const front = Math.round(ease(show) * n), left = small ? .5 : .63;
+    const O = step === 2 && show >= 1 && {x: P.x + P.w * left, y: P.y + 10, w: P.w * (1 - left) - 10, h: Math.max(100, P.h * (small ? .24 : .3))};       // the small panel
     if (step === 2) trail(g, d.flight, C.know, front, 2);
     if (step) trail(g, step === 1 && soFar ? soFar : d.machine, C.hear);
     if (step === 1 && sweep < 1) { const x = B.X(d.T(soFar?.length || 0)); line(g, [[x, P.y], [x, P.y + P.h]], {color: C.hear, width: 2}); }
     trail(g, d.mine, C.you);
     if (step) {                                               // names beside the lines
-      const name = (words, v, u, color, other) => {           // on the side of the line where the other one isn't
-        const k = Math.floor(u * (n - 1)), x = B.X(d.T(k)), above = !(other[k] > v[k]) || x - 20 - 7 * words.length < a;
+      const name = (words, v, u, color, other) => {           // on the side of the line where the other one isn't, nor the small panel
+        const k = Math.floor(u * (n - 1)), x = B.X(d.T(k)), y = B.Y(v[k]), wide = 20 + 7 * words.length;
+        const above = !(other[k] > v[k] || O && x + wide > O.x && y < O.y + O.h + 26) || x - wide < a;
         if (v[k] !== v[k]) return;
-        text(g, words, x + (above ? 12 : -12), B.Y(v[k]) + (above ? -12 : 22), {color, bold: true, halo: C.deep, size: small ? 13 : 14, align: above ? 'left' : 'right'});
+        text(g, words, x + (above ? 12 : -12), y + (above ? -12 : 22), {color, bold: true, halo: C.deep, size: small ? 13 : 14, align: above ? 'left' : 'right'});
       };
-      name('you', d.mine, .14, C.you, d.machine);
+      name('you', d.mine, small ? .3 : .14, C.you, d.machine);
       if (step === 2 || sweep >= 1) name(small ? 'computer' : 'the computer', d.machine, small ? .45 : .36, C.hear, d.mine);
-      if (step === 2 && show >= 1) name(small ? 'flight' : 'the flight', d.flight, small ? .7 : .6, C.know, d.mine);
+      if (step === 2 && show >= 1) name(small ? 'flight' : 'the flight', d.flight, .6, C.know, d.mine);
     }
-    if (step === 2 && show >= 1) offPanel(g, {x: P.x + P.w * (small ? .5 : .63), y: P.y + 10, w: P.w * (small ? .5 : .37) - 10, h: P.h * (small ? .22 : .3)}, small);
+    if (O) offPanel(g, O, small);
     if (!s.playing) pencil(g, B.X(d.T(tip.k)), B.Y(tip.f), HOLD);
   }
   /** The distance from the flight's line, enlarged: the straight white line is the flight. */
   function offPanel(g, p, small) {
-    const Y = e => p.y + p.h / 2 + 8 - clamp(e, -5, 5) / 5 * (p.h / 2 - 18), X = k => p.x + 34 + k / (d.n - 1) * (p.w - 44);
+    const Y = e => p.y + p.h / 2 + 12 - clamp(e, -5, 5) / 5 * (p.h / 2 - 24), X = k => p.x + 34 + k / (d.n - 1) * (p.w - 44);
     g.fillStyle = '#071e3fee';
     g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, 6); g.fill();
     for (const [e, words] of [[-5, '−5'], [0, '0'], [5, '+5']]) {

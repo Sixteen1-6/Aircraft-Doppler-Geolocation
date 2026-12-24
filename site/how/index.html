@@ -11,6 +11,17 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=Jost:wght@500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="chapters.css">
+<!-- what the first picture needs, asked for at once and not one after the other -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/symbols.js">
+<link rel="modulepreload" href="js/lib/physics.js">
+<link rel="modulepreload" href="js/lib/stage.js">
+<link rel="modulepreload" href="js/lib/ui.js">
+<link rel="modulepreload" href="js/lib/sound.js">
+<link rel="modulepreload" href="js/lib/data.js">
+<link rel="modulepreload" href="js/fig/sea.js">
+<link rel="preload" href="data/planes.json" as="fetch" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -20,11 +31,11 @@
   <svg id="path" role="navigation" aria-label="Chapters"></svg>
   <nav aria-label="Page">
     <label class="toggle"><input type="checkbox" class="allmaths" id="maths-top"><span>All the maths</span></label>
-    <button type="button" id="open">Contents</button>
+    <button type="button" id="open" aria-haspopup="dialog">Contents</button>
   </nav>
 </header>
 <dialog id="menu" aria-label="Contents"><div>
-<h2>Contents <button type="button">Close</button></h2>
+<div class="head"><h2>Contents</h2><button type="button">Close</button></div>
 <label class="toggle"><input type="checkbox" class="allmaths" id="maths-menu"><span>Open all the maths</span></label>
 <h3>The sound</h3>
 <ol>
@@ -61,6 +72,7 @@
 </div></dialog>
 
 <main id="main">
+<p class="still">The pictures and sounds on this page need JavaScript, and it isn’t running here. The text works without them.</p>
 <section id="start" aria-labelledby="h-start">
   <div class="say">
     <h1 id="h-start">How a hum in the sky becomes a dot on the map</h1>
@@ -99,7 +111,7 @@
 
 <section class="part deep band" aria-label="The sound">
   <b>The sound</b>
-  <p>What a passing plane does to its own note, and how to find that in an hour of noise.</p>
+  <p>What passing by does to a plane’s note, and how to find that in an hour of noise.</p>
 </section>
 
 <section class="chap band" id="wave" aria-labelledby="h-wave">
@@ -130,7 +142,7 @@
   <details class="more">
     <summary>Why the note changes by exactly this much <span>one formula, in four steps</span></summary>
     <div>
-      <p>The picture above shows the sky. This one shows the same flight as a diagram: time runs to the right, and higher up means further from the microphone. The white curve is the plane. It comes closer, turns around at its closest point and leaves again. Every blue line is a wave on its way down to the microphone. All of them are equally steep, because sound always travels at the same speed.</p>
+      <p>The picture above shows the sky. This one shows a flight like it as a diagram: time runs to the right, and higher up means further from the microphone. The white curve is the plane. It comes closer, turns around at its closest point and leaves again. Every blue line is a wave on its way down to the microphone. All of them are equally steep, because sound always travels at the same speed.</p>
       <div class="split flip">
         <figure class="fig" data-fig="ladder"><p class="wait">Loading the picture…</p></figure>
         <div>
@@ -142,11 +154,11 @@
           <div class="eq"><math display="block"><mrow><mi data-s="T">T</mi><mo>=</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mo>+</mo><mfrac><mrow><mi data-s="R">R</mi><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo>+</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mo stretchy="false">)</mo><mo>−</mo><mi data-s="R">R</mi><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo stretchy="false">)</mo></mrow><mi data-s="c">c</mi></mfrac></mrow></math></div>
           <p class="small">For the second you picked: <output data-live="ladgap" class="num"></output></p>
           <h4>How fast the distance grows</h4>
-          <p>Let <math><mover data-s="rate"><mi>R</mi><mo>˙</mo></mover></math>, an R with a dot, be the metres by which the distance grows each second. It is minus while the plane is coming, zero at the closest point and plus once it is leaving. Between two waves the distance then grows by <span class="nw"><math><mover data-s="rate"><mi>R</mi><mo>˙</mo></mover></math> × <var data-s="T0">T₀</var></span>. Put that in, and <var data-s="T0">T₀</var> can be taken out in front:</p>
-          <div class="eq"><math display="block"><mrow><mi data-s="T">T</mi><mo>=</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mfrac><mover data-s="rate"><mi>R</mi><mo>˙</mo></mover><mi data-s="c">c</mi></mfrac><mo>)</mo></mrow></mrow></math></div>
+          <p>Let <math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math>, an R with a dot, be the metres by which the distance grows each second. It is minus while the plane is coming, zero at the closest point and plus once it is leaving. Between two waves the distance then grows by <span class="nw"><math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math> × <var data-s="T0">T₀</var></span>. Put that in, and <var data-s="T0">T₀</var> can be taken out in front:</p>
+          <div class="eq"><math display="block"><mrow><mi data-s="T">T</mi><mo>=</mo><msub data-s="T0"><mi>T</mi><mn>0</mn></msub><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mfrac><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mi data-s="c">c</mi></mfrac><mo>)</mo></mrow></mrow></math></div>
           <h4>From gaps to notes</h4>
           <p>A note is the number of waves a second, so it is one divided by the gap. The plane’s own note is <span class="nw"><var data-s="f0">f₀</var> = 1/<var data-s="T0">T₀</var></span>, the note you hear is <span class="nw"><var data-s="f">f</var> = 1/<var data-s="T">T</var></span>. That gives</p>
-          <div class="eq big"><math display="block"><mrow><mi data-s="f">f</mi><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mfrac><mrow><mover data-s="rate"><mi>R</mi><mo>˙</mo></mover><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo stretchy="false">)</mo></mrow><mi data-s="c">c</mi></mfrac></mrow></mfrac></mrow></math></div>
+          <div class="eq big"><math display="block"><mrow><mi data-s="f">f</mi><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mfrac><mrow><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo stretchy="false">(</mo><mi data-s="tau">τ</mi><mo stretchy="false">)</mo></mrow><mi data-s="c">c</mi></mfrac></mrow></mfrac></mrow></math></div>
           <p class="small">For the second you picked: <output data-live="ladnote" class="num"></output></p>
           <p>The whole project rests on this line. Everything else on this page is about using it: finding <var data-s="f">f</var> in a noisy recording, taking <var data-s="R">R</var> from flight data, and trying places until the two agree.</p>
         </div>
@@ -193,12 +205,12 @@
   <div class="cols under">
     <div>
       <p>A close plane rushes past: the note drops in a few seconds. A distant one takes its time, and the note slides down gently. But both fall by the same amount if they fly at the same speed, because far away before and after, all that counts is how fast the plane is coming or going.</p>
-      <p>This is already half of the trick. A microphone that knows nothing about planes can say: something flew past at about 137 metres a second, about 6 kilometres from here.</p>
+      <p>This is already half of the trick. A microphone that knows nothing about planes can say: something flew past at about 140 metres a second, about 6 kilometres from here.</p>
     </div>
     <aside class="prog">
       <h3>In the program</h3>
       <p>It fits four numbers to every curve it finds: speed, distance, the plane’s own note and the moment. Stray points count less, so a few wrong ones don’t bend the line.</p>
-      <p>A curve is kept only if the numbers make sense for a propeller plane: 30 to 150 m/s, 150 m to 10 km away, and points that stay within 1 % of the line.</p>
+      <p>A curve is kept only if the numbers make sense for a propeller plane: 30 to 150 m/s, 150 m to 10 km away, and points that are typically less than 1 % off the line.</p>
     </aside>
   </div>
   <details class="more">
@@ -209,10 +221,10 @@
         <p>Long before the plane is here, it comes straight at you at its full speed <var data-s="v">v</var>. Long after, it leaves at full speed. The formula from the last chapter gives the two notes:</p>
         <div class="eq"><math display="block"><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>−</mo><mi data-s="v">v</mi><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac><mspace width="1.6em"/><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mi data-s="v">v</mi><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
         <p>Two equations, two unknowns. Solve them, and the plane’s own note and its speed drop out:</p>
-        <div class="eq"><math display="block"><mrow><mi data-s="v">v</mi><mo>=</mo><mi data-s="c">c</mi><mfrac><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>−</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>+</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow></mfrac><mspace width="1.6em"/><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>+</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow></mfrac></mrow></math></div>
+        <div class="eq fold"><math display="block"><mrow><mi data-s="v">v</mi><mo>=</mo><mi data-s="c">c</mi><mspace width=".15em"/><mfrac><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>−</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>+</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow></mfrac></mrow></math><math display="block"><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow><mrow><msub data-s="fhi"><mi>f</mi><mtext>before</mtext></msub><mo>+</mo><msub data-s="flo"><mi>f</mi><mtext>after</mtext></msub></mrow></mfrac></mrow></math></div>
         <h4>The middle gives the distance</h4>
         <p>At the closest point the distance <var data-s="R">R</var> has stopped shrinking and starts to grow. How quickly it turns around depends on <var data-s="v">v</var> and <var data-s="d">d</var>, and that sets how steep the fall is:</p>
-        <div class="eq"><math display="block"><mrow><mtext>steepest fall</mtext><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mspace width=".15em"/><mi data-s="d">d</mi></mrow></mfrac><mspace width="1.2em"/><mo>⇒</mo><mspace width="1.2em"/><mi data-s="d">d</mi><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mo>·</mo><mtext>steepest fall</mtext></mrow></mfrac></mrow></math></div>
+        <div class="eq fold"><math display="block"><mrow><mtext>steepest fall</mtext><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mspace width=".15em"/><mi data-s="d">d</mi></mrow></mfrac></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mi data-s="d">d</mi><mo>=</mo><mfrac><mrow><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><msup><mi data-s="v">v</mi><mn>2</mn></msup></mrow><mrow><mi data-s="c">c</mi><mo>·</mo><mtext>steepest fall</mtext></mrow></mfrac></mrow></math></div>
       </div>
       <div>
         <h4>What the curve leaves open</h4>
@@ -240,7 +252,7 @@
 
   <div class="cols under hour-head">
     <h3>Now the real hour: where are the planes?</h3>
-    <p>This is the whole Oyster Bay recording, made by colsto and painted the same way. There are hums that never stop in it, a pump that switches on and off, short noises and the engines of boats. Four passing planes are in there too, every one of them kilometres away.</p>
+    <p>This is the whole Oyster Bay recording, made by colsto and painted the same way. There are hums that never stop in it, a pump that keeps switching between two notes, short noises and the engines of boats. Four passing planes are in there too, every one of them kilometres away.</p>
   </div>
   <figure class="fig" data-fig="hour"><p class="wait">Loading the picture…</p></figure>
   <div class="cols under">
@@ -267,7 +279,7 @@
         <div>
           <h4>The same in one line</h4>
           <p>Winding a wave and finding the middle is one of the most used formulas there is, the Fourier transform:</p>
-          <div class="eq"><math display="block"><mrow><mtext>strength</mtext><mo>(</mo><mi data-s="t">t</mi><mo>,</mo><mi data-s="f">f</mi><mo>)</mo><mo>=</mo><msup><mrow><mo stretchy="true">|</mo><munder><mo>∑</mo><mi>n</mi></munder><msub><mi data-s="w">w</mi><mi>n</mi></msub><msub><mi data-s="s">s</mi><mi>n</mi></msub><msup><mi>e</mi><mrow><mo>−</mo><mn>2</mn><mi>π</mi><mi>i</mi><mi data-s="f">f</mi><msub><mi>t</mi><mi>n</mi></msub></mrow></msup><mo stretchy="true">|</mo></mrow><mn>2</mn></msup></mrow></math></div>
+          <div class="eq"><math display="block"><mrow><mtext>strength</mtext><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo>,</mo><mi data-s="f">f</mi><mo stretchy="false">)</mo><mo>=</mo><msup><mrow><mo stretchy="true">|</mo><munder><mo>∑</mo><mi>n</mi></munder><msub><mi data-s="w">w</mi><mi>n</mi></msub><msub><mi data-s="s">s</mi><mi>n</mi></msub><msup><mi>e</mi><mrow><mo>−</mo><mn>2</mn><mi>π</mi><mi>i</mi><mi data-s="f">f</mi><msub><mi>t</mi><mi>n</mi></msub></mrow></msup><mo stretchy="true">|</mo></mrow><mn>2</mn></msup></mrow></math></div>
           <dl class="where">
             <dt><var data-s="s">s</var><sub>n</sub></dt><dd>the numbers of the recording inside the window, taken at the times <var>t</var><sub>n</sub></dd>
             <dt><var data-s="w">w</var><sub>n</sub></dt><dd>the window: it fades the piece in and out, so that its cut ends don’t make notes of their own</dd>
@@ -326,7 +338,7 @@
     </div>
     <aside class="prog">
       <h3>In the program</h3>
-      <p>It first slides a window of 60 seconds along the whole hour and marks where something falls. In this hour that is 37 stretches. Planes 1 and 2 stand out most, the faint plane 3 comes only 21st. So it follows the line in up to 25 of them, the strongest first.</p>
+      <p>It first slides a window of 60 seconds along the whole hour and looks for lines that fall. In this hour it marks 37 stretches. Planes 1 and 2 stand out most, the faint plane 3 comes only 21st. So it follows the line in up to 25 of them, the strongest first.</p>
       <p>It keeps a line if it has at least 25 points and <a href="#curve">the curve of a plane</a> runs through them. Two lines at the same moment and speed count as one plane.</p>
       <p>In the example that ends 110 m from the microphone, a person marked the stretches of planes 1 and 2 and the computer followed the lines in them. In the fully automatic run it found the stretches as well.</p>
     </aside>
@@ -372,8 +384,8 @@
         <p>The line is a list of points: at moment <math><msub data-s="t"><mi>t</mi><mi>i</mi></msub></math> the pitch was <math><msub data-s="f"><mi>f</mi><mi>i</mi></msub></math>. The curve <math><mrow><mi data-s="f">f</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow></math> of a plane that flies straight past depends on four numbers: <a href="#curve">its speed <var data-s="v">v</var>, its closest distance <var data-s="d">d</var>, its own note and the moment it is closest</a>. For any four numbers, look at how far each point is off the curve, square that, and add everything up:</p>
         <div class="eq"><math display="block"><mrow><mtext>total miss</mtext><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msup><mrow><mo stretchy="false">[</mo><msub data-s="f"><mi>f</mi><mi>i</mi></msub><mo>−</mo><mi data-s="f">f</mi><mo stretchy="false">(</mo><msub data-s="t"><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">]</mo></mrow><mn>2</mn></msup></mrow></math></div>
         <p>The curve itself is <a href="#wave">the formula for a falling note</a>, worked out for a plane that flies straight on:</p>
-        <div class="eq"><math display="block"><mrow><mi data-s="f">f</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mover data-s="rate"><mi>R</mi><mo>˙</mo></mover><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
-        <p>Here <math><mover data-s="rate"><mi>R</mi><mo>˙</mo></mover></math> is how fast the plane’s distance grows, and it follows from <var data-s="v">v</var>, <var data-s="d">d</var> and the time. Now turn the four numbers until the total miss can’t get any smaller. The squares see to it that no point is left far off. That is good as long as every point is honest. A few never are, so points that are far off the rest count less, or not at all.</p>
+        <div class="eq"><math display="block"><mrow><mi data-s="f">f</mi><mo stretchy="false">(</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac></mrow></math></div>
+        <p>Here <math><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover></math> is how fast the plane’s distance grows, and it follows from <var data-s="v">v</var>, <var data-s="d">d</var> and the time. Now turn the four numbers until the total miss can’t get any smaller. The squares see to it that no point is left far off. That is good as long as every point is honest. A few never are, so points that are far off the rest count less, or not at all.</p>
       </div>
       <div>
         <h4>Then look again, close to the curve</h4>
@@ -381,7 +393,7 @@
         <p>Inside the strip it can trust fainter points, because they are where they should be. Gaps close. Where the first line had wandered off to a boat, the boat is now outside the strip. The four numbers are then worked out from this second line.</p>
         <aside class="prog" style="margin-top:22px">
           <h3>In the program</h3>
-          <p>The strip reaches 3 Hz to either side, or 2 % of the plane’s note if that is more. The first look lays up to three harmonics on top of each other, which makes a propeller stand out. It also follows a line through the same picture with its columns shuffled. There is no plane in that one, so a real line has to be brighter than what turns up there by luck.</p>
+          <p>The strip reaches 3 Hz to either side, or 2 % of the plane’s note if that is more. The first look lays the note and its multiples on top of each other, up to three of them, which makes a propeller stand out. It also follows a line through the same picture with its columns shuffled. There is no plane in that one, so a real line has to be brighter than what turns up there by luck.</p>
         </aside>
       </div>
     </div>
@@ -390,7 +402,7 @@
 
 <section class="part deep band" aria-label="The planes">
   <b>The planes</b>
-  <p>Where every aircraft was that day, and what one of them says about where you stood.</p>
+  <p>Where the planes were that day, and what one of them says about where you stood.</p>
 </section>
 
 <section class="chap band" id="sky" aria-labelledby="h-sky">
@@ -404,14 +416,14 @@
   <figure class="fig" data-fig="day"><p class="wait">Loading the picture…</p></figure>
   <div class="cols under">
     <div>
-      <p>Shortly before four in the morning in New York, 551 aircraft are in the air, and five in six are jets. At twenty past eleven there are 7,784, and half of those are propeller planes, helicopters and others.</p>
+      <p>Shortly before four in the morning in New York, 551 aircraft are in the air, and five in six are jets. At twenty-five past eleven there are 7,784, and half of those are propeller planes, helicopters and others.</p>
       <p>For us the jets can go. A jet roars, which means many pitches at once, and that leaves no line in the picture of the sound. A propeller hums one steady note. The planes that the microphone heard are somewhere among the lights that stay when you switch the jets off.</p>
       <p>The sound tells us what to look for: one plane that went past a place with the right speed and distance, and a second one the right number of minutes later. The flight data tells us who did that, and where.</p>
     </div>
     <aside class="prog">
       <h3>In the program</h3>
       <p>The type of every aircraft is looked up in a public table. A plane with a piston, turboprop or electric engine counts as a propeller plane, one with jet engines as a jet, and helicopters are a kind of their own. Without a type, the class that the aircraft itself sends decides. What is still open stays “unknown”.</p>
-      <p>The search for the two planes uses propeller planes and unknown types. It reads the position of each of them every 4 seconds. Where nothing was received for more than 45 seconds, the flight is cut in two, and nobody guesses what happened in between.</p>
+      <p>The search for the two planes uses propeller planes and unknown types. It works out the position of each of them every 4 seconds. Where nothing was received for more than 45 seconds, the flight is cut in two, and nobody guesses what happened in between.</p>
     </aside>
   </div>
 
@@ -424,14 +436,14 @@
   <figure class="fig" data-fig="overhead"><p class="wait">Loading the picture…</p></figure>
 
   <div class="cols under later">
-    <h3>185 aircraft came near, four left a line</h3>
+    <h3>185 flights came near, four left a line</h3>
     <div>
-      <p>120 of them were jets. One passed only 860 metres away and still left no line, because a roar has no note. Of the other 65, only seven came closer than 10 kilometres. Most small planes were busy around an airfield 19 kilometres to the south-east.</p>
+      <p>120 of them were jets. One passed only about 900 metres away and still left no line, because a roar has no note. Of the other 65, only seven came closer than 10 kilometres. Most small planes were busy around an airfield 19 kilometres to the south-east.</p>
     </div>
   </div>
   <figure class="fig" data-fig="lineup"><p class="wait">Loading the picture…</p></figure>
   <div class="cols under">
-    <p>Seven came close enough to have a chance, and four of those can be heard. The other three are in the flight data, but not in the sound: a helicopter 4.1 kilometres away, a second King Air at 7.3 and an aircraft of unknown type at 9.4 kilometres.</p>
+    <p>Seven came close enough to have a chance, and four of those can be heard. The other three are in the flight data, but not in the sound: a helicopter 4.1 kilometres away, a second King Air at 7.3 and an aircraft of unknown type at a little over 9.</p>
     <p>Keep that in mind. A line in the sound is strong evidence that a plane was there. A missing line is weaker evidence that none was. A <a href="#quiet">later chapter</a> puts both to work.</p>
   </div>
 
@@ -442,7 +454,7 @@
         <div>
           <h4>What an aircraft sends</h4>
           <p>A satellite receiver on board works out the position. A transmitter sends it, together with the height, the speed, the heading and a number that belongs to this aircraft alone. The type is not in the message. It comes from a public table that lists those numbers.</p>
-          <p>The archive keeps fewer positions than were sent. For the three planes of our story the usual gap between two positions is 3, 12 and 3 seconds. But we need to know where a plane was at the very moment a sound left it, and that moment nearly always falls into a gap.</p>
+          <p>The archive keeps fewer positions than were sent. While we heard the three planes of our story, the usual gap between two positions was 20, 4 and 4 seconds. But we need to know where a plane was at the very moment a sound left it, and that moment nearly always falls into a gap.</p>
         </div>
         <div>
           <h4>Between two positions</h4>
@@ -479,7 +491,7 @@
         <p>A flat sheet touches the round Earth at one point. A distance <var data-s="d">d</var> away, the ground has dropped below it by</p>
         <div class="eq"><math display="block"><mrow><mtext>drop</mtext><mo>=</mo><mfrac><msup><mi data-s="d">d</mi><mn>2</mn></msup><mrow><mn>2</mn><mo>·</mo><mtext>6,371 km</mtext></mrow></mfrac></mrow></math></div>
         <p>That is 5 metres at a distance of 8 kilometres, and 71 metres at 30 kilometres. The sheet is also stretched a little: at 8 kilometres, positions are off by up to 14 metres, at 30 kilometres by up to 100. The planes we hear are closer than 10 kilometres, so the sheet is wrong by about the span of their wings.</p>
-        <p>The pictures on this page use the flat sheet. The program works on the round Earth from the start, because one search covers a whole country.</p>
+        <p>The local maps on this page use the flat sheet. The program works on the round Earth from the start, because one search covers a whole country.</p>
         <p>Heights have a trap too. The height from a satellite receiver counts from a smooth, ideal Earth. Around New York that lies about 30 metres above the real sea, so every plane is 30 metres higher than its receiver says.</p>
       </div>
     </div>
@@ -515,9 +527,9 @@
         <p>Call your place <var data-s="x">x</var> and the plane’s place <var data-s="P">P</var>. Then <var data-s="x">x</var> − <var data-s="P">P</var> is the arrow from the plane to you, and its length is the distance <var data-s="R">R</var>. Let <var data-s="u">u</var> be an arrow of length one that points where the plane is heading. The dot between two arrows is a product that says how far one of them reaches in the direction of the other. An arrow with itself gives its length squared:</p>
         <div class="eq"><math display="block"><mrow><msup><mi data-s="R">R</mi><mn>2</mn></msup><mo>=</mo><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo></mrow></math></div>
         <p>You stand still. The plane moves by <var data-s="v">v</var> metres a second in the direction <var data-s="u">u</var>. So in each moment both sides change like this, where the dot over <var data-s="rate">R</var> means “how fast it grows”:</p>
-        <div class="eq"><math display="block"><mrow><mn>2</mn><mi data-s="R">R</mi><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mn>2</mn><mi data-s="v">v</mi><mspace width=".2em"/><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi><mspace width="1.2em"/><mo>⇒</mo><mspace width="1.2em"/><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mi data-s="v">v</mi><mspace width=".15em"/><mfrac><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi></mrow><mi data-s="R">R</mi></mfrac></mrow></math></div>
+        <div class="eq fold"><math display="block"><mrow><mn>2</mn><mi data-s="R">R</mi><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mn>2</mn><mi data-s="v">v</mi><mspace width=".2em"/><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mi data-s="v">v</mi><mspace width=".15em"/><mfrac><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi></mrow><mi data-s="R">R</mi></mfrac></mrow></math></div>
         <p>The product (<var data-s="x">x</var> − <var data-s="P">P</var>)·<var data-s="u">u</var> has a plain meaning. It is how far the plane still has to go until it is level with you, the thick pink line in the picture. Before that it is above zero, afterwards below. In between there is one moment when it is zero, and the distance stands still:</p>
-        <div class="eq"><math display="block"><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi><mo>=</mo><mn>0</mn><mspace width="1.2em"/><mo>⇒</mo><mspace width="1.2em"/><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mn>0</mn><mspace width="1.2em"/><mo>⇒</mo><mspace width="1.2em"/><mi data-s="f">f</mi><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mn>0</mn></mrow></mfrac><mo>=</mo><msub data-s="f0"><mi>f</mi><mn>0</mn></msub></mrow></math></div>
+        <div class="eq fold"><math display="block"><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><mi data-s="P">P</mi><mo stretchy="false">)</mo><mo>·</mo><mi data-s="u">u</mi><mo>=</mo><mn>0</mn></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mover data-s="rate" accent="true"><mi>R</mi><mo>˙</mo></mover><mo>=</mo><mn>0</mn></mrow></math><math display="block"><mrow><mo>⇒</mo><mspace width="1.2em"/><mi data-s="f">f</mi><mo>=</mo><mfrac><msub data-s="f0"><mi>f</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mn>0</mn></mrow></mfrac><mo>=</mo><msub data-s="f0"><mi>f</mi><mn>0</mn></msub></mrow></math></div>
         <p>Two arrows whose product is zero are at a right angle. So that is the closest point, and at that moment you hear exactly the plane’s own note, however fast it flies. On the map, all places <var data-s="x">x</var> that satisfy the equation lie on one straight line across the path.</p>
       </div>
       <div>
@@ -562,14 +574,14 @@
         <p>When a plane is closest, the way from it to you is <a href="#line">at a right angle to its flight</a>. Two planes say that twice, each with its own place <var data-s="P">P</var> and its own direction <var data-s="u">u</var>:</p>
         <div class="eq"><math display="block"><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><msub data-s="P"><mi>P</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo>·</mo><msub data-s="u"><mi>u</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn><mspace width="1.6em"/><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo>−</mo><msub data-s="P"><mi>P</mi><mn>2</mn></msub><mo stretchy="false">)</mo><mo>·</mo><msub data-s="u"><mi>u</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn></mrow></math></div>
         <p>The dot is a product of arrows: east times east, plus north times north. Write your place <var data-s="x">x</var> as so many kilometres east and so many north of a fixed point. Then each plane gives a straight line on the map. These are the numbers of the lock above. They follow when you move it:</p>
-        <div class="eq"><math display="block"><mtable><mtr><mtd><mrow><mo data-live="a1s"></mo><mn data-live="a1">0.86</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo form="infix" data-live="b1s">+</mo><mn data-live="b1">0.52</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="p1">−0.05</mn></mrow></mtd></mtr><mtr><mtd><mrow><mo data-live="a2s">−</mo><mn data-live="a2">0.55</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo form="infix" data-live="b2s">−</mo><mn data-live="b2">0.84</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="p2">0.20</mn></mrow></mtd></mtr></mtable></math></div>
+        <div class="eq"><math display="block"><mtable><mtr><mtd><mrow><mo data-live="a1s"></mo><mn data-live="a1">0.86</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo form="infix" data-live="b1s">+</mo><mn data-live="b1">0.52</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="p1">0.05</mn></mrow></mtd></mtr><mtr><mtd><mrow><mo data-live="a2s">−</mo><mn data-live="a2">0.54</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo form="infix" data-live="b2s">−</mo><mn data-live="b2">0.84</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="p2">−0.21</mn></mrow></mtd></mtr></mtable></math></div>
         <p>The numbers on the left are the direction <var data-s="u">u</var> of each plane. The number on the right is <var data-s="P">P</var>·<var data-s="u">u</var>: how far it has come in that direction, in kilometres.</p>
         <h4>Solving them</h4>
-        <p>Take the first line <output data-live="u2n">−0.84</output> times, and subtract the second line <output data-live="u1n">0.52</output> times. The north part is gone. Then take the second line <output data-live="u1e">0.86</output> times, and subtract the first line <output data-live="u2e">−0.55</output> times. Now the east part is gone:</p>
-        <div class="eq"><math display="block"><mtable><mtr><mtd><mrow><mn data-live="D">−0.44</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="Dx">0.06</mn></mrow></mtd></mtr><mtr><mtd><mrow><mn data-live="D">−0.44</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="Dy">−0.15</mn></mrow></mtd></mtr></mtable></math></div>
+        <p>Take the first line <output data-live="u2n">−0.84</output> times, and subtract the second line <output data-live="u1n">0.52</output> times. The north part is gone. Then take the second line <output data-live="u1e">0.86</output> times, and subtract the first line <output data-live="u2e">−0.54</output> times. Now the east part is gone:</p>
+        <div class="eq"><math display="block"><mtable><mtr><mtd><mrow><mn data-live="D">−0.44</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>east</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="Dx">0.07</mn></mrow></mtd></mtr><mtr><mtd><mrow><mn data-live="D">−0.44</mn><mspace width=".15em"/><msub data-s="x"><mi>x</mi><mtext>north</mtext></msub></mrow></mtd><mtd><mrow><mo>=</mo><mn data-live="Dy">−0.15</mn></mrow></mtd></mtr></mtable></math></div>
         <p>The same number stands in front of both. It is made from the two directions alone:</p>
         <div class="eq"><math display="block"><mrow><mi>D</mi><mo>=</mo><msub data-s="u"><mi>u</mi><mrow><mn>1</mn><mspace width=".15em"/><mtext>east</mtext></mrow></msub><mspace width=".15em"/><msub data-s="u"><mi>u</mi><mrow><mn>2</mn><mspace width=".15em"/><mtext>north</mtext></mrow></msub><mo>−</mo><msub data-s="u"><mi>u</mi><mrow><mn>1</mn><mspace width=".15em"/><mtext>north</mtext></mrow></msub><mspace width=".15em"/><msub data-s="u"><mi>u</mi><mrow><mn>2</mn><mspace width=".15em"/><mtext>east</mtext></mrow></msub></mrow></math></div>
-        <p>Divide by it, and there you are: <b class="you"><output data-live="east">−0.1</output> km east</b> and <b class="you"><output data-live="north">0.3</output> km north</b> of the fixed point. In the picture that point is the real microphone.</p>
+        <p>Divide by it, and there you are: <b class="you"><output data-live="east">−0.2</output> km east</b> and <b class="you"><output data-live="north">0.3</output> km north</b> of the fixed point. In the picture that point is the real microphone.</p>
       </div>
       <div>
         <figure class="fig" data-fig="solve"><p class="wait">Loading the picture…</p></figure>
@@ -608,7 +620,7 @@
     <aside class="prog">
       <h3>In the program</h3>
       <p>For this recording the first plane had to fly at 106 to 173 metres a second and pass at 2.7 to 14.7 kilometres, the second at 79 to 130 metres a second and 1.3 to 6.9 kilometres. The time between the two could be wrong by up to 12 seconds. Measured along the ground, neither could be more than 9.5 kilometres away.</p>
-      <p>Speed and distance also have to go together, so that each curve is as steep as the measured one. Aircraft of unknown type are searched along with the propeller planes. 463 of the 4,299 places come from one plane that passed twice.</p>
+      <p>Speed and distance also have to go together, so that each curve is about as steep as the measured one. Aircraft of unknown type are searched along with the propeller planes. 463 of the 4,299 places come from one plane that passed twice.</p>
     </aside>
   </div>
   <details class="more">
@@ -669,7 +681,7 @@
   <figure class="fig" data-fig="quiet"><p class="wait">Loading the picture…</p></figure>
   <div class="cols under">
     <div>
-      <p>Now stand at the real microphone. The planes that came by are in the sound: the three of our story, and a fourth, a Cessna Caravan, that nobody told the program about. At the other places the list of planes and the recording don’t match.</p>
+      <p>Now stand at the real microphone. Four of the planes that came by are in the sound: the three of our story, and a fourth, a Cessna Caravan, that nobody told the program about. Three more left no clear line, none of them closer than 4 km. At the other places the list of planes and the recording don’t match.</p>
       <p>Silence is weaker evidence than sound. A plane can go unheard because of wind, waves, a quiet engine or a wrong position in the data. So only planes that came really close may rule a place out.</p>
     </div>
     <aside class="prog">
@@ -751,7 +763,7 @@
       <div class="cols">
         <div>
           <p>The formula says what you did with the microphone. For a place <var data-s="x">x</var>, take each plane <var data-s="k">k</var>, work out the pitch it would have there at every moment <var data-s="t">t</var>, look up the brightness, and average:</p>
-          <div class="eq" style="font-size:min(4.6vw, clamp(18px, 2vw, 23px))"><math display="block"><mrow><mtext>score</mtext><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo stretchy="false">)</mo></mrow><mo>=</mo><munder><mo>∑</mo><mi data-s="k">k</mi></munder><mspace width=".2em"/><munder><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".3em"/><mi data-s="S">S</mi><mo>(</mo><mi data-s="t">t</mi><mo separator="true">,</mo><mspace width=".3em"/><mfrac><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn>1</mn><mo>+</mo><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo separator="true">,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac><mo>)</mo></mrow></math></div>
+          <div class="eq"><math display="block"><mrow><mtext>score</mtext><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo stretchy="false">)</mo></mrow><mo>=</mo><munder><mo>∑</mo><mi data-s="k">k</mi></munder><mspace width=".2em"/><munder><mi>mean</mi><mi data-s="t">t</mi></munder><mspace width=".3em"/><mi data-s="S">S</mi><mo>(</mo><mi data-s="t">t</mi><mo separator="true">,</mo><mspace width=".3em"/><mfrac><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub><mrow><mn>1</mn><mo>+</mo><msub data-s="rate"><mover accent="true"><mi>R</mi><mo>˙</mo></mover><mi>k</mi></msub><mrow><mo stretchy="false">(</mo><mi data-s="x">x</mi><mo separator="true">,</mo><mi data-s="t">t</mi><mo stretchy="false">)</mo></mrow><mo>/</mo><mi data-s="c">c</mi></mrow></mfrac><mo>)</mo></mrow></math></div>
           <dl class="where">
             <dt><math><mi data-s="S">S</mi></math></dt><dd>how bright the picture is at one moment and one pitch, in decibels above the background</dd>
             <dt><math><msub data-s="f0"><mi>f</mi><mrow><mn>0</mn><mi>k</mi></mrow></msub></math></dt><dd>the own note of plane <var data-s="k">k</var></dd>
@@ -764,9 +776,9 @@
           <h4 style="margin-top:0">Why the average, and not the brightest point?</h4>
           <p>A boat, a pump or a bird can light up any single point. Only a plane that really flew past lights up the whole line, and an average asks for the whole line.</p>
           <h4>Is it fair to let the note and the clock move?</h4>
-          <p>Nobody knows a plane’s own note, and the start of the recording isn’t known to the second. So each note may move a little, both planes share one clock error, and the best value counts. That helps wrong places too. On this map it lifts random places from 3.6 to 5.0 dB on average, and the real place from 26.0 to 26.7. The gap between them hardly changes.</p>
+          <p>Nobody knows a plane’s own note, and the start of the recording isn’t known to the second. So each note may move a little, both planes share one clock error, and the best value counts. That helps wrong places too. On this map it lifts random places from 3.7 to 5.2 dB on average, and the real place from 25.2 to 25.7. The gap between them hardly changes.</p>
           <h4>Finding the top without trying everything</h4>
-          <p>The score makes a landscape with a peak at the right place. To climb it, try the eight places around you and go to the best one. When none is better, halve your step, from 400 metres down to 25. That takes about a hundred tries instead of more than a million for this map alone. But it only works from the foot of the right hill.</p>
+          <p>The score makes a landscape with a peak at the right place. To climb it, try the eight places around you and go to the best one. When none is better, halve your step, from 400 metres down to 25. That takes about eighty tries instead of more than a million for this map alone. But it only works from the foot of the right hill.</p>
         </div>
       </div>
       <figure class="fig" data-fig="climb" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
@@ -797,7 +809,7 @@
       <h3>In the program</h3>
       <p>Any plane that is heard but not used for the search becomes a test. A place passes when a propeller plane, a helicopter or an aircraft of unknown type is heard closest there within 15 seconds of that moment and within 10 km. If its curve could be traced, the flight has to draw the same curve as well.</p>
       <p>Luck is measured by asking again at up to 20 wrong moments, 2 to 15 minutes away. Without a traced curve, as here, the program counts the planes that pass each place.</p>
-      <p><b>Located</b>: one place is ahead of all others, and luck should let fewer than 0.05 others get that far. <b>Ambiguous</b>: several places are level, or luck could explain it. <b>Not located</b>: no place passes.</p>
+      <p><b>Located</b>: one place is ahead of all others, and luck should let fewer than 0.05 others get that far. <b>Ambiguous</b>: several places are level, or luck could explain it. <b>Not located</b>: no place passes. If only two planes were heard, there is nothing left to test with, and the best sound has to lead the next one by 10 %.</p>
     </aside>
   </div>
   <div class="cols under">
@@ -816,7 +828,7 @@
           <p>Ask the same question when nothing is there to find. We moved the moment 18 times, for all 25 places. That makes 450 questions with no right answer, and 13 of them still found a plane: 2.9 %.</p>
           <p>Or count planes. On average 20.7 of them passed each place in three hours. Each one fills 30 seconds in which it would count as a match, 15 before and 15 after it is heard:</p>
           <div class="eq"><math display="block"><mrow><mi data-s="p">p</mi><mo>=</mo><mfrac><mrow><mn>20.7</mn><mo>×</mo><mn>30</mn><mspace width=".25em"/><mtext>s</mtext></mrow><mrow><mn>10,800</mn><mspace width=".25em"/><mtext>s</mtext></mrow></mfrac><mo>=</mo><mn>0.058</mn><mo>≈</mo><mtext>1 in 17</mtext></mrow></math></div>
-          <p>The two numbers differ because 18 moments are few. The picture above asks at every second of the three hours, and there 5.1 % of the questions find a plane. The program took the 1 in 17, which is on the careful side.</p>
+          <p>The two numbers differ mostly because 18 moments are few. The picture above asks at every second of the three hours, except close to the planes we heard, and there 5.1 % of the questions find a plane. The program took the 1 in 17, which is on the careful side.</p>
           <h4>Many places</h4>
           <p>So a wrong place matches one more plane with the chance <var data-s="p">p</var>. If it has to match two, both must happen, and the chances multiply: <var data-s="p">p</var> × <var data-s="p">p</var>. With <var data-s="m">m</var> planes it is <var data-s="p">p</var> to the power of <var data-s="m">m</var>. Try <var data-s="N">N</var> wrong places, and the number of lucky ones to expect is</p>
           <div class="eq"><math display="block"><mrow><mi data-s="E">E</mi><mo>=</mo><mi data-s="N">N</mi><mspace width=".15em"/><msup><mi data-s="p">p</mi><mi data-s="m">m</mi></msup></mrow></math></div>
@@ -895,7 +907,7 @@
         <div class="eq"><math display="block"><mrow><mi data-s="info">M</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mfrac><mrow><msub data-s="row"><mi>a</mi><mi>i</mi></msub><msup><msub data-s="row"><mi>a</mi><mi>i</mi></msub><mi>T</mi></msup></mrow><msup><msub data-s="sigma"><mi>σ</mi><mi>i</mi></msub><mn>2</mn></msup></mfrac><mspace width="1.6em"/><mtext>spread</mtext><mo>=</mo><msup><mi data-s="info">M</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow></math></div>
         <p>Here <var data-s="row">a</var><sub>i</sub> says how much measurement <var>i</var> changes for each metre you walk east and each metre you walk north. Every good measurement makes <var data-s="info">M</var> larger, so its inverse gets smaller. The picture draws its ellipse from this matrix. The dots check it: each is worked out from its own made-up errors.</p>
         <h4>When nobody knows the start</h4>
-        <p>In the real case the start of the recording was unknown as well. That is a third unknown, and it costs a lot. An error in the start shifts both moments together, so only the <var data-s="gap">gap</var> between them is left as a sharp line, and the distances have to do the rest. With the errors we assumed, the needle grows from 780 to 1,430 metres.</p>
+        <p>In the real case the start of the recording was unknown as well. That is a third unknown, and it costs a lot. An error in the start shifts both moments together, so only the <var data-s="gap">gap</var> between them is left as a sharp line, and the distances have to do the rest. With the errors we assumed, the needle grows from 780 to 1,440 metres.</p>
         <h4>Your phone has the same problem</h4>
         <p>To find its place with GPS, a phone wants three numbers: east, north and height. Its clock is poor, so the time is a fourth unknown, and it needs at least four satellites. They should be spread all over the sky. If they all stand in one corner of it, the spot turns into a needle there as well.</p>
       </div>
@@ -914,9 +926,9 @@
   <figure class="fig" data-fig="results"><p class="wait">Loading the picture…</p></figure>
   <dl class="outcomes">
     <div data-kind="right"><dt>Located, right</dt><dd>One spot stands alone, and it is where the microphone stood.</dd></div>
-    <div data-kind="wrong"><dt>Located, wrong</dt><dd>One spot stands alone, and it is somewhere else. This is the worst outcome, because nothing in the answer warns you.</dd></div>
+    <div data-kind="wrong"><dt>Located, wrong</dt><dd>One spot stands alone, and it is somewhere else. This is the worst outcome, because it looks like a good answer.</dd></div>
     <div data-kind="several"><dt>Ambiguous</dt><dd>The program names the few spots that fit, or its best guess, and says that it can’t tell them from luck.</dd></div>
-    <div data-kind="none"><dt>No answer</dt><dd>Nothing fits well enough to name a place. That is better than a wrong place: you know that you still have to look.</dd></div>
+    <div data-kind="none"><dt>No answer</dt><dd>Nothing fits well enough to name a place, or the search would have taken too long. That is better than a wrong place: you know that you still have to look.</dd></div>
   </dl>
   <div class="cols under">
     <div>
@@ -932,8 +944,8 @@
 
   <h3 class="gap">What makes a test blind</h3>
   <ol class="blind">
-    <li><b>Someone else keeps the answers.</b> The people who work on the program, and whoever runs it, never see the true places.</li>
-    <li><b>The program gets the sound and the date.</b> Nothing else, and nobody helps it halfway.</li>
+    <li><b>Someone else keeps the answers.</b> The people who work on the program, and whoever runs it, don’t see the true places until the end.</li>
+    <li><b>The program gets the sound and the date.</b> Nothing else. It is finished before the test begins, and nobody changes it or helps it halfway.</li>
     <li><b>Every run is saved.</b> The answers stay closed until the last one has finished, so a bad result can’t quietly disappear.</li>
     <li><b>Then the answers are opened.</b> Each place is measured against the true one. From then on these recordings are used up: a program improved with them needs new ones for its next test.</li>
   </ol>
@@ -942,7 +954,7 @@
     <div>
       <h3>Example: Oyster Bay, traced by hand</h3>
       <p class="big">110&nbsp;m</p>
-      <p>Ambiguous, from the sound and the date alone: two spots fit equally well. One is 110&nbsp;m from the microphone, with the start of the recording right to half a second. The other is 134&nbsp;km away, and nothing in the sound tells them apart.</p>
+      <p>Ambiguous, from the sound and the date alone: two spots fit equally well. One is 110&nbsp;m from the microphone, with the start of the recording right to half a second. The other is 134&nbsp;km away, and nothing the program checked tells them apart.</p>
     </div>
     <div>
       <h3>Example: Oyster Bay, fully automatic</h3>
@@ -977,7 +989,7 @@
         </div>
         <div>
           <h4>Which rates are still possible?</h4>
-          <p>Now turn the question around. Go down with <var data-s="hit">p</var> until “5 or more” would happen in only 2.5 tests out of 100: that is at 8.7&nbsp;%. Go up until “5 or fewer” is that rare: that is at 49.1&nbsp;%. Every rate between the two could easily have given our result.</p>
+          <p>Now turn the question around. Go down with <var data-s="hit">p</var> until “5 or more” would happen in only 2.5 tests out of 100: that is at 8.7&nbsp;%. Go up until “5 or fewer” is that rare: that is at 49.1&nbsp;%. Our result can’t rule out any rate between the two.</p>
           <p>This is called the exact 95&nbsp;% interval, after Clopper and Pearson. For 5 of 20 it runs from 9&nbsp;% to 49&nbsp;%, and for 1 of 10 from 0.3&nbsp;% to 45&nbsp;%. So the two results don’t contradict each other. That is all so few recordings can say.</p>
           <p>And it holds only for recordings like these. A longer one, or one with more planes in it, may do better.</p>
         </div>
@@ -1109,7 +1121,7 @@
     <div>
       <p>A propeller’s note never comes alone. <a href="#picture">Its multiples</a> sound along with it, two, three, four times as high, and every one of them draws the same falling curve. So taking out only the lowest hum changes nothing. The whole range has to go.</p>
       <p>This program only listens between 18 and 600&nbsp;Hz, so cutting everything below 600&nbsp;Hz removes what it uses. Another program could look a little higher, so cut higher if the recording can take it. Leaving out the date makes any search like this one far harder.</p>
-      <p>Birds lose nothing. A voice gets thinner, but you can still understand it. In a sound editor the tool is called a high-pass filter. Set it to 600&nbsp;Hz, choose the steepest setting it has, and look at the picture of the sound afterwards.</p>
+      <p>Most birds lose nothing. A voice gets thinner, but you can still understand it. In a sound editor the tool is called a high-pass filter. Set it to 600&nbsp;Hz, choose the steepest setting it has, and look at the picture of the sound afterwards.</p>
     </div>
     <aside class="prog">
       <h3>In the program</h3>
@@ -1126,7 +1138,7 @@
       <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
       <p>The last line it prints is one of three answers:</p>
       <dl class="answers">
-        <dt>located</dt><dd>A place and a start time, with the reason and how often luck would do as well.</dd>
+        <dt>located</dt><dd>A place and a start time, with the reason.</dd>
         <dt>ambiguous</dt><dd>The places that fit equally well, or a best guess that could be luck.</dd>
         <dt>not located</dt><dd>No place, and why not.</dd>
       </dl>
@@ -1157,7 +1169,7 @@ cd doppler-geolocation
         <li><a href="#luck">Could it be luck?</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/step5_holdout.py">step5_holdout.py</a><span>Looks for a third plane at the right moment, and measures how often luck finds one too.</span></li>
         <li><a href="#tests">The answer</a><a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/outcome.py">outcome.py</a><span>Puts the result into one line: located, ambiguous or not located, and why.</span></li>
         <li><b>The 25 minutes</b><a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/limit.py">limit.py</a><span>Counts the work before each step, and doesn’t start a search that would take too long.</span></li>
-        <li><b>All the limits</b><a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/settings.py">settings.py</a><span>Every number the steps use, in one place, each with its reason.</span></li>
+        <li><b>All the limits</b><a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/settings.py">settings.py</a><span>The settings of all the steps in one place, each with its reason.</span></li>
         <li><b>From start to finish</b><a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/run.sh">run.sh</a><span>Runs the steps one after another. The command <a href="https://github.com/oaydas/doppler-geolocation/blob/main/locate">locate</a> starts it.</span></li>
       </ul>
       <p class="small">The <a href="https://github.com/oaydas/doppler-geolocation/blob/main/walkthrough/oyster_bay/us/README.md">notes that come with the code</a> explain every step and its numbers.</p>
@@ -1175,12 +1187,12 @@ cd doppler-geolocation
     <div><dt>Ambiguous</dt><dd>One of the three answers: a few places explain the sound equally well, or the best one could be luck. <a href="#tests">How often it is right</a></dd></div>
     <div><dt>Background</dt><dd>What a recording holds all the time: hiss, a hum, a far-off road. It is taken off before the search for curves. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
     <div><dt>Blind test</dt><dd>A test in which nobody who runs the program knows the true places until every run is saved. <a href="#tests">How often it is right</a></dd></div>
-    <div><dt>Closest point</dt><dd>Where a plane is nearest to the microphone. When the sound from there arrives, the note falls fastest. <a href="#curve">The fall says how fast and how far</a></dd></div>
+    <div><dt>Closest point</dt><dd>Where a plane is nearest to the microphone. When the sound from there arrives, you hear the plane’s own note. <a href="#curve">The fall says how fast and how far</a></dd></div>
     <div><dt>Decibel, dB</dt><dd>A measure of loudness. 10&nbsp;dB more means ten times the power, 20&nbsp;dB more a hundred times. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
     <div><dt>Doppler effect</dt><dd>A note sounds higher while its source comes closer and lower while it moves away. Christian Doppler described it in 1842. <a href="#wave">A plane’s note falls as it passes</a></dd></div>
     <div><dt>Fly-over</dt><dd>One plane passing within hearing. In the picture of the sound it is one falling curve, with its multiples above it. <a href="#trace">Following a faint line through the noise</a></dd></div>
     <div><dt>Hertz, Hz</dt><dd>Waves a second: how pitch is measured. The lowest key of a piano is 27.5&nbsp;Hz, a small propeller plane hums at about 100. <a href="#wave">A plane’s note falls as it passes</a></dd></div>
-    <div><dt>Jet</dt><dd>An aircraft without a propeller. It roars, but holds no steady note, so it draws no curve. <a href="#sky">Planes tell everyone where they are</a></dd></div>
+    <div><dt>Jet</dt><dd>An aircraft with jet engines instead of propellers. It roars, but holds no steady note, so it draws no curve. <a href="#sky">Planes tell everyone where they are</a></dd></div>
     <div><dt>Located</dt><dd>One of the three answers: one place stands alone. It can still be wrong. <a href="#tests">How often it is right</a></dd></div>
     <div><dt>Luck</dt><dd>How often a wrong place fits as well as the best one. It is measured, not guessed. <a href="#luck">Could it be luck?</a></dd></div>
     <div><dt>Multiples</dt><dd>Also called harmonics. A propeller sounds at its own note and at two, three, four times that pitch, and all of them fall together. <a href="#picture">An hour of sound becomes one picture</a></dd></div>
@@ -1210,22 +1222,22 @@ cd doppler-geolocation
     </div>
   </div>
   <svg class="fall" viewBox="0 0 1240 160" aria-hidden="true">
-    <path d="M0 19.1L20 19.3L40 19.5L60 19.8L80 20.1L100 20.4L120 20.8L140 21.2L160 21.6L180 22.1L200 22.7L220 23.4L240 24.1L260 25.0L280 26.0L300 27.2L320 28.6L340 30.2L360 32.1L380 34.3L400 37.0L420 40.1L440 43.7L460 48.0L480 52.9L500 58.4L520 64.6L540 71.3L560 78.2L580 85.3L600 92.1L620 98.5L640 104.4L660 109.6L680 114.2L700 118.2L720 121.5L740 124.4L760 126.8L780 128.9L800 130.6L820 132.1L840 133.4L860 134.5L880 135.4L900 136.3L920 137.0L940 137.6L960 138.1L980 138.6L1000 139.1L1020 139.4L1040 139.8L1060 140.1L1080 140.4L1100 140.6L1120 140.8L1140 141.0L1160 141.2L1180 141.4L1200 141.5L1220 141.7L1240 141.8" fill="none" stroke="#7db8ff" stroke-width="3" vector-effect="non-scaling-stroke"/>
-    <path transform="translate(1212 141) rotate(91) scale(1.5)" d="M0 -13L2.4 -8L2.4 -4L14 0L14 3L2.2 2L1.6 8L6 11L6 13L0 12L-6 13L-6 11L-1.6 8L-2.2 2L-14 3L-14 0L-2.4 -4L-2.4 -8Z" fill="#fff"/>
+    <path d="M0 19.1L20 19.3L40 19.5L60 19.8L80 20.1L100 20.4L120 20.8L140 21.2L160 21.6L180 22.1L200 22.7L220 23.4L240 24.1L260 25.0L280 26.0L300 27.2L320 28.6L340 30.2L360 32.1L380 34.3L400 37.0L420 40.1L440 43.7L460 48.0L480 52.9L500 58.4L520 64.6L540 71.3L560 78.2L580 85.3L600 92.1L620 98.5L640 104.4L660 109.6L680 114.2L700 118.2L720 121.5L740 124.4L760 126.8L780 128.9L800 130.6L820 132.1L840 133.4L860 134.5L880 135.4L900 136.3L920 137.0L940 137.6L960 138.1L980 138.6L1000 139.1L1020 139.4L1040 139.8L1060 140.1L1080 140.4L1100 140.6L1120 140.8L1140 141.0L1160 141.2L1180 141.4L1200 141.5" fill="none" stroke="#7db8ff" stroke-width="3" vector-effect="non-scaling-stroke"/>
+    <path transform="translate(1214 141.6) rotate(91) scale(1.7)" d="M0 -13L2.4 -8L2.4 -4L14 0L14 3L2.2 2L1.6 8L6 11L6 13L0 12L-6 13L-6 11L-1.6 8L-2.2 2L-14 3L-14 0L-2.4 -4L-2.4 -8Z" fill="#fff"/>
   </svg>
   <h3>Credits</h3>
   <ul>
     <li><b>Idea and Oyster Bay recording:</b> colsto, <a href="https://www.youtube.com/watch?v=UytYrhYLOKI">I discovered a sound that leaks your exact location</a></li>
     <li><b>Sound analysis:</b> built on audio-flyover-geolocation by AlanBacker, MIT licence</li>
     <li><b>Flights:</b> <a href="https://www.adsb.lol/docs/open-data/historical/">adsb.lol</a> contributors, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></li>
-    <li><b>Test recordings:</b> <a href="https://eclipsesoundscapes.org/">Eclipse Soundscapes</a>, CC BY 4.0</li>
+    <li><b>Test recordings:</b> <a href="https://eclipsesoundscapes.org/">Eclipse Soundscapes</a>, CC&nbsp;BY&nbsp;4.0</li>
     <li><b>Coastline:</b> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, through geo-maps</li>
-    <li><b>State outlines:</b> US Census Bureau, through us-atlas</li>
+    <li><b>State outlines:</b> US Census Bureau, through <span>us-atlas</span></li>
     <li><b>Letters in the formulas:</b> <a href="https://github.com/firamath/firamath">Fira Math</a> by Xiangdong Zeng, SIL Open Font License 1.1</li>
   </ul>
-  <p>All pictures on this page are computed in your browser. The recording itself isn’t ours to share, so what you hear is made from numbers.</p>
+  <p>All pictures on this page are drawn in your browser. The recording itself isn’t ours to share, so what you hear is made from numbers.</p>
 </footer>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

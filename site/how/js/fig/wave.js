@@ -1,6 +1,6 @@
 // A plane seen from above, its waves as rings, and a microphone to move. Real distances and speeds: only the number of
 // rings is thinned out, one for each second of sound. x runs along the flight path, y away from it, both in metres.
-import {stage, C, text, line, dot, plane, pin, axes, ticks} from '../lib/stage.js';
+import {stage, watch, C, text, line, dot, plane, pin, axes, ticks} from '../lib/stage.js';
 import {h, row, slider, button, tries, readout} from '../lib/ui.js';
 import {pass, limits, clamp, mix, ease, SOUND} from '../lib/physics.js';
 import {hold, listen, stop} from '../lib/sound.js';
@@ -10,7 +10,7 @@ const START = {v: 120, x: 500, y: 1500};
 
 export default function mount(root) {
   const mic = {x: START.x, y: START.y};
-  let v = START.v, x = -2400, beat = .4, tween = 0, note = null, V = null, last = 0;
+  let v = START.v, x = -2400, beat = .4, shown = 1, tween = 0, note = null, V = null, last = 0;
 
   root.classList.add('hold');
   const box = h('div');
@@ -41,9 +41,9 @@ export default function mount(root) {
     const small = w < 560, W = small ? w : Math.round(w * .655), H = small ? Math.round(hh * .56) : hh, k = W / (small ? 5000 : 7600);
     V = {W, H, k, half: W / 2 / k, y0: H * (small ? .3 : .33), X: a => W / 2 + a * k, Y: b => V.y0 + b * k};
     const [from, to] = ends();
-    if (!wings?.held) { x += v * dt * PACE; beat += dt * PACE; }
-    if (!still() && !wings?.held && x > to) x = from;
-    const now = heard(), fade = still() || wings?.held ? 1 : clamp(Math.min(x - from, to - x) / (v * PACE * .4), 0, 1);
+    if (!wings?.held) { x += v * dt * PACE; beat += dt * PACE; shown = Math.min(1, shown + dt / .4); }
+    if (!still() && !wings?.held && x > to) { x = from; shown = 0; }
+    const now = heard(), fade = still() || wings?.held ? 1 : Math.min(shown, clamp((to - x) / (v * PACE * .4), 0, 1));
 
     g.save();
     g.beginPath(); g.rect(0, 0, W, H); g.clip();
@@ -75,7 +75,7 @@ export default function mount(root) {
     if (small) panel(g, now, {x: 0, y: H, w, h: hh - H}, small); else panel(g, now, {x: W, y: 0, w: w - W, h: hh}, small);
     note?.set(2 * now.f, clamp(1300 / now.r, .12, 1) ** .7);
     if (Math.abs(t - last) > .2 || !s.playing) { last = t; numbers(now); }
-    wings.el.style.visibility = V.X(x) > 10 && V.X(x) < W - 10 ? '' : 'hidden';
+    wings.el.style.visibility = V.X(x) > 10 && V.X(x) < W - 10 || wings.el === document.activeElement ? '' : 'hidden';
   }
 
   function rings(g, W, H, k) {
@@ -94,7 +94,8 @@ export default function mount(root) {
 
   function words(g, now, px, py, gx, small, fade) {
     const up = mic.y > 0, b = V.y0 + (up ? -46 : 44), say = (str, a, y, color) => text(g, str, a, y, {size: 12, color, align: 'center', halo: C.sea});
-    text(g, 'the microphone', clamp(px, 56, V.W - 56), Math.min(V.H - 8, py + 19), {color: C.you, bold: true, align: 'center', halo: C.sea});
+    const beside = py + 19 > V.H - 40 && px < 1000 * V.k + 72;                                  // the scale is under the pin
+    text(g, 'the microphone', beside ? px + 20 : clamp(px, 56, V.W - 56), beside ? py - 22 : Math.min(V.H - 8, py + 19), {color: C.you, bold: true, align: beside ? 'left' : 'center', halo: C.sea});
     if (still() || fade < 1) return;                         // the other words stay on the far side of the path
     if (gx > 0 && gx < V.W) {
       const a = clamp(gx, 80, V.W - 80);
@@ -125,7 +126,7 @@ export default function mount(root) {
     const {X, Y} = axes(g, {...L, tr: [-SPAN, SPAN], fr: [0, top], xs: [-20, 0, 20], ys: ticks(0, top, small ? 3 : 5), yName: 'Pitch, Hz',
       fx: a => a ? `${a > 0 ? '+' : '−'}${Math.abs(a)} s` : 'closest', size: 12});
     line(g, [[L.x, Y(F0)], [L.x + L.w, Y(F0)]], {width: 1, dash: [3, 5], alpha: .8});
-    text(g, tight ? 'own note' : 'the plane’s own note', L.x + 7, Y(F0) + 15, {size: 12, halo: C.bg});
+    text(g, tight ? 'own note' : 'the plane’s own note', L.x + 7, Y(F0) + (Y(F0) + 18 < L.y + L.h - 13 ? 15 : -7), {size: 12, halo: C.bg});      // clear of the ticks
     const past = [], next = [], N = 150;
     for (let i = 0; i <= N; i++) { const a = mix(-SPAN, SPAN, i / N); (a <= now.T ? past : next).push([X(a), Y(now.curve(a))]); }
     const here = clamp(now.T, -SPAN, SPAN), tip = [X(here), Y(now.curve(here))];
@@ -142,7 +143,9 @@ export default function mount(root) {
     }
     dot(g, ...tip, 6, C.hear, C.ink);
     if (!small && !tight) text(g, 'a tick for each ring that reaches you', L.x + L.w, L.y + L.h + 28, {size: 12, color: C.hear, align: 'right', base: 'top'});
-    if (Math.abs(lo - hi) > 1 && !small && now.T > 14) text(g, `${lo.toFixed(0)} Hz in the end`, X(SPAN) - 2, Y(lo) - 12, {size: 12, color: C.hear, align: 'right', halo: C.bg});
+    const under = Y(lo) + 24, late = now.T > Math.min(14, .6 * (ends()[1] - mic.x) / v);      // below the end of the line, or above it when that is down among the ticks
+    const fits = under < L.y + L.h - 18, end = `${lo.toFixed(0)} Hz${tight && !fits ? '' : ' in the end'}`;
+    if (Math.abs(lo - hi) > 1 && !small && late) text(g, end, X(SPAN) - 2, fits ? under : Y(F0) - 9, {size: 12, color: C.hear, align: 'right', halo: C.bg});
   }
 
   // ---- the parts you can hold
@@ -164,13 +167,20 @@ export default function mount(root) {
     const m = 14 / V.k;
     mic.x = clamp(a, -V.half + m, V.half - m);
     mic.y = clamp(b, (40 - V.y0) / V.k, (V.H - V.y0) / V.k - 24 / V.k);
+    if (!still()) x = clamp(x, mic.x - (SPAN + 6) * v, mic.x + (SPAN - 4) * v);      // no further off in time than the plot shows
     said();
   };
 
   // ---- controls
   const speed = slider({
     label: 'Plane’s speed', min: 0, max: 275, step: 5, value: v, kind: 'know', write: a => a ? `${a} m/s, ${Math.round(a * 3.6)} km/h` : 'standing still',
-    change: a => { cancelAnimationFrame(tween); v = a; said(); s.redraw(); },
+    change: a => {                                           // the same moment, at another speed
+      cancelAnimationFrame(tween);
+      const there = still() ? x : mic.x + (x - mic.x) * a / v;
+      v = a;
+      if (!still()) x = Math.max(there, ends()[0]);
+      said(); s.redraw();
+    },
   });
   const hear = listen('Hear it', () => { run(true); note = hold({done: () => { note = null; }}); });
   const pause = button('Pause', () => run(!s.playing));
@@ -212,16 +222,18 @@ export default function mount(root) {
   }
   function said() {                                           // the point of the picture, in words
     const [hi, lo] = limits({v, f0: F0}), d = Math.abs(mic.y);
-    says.textContent = still() ? `The plane stands still. All rings have the same centre and arrive evenly, so you hear its own note, ${F0} Hz, all the time.`
-      : v > 240 ? `Nearly as fast as its own sound: the rings pile up in front of the plane. The note comes in at up to ${hi.toFixed(0)} Hz and leaves at ${lo.toFixed(0)}.`
+    const what = still() ? `The plane stands still. All rings have the same centre and arrive evenly, so you hear its own note, ${F0} Hz, all the time.`
+      : v > 240 ? `At ${(v / SOUND).toFixed(1)} of the speed of sound the rings crowd together in front of the plane. The note comes in at up to ${hi.toFixed(0)} Hz and leaves at ${lo.toFixed(0)}.`
         : d < 150 ? 'Right under the path the plane comes straight at you and then straight away from you. The note drops in one step.'
           : d > 2600 ? 'From far away the distance changes slowly, so the note slides down gently. How far it falls in the end depends only on the speed.'
             : 'Watch the ticks: close together while the plane is coming, wider apart once it has passed.';
+    if (says.textContent !== what) says.textContent = what;
     const falls = still() ? `The note stays at ${F0} hertz.` : `The note falls from about ${hi.toFixed(0)} to ${lo.toFixed(0)} hertz.`;
     s.say(`Seen from above, a plane sends out rings of sound and a microphone ${(d / 1000).toFixed(1)} km from its path hears them. ${falls}`);
   }
   said();
+  numbers(heard());
   if (!s.playing) { x = 900; pause.textContent = 'Play'; s.redraw(); }        // less motion wanted: a telling moment, standing still
-  new IntersectionObserver(([e]) => { if (!e.isIntersecting) note?.stop(); }).observe(box);
+  watch(box, 0, on => { if (!on) note?.stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) note?.stop(); });
 }

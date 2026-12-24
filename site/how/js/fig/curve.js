@@ -1,6 +1,6 @@
 // One pass, four numbers. Left: pitch against time. Right: the same moment seen from above.
-import {stage, C, text, line, dot, plane, pin, axes, arrow, ticks} from '../lib/stage.js';
-import {row, slider, choice, button, tries, readout, h, live} from '../lib/ui.js';
+import {stage, calm, C, text, line, dot, plane, pin, axes, arrow, ticks} from '../lib/stage.js';
+import {row, slider, choice, button, tries, readout, h, live, pausing} from '../lib/ui.js';
 import {pass, limits, slope, fitPass, clamp, mix, ease, median} from '../lib/physics.js';
 import {glide, listen} from '../lib/sound.js';
 import {json} from '../lib/data.js';
@@ -26,11 +26,12 @@ export default async function mount(root) {
   function draw(g, w, h, t) {
     const small = w < 560, L = {x: 46, y: 34, w: small ? w - 62 : w * .58 - 46, h: small ? h * .52 - 60 : h - 82};
     const M = small ? {x: 0, y: h * .54, w, h: h * .46} : {x: w * .62, y: 0, w: w * .38, h};
-    const tr = span(), fr = real ? [Math.min(...real.pts.map(p => p[1])) - 9, Math.max(...real.pts.map(p => p[1])) + 9] : [55, 230];
-    const {X, Y} = axes(g, {...L, tr, fr, yName: 'Pitch, Hz', fx: x => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)} s`, xs: ticks(tr[0], tr[1], small ? 3 : 7).filter(x => x > tr[0] + 6 && x < tr[1] - 6)});
+    const tr = span(), fr = real ? [Math.min(...real.pts.map(p => p[1])) - 9, Math.max(...real.pts.map(p => p[1])) + 9] : [55, Math.max(230, limits(now)[0] + 14)];
+    if (!real) { const u = 24 / L.h; fr[0] = Math.min(55, (limits(now)[1] - u * fr[1]) / (1 - u)); }        // room for words under the lowest pitch
+    const {X, Y} = axes(g, {...L, tr, fr, yName: 'Pitch, Hz', fx: x => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)} s`, xs: ticks(tr[0], tr[1], small ? 3 : Math.min(7, L.w / 75)).filter(x => x > tr[0] + 6 && x < tr[1] - 6)});
     const curve = [];
     for (let i = 0; i <= 240; i++) { const x = mix(tr[0], tr[1], i / 240); curve.push([x, pass(x, now).f]); }
-    const at = tr[0] + (t * SPEED) % (tr[1] - tr[0]), here = pass(at, now);
+    const at = calm.matches ? now.tc + 9 : tr[0] + (t * SPEED) % (tr[1] - tr[0]), here = pass(at, now);             // standing still: a moment in the fall
 
     if (!real) {                                              // the two ends and the own note
       const [hi, lo] = limits(now);
@@ -50,9 +51,14 @@ export default async function mount(root) {
     g.save();
     g.beginPath(); g.rect(M.x, M.y, M.w, M.h); g.clip();
     g.fillStyle = C.sea; g.fillRect(M.x, M.y, M.w, M.h);
-    const k = Math.min(M.w / 13000, (M.h - 84) / 8200), cx = M.x + M.w / 2, my = M.y + M.h - 26, py = my - now.d * k;
+    const k = Math.min(M.w / 13000, (M.h - 104) / 8200), cx = M.x + M.w / 2;
+    const my = M.y + Math.min(M.h - 26, (M.h + 80 + 9000 * k) / 2), py = my - now.d * k, each = 2000 * k < 40 ? 4 : 2;
     g.strokeStyle = C.faint; g.lineWidth = 1;
-    for (let r = 2; r <= 10; r += 2) { g.beginPath(); g.arc(cx, my, r * 1000 * k, Math.PI, 0); g.stroke(); if (r < 9) text(g, `${r} km`, cx + 5, my - r * 1000 * k - 4, {size: 12, color: C.soft}); }
+    for (let r = 2; r <= 10; r += 2) { g.beginPath(); g.arc(cx, my, r * 1000 * k, 0, 7); g.stroke(); }
+    for (let r = each; r < 9; r += each) {
+      const a = r * 1000 * k;
+      if (a > 84 && a < M.w / 2 - 20) text(g, `${r} km`, cx + a, my + 17, {size: 12, color: C.soft, align: 'center', halo: C.sea});       // beside the words under the pin
+    }
     const px = cx + (at - now.tc) * now.v * k, sx = cx + (here.sent - now.tc) * now.v * k;
     line(g, [[M.x, py], [M.x + M.w, py]], {color: C.know, width: 1.5, alpha: .55});
     line(g, [[cx, my], [cx, py]], {color: C.you, width: 2, dash: [5, 5]});
@@ -62,8 +68,8 @@ export default async function mount(root) {
     const dx = clamp(now.v * k * 14, 22, 90);
     if (px + 24 + dx < M.x + M.w) arrow(g, px + 22, py, px + 22 + dx, py, {color: C.know});
     pin(g, cx, my, {});
-    text(g, `closest: ${(now.d / 1000).toFixed(1)} km`, cx + 12, Math.min(my - 34, (my + py) / 2), {color: C.you, bold: true, halo: C.sea});
-    if (here.sent > at - 60 && sx > M.x + 20 && sx < M.x + M.w - 20) text(g, `you hear it from here, ${(at - here.sent).toFixed(0)} s late`, clamp(sx, M.x + 112, M.x + M.w - 112), py - 24, {size: 12, color: C.hear, align: 'center', halo: C.sea});
+    text(g, `closest: ${(now.d / 1000).toFixed(1)} km`, cx, my + 17, {color: C.you, bold: true, align: 'center', halo: C.sea});
+    if (here.sent > at - 60 && sx > M.x + 20 && sx < M.x + M.w - 20) text(g, `you hear it from here, ${(at - here.sent).toFixed(0)} s late`, clamp(sx, M.x + 112, M.x + M.w - 112), Math.min(py - 24, my - 46), {size: 12, color: C.hear, align: 'center', halo: C.sea});
     g.restore();
     if (!small) { g.fillStyle = C.bg; g.fillRect(M.x - 2, 0, 2, h); }
     text(g, 'From above', M.x + 14, M.y + 24, {color: C.soft});
@@ -87,8 +93,8 @@ export default async function mount(root) {
     ['Same distance, half the speed', () => { pick(-1); to({...now, v: Math.max(40, now.v / 2)}); }],
     ['Fit a real plane yourself', () => pick(0)],
   ]);
-  const note = h('figcaption', {'aria-live': 'polite'});
-  root.append(row(which, hear, fit), row(v, d, f0, tc), h('div', {class: 'readouts'}, total, steep, off), ideas, note);
+  const note = h('figcaption', {'aria-live': 'polite'}), tell = words => { if (note.textContent !== words) note.textContent = words; };
+  root.append(row(which, hear, pausing(s), fit), row(v, d, f0, tc), h('div', {class: 'readouts'}, total, steep, off), ideas, note);
 
   function set(change) {
     cancelAnimationFrame(tween);
@@ -127,10 +133,11 @@ export default async function mount(root) {
       const miss = Math.sqrt(median(real.pts.map(([t, f]) => (f - pass(t, now).f) ** 2)));
       off.set(`${miss.toFixed(1)} Hz`, miss < .8 ? 'That fits.' : miss < 3 ? 'Close.' : 'Keep going.');
       const near = Math.abs(now.v / real.fit.v - 1) < .04 && Math.abs(now.d / real.fit.d - 1) < .08;
-      note.textContent = near
+      tell(near
         ? `The curve alone says ${now.v.toFixed(0)} m/s and ${(now.d / 1000).toFixed(1)} km. The flight data for ${real.name}, says ${real.speed.toFixed(0)} m/s and ${(real.d / 1000).toFixed(1)} km.${real === heard[1] ? ' The distance is a little off because this plane was slowing down and coming down, and the line drawn here is for steady flight.' : ''}`
-        : `Blue: the pitch measured in the recording as ${real.name}, flew by. Pink: what your four numbers predict.`;
-    } else note.textContent = 'An invented plane, flying straight and level. The picture runs six times faster than life, and “Hear it” plays the note twelve times faster and an octave higher.';
+        : `Blue: the pitch measured in the recording as ${real.name}, flew by. Pink: what your four numbers predict.`);
+    } else tell('An invented plane, flying straight and level. The picture runs six times faster than life, and “Hear it” plays the note twelve times faster and an octave higher.');
+    s.say(`Left, the pitch of a passing plane against time. It falls from ${hi.toFixed(0)} to ${lo.toFixed(0)} hertz, by up to ${(-slope(now)).toFixed(1)} hertz a second. Right, the plane and the microphone from above.`);
     live(root, {speed: `${now.v.toFixed(0)} m/s`, distance: `${(now.d / 1000).toFixed(1)} km`});
     s.redraw();
   }

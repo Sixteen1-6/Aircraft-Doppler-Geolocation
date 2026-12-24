@@ -11,6 +11,16 @@ export const C = {
 };
 export const FONT = 'B612, Verdana, sans-serif', HEAD = 'Jost, "Century Gothic", Futura, sans-serif';
 
+/** Calls f(true) when el comes within margin pixels of the window and f(false) when it has gone. The last entry counts:
+ *  something passed quickly reports both at once. In a frame the margin works only with the document named as the root. */
+export function watch(el, margin, f) {
+  const look = all => f(all[all.length - 1].isIntersecting), to = {rootMargin: `${margin}px 0px`};
+  let eye;
+  try { eye = new IntersectionObserver(look, {...to, root: document}); } catch { eye = new IntersectionObserver(look, to); }
+  eye.observe(el);
+  return eye;
+}
+
 /**
  * A canvas inside host.
  *   draw(g, w, h, t, dt)   draws one picture; units are CSS pixels, t is seconds of play so far, dt since the last one
@@ -27,25 +37,29 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
   host.prepend(canvas);
   const s = {w: 0, h: 0, t: 0, g, canvas, host, playing: false};
   const grips = [];
-  let seen = false, queued = 0, last = 0;
+  let seen = false, kept = true, blank = true, queued = 0, last = 0;
 
   const frame = now => {
     queued = 0;
-    if (!s.w) return;
+    if (!s.w || !kept) return;
     const dt = s.playing && last ? Math.min(.05, (now - last) / 1000) : 0;
     last = now;
     s.t += dt;
     const k = Math.min(2, devicePixelRatio || 1);
     g.setTransform(k, 0, 0, k, 0, 0);
-    g.clearRect(0, 0, s.w, s.h);
+    if (!blank) g.clearRect(0, 0, s.w, s.h);                         // on paper, clearing would leave white
+    blank = false;
     draw(g, s.w, s.h, s.t, dt);
-    for (const p of grips) { p.place(); if (now - p.told > 500) { p.told = now; p.read(); } }
+    for (const p of grips) {
+      p.place();
+      if (now - p.told > 500 && !(s.playing && p.el === document.activeElement)) { p.told = now; p.read(); }   // no chatter while it plays
+    }
     if (s.playing && seen) queued = requestAnimationFrame(frame);
   };
   s.redraw = () => { if (!queued) queued = requestAnimationFrame(frame); };
-  s.play = () => { if (!s.playing) { s.playing = true; last = 0; s.redraw(); } };
-  s.pause = () => { s.playing = false; };
-  s.say = text => canvas.setAttribute('aria-label', text);
+  s.play = () => { if (s.playing) return; s.playing = true; last = 0; s.redraw(); s.changed?.(); };
+  s.pause = () => { s.playing = false; s.changed?.(); };
+  s.say = text => { if (canvas.getAttribute('aria-label') !== text) canvas.setAttribute('aria-label', text); };
 
   const size = () => {
     const w = host.clientWidth;
@@ -53,16 +67,18 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
     const h = host.clientHeight, k = Math.min(2, devicePixelRatio || 1);
     if (!w || (w === s.w && h === s.h && canvas.width === Math.round(w * k))) return;
     s.w = w; s.h = h;
+    host.parentElement.style.setProperty('--h', `${h}px`);          // for .hold in style.css
+    if (!kept) return;
     canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+    blank = true;
     cancelAnimationFrame(queued); queued = 0;
     s.redraw();
   };
   new ResizeObserver(size).observe(host);
-  new IntersectionObserver(([e]) => {
-    seen = e.isIntersecting;
-    last = 0;
-    if (seen) s.redraw();
-  }, {rootMargin: '80px'}).observe(host);
+  watch(host, 80, on => { seen = on; last = 0; if (on) s.redraw(); });
+  // A canvas far away gives its memory back: all of them together would be too much for a tablet. For paper all come back.
+  watch(host, 1200, on => { kept = on; if (on) size(); else canvas.width = canvas.height = 0; });
+  addEventListener('beforeprint', () => { kept = true; s.w = 0; size(); cancelAnimationFrame(queued); frame(performance.now()); });
   document.fonts?.ready.then(s.redraw);
   size();
   if (auto && !calm.matches) s.play();
@@ -103,7 +119,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
     for (const end of ['pointerup', 'pointercancel']) b.addEventListener(end, () => { p.held = false; b.classList.remove('held'); read(); });
     b.addEventListener('keydown', e => {
       const to = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
-      if (!to) return;
+      if (!to || e.altKey || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       b.classList.remove('hint');
       if (nudge) nudge(to[0], to[1], e.shiftKey);
@@ -111,6 +127,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
       read();
       s.redraw();
     });
+    b.addEventListener('focus', read);
     grips.push(p);
     read();
     p.place();
