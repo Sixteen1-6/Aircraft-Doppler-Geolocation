@@ -18,6 +18,7 @@ from flyby.units import BIN, EAR, GEOID, M_LAT, M_LON, SOUND, to_map
 HEIGHT = 300.0                 # m above the sea, everywhere
 PLACE, START, LENGTH = (39.0, -95.0), 50_000.0, 1800.0
 MIDNIGHT = 1.7e9 // 86_400 * 86_400
+LATE = 85_348.0                # the start in `two_days`: midnight comes just when the third plane passes
 
 
 def points(lat, lon, t, speed, track, height, half=240.0, every=5.0):
@@ -33,7 +34,7 @@ def points(lat, lon, t, speed, track, height, half=240.0, every=5.0):
     return p
 
 
-def make_day(planes, land):
+def make_day(planes, land, names=None):
     """The planes, one array of points() each, as flights.Day would hold them."""
     start = np.cumsum([0] + [len(p) for p in planes])
     flight, s, plane = flights._resample(np.concatenate(planes), start[:-1], np.diff(start), np.arange(len(planes)),
@@ -44,8 +45,7 @@ def make_day(planes, land):
     cells = flights._cells(day.y, day.x, day.above)
     day.order = np.lexsort((day.t, cells)).astype(np.int32)
     day.cell_start = np.searchsorted(cells[day.order], np.arange(flights.CELL_ROWS * flights.CELL_COLUMNS + 1))
-    names = np.array([f"N{i}TEST" for i in range(len(planes))])
-    day.icao = day.registration = names
+    day.icao = day.registration = np.array(names or [f"N{i}TEST" for i in range(len(planes))])
     day.type, day.shape = np.full(len(planes), "C172"), np.full(len(planes), "L1P")
     day.index()
     return day
@@ -78,7 +78,7 @@ def land():
 
 
 @pytest.fixture(scope="session")
-def world(land):
+def planes():
     """Four planes that pass the place, and 300 others in the country around it that day."""
     rng = np.random.default_rng(5)
     lat, lon = PLACE
@@ -88,7 +88,26 @@ def world(land):
               points(lat + 0.012, lon - 0.012, START + 1500, 70, 130, 1100)]
     others = [points(lat + rng.uniform(-0.6, 0.6), lon + rng.uniform(-0.8, 0.8), rng.uniform(2000, 84_000),
                      rng.uniform(40, 90), rng.uniform(0, 360), rng.uniform(300, 2000)) for _ in range(300)]
-    return make_day(passes + others, land), [heard(p, PLACE, START) for p in passes]
+    return passes + others
+
+
+@pytest.fixture(scope="session")
+def world(planes, land):
+    """Their day, and the lines of the four."""
+    return make_day(planes, land), [heard(p, PLACE, START) for p in planes[:4]]
+
+
+@pytest.fixture(scope="session")
+def two_days(planes, land):
+    """The same planes later that day, so that the recording runs past midnight, and 20 more that are in the air just
+    then: the two days as the archive would hold them, each with its own list of aircraft, and a day without the cut."""
+    more = [points(33 + 0.2 * i, -110 + i, START - LATE + 86_200 + 21 * i, 40 + 2 * i, 17 * i, 500) for i in range(20)]
+    whole = {f"N{i}TEST": p + np.r_[LATE - START, np.zeros(7)] for i, p in enumerate(planes + more)}
+    midnight = MIDNIGHT + 86_400
+    first = {name: p[p[:, 0] < midnight] for name, p in whole.items()}
+    second = {name: p[p[:, 0] >= midnight] - np.r_[86_400.0, np.zeros(7)] for name, p in reversed(whole.items())}
+    parts = ({name: p for name, p in day.items() if len(p)} for day in (first, second, whole))
+    return [make_day(list(day.values()), land, list(day)) for day in parts]
 
 
 @pytest.fixture(scope="session")

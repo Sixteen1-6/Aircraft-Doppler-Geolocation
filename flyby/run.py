@@ -12,15 +12,17 @@ from dataclasses import dataclass, replace
 import numba
 import numpy as np
 
-from . import VERSION, engines, flights, ground, lines, listen, match, report, solve, sweep, verdict
+from . import VERSION, engines, flights, ground, lines, listen, match, midnight, report, solve, sweep, verdict
 from . import area as areas
+from .flights import MIDNIGHT
 from .units import to_degrees
 
-MIDNIGHT = 86_400.0
 WHOLE_DAY = [(0.0, MIDNIGHT)]
 FEW = 120.0                    # s of allowed starts: up to this, spots where only one plane fits are looked at as well
 AROUND = 1800.0                # s: when luck can't be judged by the allowed starts, those so close to them help out
 EDGE = 10.0                    # s: a place that fits best at a start just outside the allowed ones is found as well
+LATER = 300.0                  # s: the next day's flights are used until so long after the recording, for whole curves
+HALF_DAY = 43_200.0            # s of allowed starts: from this on the next day's flights aren't fetched
 
 
 class Steps:
@@ -30,7 +32,8 @@ class Steps:
         self.done, self.since = [], 0.0
 
     def begin(self, name, does):
-        self.done.append([name, does, "", 0.0])
+        n = 1 + sum(done[0].split()[0] == name for done in self.done)
+        self.done.append([f"{name} {n}" if n > 1 else name, does, "", 0.0])
         self.since = time.time()
         print(f"\n{does} ...", flush=True)
 
@@ -224,63 +227,84 @@ class Answer:
 
 
 class Recording:
-    """A recording that was listened to, and the flights of its day. cores: how many to use, None: all."""
+    """A recording that was listened to. The flights are read for the first question. cores: how many to use, None:
+    all."""
 
     def __init__(self, audio, date, data, cores=None):
-        all_cores, steps = numba.config.NUMBA_NUM_THREADS, Steps()
-        cores = min(cores or all_cores, all_cores)
-        numba.set_num_threads(cores)
-        self.audio, self.date, self.steps, self.search = audio, date, steps, None
+        all_cores, self.steps = numba.config.NUMBA_NUM_THREADS, Steps()
+        self.cores = min(cores or all_cores, all_cores)
+        numba.set_num_threads(self.cores)
+        self.audio, self.date, self.data, self.search, self.late, self.also = audio, date, data, None, False, {}
 
-        steps.begin("listen", "Listening")
+        self.steps.begin("listen", "Listening")
         sound = listen.read(audio)
-        length = len(sound) / listen.RATE
+        self.length = len(sound) / listen.RATE
         self.picture = listen.picture(sound)
         del sound
-        steps.end(f"{length / 60:.0f} minutes of sound drawn as a picture: {listen.PITCHES} pitches, two columns a "
-                  "second")
+        self.steps.end(f"{self.length / 60:.0f} minutes of sound drawn as a picture: {listen.PITCHES} pitches, two "
+                       "columns a second")
 
-        steps.begin("lines", "Looking for planes that pass: lines in the picture that fall")
-        heard = lines.find(self.picture)
-        self.heard = len(heard)
-        steps.end(f"{len(heard)} fly-overs heard" + (f", the {lines.MOST} clearest are used" if len(heard) > lines.MOST
-                                                     else ""))
-        for n, x in enumerate(heard[:lines.MOST], 1):
+        self.steps.begin("lines", "Looking for planes that pass: lines in the picture that fall")
+        self.lines = lines.find(self.picture)
+        self.steps.end(f"{len(self.lines)} fly-overs heard"
+                       + (f", the {lines.MOST} clearest are used" if len(self.lines) > lines.MOST else ""))
+        for n, x in enumerate(self.lines[:lines.MOST], 1):
             s = np.flatnonzero(x.strength)
             note = f", note {x.spacing:.0f} Hz" if x.spacing > 0 else ""
             print(f"    {n:2d}. at {int(x.t) // 60}:{int(x.t) % 60:02d}, followed for {s[-1] - s[0]} s{note}")
-        if not heard:
-            return
-
-        steps.begin("flights", f"Reading every flight of {date} over the lower 48 states")
-        land = ground.load(data)
-        day = flights.load(data, date, land)
-        steps.end(f"{len(day.first):,} flights of propeller planes, helicopters and planes of unknown type")
-
-        steps.begin("luck", "Measuring luck: random planes of the day against every fly-over")
-        self.search = Search(day, land, heard, length, cores)
-        steps.end(f"{match.PLANES:,} random planes tried")
 
     def together(self, questions):
         """From now on each sweep looks for the areas of all these Questions at once. ask() gives the same answers, but
         many questions about the same starts then take hardly longer than one."""
-        if self.search:
-            self.search.also = {k: v for q in questions for k, v in _parts(q.area, q.likely).items()}
+        self.also = {k: v for q in questions for k, v in _parts(q.area, q.likely).items()}
+
+    def _read_flights(self, q):
+        """Makes the Search for a Question, unless the last one will do. If the recording may run past midnight UTC, it
+        holds the first flights of the next day as well. With the date alone, or half a day of allowed starts, that is
+        unlikely, and it takes another download, so then they are left out."""
+        may_be_late = q.windows[-1][1] + self.length > MIDNIGHT
+        late = may_be_late and _room(q.windows) < HALF_DAY
+        if self.search and late == self.late:
+            return
+        self.steps.begin("flights", f"Reading every flight of {self.date} over the lower 48 states")
+        land = ground.load(self.data)
+        day, more = flights.load(self.data, self.date, land), ""
+        if late:
+            day, more = self._and_the_next(day, land)
+        elif may_be_late:
+            more = (f"; if the recording began after {clock(MIDNIGHT - self.length)}, say so with --start, and the "
+                    "next day's are used too")
+        self.steps.end(f"{len(day.first):,} flights of propeller planes, helicopters and planes of unknown type{more}")
+
+        self.steps.begin("luck", "Measuring luck: random planes of the day against every fly-over")
+        self.search, self.late = Search(day, land, self.lines, self.length, self.cores), late
+        self.steps.end(f"{match.PLANES:,} random planes tried")
+
+    def _and_the_next(self, day, land):
+        """The day and as much of the next one as the recording may hold, and in words what to know about that."""
+        after = (dt.date.fromisoformat(self.date) + dt.timedelta(days=1)).isoformat()
+        try:
+            both = midnight.join(day, flights.load(self.data, after, land), MIDNIGHT + self.length + LATER)
+        except (OSError, RuntimeError) as e:            # no archive, or one without a single plane
+            return day, (f"; planes heard after midnight stay unexplained, because the flights of {after} can't be "
+                         f"had: {e}")
+        return both, f", those of {after} until {clock(self.length + LATER)} among them"
 
     def ask(self, q: Question):
-        """The Answer. A second question costs only its own search."""
-        if self.search is None:
+        """The Answer. A second question costs only its own search, unless one of the two needs the next day too."""
+        if not self.lines:
             return Answer(self._outcome(q, verdict.nothing("no plane can be heard passing")), None)
-        n = 1 + sum(name.startswith("search") for name, *_ in self.steps.done)
+        self._read_flights(q)
+        self.search.also = self.also
         between = "" if q.windows == WHOLE_DAY else ", " + _text(q.windows)
-        self.steps.begin("search" + (f" {n}" if n > 1 else ""),
-                         f"Trying every plane at every spot of the country, one spot every 500 m{between}")
+        self.steps.begin("search", f"Trying every plane at every spot of the country, one spot every 500 m{between}")
         found = self.search.answer(q.windows, q.area, q.likely)
         self.steps.end(f"{len(found.places):,} places kept{f' in {q.area.name}' if q.area else ''}, best first"
                        + (f"; luck judged by {found.more}" if found.more else "")
                        + (f"; {q.likely.name} isn't used, because it says nothing about where in {q.area.name}"
                           if q.likely and q.area and not found.points else ""))
-        evidence = report.Evidence(self.search, self.picture, found.places, self.heard, found.verdict.wrong, found.more)
+        evidence = report.Evidence(self.search, self.picture, found.places, len(self.lines), found.verdict.wrong,
+                                   found.more)
         return Answer(self._outcome(q, found.verdict, found), evidence)
 
     def _outcome(self, q, v, found=None):

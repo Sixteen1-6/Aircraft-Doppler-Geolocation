@@ -25,7 +25,7 @@ Each step is one file, and each says on the screen what came out of it.
 | --- | --- | --- |
 | [`listen`](listen.py) | How loud is each pitch at each moment? | It draws the sound as a picture on a logarithmic scale, where all harmonics of a plane make the same line. Hum, wind and steady tones are taken out. |
 | [`lines`](lines.py), [`templates`](templates.py) | Which planes pass? | It looks for lines that fall as a passing plane's must, then follows each one second by second, through turns too. The same search run backwards in time finds only false lines, and so shows how many to expect. The 16 clearest lines are used. |
-| [`flights`](flights.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day, without the jumps and speeds that no plane can make. The heights of the ground, every 500 m. |
+| [`flights`](flights.py), [`midnight`](midnight.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day, without the jumps and speeds that no plane can make. If the recording runs past midnight UTC, the first flights of the next day too. The heights of the ground, every 500 m. |
 | [`match`](match.py), [`engines`](engines.py) | Does this plane explain that line? | It lays the plane's curve on the line and measures how much of the line lies on it. Then 100,000 random planes of the same day are laid on the same line, to see how often luck does as well. |
 | [`sweep`](sweep.py) | Where do several planes fit at once? | It tries every plane at every spot of the country, one spot every 500 m, for every start time of the day. |
 | [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. The best thousand get there once more from eight sides, in case the first way ended beside the best fit. |
@@ -111,7 +111,8 @@ where in the state. It isn't used then, and the report says so.
 - **One plane** is never enough for a place, even if it passes again and again, as beside a training airfield. Two
   sometimes are, four usually are.
 - **Another country, or the wrong date**: it searches the lower 48 states on the UTC date it is given, nothing else.
-- **After midnight UTC** the next day's flights would be needed. Planes heard then are left unexplained.
+- **After midnight UTC, if only the date is known.** Planes heard then are left unexplained. With a start that is known to
+  six hours or better, the next day's flights are used as well.
 
 A result is a lead, not proof. [`docs/ACCURACY.md`](../docs/ACCURACY.md) says how often it is right, and where every number
 in this code comes from.

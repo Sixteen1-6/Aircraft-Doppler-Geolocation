@@ -268,3 +268,34 @@ for each trust and size, 39 of 3,780 in all, from 3 of 210 different questions. 
 right answers for the three sizes against 58 with the state alone, 180.0 against 174 together. 60 questions with a region alone
 got the same answers from the new program as in the second run, to the last digit, and 60 with a state got the same one by one
 as together.
+
+## The rule for version 4.4: a recording that runs past midnight UTC
+
+Written down at 13:44 UTC on 2026-12-24, before anything was measured. Up to version 4.3 only the flights of one UTC day are
+used, that on which the recording began. The change: if a start is given and the recording may run past midnight UTC, the
+next day's flights are loaded too, and flights that are in both days are put together again. No number that decides a
+verdict changes.
+
+Real recordings only, the 22 build recordings. None of them runs past midnight, so midnight is put into the middle of each:
+its real day is cut in two there, at the raw points, and both parts are prepared like two days of the archive. Each is asked
+with the start known to 15 seconds and to half an hour, against the same flights without a cut (*whole*), against the two
+parts as the program now joins them (*joined*), and against the first part only, as before.
+
+Passed if, over the 44 questions,
+
+1. every place that *whole* locates is located by *joined* as well, less than 250 m away, and the other way round,
+2. *joined* locates no place more than 2 km from the truth unless *whole* does so too.
+
+If a verdict differs, *whole* is asked once more with other random planes. If that alone changes the verdict, it is said so
+and counted as "at the edge", not as passed. Beside it, at the real midnight between 6 and 7 April 2024, the joined flights
+are compared with those made from the raw points of both days at once.
+
+**43 of the 44 questions passed, and one is at the edge.** *Whole* located 26 places, all of them right. *Joined* located the
+same 26, less than 100 m away, and one more, also right. There *whole* says "ambiguous" with a luck of 0.022, and "located"
+with 0.016 when it is asked with other random planes. No place was located wrongly. A second verdict differs, but neither side
+is "located": "not located" with a luck of 0.23 for *whole* (0.21 with other random planes), "ambiguous" with 0.196 for
+*joined*. The first part alone located 7 places, all right. At the real midnight 647 of 674 flights are whole again.
+
+One thing was changed after the test: with half a day of allowed starts or more, the next day is left out, as with the date
+alone. The website asks like that if no time is known, and would have fetched a second day every time. The test's questions
+allow an hour at most, so their answers stay the same.

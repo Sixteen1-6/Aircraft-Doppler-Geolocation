@@ -7,6 +7,7 @@ the curves that the recording would hold, and look whether it holds them.
 The steps, one module each, in the order they run:
 
     flights   the day's flights over the lower 48 states: where each propeller plane was, every 4 seconds
+    midnight  the flights of two days as one, for a recording that runs past midnight UTC
     ground    the height of the ground, every 500 m
     listen    the recording as a picture: how loud each pitch is at each moment
     lines     the fly-overs in that picture, one falling line each
@@ -29,7 +30,7 @@ from pathlib import Path
 
 import numba
 
-VERSION = "4.3"
+VERSION = "4.4"
 
 # threads that wait for each other sleep instead of spinning: much faster when something else runs on the computer too
 os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")

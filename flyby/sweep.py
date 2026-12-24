@@ -36,7 +36,6 @@ SEEN = 0.45                    # shares below this are never worth anything
 GOOD = 1.0                     # what a match must be worth to count here
 AGREE = 14.0                   # s: starts of matches at one spot that are taken for one
 QUIET = 300.0                  # s: planes that were not heard are counted in blocks of this length
-BLOCKS = 300
 UNHEARD = 0.5                  # a plane not heard counts half here, because solve.py may still find its line
 ENOUGH, SHORT = 4.0, 7200.0    # sums below ENOUGH are dropped at once, unless less than SHORT s of starts are allowed
 KEEP = 200_000                 # candidates handed on
@@ -115,7 +114,7 @@ def _meet(sky, flights, first, end, row0, row1, starts, length, kept, cosines, q
             x1, x2 = sky.x[i + 1] - sky.x[i], sky.x[i - 1] - sky.x[i]
             g1 = 0.5 * (y1 * y1 + (z + sky.h[i + 1] - up) ** 2 - z * z)
             g2 = 0.5 * (y2 * y2 + (z + sky.h[i - 1] - up) ** 2 - z * z)
-            block = min(BLOCKS - 1, max(0, int((t + 6) / QUIET)))
+            block = min(len(quiet) - 1, max(0, int((t + 6) / QUIET)))
             for r in range(max(row0, math.ceil((y - reach) / STEP)), min(row1, math.floor((y + reach) / STEP) + 1)):
                 cl, dy = cosines[r], r * STEP - y
                 right = math.sqrt(max(0.0, reach * reach - dy * dy))
@@ -148,7 +147,7 @@ def _meet(sky, flights, first, end, row0, row1, starts, length, kept, cosines, q
                     if before >= first[f] and t - sky.t[before] < 100:
                         if cost <= latest[1, cell]:
                             continue
-                        b = min(BLOCKS - 1, max(0, int((sky.t[before] + 6) / QUIET)))
+                        b = min(len(quiet) - 1, max(0, int((sky.t[before] + 6) / QUIET)))
                         quiet[b, cell] = max(0, int(quiet[b, cell]) - latest[1, cell])
                     quiet[block, cell] = min(255, int(quiet[block, cell]) + cost)
                     latest[0, cell], latest[1, cell] = i, cost
@@ -358,7 +357,7 @@ def _add_up(order, cell, start, line, passed, value, lines, need, quiet, length,
                 continue
             t += AGREE / 2
             missed = 0.0
-            for block in range(max(0, int(t / QUIET)), min(BLOCKS - 1, int((t + length) / QUIET)) + 1):
+            for block in range(max(0, int(t / QUIET)), min(len(quiet) - 1, int((t + length) / QUIET)) + 1):
                 part = min((t + length) / QUIET, block + 1.0) - max(t / QUIET, float(block))
                 missed += part * quiet[block, c]
             total -= UNHEARD * missed / 20
@@ -378,13 +377,13 @@ def _add_up(order, cell, start, line, passed, value, lines, need, quiet, length,
 class _Room:
     """The memory one core works in."""
 
-    def __init__(self):
+    def __init__(self, blocks):
         whole, real = np.int32, np.float32
         self.pairs = [np.empty(ROOM_PAIRS, kind) for kind in (whole, whole, real)]
         self.tests, self.pair_open = np.empty(ROOM_TESTS, np.int64), np.empty(ROOM_PAIRS, np.uint32)
         self.votes = [np.empty(ROOM_VOTES, kind) for kind in (whole, real, np.int8, whole, real)]
         self.spots = [np.empty(ROOM_SPOTS, kind) for kind in (np.int64, real, real)]
-        self.quiet = np.zeros((BLOCKS, BAND * COLUMNS), np.uint8)
+        self.quiet = np.zeros((blocks, BAND * COLUMNS), np.uint8)
         self.latest = np.zeros((2, BAND * COLUMNS), np.int32)
 
 
@@ -408,7 +407,7 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=
     blocks = slice(max(0, int((starts[0] - 60) / QUIET)), int((starts[1] + length + 60) / QUIET) + 1)       # in use
     rooms = queue.Queue()
     for _ in range(cores):
-        rooms.put(_Room())
+        rooms.put(_Room(blocks.stop))
 
     def band(row0):
         row1 = min(ROWS, row0 + BAND)

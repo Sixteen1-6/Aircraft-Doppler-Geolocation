@@ -83,7 +83,9 @@ The first run for a new date also gets that day's flights and sorts them. A day 
 of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. For any other day it is the whole
 archive, 2 to 4 GB. Besides the download, that takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with
 nothing prepared, the recording from Oyster Bay took 3.6 minutes with a fast connection. The flights leave 3 GB on the
-disk, or 5 to 9 from an archive. All but about 1 GB of it, the folder `adsb`, can be deleted afterwards.
+disk, or 5 to 9 from an archive. All but about 1 GB of it, the folder `adsb`, can be deleted afterwards. If you give a
+start and the recording may run past midnight UTC, the next day is fetched as well, and every such run takes up to 3 GB
+of memory.
 
 ## What it needs from a recording
 
