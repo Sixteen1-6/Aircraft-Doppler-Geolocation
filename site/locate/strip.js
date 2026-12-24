@@ -1,18 +1,18 @@
-// A recording as a strip: time to the right, pitch upwards. It can be pointed at, listened to, and locked before your eyes.
+// A recording as a strip: time to the right, pitch upwards. It can be pointed at and listened to.
 import {stage, calm, C, text, dot, tip, ticks, colour} from '../how/js/lib/stage.js';
-import {clamp, clock, ease, random} from '../how/js/lib/physics.js';
+import {clamp, clock, ease} from '../how/js/lib/physics.js';
 import {play, stop} from '../how/js/lib/sound.js';
 
 export const FASTER = 8;                                      // times: a plane's hum becomes a whistle that small speakers can play
-const RATE = 2000, SWEEP = 1.6, SEAL = 1.5;                   // Hz; seconds that drawing and locking take
+const RATE = 2000, SWEEP = 1.6;                               // Hz; seconds that drawing takes
 
-/** host: the box. Returns {show(picture), seal(bytes), listen(done), ...}. A picture: {levels, w, h, low, high, seconds,
+/** host: the box. Returns {show(picture), listen(done), ...}. A picture: {levels, w, h, low, high, seconds,
  *  even: true if its pitches are evenly spaced, samples: to listen to, marks: [[second, words], …]}. */
 export function strip(host, {label}) {
-  let p = null, image = null, noise = null, shown = 0, sealed = null, head = null, heard = null, over = null, late = 0;
+  let p = null, image = null, shown = 0, head = null, heard = null, over = null, late = 0;
   const s = stage(host, {draw, ratio: 3.1, narrow: 1.25, label});
-  s.scrub((x, y, kind) => { if (p && !noise) { head = clamp(T(x), 0, p.seconds - 1); if (kind === 'end' && heard) start(); } });
-  s.hover((x, y) => { over = x === null || noise ? null : [x, y]; });
+  s.scrub((x, y, kind) => { if (p) { head = clamp(T(x), 0, p.seconds - 1); if (kind === 'end' && heard) start(); } });
+  s.hover((x, y) => { over = x === null ? null : [x, y]; });
 
   const L = 46, R = 12, TOP = 30, FOOT = 30;                  // room for the numbers
   const X = t => L + t / p.seconds * (s.w - L - R), T = x => (x - L) / (s.w - L - R) * p.seconds;
@@ -32,23 +32,11 @@ export function strip(host, {label}) {
     g.beginPath(); g.rect(L, TOP, edge - L, ih); g.clip();
     g.imageSmoothingEnabled = true;
     g.drawImage(image, L, TOP, iw, ih);
-    if (noise) {                                              // column by column the real locked bytes take its place
-      const v = calm.matches ? 1 : clamp((t - sealed) / SEAL, 0, 1);
-      g.imageSmoothingEnabled = false;
-      noise.order.forEach((at, j) => {
-        if (at > v * 1.02) return;
-        const n = noise.order.length, sw = noise.image.width / n;
-        g.drawImage(noise.image, j * sw, 0, sw, noise.image.height, L + iw * j / n, TOP, iw / n + 1, ih);
-      });
-    }
     g.restore();
-    if (noise && (calm.matches || t - sealed > SEAL)) s.pause();
     if (u < 1) { g.fillStyle = C.ink; g.fillRect(edge - 1, TOP, 2, ih); }
-    if (noise && (calm.matches || t - sealed > SEAL)) return;                  // nothing is left to read off
     for (const f of p.even ? [80, 120, 160, 200] : [50, 100, 200, 400, 800]) text(g, f, L - 7, Y(f), {size: 12, color: C.soft, align: 'right', base: 'middle'});
     text(g, 'Hz', L - 7, 14, {size: 12, color: C.soft, align: 'right', base: 'middle'});
     for (const m of ticks(0, p.seconds / 60, clamp(w / 90, 3, 10))) if (m * 60 <= p.seconds) text(g, m ? m : '0 min', X(m * 60), h - 10, {size: 12, color: C.soft, align: m ? 'center' : 'left'});
-    if (noise) return;
     if (u === 1) for (const [at, words] of p.marks || []) {
       const x = X(at), end = x > w - 130;
       g.strokeStyle = '#ffffff8c'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, TOP); g.lineTo(x, 9); g.stroke();
@@ -85,20 +73,13 @@ export function strip(host, {label}) {
     get picture() { return p; },
     /** Nothing to show yet, but something is coming. */
     wait() { stop(); p = null; if (calm.matches) s.redraw(); else s.play(); },
-    /** drawn: it is there at once, without the sweep from left to right. */
-    show(picture, {drawn = false} = {}) {
+    show(picture) {
       if (heard) stop();
-      [p, noise, head, shown] = [picture, null, null, drawn ? -SWEEP : s.t];
+      [p, head, shown] = [picture, null, s.t];
       image = colour(p.levels, p.w, p.h);
       if (calm.matches) s.redraw(); else s.play();
     },
     /** Starts listening at the pink line, or at the beginning. done() is called when it is over. */
     listen(done) { late = done; heard = null; start(); },
-    seal(bytes) {
-      const w = 260, h = 60, at = Math.min(bytes.length - 1, 600), roll = random(5);
-      noise = {image: colour(Uint8Array.from({length: w * h}, (_, i) => bytes[(at + i) % bytes.length] * .8), w, h), order: Array.from({length: 65}, () => roll())};
-      sealed = s.t;
-      if (calm.matches) s.redraw(); else s.play();
-    },
   };
 }

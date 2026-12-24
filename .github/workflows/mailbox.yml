@@ -1,0 +1,39 @@
+# Puts the mailbox (visitors/mailbox/) on Cloudflare: when it changes on main, or from the button "Run workflow".
+# visitors/README.md says which two secrets it needs. Without them there is no mailbox, and this ends quietly.
+name: mailbox
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["visitors/mailbox/**", ".github/workflows/mailbox.yml"]
+
+permissions:
+  contents: read
+
+concurrency: mailbox
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MAILBOX_TOKEN: ${{ secrets.MAILBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+          persist-credentials: false
+      - id: ready
+        run: |
+          for name in CLOUDFLARE_API_TOKEN MAILBOX_TOKEN; do
+            if [ -z "${!name}" ]; then echo "The secret $name is not there yet"; missing=1; fi
+          done
+          [ -n "$missing" ] || echo "go=yes" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-fund --no-audit
+        if: steps.ready.outputs.go
+        working-directory: visitors/mailbox
+      - run: python3 visitors/mailbox/deploy.py
+        if: steps.ready.outputs.go
