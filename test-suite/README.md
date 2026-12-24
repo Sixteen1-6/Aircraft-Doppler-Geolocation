@@ -78,6 +78,7 @@ Steps 2 and 3 for many clips at once, as fast as the machine allows:
 python test-suite/tools/run_blind.py --allow-known-history              # TS11-TS20, sized automatically
 python test-suite/tools/run_blind.py TS11 TS14-TS16 --dry-run           # the machine, the plan, the commands
 python test-suite/tools/run_blind.py sealed --allow-known-history       # every clip of a set in clips.json
+python test-suite/tools/run_blind.py --suite FOLDER --allow-known-history   # clips that are kept outside this repository
 ```
 
 It refuses an environment that holds a start time, an answer key or a frozen setting, and a machine without uv,
@@ -89,6 +90,10 @@ more. If two clips in a row end before that, the batch stops rather than fail ev
 codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json` (grade.py's format) go to
 `<data>/blind_v40/`. To change how many clips run at once mid-run, write the number to `<data>/blind_v40/jobs`. Running
 it again resumes: clips with an answer from the same commit are not run again. It never grades.
+
+`--suite FOLDER` runs the clips of another folder in the same way. It holds a `clips.json` like the one here (`clip`,
+`file`, `date_utc` and `sha256` of each clip) and the files that this names. Without a list of clips it runs all of them.
+What it writes goes to `<data>/blind_v40_FOLDER/`, and it refuses a folder that holds an answer key (`*_key.json`).
 
 Only speed differs between machines: how many clips run at once (`jobs`) and how many cores each uses (`threads`),
 which changes no result. Both are worked out from the cores and memory this process may use (CPU affinity and cgroup

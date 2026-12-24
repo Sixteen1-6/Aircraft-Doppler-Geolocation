@@ -3,6 +3,7 @@
 No audio, ADS-B data or uv needed: the batch test runs a small shell script in place of ./locate.
 """
 import argparse
+import hashlib
 import itertools
 import json
 import os
@@ -161,12 +162,40 @@ def test_forbidden_environment_is_refused():
     rb.check_env({"STEP4_WORKERS": "4", "PATH": "/bin"})
 
 
-def test_lfs_pointer_is_reported(tmp_path, monkeypatch):
-    monkeypatch.setattr(rb, "SUITE", tmp_path)
+def test_a_clip_is_checked(tmp_path):
     (tmp_path / "clips").mkdir()
     (tmp_path / "clips" / "TS11.flac").write_text("version https://git-lfs.github.com/spec/v1\noid sha256:00\n")
-    assert "Git LFS pointer" in rb.check_clip(SUITE["TS11"])
-    assert "missing" in rb.check_clip(SUITE["TS12"])
+    (tmp_path / "clips" / "TS13.flac").write_bytes(b"sound")
+    assert "Git LFS pointer" in rb.check_clip(SUITE["TS11"], tmp_path)
+    assert "missing" in rb.check_clip(SUITE["TS12"], tmp_path)
+    assert "does not match" in rb.check_clip(SUITE["TS13"], tmp_path)
+    assert rb.check_clip(dict(SUITE["TS13"], sha256=hashlib.sha256(b"sound").hexdigest()), tmp_path) is None
+
+
+def test_another_suite(tmp_path, monkeypatch, capsys):
+    """A folder with its own clips.json: all of its clips by default, from there, and with a batch folder of its own."""
+    clean_env(monkeypatch)
+    suite = tmp_path / "more clips"
+    suite.mkdir()
+    clips = [{"clip": c, "file": f"clips/{c}.flac", "date_utc": d, "sha256": "0" * 64}
+             for c, d in (("TS901", "2024-04-06"), ("TS902", "2024-04-08"))]
+    (suite / "clips.json").write_text(json.dumps({"clips": clips}))
+    how = ["--suite", str(suite), "--data", str(tmp_path / "data"), "--dry-run"]
+    assert rb.main(how) == 0
+    out = capsys.readouterr().out
+    assert "2 clip(s) TS901, TS902;" in out and f"{suite}/clips/TS902.flac 2024-04-08 --name TS902_v40" in out
+    assert rb.main(["TS902", *how]) == 0 and "1 clip(s) TS902;" in capsys.readouterr().out
+    monkeypatch.setattr(rb.shutil, "which", lambda t: f"/bin/{t}")
+    monkeypatch.setattr(rb.subprocess, "run", lambda *a, **k: argparse.Namespace(returncode=0, stdout="ok", stderr=""))
+    with pytest.raises(SystemExit):
+        rb.main(how[:-1])                                              # its clips aren't there
+    assert "TS901.flac is missing" in capsys.readouterr().err
+    assert [p.name for p in (tmp_path / "data").iterdir()] == ["blind_v40_more-clips"]
+    (suite / "sealed").mkdir()
+    (suite / "sealed" / "answer_key.json").write_text("{}")
+    with pytest.raises(SystemExit):
+        rb.main(how)
+    assert "answer key" in capsys.readouterr().err
 
 
 def test_pipeline_tag():

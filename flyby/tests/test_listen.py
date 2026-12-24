@@ -69,5 +69,8 @@ def test_reading_a_file(tmp_path, monkeypatch):
     assert asked[0]["stdin"] == subprocess.DEVNULL                 # or ffmpeg eats the list in `while read f; do ...`
     with pytest.raises(ValueError, match="cannot read"):
         listen.read(Path(__file__))
+    (tmp_path / "b.wav").write_text("version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 45780657\n")
+    with pytest.raises(ValueError, match="git lfs pull"):          # cloned without Git LFS
+        listen.read(tmp_path / "b.wav")
     with pytest.raises(ValueError, match="only 3 s long"):
         listen.read(tmp_path / "short.wav")

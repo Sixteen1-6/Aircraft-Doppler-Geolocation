@@ -6,6 +6,7 @@
 
 [blind]
 # clips = "TS11-TS20"          # or ["TS11", "TS14", "TS16-TS18"]
+# suite = "~/more-clips"       # another folder with its own clips.json (default: test-suite)
 # engine = "v4"                # or "v3.3", the search before flyby/
 # jobs = 4                     # clips at once (default: from cores and memory)
 # threads = 4                  # cores per clip (default: cores / jobs)

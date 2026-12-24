@@ -33,7 +33,8 @@ Heard = namedtuple("Heard", "level strength first last total middle t spacing")
 PITCH_ERROR, SHIFT_ERROR = 0.7, 0.03                   # rows of half a percent
 TOLERANCES = np.array([(3.0, 4.0), (2.0, 2.0), (0.5, 0.5), (1.0, 0.8), (2.0, 0.8), (4.0, 0.8)])
 JUDGE = (2, 3, 4, 5)
-# Shares that the right planes have at each tolerance: beta distributions through 72 pairs at known places (build clips)
+# Shares that the right planes have at each tolerance: beta distributions, set by hand between two fits, to 64 and to 68
+# pairs at known places (build clips)
 RIGHT = ((6.0, 0.7), (5.5, 0.9), (5.5, 3.3), (5.5, 1.9), (5.5, 1.1), (5.0, 0.6))
 UNSEEN = 0.35                  # what a part of the line counts for where the plane's track has no data
 # Who is heard: ln(odds) that a passing plane is one of the lines, from 119 passes at known places (build clips).
@@ -42,8 +43,8 @@ ODDS = (-0.2, -3.0, 2.4, 3.0)
 ODDS_RANGE = (-6.0, 3.5)
 FARTHEST = 8000.0              # m: planes that never come closer are not heard
 LEVELS = 40                    # steps of share in the tables
-RAREST = 0.002                 # s of start time per plane (some ten planes in 20,000): rarer shares are extrapolated
-PLANES = 20_000                # random planes that show what luck does
+RAREST = 0.002                 # s of start time per plane (some 50 planes in 100,000): rarer shares are extrapolated
+PLANES = 100_000               # random planes that show what luck does. With 20,000 luck hung on which ones were drawn
 
 
 def as_arrays(lines):

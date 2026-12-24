@@ -36,7 +36,11 @@ def read(path):
     command = [exe, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(4 * RATE), "-f", "f32le", "-"]
     r = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True)
     if r.returncode or not r.stdout:
-        raise ValueError(f"ffmpeg cannot read {path}: {r.stderr.decode(errors='replace').strip()[-300:]}")
+        with open(path, "rb") as f:
+            if f.read(20) == b"version https://git-":
+                raise ValueError(f"{path} is only a Git LFS pointer: `git lfs pull` fetches the recording itself")
+        said = r.stderr.decode(errors="replace").strip().splitlines() or ["there is no sound in it"]
+        raise ValueError(f"ffmpeg cannot read {path}: {said[-1]}")
     sound = signal.resample_poly(np.frombuffer(r.stdout, np.float32), 1, 4).astype(np.float32)
     if len(sound) < SHORTEST * RATE:
         raise ValueError(f"{path} is only {len(sound) / RATE:.0f} s long: a plane takes a minute or more to pass")
