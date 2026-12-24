@@ -16,6 +16,7 @@ hum-parts.webp  the same for each multiple by itself, one picture under the othe
 """
 import base64
 import datetime as dt
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -27,7 +28,7 @@ SITE = Path(__file__).resolve().parents[1]
 REPO, OUT = SITE.parent, SITE / "how" / "data"
 sys.path.insert(0, str(REPO / "sound-cues"))
 
-from day import albers  # noqa: E402 - site/tools/day.py: the US map's projection
+from day import albers  # noqa: E402, I001 - site/tools/day.py: the US map's projection
 from soundcues import gridlog, hum, humclock  # noqa: E402 - found through the path above
 
 from seismic_enf import grids  # noqa: E402 - gridlog puts seismic-enf/ on the path
@@ -62,7 +63,7 @@ def outline(corners, n=10):
     """A shape with corners (lon, lat) as an SVG path on the map; each side gets n points, as it is bent there."""
     a = np.array([*corners, corners[0]], float)
     u = np.arange(n)[:, None] / n
-    p = np.concatenate([q + (r - q) * u for q, r in zip(a, a[1:])])
+    p = np.concatenate([q + (r - q) * u for q, r in itertools.pairwise(a)])
     return "M" + "L".join(f"{x:.0f} {y:.0f}" for x, y in zip(*albers(p[:, 1], p[:, 0]))) + "Z"
 
 

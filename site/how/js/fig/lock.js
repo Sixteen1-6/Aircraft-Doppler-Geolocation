@@ -6,6 +6,7 @@ import {row, button, choice, slider, says, tells, h} from '../lib/ui.js';
 import {clamp, mix, ease} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
+import {byHand} from '../stamps.js';
 import {HEARD, GAP, SLACK, lockAt, bars, square, touch, corner} from './side.js';
 
 const STEP = .5, ENDS = 3;                                    // s between two moments of the trail; how far the scales go, in gate half-widths
@@ -228,7 +229,7 @@ export default async function mount(root) {
   }
 
   // ---- controls
-  const by = at => { cancelAnimationFrame(running.slide); set(at); };          // moved by hand: stop what is running
+  const by = byHand('lock', () => m.open && p === pairs.real, at => { cancelAnimationFrame(running.slide); set(at); });    // by hand: stop what is running
   const start = slider({label: 'Recording started at', min: p.from, max: p.to, step: STEP, value: p.at, write: clock, kind: 'you', change: by});
   const which = choice({label: 'Which two flights', value: 'real', options: [['real', 'Planes 1 and 2'], ['never', 'Two jets'], ['luck', 'Two other jets']], change: pick});
   const say = says(), note = h('figcaption');

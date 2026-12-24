@@ -4,6 +4,7 @@ import {stage, calm, C, text, line, dot} from '../lib/stage.js';
 import {row, button, says, tells, readout, h} from '../lib/ui.js';
 import {clock, clamp, random, ease, mix} from '../lib/physics.js';
 import {json} from '../lib/data.js';
+import {byHand} from '../stamps.js';
 import {rows, label, minutes, has, name, mmss, HOUR, FOURTH} from './luck-rows.js';
 
 const HEARD = {                                               // what is heard at a moment, in full and for a phone
@@ -85,12 +86,13 @@ export default async function mount(root) {
 
   // ---- the line can be held, and moved with a tap
   const nearest = m => all.reduce((a, b) => Math.abs(b.m - m) < Math.abs(a.m - m) ? b : a), under = x => nearest((x - B.O.x) / B.O.w * HOUR);
+  const point = byHand('luck', () => now.n > 3 && !chosen(now), go);
   s.handle({
     at: () => B ? [B.X(now.m), B.O.y - LIFT] : [0, 0], label: 'The moment to ask about', hint: true, cursor: 'ew-resize',
     value: () => `${now.time}: ${now.n} of ${N} places have a plane`,
-    move: x => go(under(x)), nudge: (dx, dy, big) => go(all[clamp(all.indexOf(now) + (dx || -dy) * (big ? 10 : 1), 0, all.length - 1)]),
+    move: x => point(under(x)), nudge: (dx, dy, big) => point(all[clamp(all.indexOf(now) + (dx || -dy) * (big ? 10 : 1), 0, all.length - 1)]),
   });
-  s.scrub((x, y, phase) => { if (phase !== 'end') go(under(x)); });
+  s.scrub((x, y, phase) => { if (phase !== 'end') point(under(x)); });
 
   // ---- controls
   const say = says(), luck = readout('Luck lets through'), back = button(`Back to ${third.time}`, () => slide(third));

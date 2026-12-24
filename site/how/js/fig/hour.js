@@ -3,6 +3,7 @@ import {stage, calm, C, text, line, dot, plane, axes, tip, colour} from '../lib/
 import {row, choice, button, says, tells, h} from '../lib/ui.js';
 import {hear, at, clamp, mix, ease, clock} from '../lib/physics.js';
 import {json, picture} from '../lib/data.js';
+import {stamp} from '../stamps.js';
 
 const MIC = [0, 0, 5], MARK = '#193f7a', WORDS = {flat: 'background taken off', clean: 'cleaned'};
 const STEP = {
@@ -179,6 +180,7 @@ export default async function mount(root) {
       if (hint === p) hint = null;
       tapped = null;
       const left = planes.filter(q => !q.found).length, more = again ? '' : left ? ` ${['One', 'Two', 'Three'][left - 1]} to go.` : ' That was the last one.';
+      if (!again && !left) stamp('four');
       say.set((best.k === 2 ? `${p.name}. You found its second line: the same plane also sounds at twice its note.` : SAY[best.i]) + more);
     } else {
       const other = OTHERS.find(o => t >= o[0] && t <= o[1] && f >= o[2] && f <= o[3]);

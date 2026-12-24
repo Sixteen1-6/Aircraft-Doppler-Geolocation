@@ -26,7 +26,8 @@
 <body>
 <a class="skip" href="#main">Skip to the page</a>
 
-<header class="band top">
+<header class="band top night">
+  <div id="edge" aria-hidden="true"><svg viewBox="0 0 100 57" preserveAspectRatio="none"><path class="ground" d="M0 0V45C32.6 45 36.9 45.7 50 50S67.4 55 100 55V0"/><path class="way" d="M0 45C32.6 45 36.9 45.7 50 50S67.4 55 100 55"/></svg></div>
   <a class="mark" href="../">Aircraft Doppler<span> geolocation</span></a>
   <svg id="path" role="navigation" aria-label="Chapters"></svg>
   <nav aria-label="Page">
@@ -37,6 +38,7 @@
 <dialog id="menu" aria-label="Contents"><div>
 <div class="head"><h2>Contents</h2><button type="button">Close</button></div>
 <label class="toggle"><input type="checkbox" class="allmaths" id="maths-menu"><span>Open all the maths</span></label>
+<label class="toggle"><input type="checkbox" class="humming" id="hum-menu" autocomplete="off"><span>Hum while I scroll</span></label>
 <h3>The sound</h3>
 <ol>
 <li><a href="#wave">A plane’s note falls as it passes</a></li>
@@ -67,6 +69,7 @@
 <ol>
 <li><a href="#again">Now the one line reads like a sentence</a></li>
 <li><a href="#play">Hide a microphone and let the page find it</a></li>
+<li><a href="#log">Your flight log</a></li>
 <li><a href="#use">Keep your own recordings safe</a></li>
 <li><a href="#words">Words and symbols</a></li>
 </ol>
@@ -112,9 +115,11 @@
   </details>
 </section>
 
-<section class="part deep band" aria-label="The sound">
-  <b>The sound</b>
-  <p>What passing by does to a plane’s note, and how to find that in an hour of noise.</p>
+<section class="part scene" id="part-sound" aria-labelledby="p-sound">
+  <div class="held">
+    <figure class="fig" data-fig="scene-sound"></figure>
+    <div class="words"><b id="p-sound">The sound</b><p>What passing by does to a plane’s note, and how to find that in an hour of noise.</p></div>
+  </div>
 </section>
 
 <section class="chap band" id="wave" aria-labelledby="h-wave">
@@ -133,6 +138,17 @@
     <div>
       <h3>Every sound you hear is old</h3>
       <p>Sound needs about three seconds for a kilometre. So you hear a plane where it was, not where it is: that is the pale plane in the picture. One of the planes in our real recording passed 8.2&nbsp;kilometres away. Its sound was 24&nbsp;seconds old when it reached the microphone, and the plane was 1.7&nbsp;kilometres further on.</p>
+    </div>
+  </div>
+  <div class="hums">
+    <div>
+      <h3>A page that hums</h3>
+      <p>Now you are the one who moves. The hum comes from the foot of the page. Scroll down, towards it, and the note goes up. Scroll back up, and it goes down. Stop, and you hear its own note fade away.</p>
+    </div>
+    <div>
+      <label class="toggle"><input type="checkbox" class="humming" id="hum-here" autocomplete="off"><span>Hum while I scroll</span></label>
+      <div class="ticks" aria-hidden="true"></div>
+      <p class="small">Each tick is 20 of the waves that reach you. For a listener who moves, the formula below is a little different: <span class="nw"><var data-s="f">f</var> = <var data-s="f0">f₀</var> (1 + <var>v</var>/<var data-s="c">c</var>)</span>, with your speed <var>v</var>. And the page pretends that its sound is very slow, so that a thumb can beat it.</p>
     </div>
   </div>
   <details class="more">
@@ -409,9 +425,11 @@
   </details>
 </section>
 
-<section class="part deep band" aria-label="The planes">
-  <b>The planes</b>
-  <p>Where the planes were that day, and what one of them says about where you stood.</p>
+<section class="part scene" id="part-planes" aria-labelledby="p-planes">
+  <div class="held">
+    <figure class="fig" data-fig="scene-planes"></figure>
+    <div class="words"><b id="p-planes">The planes</b><p>Where the planes were that day, and what one of them says about where you stood.</p></div>
+  </div>
 </section>
 
 <section class="chap band" id="sky" aria-labelledby="h-sky">
@@ -612,9 +630,11 @@
   </details>
 </section>
 
-<section class="part deep band" aria-label="The search">
-  <b>The search</b>
-  <p>A whole country of possible places, and three ways to throw nearly all of them out.</p>
+<section class="part scene" id="part-search" aria-labelledby="p-search">
+  <div class="held">
+    <figure class="fig" data-fig="scene-search"></figure>
+    <div class="words"><b id="p-search">The search</b><p>A whole country of possible places, and three ways to throw nearly all of them out.</p></div>
+  </div>
 </section>
 
 <section class="chap band" id="country" aria-labelledby="h-country">
@@ -632,7 +652,9 @@
     <p>Knowing the time helps a lot. If the start is known to 5 minutes, 67 places are left of 4,299. That is good to remember for your <a href="#use">own recordings</a>.</p>
     <p>Without a time, the recording has to answer two more questions: <a href="#quiet">which planes did nobody hear</a>, and <a href="#score">how bright is the sound along both curves</a>?</p>
   </div>
-  <div class="sofar"><b>Our hour so far</b> <span>Thousands of pairs of planes open the lock somewhere, and one place is the right one.</span> <span class="left">4,299<small>places left</small></span></div>
+  <figure class="fig left" data-fig="left" data-step="country">
+    <figcaption><b>Our hour so far</b><p class="count"><strong>4,299</strong> <span>places left</span></p><p>At each of these places two planes of that day would draw our two curves. One place is the right one.</p></figcaption>
+  </figure>
   <details class="more">
     <summary>Why coincidences are so many <span>pairs grow with the square</span></summary>
     <div>
@@ -703,7 +725,9 @@
     <p>Each dot is a place where two planes of that day draw both curves. Those near busy airfields, where small planes circle all day, go most often. It is hard to stand there for ten minutes without one passing close. In the end 1,255 places are gone and 3,044 are left.</p>
   </div>
   <figure class="fig" data-fig="quiet-map" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
-  <div class="sofar"><b>Our hour so far</b> <span>At 1,255 of the places a plane passed that should be in the recording and isn’t.</span> <span class="left">3,044<small>places left</small></span></div>
+  <figure class="fig left" data-fig="left" data-step="quiet">
+    <figcaption><b>Our hour so far</b><p class="count"><strong>3,044</strong> <span>places left</span></p><p>At the other 1,255 a plane passed that should be in the recording and isn’t.</p></figcaption>
+  </figure>
   <details class="more">
     <summary>How close is close enough to be heard? <span>loudness and distance</span></summary>
     <div>
@@ -771,7 +795,9 @@
     <p>These are the program’s own scores for its 25 best places in the whole country. They are all nearly the same. The winner is 92 km from the microphone, out on the water north of Long Island, and the real place comes second, 0.2&nbsp;dB behind. So the sound alone doesn’t decide it. Something else has to, and that is <a href="#luck">the next part</a>.</p>
   </div>
   <figure class="fig" data-fig="judge-top" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
-  <div class="sofar"><b>Our hour so far</b> <span>The program keeps the 25 places that sound best. The real one is among them, in second place.</span> <span class="left">25<small>places left</small></span></div>
+  <figure class="fig left" data-fig="left" data-step="score">
+    <figcaption><b>Our hour so far</b><p class="count"><strong>25</strong> <span>places left</span></p><p>These sound best. The real one is among them, in second place.</p></figcaption>
+  </figure>
   <details class="more">
     <summary>The score, written down <span>and why it is an average</span></summary>
     <div>
@@ -805,9 +831,11 @@
   </details>
 </section>
 
-<section class="part deep band" aria-label="The answer">
-  <b>The answer</b>
-  <p>When one place is left: could it be luck, how exact is it, and how often is it right?</p>
+<section class="part scene" id="part-answer" aria-labelledby="p-answer">
+  <div class="held">
+    <figure class="fig" data-fig="scene-answer"></figure>
+    <div class="words"><b id="p-answer">The answer</b><p>From thousands of places to two. Could it be luck, how exact is it, and how often is it right?</p></div>
+  </div>
 </section>
 
 <section class="chap band" id="luck" aria-labelledby="h-luck">
@@ -824,7 +852,9 @@
     <p>So the program also works out how many wrong places luck alone should let through. Here that is 1.4 of the other 24, and one did get through. It says “located” only when that number is below 0.05. Then luck would fool it in fewer than 5 of 100 searches.</p>
     <p>Here it says “ambiguous” and names both places. That is a good answer, because by everything it checked, the wrong one of the two looks as convincing as the right one.</p>
   </div>
-  <div class="sofar"><b>Our hour so far</b> <span>A third plane passed only 2 of the 25 at the right moment. The program can’t choose between those two, so it says “ambiguous”.</span> <span class="left">2<small>places left</small></span></div>
+  <figure class="fig left" data-fig="left" data-step="luck">
+    <figcaption><b>Our hour so far</b><p class="count"><strong>2</strong> <span>places left</span></p><p>Only at these two did a third plane pass at the right moment. The program can’t choose between them, so it says “ambiguous”.</p></figcaption>
+  </figure>
   <details class="more" id="fourth-plane">
     <summary>A fourth plane that would have helped <span>a check made for this page, not a result of the program</span></summary>
     <div>
@@ -893,7 +923,9 @@
     <p>The clock, the wind, turning planes and gaps in the flight data all add errors. Together these add up to anything from a hundred to a few hundred metres.</p>
     <p>At Oyster Bay two things stretch the spot. The lines cross at only 26 degrees. And the program knew only the date, so it had to find the start of the recording as well. The places that fit form a needle from north-west to south-east. The answer is 110 metres from the microphone, most of it along that needle, and the start is right to half a second.</p>
   </div>
-  <div class="sofar"><b>Our hour so far</b> <span>One of the two places is 110 metres from the microphone. The other is 134 kilometres away.</span></div>
+  <figure class="fig left" data-fig="left" data-step="exact">
+    <figcaption><b>Our hour so far</b><p class="count"><strong>110 m</strong> <span>from the microphone</span></p><p>One of the two places is the length of a football pitch away from the microphone. The other is 134 kilometres away. The program could not tell which one is right.</p></figcaption>
+  </figure>
   <details class="more">
     <summary>What limits it in practice <span>clock, air, turns and gaps</span></summary>
     <div>
@@ -1137,9 +1169,11 @@
   </details>
 </section>
 
-<section class="part deep band" aria-label="Your turn">
-  <b>Your turn</b>
-  <p>Hide a microphone, run the real program, or keep your own recordings from giving you away.</p>
+<section class="part scene" id="part-turn" aria-labelledby="p-turn">
+  <div class="held">
+    <figure class="fig" data-fig="scene-turn"></figure>
+    <div class="words"><b id="p-turn">Your turn</b><p>Hide a microphone, run the real program, or keep your own recordings from giving you away.</p></div>
+  </div>
 </section>
 
 <section class="chap band" id="again" aria-labelledby="h-again">
@@ -1249,6 +1283,17 @@
       <p>It doesn’t cut the map into squares, because a whole country has too many. It starts from pairs of flights and works out which spot each pair leaves. The curves beyond the first two are kept out of the search and used to check the answer. The search on this page uses all its curves at once.</p>
     </div>
   </details>
+</section>
+
+<section class="chap deep band" id="log" aria-labelledby="h-log">
+  <div class="cols">
+    <h2 id="h-log">Your flight log</h2>
+    <div>
+      <p>Pilots keep a log of every flight. This page keeps one for you, with a stamp for each thing you did by yourself. Reading doesn’t count, and neither does a button that does it for you.</p>
+      <p class="free">The dotted places are still free. Each one says what to do, and takes you there.</p>
+    </div>
+  </div>
+  <figure class="fig" data-fig="log"><p class="wait">Opening your log…</p></figure>
 </section>
 
 <section class="chap band" id="use" aria-labelledby="h-use">

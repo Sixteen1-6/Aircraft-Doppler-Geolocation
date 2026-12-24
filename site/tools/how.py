@@ -131,7 +131,8 @@ def flight(hexid, middle, half=300.0, step=4.0):
         alt = p[10] if len(p) > 10 and p[10] is not None else p[3]
         if abs(t - middle) < half + 60 and isinstance(alt, (int, float)) and None not in (p[4], p[5]):
             speed, way = p[4] * 0.514444, np.radians(p[5])
-            pts.append((t, *east_north(p[1], p[2]), alt * 0.3048 + 32,        # above the sea: the GPS surface is 32 m below it here
+            # above the sea: the GPS surface is 32 m below it here
+            pts.append((t, *east_north(p[1], p[2]), alt * 0.3048 + 32,
                         speed * np.sin(way), speed * np.cos(way), (p[7] or 0) * 0.00508))
     a = np.array(pts)
     s = np.arange(max(a[0, 0], middle - half - 10), min(a[-1, 0], middle + half + 10), 1.0)

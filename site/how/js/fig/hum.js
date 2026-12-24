@@ -7,6 +7,7 @@ import {clamp, ease, mix, random} from '../lib/physics.js';
 import {glide, listen, stop as hush} from '../lib/sound.js';
 import {json} from '../lib/data.js';
 import {america, joined} from '../lib/maps.js';
+import {byHand} from '../stamps.js';
 import {DAY, HOUR, NEED, load, pitch, search, turned} from './hum-match.js';
 
 const LAST = DAY - HOUR, SHOWN = 57;                          // the last start there can be; thousandths of a hertz drawn either way
@@ -289,23 +290,24 @@ export default async function mount(root) {
     + `The strip begins at ${time(start)} UTC. Fit ${now().at(start).toFixed(1)}. ${what}`);
 
   // ---- hands
-  const by = seconds => { stop(); slide = 0; put(start + seconds); tell(); };
+  const hand = f => byHand('hum', () => fits() && Math.abs(start - now().best.s) < 5, f);
+  const lay = hand(x => { stop(); slide = 0; put(within(x)); tell(); }), by = hand(seconds => { stop(); slide = 0; put(start + seconds); tell(); });
   s.handle({
     at: () => grips()[1], label: 'Start of the recording, on the whole day', hint: true, cursor: 'ew-resize', value: () => `${time(start)}, fit ${now().at(start).toFixed(1)}`,
-    move: x => { stop(); slide = 0; put(within(x)); tell(); }, nudge: (dx, dy, big) => by((dx || -dy) * (big ? HOUR : 300)),
+    move: lay, nudge: (dx, dy, big) => by((dx || -dy) * (big ? HOUR : 300)),
   });
   const close = s.handle({
     at: () => grips()[0], label: 'Start of the recording, enlarged', cursor: 'ew-resize', value: () => `${time(start)}, fit ${now().at(start).toFixed(1)}`,
     move: x => pull(x - strip()), nudge: (dx, dy, big) => by((dx || -dy) * (big ? 60 : 4)),
   });
   /** Moves the strip by dx pixels along the enlarged line. At the rim the line comes along. */
-  function pull(dx) {
+  const pull = hand(dx => {
     stop();
     const was = start;
     put(start + dx * HOUR / B.W);
     slide = clamp(slide + (start - was) * B.W / HOUR, -B.side, B.side);
     tell();
-  }
+  });
   const settle = () => { if (slide) { const b = slide; run(350, u => { slide = b * (1 - ease(u)); }); } };
   for (const end of ['pointerup', 'pointercancel']) close.el.addEventListener(end, settle);
   /** Which grid is pointed at on the map. */
@@ -324,15 +326,14 @@ export default async function mount(root) {
       held = to ? null : {x, y, close: y < B.D.y - 14, off: y > B.F.y ? 0 : on ? a - x : (a - b) / 2, still: true, moves: false};
     }
     if (!held || phase === 'start') return;
-    const lay = x => { stop(); slide = 0; put(within(x + held.off)); tell(); };
     if (phase === 'move') {
       const dx = Math.abs(x - held.x), dy = Math.abs(y - held.y);
       held.still &&= dx < 4 && dy < 4;
       held.moves ||= dx >= 4 && dx > dy;                       // not yet for a finger that only scrolls the page
       if (!held.moves) return;
-      if (held.close) { pull(x - held.x); held.x = x; } else lay(x);
+      if (held.close) { pull(x - held.x); held.x = x; } else lay(x + held.off);
     } else {
-      if (held.close) settle(); else if (held.still) lay(held.x);
+      if (held.close) settle(); else if (held.still) lay(held.x + held.off);
       held = null;
     }
   });

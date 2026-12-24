@@ -5,6 +5,7 @@ import {row, button, choice, tries, readout, says, tells, h, live} from '../lib/
 import {hear, at, fitPass, clamp, mix, ease, clock} from '../lib/physics.js';
 import {ridge} from '../lib/dsp.js';
 import {json, picture} from '../lib/data.js';
+import {stamp} from '../stamps.js';
 
 // For each plane: what is shown (seconds around its closest moment, hertz) and the stretch to follow.
 const SHOW = [
@@ -181,7 +182,11 @@ export default async function mount(root) {
     if (step === 0) { step = 1; sweep = calm.matches ? 1 : 0; soFar = calm.matches ? d.machine : null; }
     else if (step === 1) {
       step = 2; sweep = 1; show = calm.matches ? 1 : 0;
-      if (drawn(d.mine) > .9) best[d.i] = Math.min(best[d.i] ?? Infinity, miss(d, d.mine));
+      if (drawn(d.mine) > .9) {
+        const mine = miss(d, d.mine);
+        best[d.i] = Math.min(best[d.i] ?? Infinity, mine);
+        if (mine < miss(d, d.machine) - .05) stamp('trace', 2200);          // once the flight has been drawn
+      }
     } else { pick((d.i + 1) % 3); return; }
     say();
     if (!calm.matches) s.play();

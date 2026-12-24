@@ -225,6 +225,29 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 }
 @media (min-width: 701px) and (max-width: 767px) { #country .more .eq { font-size: 16.5px } }
 
+/* ---- the places left (js/fig/left.js): one night map in five chapters, and beside it how many places are still in */
+.fig.left { --you: #ff6aa9; --soft: #b7cbe8; position: relative; margin-top: 34px; border-radius: 8px; overflow: hidden; background: #05152d; color: #fff }
+.fig.left .stage { position: absolute; inset: 0; height: 100%; max-height: none; border-radius: 0; background: none }
+.fig.left figcaption { position: relative; margin: 0; padding: 30px 36px; font-size: 17px; line-height: 1.5; color: #fff }
+.fig.left figcaption > b { display: block; font: 600 20px/1.25 var(--head); color: var(--soft) }
+.fig.left .count { margin: 8px 0 12px; font: 600 22px/1.2 var(--head) }
+.fig.left strong { display: block; font: 600 clamp(64px, 7.8vw, 100px)/1.05 var(--head); color: var(--you); font-variant-numeric: tabular-nums }
+.fig.left figcaption p:not(.count) { max-width: 24em; margin: 0; text-wrap: pretty }
+.fig.left button { margin: 18px 0 0; font-size: 14px; border-color: #ffffff59 }
+.fig.left .lost { position: absolute; left: max(5vw, 16px); top: 30px; margin: 0 }
+.fig.left + .more { margin-top: 24px }
+.js .fig.left { display: grid; align-items: center; min-height: clamp(290px, 100svh - 90px, 470px) }
+.js .fig.left figcaption { margin-left: 64%; padding: 24px 32px 24px 4px }
+@media (max-width: 700px) {                                 /* a phone: the map from edge to edge, the words under it */
+  .fig.left { margin-inline: calc(-1 * max(5vw, 16px)); border-radius: 0 }
+  .fig.left .stage { inset: 0 0 auto; height: 78vw }
+  .js .fig.left { display: block; min-height: 0; padding-top: 78vw }
+  .fig.left figcaption, .js .fig.left figcaption { margin: 0; padding: 28px max(5vw, 16px) 30px; font-size: 16px }
+  .js .fig.left figcaption { padding-top: 0 }
+}
+@media (forced-colors: active) { .fig.left { forced-color-adjust: none } }
+@media print { .fig.left button { display: none } .fig.left { -webkit-print-color-adjust: exact; print-color-adjust: exact } }
+
 @media (max-width: 700px) { #quiet [data-fig=quiet] .tells, #quiet [data-fig=quiet-map] .says { min-height: 102px } }        /* room for the longest answer, so that nothing below moves */
 @media (min-width: 620px) and (max-width: 960px) { #quiet [data-fig=quiet] .stage { min-height: 410px } }
 #quiet [data-fig=quiet-map] .row > button { min-width: 10.2em }        /* its longest words */
@@ -384,6 +407,9 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
   #hum .cues td { margin-top: 6px }
 }
 
+/* the scene "Your turn": the whole picture can be tapped, and a long press marks or opens nothing */
+#part-turn canvas { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent }
+
 #again .line .says { margin: 0; max-width: none; min-height: 1.5em }
 #again .gap { margin-top: clamp(40px, 4.6vw, 64px) }
 #again .unsaid { list-style: none; padding: 0; margin: 14px 0 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px }
@@ -451,6 +477,77 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #play .more .eq { font-size: min(4.45vw, 18px) }
 @media (min-width: 701px) { #play .more .eq { font-size: clamp(14.5px, 2.1vw, 23px) } }
 @media (max-width: 380px) { #play .say { font-size: 23px } }  /* the first sentence in two lines */
+
+/* chapter "log", and what js/stamps.js shows on the whole page: the slip at the lower edge and the counter in the header */
+#log { background: #05152d }
+#log p { text-wrap: pretty }
+#log .cover, #slip .paper { --hear: #14488f; --you: #c2126b; --soft: #4a5d7d; --sheet: light-dark(#f7f4ea, #e9e5d8); color: #10264a; forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+#log .leaf, #slip .paper { background: repeating-linear-gradient(#0000 0 27px, #14488f26 27px 28px) var(--sheet); isolation: isolate }
+.ink, .place { display: block; width: 100%; overflow: visible }
+.ink { mask-size: 190px }
+.ink text { font-family: var(--head); font-weight: 600 }
+.block { position: absolute; inset: -7%; width: 114%; height: 114%; color: #0a2850; filter: drop-shadow(0 8px 7px #00143a66) }
+.block .knob { fill: #c2126b } .block .top { fill: #ff6aa9 }
+.print { position: relative; transform: rotate(var(--turn, -5deg)); mix-blend-mode: multiply }
+.print.soon .ink { opacity: 0 }
+
+/* the book. A line of its paper is 28 px high; three stamps, the gaps and the margins come to a whole number of lines. */
+#log .cover { padding: 7px; border-radius: 12px; background: #14488f; box-shadow: 0 24px 60px #0008 }
+#log .book { --s: min(168px, 25vw - 44px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 4px 4px; border-radius: 5px; background: repeating-linear-gradient(to right, #cfc8b5 0 1px, #f0ebdd 1px 2px); overflow: hidden }
+@supports (width: round(down, 9px, 2px)) { #log .book { --s: round(down, min(168px, 25vw - 44px), 9.3333px) } }
+#log .leaf { position: relative; padding: 12px 34px 14px }
+#log .leaf::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 46px; pointer-events: none; background: linear-gradient(to left, #10264a60, #10264a1c 30%, #0000) }
+#log .leaf + .leaf::after { inset: 0 auto 0 0; background: linear-gradient(to right, #10264a30, #fff9 5%, #0000 60%) }
+#log ul { list-style: none; margin: 18px 0 22px; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 8px; justify-items: center }
+#log li { margin: 0; width: var(--s) }
+#log li:nth-child(3) { grid-column: 1 / -1; width: calc(2.1 * var(--s)) }
+#log li a { display: grid; border-radius: 10px }
+#log li a > * { grid-area: 1 / 1 }
+#log .place { fill: var(--sheet); stroke: #6b82a8; stroke-width: 3; stroke-dasharray: 0 8 }
+#log li.has .place { stroke: #6b82a873 }
+#log li span { place-self: center; padding: 0 17%; text-align: center; font-size: 14px; line-height: 1.3; text-wrap: balance }
+#log [data-stamp=places] span { padding: 0 20% }
+#log [data-stamp=lock] span { padding: 37% 14% 0 }
+#log [data-stamp=hum] span { justify-self: start; width: 41%; padding: 0 0 0 4% }
+#log [data-stamp=found] span { padding: 0 28% 17% 12% }
+#log dl { display: flex; gap: 0 28px; margin: 0 }
+#log dl > div { flex: 1 }
+#log dt { font-size: 12px; line-height: 16px; color: var(--soft) }
+#log dd { margin: 0; font: 500 18px/28px var(--head); color: var(--hear) }
+#log .row { align-items: center }
+
+/* a stamp has just been earned: a corner of the log comes up */
+#slip { position: fixed; z-index: 9; right: max(5vw, 16px, calc(50vw - 620px)); bottom: -14px; width: min(430px, 100vw - 24px); pointer-events: none }
+#slip.left { right: auto; left: max(5vw, 16px, calc(50vw - 620px)) }
+#slip.top { bottom: auto; top: calc(var(--top) - 14px) }          /* its upper edge stays under the header */
+#slip .paper { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; padding: 12px 18px 26px 16px; border-radius: 8px; box-shadow: 0 4px 30px #00143a80 }
+#slip.top .paper { padding-block: 26px 12px }
+#slip .paper:has(.wide) { grid-template-columns: 200px 1fr }
+#slip p { margin: 0; font-size: 15px; line-height: 1.4; text-wrap: balance; opacity: 0; transition: opacity .15s }
+#slip p b { display: block; font: 600 23px/1.2 var(--head) }
+#slip.hit { pointer-events: auto; cursor: pointer }
+#slip.hit p { opacity: 1 }
+
+/* the counter */
+#stamps { position: relative; width: 44px; padding: 0; font: 600 16px/1 var(--head); font-variant-numeric: tabular-nums }
+#stamps svg { position: absolute; inset: -1.5px; stroke: var(--line); stroke-width: 3; stroke-linecap: round }
+#stamps .on { stroke: var(--you) }
+
+@media (max-width: 960px) { #slip.top .paper { padding-top: 38px } }              /* there the header hangs down by 10 px at the right */
+@media (max-width: 700px) {
+  #log .book { --s: calc(50vw - 41px); grid-template-columns: minmax(0, 1fr) }
+  @supports (width: round(down, 9px, 2px)) { #log .book { --s: round(down, 50vw - 37px, 9.3333px) } }
+  #log .leaf { padding: 12px 12px 14px }
+  #log .leaf::after { inset: auto 0 0; width: auto; height: 34px; background: linear-gradient(to top, #10264a60, #10264a1c 30%, #0000) }
+  #log .leaf + .leaf::after { inset: 0 0 auto; background: linear-gradient(to bottom, #10264a30, #fff9 5%, #0000 60%) }
+  #log li span { font-size: 13px }
+  #log dl { gap: 0 16px }
+  #slip, #slip.left { left: 12px; right: 12px; width: auto }
+  #slip .paper { grid-template-columns: 94px 1fr }
+  #slip .paper:has(.wide) { grid-template-columns: min(172px, 100vw - 190px) 1fr }
+}
+@media (max-width: 350px) { #stamps { margin-right: -4px } }       /* as far from the name of the page as from the button */
+@media print { .print.soon .ink { opacity: 1 } #slip { display: none } }
 
 #use .run { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) }
 #use .run figure p { font-size: 15px; margin: 18px 0 10px }

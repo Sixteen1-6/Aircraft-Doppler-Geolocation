@@ -5,6 +5,7 @@ import {row, choice, button, h, pausing} from '../lib/ui.js';
 import {clamp, random} from '../lib/physics.js';
 import {listen, play, stop} from '../lib/sound.js';
 import {json} from '../lib/data.js';
+import {stamp} from '../stamps.js';
 import {makeSky, WORLD} from './play-world.js';
 import {begin, cancel} from './play-job.js';
 import {LONG, layout, crossing, isMet, isFound, isOver} from './play-view.js';
@@ -19,6 +20,7 @@ export default async function mount(root) {
   const world = {seed: 3, perHour: 75, hours: 6}, tally = {tries: 0, found: 0, unsure: 0, wrong: 0};
   let run = {land, sky: [], pin: {x: 9000, y: 3500}, idle: 0};                                // everything about the current search
   let hiss = 1, skip = false, tune = null, again = null;     // again: the step that is being shown once more
+  let hidden = false;                                        // whether the reader has put the microphone somewhere
 
   // ---- what there is to see and to press
   const say = h('p', {class: 'say', 'aria-live': 'polite'}), fine = h('p', {class: 'fine'}), score = h('p', {class: 'tally'});
@@ -62,6 +64,7 @@ export default async function mount(root) {
   s.tap((x, y) => { if (run.phase === 'idle' && y < layout(s.w, s.h).map.h) put(x, y); });
   function put(x, y) {
     const {map} = layout(s.w, s.h), [w, , e] = WORLD.box, {X, E, N} = run.view;                // all of the pin on the map, and the map ends where the sky does
+    hidden = true;
     run.pin = {x: E(clamp(x, Math.max(0, X(w)) + 14, Math.min(map.w, X(e)) - 14)), y: N(clamp(y, 40, map.h - 14))};
   }
   function draw(g, w, high, t, dt) {
@@ -160,6 +163,7 @@ export default async function mount(root) {
     tally.tries++;
     tally[!isFound(run) ? 'unsure' : run.error < 1000 ? 'found' : 'wrong']++;
     score.textContent = tallied(tally);
+    if (hidden) stamp(isFound(run) && run.error < 1000 ? 'found' : 'away', 900);
     if (run.found?.answers[0]?.pairs.length) root.closest('.chap')?.querySelector('.sheet')?.replaceChildren(pointsTable(run));
   }
 

@@ -5,6 +5,7 @@ import {row, choice, button, toggle, tries, says, tells, h} from '../lib/ui.js';
 import {hear, compare, nearest, clamp, clock, ease, median} from '../lib/physics.js';
 import {view, coast, scale} from '../lib/maps.js';
 import {json} from '../lib/data.js';
+import {byHand} from '../stamps.js';
 import {HEARD, MIC, NAMES, moving, bars, square, touch} from './side.js';
 
 const STEP = 4, REACH = 45;                                   // start times are tried every 4 s, up to 45 steps (3 minutes) either way
@@ -272,7 +273,10 @@ export default async function mount(root) {
     tell();
     s.redraw();
   }
-  const put = (x, y) => { cancelAnimationFrame(running.mic); move(V.E(clamp(x, 14, M.w - 14)), V.N(clamp(y, 44, M.h - 5))); };       // all of the pin stays in the map
+  const put = byHand('places', () => now.miss <= FITS[0], (x, y) => {
+    cancelAnimationFrame(running.mic);
+    move(V.E(clamp(x, 14, M.w - 14)), V.N(clamp(y, 44, M.h - 5)));                             // all of the pin stays in the map
+  });
   function go([x, y]) {
     const a = {...mic};
     animate('mic', 1100, u => move(a.x + (x - a.x) * ease(u), a.y + (y - a.y) * ease(u)));

@@ -6,6 +6,7 @@ import {row, button, tries, says, tells, h} from '../lib/ui.js';
 import {nearest, where, at, clamp, clock, ease, mix, km} from '../lib/physics.js';
 import {json} from '../lib/data.js';
 import {view, coast, scale} from '../lib/maps.js';
+import {byHand} from '../stamps.js';
 import {judge, climb, glass} from './judge-score.js';
 
 const BOX = [-21000, -18500, 17500, 18500], MIC = 5, HALF = 75, OFF = 14;     // map, m; height, m; seconds and Hz shown
@@ -191,13 +192,14 @@ export default async function mount(root) {
     words();
     s.redraw();
   }
+  const hand = f => byHand('judge', () => now.each.every((e, k) => e.s / score.best[k] > .85), f);
   const grip = s.handle({
     at: () => V ? [V.X(mic.x), V.Y(mic.y) - 26] : [0, 0], label: 'Microphone', hint: true, size: 56,
     value: () => `${now.total.toFixed(1)} decibels`,
-    move: (x, y) => { free(); put(V.E(x), V.N(y + 26)); words(); },
-    nudge: (dx, dy, big) => { free(); const m = big ? 1500 : 150; put(mic.x + dx * m, mic.y - dy * m, 'fine'); words(); },
+    move: hand((x, y) => { free(); put(V.E(x), V.N(y + 26)); words(); }),
+    nudge: hand((dx, dy, big) => { free(); const m = big ? 1500 : 150; put(mic.x + dx * m, mic.y - dy * m, 'fine'); words(); }),
   });
-  s.tap((x, y) => { if (x < (s.w < 560 ? s.w : s.w * .47) && (s.w >= 560 || y < s.h * FOLD)) stand(V.E(x), V.N(y)); });
+  s.tap(hand(async (x, y) => { if (x < (s.w < 560 ? s.w : s.w * .47) && (s.w >= 560 || y < s.h * FOLD)) await stand(V.E(x), V.N(y)); }));
 
   const go = button(GO, () => { if (busy) { free(); words(); s.redraw(); } else up('cross'); }, {main: true}), say = says();
   root.append(tells(say), row(go, button('Show the real microphone', () => stand(0, 0, 'shown'))), tries([
