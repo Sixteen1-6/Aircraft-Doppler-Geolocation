@@ -69,18 +69,18 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   located". It can't notice by itself that a recording is from abroad.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The days that the archive lacks
   are listed in [`when.js`](../site/locate/when.js).
-- **Length:** 15 to 60 minutes, and 40 to 60 is what works. This was measured on ten development recordings of 40 minutes, with
-  the start known to 30 minutes: whole, and then only their first or their last part.
+- **Length:** 15 to 60 minutes, best 40 to 60. This was measured on ten development recordings of 40 minutes, with the
+  start known to 30 minutes: whole, and then only their first or their last part.
 
   | Length | Located | Of these, at a wrong place |
   | --- | --- | --- |
   | 40 minutes | 7 of 8 | none |
-  | 25 minutes | 5 of 14 | none |
+  | 25 minutes | 6 of 15 | none |
   | 15 minutes | 4 of 12 | none |
 
-  So a short recording seldom gets an answer, but it wasn't given a wrong one. The search was developed on these
+  So a short recording gets an answer less often, but it wasn't given a wrong one. The search was developed on these
   recordings, so the table compares lengths; it doesn't say how many recordings of strangers will be located. An hour is
-  the most because its locked file still fits GitHub's limit for attachments (25 MB). Longer ones are cut to it.
+  the longest that was tried (Oyster Bay), and its locked file fits GitHub's limit for attachments. Longer ones are cut.
 
 ## The files
 
