@@ -55,13 +55,16 @@ recordings.
 | Recordings | Known besides the date | Located, right | Located, wrong | Ambiguous (right place first) | Not located (best guess right) | Right place first, all verdicts |
 | --- | --- | --- | --- | --- | --- | --- |
 | 11 older ones | nothing | 10 | 0 | 0 | 1 (0) | 10 |
-|  | the start, to half an hour | 10 | 0 | 1 (1) | 0 | 11 |
+|  | the start, to half an hour | 10 | 0 | 0 | 1 (1) | 11 |
 |  | the start, to 15 seconds | 10 | 0 | 1 (1) | 0 | 11 |
-| 11 newer ones | nothing | 2 | 0 | 2 (0) | 7 (2) | 4 |
+| 11 newer ones | nothing | 2 | 0 | 2 (0) | 7 (3) | 5 |
 |  | the start, to half an hour | 2 | 0 | 2 (2) | 7 (2) | 6 |
 |  | the start, to 15 seconds | 5 | 0 | 2 (2) | 4 (0) | 7 |
 
-When it said "located", the place was 40 to 360 m from the microphone, half of the time less than 145 m.
+That makes 39 right "located" answers to 66 questions. A difference of one or two says nothing: with two other draws of
+random planes it was 39 and 37, none of them wrong.
+
+When it said "located", the place was 40 to 330 m from the microphone, half of the time less than 115 m.
 
 **What decides is how many planes pass near by.** The same results, sorted by how many of the planes that passed the
 microphone can be matched with a line in the recording:
@@ -126,8 +129,8 @@ that is wrong by more than an hour, or the flights of another day. Every place i
 | Question without a right answer | Runs | Located | Ambiguous | Not located |
 | --- | --- | --- | --- | --- |
 | a start wrong by more than an hour, said to be right to 15 seconds | 88 | 0 | 13 | 75 |
-| the same, said to be right to half an hour | 22 | 0 | 1 | 21 |
-| the flights of another day, start not known | 22 | 0 | 2 | 20 |
+| the same, said to be right to half an hour | 22 | 0 | 2 | 20 |
+| the flights of another day, start not known | 22 | 0 | 1 | 21 |
 
 These runs also show whether the number for luck means what it says. If it did exactly, the luck stated would be this
 small in so many of the 132 runs:
@@ -135,15 +138,31 @@ small in so many of the 132 runs:
 | Luck stated at most | Expected | Seen |
 | --- | --- | --- |
 | 0.02 (the bar for "located") | 2.6 | 0 |
-| 0.05 | 6.4 | 1 |
+| 0.05 | 6.4 | 0 |
 | 0.1 | 12.6 | 4 |
 | 0.2 (the bar for "ambiguous") | 23.9 | 16 |
-| 1 | 83.4 | 75 |
+| 1 | 83.4 | 70 |
 
-@@PROMISE@@
+So the number errs on the careful side: luck does as well less often than stated. That comes from the 110 runs with a start
+given. From the date alone it does so about as often as stated, as the next check shows too.
 
 One number for luck is good to a factor of about 1.3, because it rests on random planes: with other planes, "1 in 100" may
 come out as 1 in 80 or 1 in 130. Between two draws the same question differed by up to a factor of 3.
+
+**On days that were never used.** All these questions are about the recordings, and some about the very days, that the rule
+for luck was picked on. So an auditor asked 32 recordings about two days each that had no part in anything, with nothing
+but the date. 20 of the 64 questions are about TS11 to TS20, on which version 4 wasn't built at all:
+
+| Luck stated at most | All 64: expected | Seen | The 20 about TS11 to TS20: expected | Seen |
+| --- | --- | --- | --- | --- |
+| 0.02 (the bar for "located") | 1.3 | 1 | 0.4 | 0 |
+| 0.05 | 3.1 | 3 | 1.0 | 1 |
+| 0.1 | 6.1 | 4 | 1.9 | 2 |
+| 0.2 (the bar for "ambiguous") | 11.6 | 6 | 3.6 | 4 |
+| 1 | 40.5 | 39 | 12.6 | 13 |
+
+So the number for luck does what it says where nothing was adjusted, as far as so few questions can tell. The one that
+came out as "located" is wrong, as 1 in 50 of them may be.
 
 **One in 50 of what?** Of the recordings without a right answer, not of the answers. Suppose 17 of 100 recordings can be
 located, and luck "locates" 1 in 50 of the others. That makes 1 or 2 wrong places beside 17 right ones: about 1 in 10 of
@@ -155,9 +174,15 @@ the answers that say "located" are then wrong.
   city hears less, and the planes it couldn't hear count against the right place.
 - **What falls in pitch is mostly planes.** Many equal sounds, such as the cars that pass on one road, are untested.
 - **The date is right, and so is the start if one is given.** Nothing warns of a wrong clock.
+- **Two passes of one plane are two pieces of evidence.** They aren't quite: a plane that comes round again after a few
+  minutes flies much the same path. The one wrong "located" on the unused days got most of its points that way.
 - **The recording has no gaps.** If a webm or MP4 recording was interrupted, everything after the gap is taken to be
   earlier than it was.
 - **All planes fly on one UTC day.** Those after midnight UTC aren't loaded.
+
+One weakness is known and left for a later version. If the town is given but not the time, and only two or three planes
+fit, the answer is at most "ambiguous" even where nothing else in that town comes close, because luck is then judged by
+the whole country. That is too cautious.
 
 ## Mistakes found on the way
 
@@ -179,9 +204,19 @@ to prove the program wrong. Each now has a test in `flyby/tests`:
   planes. The price is paid beside a training airfield, where one plane goes round and round: such a recording can't be
   "located" any more unless another plane passes as well.
 - **A narrow question had nothing to compare with.** Asked about a few minutes or a small area, the program found hardly
-  any wrong places. Then its number for luck rested on theory alone, and called a wrong place "1 in 1,400". Of 360 such
-  questions without a right answer, asked by an auditor, five came out as "located". Now the hours around are looked at
-  as well, until there is enough to compare with, and for a small area the whole country. @@NARROW@@
+  any wrong places. Then its number for luck rested on theory alone, and called a wrong place "1 in 1,400". Now the hours
+  around are looked at as well, until there is enough to compare with, and for a small area the whole country. An auditor
+  counted before and after, always with an area given:
+
+  | Question | Asked | "Located" before | Now |
+  | --- | --- | --- | --- |
+  | no right answer to find, start said to be known to 15 seconds, 5 or 30 minutes | 800 | 16 wrong | 0 |
+  | no right answer to find, start not known | 132 | 4 wrong | 0 |
+  | right place in the area, start known to 5 or 30 minutes | 168 | 98 right | 109 right |
+  | right place in the area, start known to 15 seconds | 126 | 98 right | 90 right |
+  | right place in the area, start not known | 189 | 93 right | 99 right |
+
+  The loss in the fourth row is the price: with an exact start, some right answers had looked surer than they were.
 - **The approach of a plane counted too much.** What a plane does while it comes closer is heard in quick motion, so its
   4-second samples arrive every 2 or 3 seconds. Each still counted as 4 seconds, and a fast plane could seem to explain a
   line by its approach alone. The report for Oyster Bay showed a curve that plainly didn't fit and had nearly full marks.
