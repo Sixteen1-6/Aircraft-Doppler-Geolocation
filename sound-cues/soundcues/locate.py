@@ -87,7 +87,7 @@ def locate(audio, date, data, folder, cores=None, clock=date_by_hum, search=None
     else:
         outcome, reason, places, guess = (((near or whole)[k]) for k in ("outcome", "reason", "places", "guess"))
     seconds["all"] = round(time.time() - begun, 1)
-    other = whole["guess"] if near and whole and not places and not is_same(guess, whole["guess"]) else None
+    other = whole["guess"] if near and whole and not is_same(guess, whole["guess"]) else None
     out = dict(audio=audio.name, date=date, outcome=outcome, reason=reason, places=places, guess=guess,
                other=other, hum=dated, seconds=seconds,
                searches={k: v["line"] for k, v in (("with the hum", near), ("whole", whole)) if v})
@@ -104,7 +104,8 @@ def line(out):
     named = "; ".join(spot(p) for p in out["places"][:3])
     if not named and out["guess"]:
         named = "best guess " + spot(out["guess"])
-        named += f"; the whole search's: {spot(out['other'])}" if out["other"] else ""
+    if out["other"]:
+        named += f"; the whole search's best guess: {spot(out['other'])}"
     return f"{out['outcome']}: {out['reason']}" + (f" ({named})" if named else "")
 
 

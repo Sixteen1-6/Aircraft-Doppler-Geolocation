@@ -101,10 +101,45 @@ So one more measurement, with nothing in the rule changed: **18 wrong hums for e
 drawn the same way (1 to 6 hours off, seed: the clip's name and the number), 198 in all. Counted: how many call a wrong
 place "located".
 
-- At most 1 in 50 is what the search promises. If the count fits that (7 or fewer of 198; 8 or more would come up by chance
-  less than once in 20 times), step 3 stays as it is, and the page says that a wrong hum can lead to a wrong "located" and how
-  often.
-- If there are more, step 3 is too loose: the hum may then guide the search only together with a whole search, and must not
-  be used alone.
+- At most 1 in 50 is what the search promises. If the count fits that (7 or fewer of 198; 8 or more would come up by
+  chance less than once in 20 times), step 3 stays as it is, and the page says that a wrong hum can lead to a wrong
+  "located" and how often.
+- If there are more, step 3 is too loose: the hum may then guide the search only together with a whole search, and must
+  not be used alone.
 
 This second test was thought of after the first one failed. Whoever reads the result should know that.
+
+### What came of it, 2026-12-24
+
+Distances are from the best guess to the true place.
+
+| Clip | Without the hum | | With the hum | |
+| --- | --- | --- | --- | --- |
+| TS21 | not located, 0.2 km | 138 s | located, 0.2 km | 62 s |
+| TS23 | located, 0.1 km | 125 s | located, 0.1 km | 77 s |
+| TS25 | not located, 1,645 km | 129 s | ambiguous, 0.6 km | 209 s |
+| TS27 | not located, 1,161 km | 96 s | located, 0.2 km | 59 s |
+| TS29 | not located, 693 km | 100 s | not located, 580 km | 162 s |
+| TS32 | not located, 0.2 km | 95 s | located, 0.2 km | 71 s |
+| TS34 | located, 0.2 km | 89 s | located, 0.2 km | 54 s |
+| TS36 | not located, 511 km | 52 s | not located (hum not dated), 511 km | 64 s |
+| TS39 | ambiguous, 425 km | 95 s | not located, 356 km | 159 s |
+| TS41 | not located, 234 km | 120 s | not located, 313 km | 188 s |
+| TS44 | ambiguous, 1,237 km | 69 s | not located, 729 km | 127 s |
+
+| Condition | Result |
+| --- | --- |
+| 1. no more wrong "located" | met: none in either |
+| 2. as many right "located" and right best guesses, no right clip turned wrong | met: 5 for 2, and 6 for 4 |
+| 3. less time in the middle | met: 77 s for 96 s. The total is longer: 20.5 min for 18.5 |
+| 4. with a wrong hum, no wrong "located", and rightly "located" places still named | **not met**: 1 of 11 wrongly "located"; both places still named |
+
+The second test: 1 of 198 wrong hums gave a wrong "located", 16 "ambiguous", 181 "not located". That is within the
+7 fixed for it, so step 3 stays.
+
+How the times were taken: each whole search was run once, and its time counts in both columns where the hum's run needed
+it. The first run, TS21 without the hum, includes some of the time in which the search compiles itself, once per
+installation. All runs shared one process; started one by one as a person would, TS27 took 97 s without and 64 s with
+the hum. For TS36, which the hum clock can't date, the wrong start was counted from a random one. The runs were made
+before one change to the command: it now shows the whole search's best guess beside an "ambiguous" answer too, as step 4
+says. That changes no verdict.
