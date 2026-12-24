@@ -18,14 +18,36 @@ The steps, one module each, in the order they run:
     report    a page that shows the evidence
     run       all of it in order (./locate calls it)
 """
+import contextlib
+import hashlib
 import os
+import shutil
 import sys
+import time
 from pathlib import Path
+
+import numba
 
 VERSION = "4.0"
 
 # threads that wait for each other sleep instead of spinning: much faster when something else runs on the computer too
 os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+
+
+def _compiled(folder):
+    """Where numba keeps the compiled code of the modules in `folder`: in a place named after all of them. By itself it
+    only looks at the file that holds a function, and goes on using the old code when a function or a constant that is
+    called from there has changed."""
+    code = hashlib.sha1(b"".join(p.read_bytes() for p in sorted(folder.glob("*.py")))).hexdigest()[:12]
+    now = folder / "__pycache__" / f"compiled-{code}"
+    for old in now.parent.glob("compiled-*"):
+        with contextlib.suppress(OSError):
+            if old != now and time.time() - old.stat().st_mtime > 86_400:      # a run that goes on may still use it
+                shutil.rmtree(old)
+    return now
+
+
+numba.config.CACHE_DIR = str(_compiled(Path(__file__).resolve().parent))
 
 # the ADS-B archive reader and the downloader live in flyover-locate/flyloc
 _FLYLOC = str(Path(__file__).resolve().parents[1] / "flyover-locate")

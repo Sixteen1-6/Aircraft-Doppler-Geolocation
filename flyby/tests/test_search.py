@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from conftest import LENGTH, PLACE, START
 
-from flyby import run, solve, verdict
+from flyby import ground, lines, match, run, solve, sweep, verdict
 from flyby.units import cos_lat, to_map
 
 BOX = (*to_map(38.6, -95.5), *to_map(39.4, -94.5))         # the sweep is only made around the place, to save time
@@ -71,6 +71,7 @@ def test_by_luck():
     assert verdict.by_luck(wrong, 14.99) >= 1 and verdict.by_luck(wrong, 40) < 0.01
     assert verdict.by_luck([12, 11], 40) < 0.001 < verdict.by_luck([12, 11], 16)       # few: the theory helps
     assert verdict.by_luck([], 12) < 0.01 < verdict.by_luck([], 2)
+    assert verdict.by_luck([12, 11, 0, -5, -9], 16) == verdict.by_luck([12, 11], 16)       # these fit nothing
 
 
 def fake(values, xs, sample):
@@ -107,6 +108,47 @@ def test_places_that_explain_one_line_do_not_hide_luck(search):
     best = (14, [first[0], first[1]])
     assert verdict_with(best, two + one).luck == verdict_with(best, two).luck > 0.05
     assert verdict_with((10.5, [first[0], -1]), one).outcome != verdict.LOCATED           # one line alone: they count
+
+
+def test_one_plane_is_never_enough(search):
+    first = search.day.first
+    v = verdict.decide(search.sky, fake([30, 2], [1e6, 1.1e6], [[first[0], -1], [first[1], -1]]))
+    assert v.luck < 0.001 and v.lead > 20 and v.outcome == verdict.AMBIGUOUS and "one fly-over" in v.reason
+
+
+def test_a_place_without_points_is_no_place(search):
+    first = search.day.first
+    v = verdict.decide(search.sky, fake([-1, -4], [1e6, 1.1e6], [[first[0], first[1]], [first[2], -1]]))
+    assert v.outcome == verdict.NOT_LOCATED and v.luck == float("inf")
+    nowhere = fake([], [], np.zeros((0, 2), int))
+    assert "two of the fly-overs" in verdict.decide(search.sky, nowhere, need=2).reason
+    assert "any of the fly-overs" in verdict.decide(search.sky, nowhere, need=1).reason
+
+
+def test_a_plane_may_be_one_of_the_lines_that_are_not_compared(world, land, search, place):
+    """With more lines than MOST, a plane that makes none of the strongest costs less, and one that does gains less."""
+    day, made = world
+    sample = np.full(4, -1)
+    _, chance, all_of_them, _ = solve.unheard(search.sky, *place, START, LENGTH, sample)
+    _, _, half, _ = solve.unheard(search.sky, *place, START, LENGTH, sample, kept=0.5)
+    heard = 1 / (1 + np.exp(-chance))
+    assert all_of_them == pytest.approx(np.log(1 - heard).sum())
+    assert half == pytest.approx(np.log(1 - 0.5 * heard).sum())
+    seconds = np.exp(-0.3 * np.arange(match.LEVELS))[None, None, :] * np.ones((len(match.TOLERANCES), 2, 1))
+    whole, part = match.worth(seconds, LENGTH), match.worth(seconds, LENGTH, 0.5)
+    inside = (part > -6) & (whole < 16)
+    assert inside.any() and np.allclose((whole - part)[inside], np.log(2))
+    many = run.Search(day, land, made * 5, LENGTH, 2)
+    assert len(many.lines) == lines.MOST and many.kept == lines.MOST / 20 and search.kept == 1
+
+
+def test_the_area_is_kept_to(search):
+    area = (*to_map(38.95, -95.05), *to_map(39.05, -94.95))
+    c = sweep.sweep(search.day, search.sky, search.lines, search.tables, search.notes, (0.0, run.MIDNIGHT), LENGTH, 1,
+                    2, area)
+    assert len(c.y) and (c.y >= area[0] - ground.STEP).all() and (c.y <= area[2] + ground.STEP).all()
+    more = ground.STEP / cos_lat(area[2])
+    assert (c.x >= area[1] - more).all() and (c.x <= area[3] + more).all()
 
 
 def test_place_is_in_the_test_world():

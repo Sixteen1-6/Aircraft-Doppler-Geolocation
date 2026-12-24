@@ -85,7 +85,8 @@ def _shapes(lines):
 
 
 @nb.njit(cache=True, nogil=True, fastmath=True, error_model="numpy")
-def _meet(sky, flights, first, end, row0, row1, starts, length, cosines, quiet, latest, pair_i, pair_cell, pair_far):
+def _meet(sky, flights, first, end, row0, row1, starts, length, kept, cosines, quiet, latest, pair_i, pair_cell,
+          pair_far):
     """Lists every (sample, cell) where the plane is closest to the cell just then and may be heard there, with ln of
     the distance. Adds up per cell and block of time what it costs that these planes were not heard. Returns how many
     pairs there are, listed or not."""
@@ -142,7 +143,7 @@ def _meet(sky, flights, first, end, row0, row1, starts, length, cosines, quiet, 
                         pair_i[n], pair_cell[n], pair_far[n] = i, cell, far
                     n += 1
                     # a plane that circles is one pass: its best moment within 100 s counts
-                    cost, before = int(20 * math.log1p(math.exp(chance)) + 0.5), latest[0, cell]
+                    cost, before = int(20 * match.silence(chance, kept) + 0.5), latest[0, cell]
                     if before >= first[f] and t - sky.t[before] < 100:
                         if cost <= latest[1, cell]:
                             continue
@@ -355,12 +356,12 @@ class _Room:
         self.latest = np.zeros((2, BAND * COLUMNS), np.int32)
 
 
-def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=None):
+def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=None, kept=1.0):
     """The best spots and starts of the whole country. starts: the earliest and latest start, s since midnight; length:
     of the recording, s; need: lines that must fit at a spot; area: (y, x, y, x) of the south-western and north-eastern
-    corners of the only part to search."""
+    corners of the only part to search; kept: see match.silence()."""
     enough = ENOUGH if starts[1] - starts[0] > SHORT else 0.0
-    bands = [r for r in range(0, ROWS, BAND) if not area or area[0] - BAND * STEP < r * STEP <= area[2]]
+    bands = [r for r in range(0, ROWS, BAND) if not area or area[0] - (BAND + 1) * STEP < r * STEP <= area[2] + STEP]
     heard, shapes = match.as_arrays(lines), _shapes(lines)
     table = table[0]                                   # what a share is worth at the widest tolerance
     top = max(0.0, float(notes.max()))
@@ -383,8 +384,8 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=N
         room = rooms.get()
         try:
             room.quiet[:], room.latest[:] = 0, -1
-            pairs = _meet(sky, flights, day.first, day.end, row0, row1, wide, length, cosines, room.quiet, room.latest,
-                          *room.pairs)
+            pairs = _meet(sky, flights, day.first, day.end, row0, row1, wide, length, kept, cosines, room.quiet,
+                          room.latest, *room.pairs)
             votes = _vote(sky, heard, *room.pairs, min(pairs, ROOM_PAIRS), row0, wide, cosines, shapes, table, least,
                           notes, *room.votes)
             full = pairs > ROOM_PAIRS or votes > ROOM_VOTES
@@ -397,8 +398,9 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=N
         finally:
             rooms.put(room)
         if area:
-            x = cell % COLUMNS * STEP / cosines[row0 + cell // COLUMNS]
-            inside = (x >= area[1]) & (x <= area[3])
+            row = row0 + cell // COLUMNS               # one spot more on each side: solve.py moves them a little
+            y, x, more = row * STEP, cell % COLUMNS * STEP / cosines[row], STEP / cosines[row]
+            inside = (y >= area[0] - STEP) & (y <= area[2] + STEP) & (x >= area[1] - more) & (x <= area[3] + more)
             cell, start, value = cell[inside], start[inside], value[inside]
         return cell + row0 * COLUMNS, start, value, full
 

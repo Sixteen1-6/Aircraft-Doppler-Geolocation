@@ -32,7 +32,7 @@ AREA = (38.7, -95.3, 39.3, -94.7)
 
 
 def test_located(stand_in, tmp_path, capsys):
-    out = run.locate(tmp_path / "park <1>.flac", "2023-11-14", tmp_path, tmp_path / "run",
+    out = run.locate(tmp_path / "park <!--<script>.flac", "2023-11-14", tmp_path, tmp_path / "run",
                      [(START - 15, START + 15)], AREA, 2)
     assert out["outcome"] == verdict.LOCATED and out["places"] == [out["guess"]]
     assert abs(out["guess"]["lat"] - PLACE[0]) < 0.001 and abs(out["guess"]["lon"] - PLACE[1]) < 0.001
@@ -41,10 +41,12 @@ def test_located(stand_in, tmp_path, capsys):
     assert out["line"].startswith(f"located: {where}, recording started 2023-11-14 13:53:20 UTC")
     assert json.loads((tmp_path / "run" / "outcome.json").read_text())["line"] == out["line"]
     page = (tmp_path / "run" / "report" / "index.html").read_text()
-    data = json.loads(page.split("const D = ")[1].split(";\n")[0].replace("<\\/", "</"))
+    data = json.loads(page.split("const D = ")[1].split(";\n")[0])
     assert data["guess"] == out["guess"]
     assert [f["plane"]["name"] for f in data["fly_overs"]] == [f"N{i}TEST C172" for i in range(4)]
-    assert data["given"] == [[START - 15, START + 15]] and len(data["places"]) > 1 and data["audio"] == "park <1>.flac"
+    assert data["starts"] == out["starts"] == [[START - 15, START + 15]] and data["area"] == list(AREA)
+    assert len(data["places"]) > 1 and data["heard"] == 4
+    assert data["audio"] == "park <!--<script>.flac" and "park <" not in page          # a name can't break the page
     assert "src=\"http" not in page and "/*DATA*/" not in page
     said = capsys.readouterr().out
     assert "4 fly-overs heard" in said and "Writing the report" in said
@@ -53,7 +55,7 @@ def test_located(stand_in, tmp_path, capsys):
 def test_nothing_heard(stand_in, monkeypatch, tmp_path):
     monkeypatch.setattr(lines, "find", lambda picture: [])
     out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run")
-    assert out["outcome"] == verdict.NOT_LOCATED and out["guess"] is None
+    assert out["outcome"] == verdict.NOT_LOCATED and out["guess"] is out["starts"] is out["area"] is None
     assert out["line"] == "not located: no plane can be heard passing"
     assert (tmp_path / "run" / "report" / "index.html").exists()
 
@@ -71,6 +73,12 @@ def test_planes_that_are_not_in_the_flights(stand_in, monkeypatch, tmp_path):
 def test_wrong_day(tmp_path):
     with pytest.raises(ValueError, match="not on"):
         run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, [(90_000, 90_030)])
+
+
+def test_an_area_somewhere_else(tmp_path):
+    for area in ((51, -100, 52, -90), (30, -60, 40, -50), (10, -100, 20, -90), (30, -140, 40, -130)):
+        with pytest.raises(ValueError, match="outside the lower 48 states"):
+            run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, None, area)
 
 
 def test_lines_of_the_outcome():

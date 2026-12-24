@@ -169,6 +169,14 @@ def odds(distance, height, speed):
     return min(ODDS_RANGE[1], max(ODDS_RANGE[0], e))
 
 
+@nb.njit(cache=True, nogil=True, fastmath=True, error_model="numpy")
+def silence(chance, kept):
+    """What it costs, in ln, that a passing plane is none of the lines. chance: ln(odds) that it is heard. kept: which
+    part of all lines is compared: when there are more than MOST, the plane may be one of the others."""
+    heard = math.exp(chance)
+    return math.log1p(heard) - math.log1p((1 - kept) * heard)
+
+
 # ------------------------------------------------------------------------------------------------------ what luck does
 OFFSETS = np.r_[-90:-12:6.0, -12:12:1.5, 12:91:6.0]    # s: moments at which a random plane is laid on a line
 CHUNKS = 32
@@ -229,10 +237,11 @@ def from_near(rank):
     return 0.04 + 0.79 / (1 + ((np.asarray(rank) + 1) / 4.2) ** 4)
 
 
-def worth(seconds, length):
-    """What a share is worth, ln(right plane / random plane): table[tolerance, line, share]. length: the recording's."""
+def worth(seconds, length, kept=1.0):
+    """What a share is worth, ln(right plane / random plane): table[tolerance, line, share]. length: the recording's;
+    kept: see silence()."""
     near = from_near(np.arange(seconds.shape[1]))
-    which = near / near.sum()                          # chance that a heard plane is this line and not another
+    which = kept * near / near.sum()                   # chance that a heard plane is this line and not another
     edges = np.arange(LEVELS + 1) / LEVELS
     out = np.zeros(seconds.shape)
     for q in range(seconds.shape[0]):

@@ -1,4 +1,5 @@
 """From sound to lines: a tone that falls as a passing plane's does is found where it is, and a rising one is not."""
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -56,11 +57,17 @@ def test_noise_holds_nothing():
     assert all(x.false_finds > 0.02 for x in found)
 
 
-def test_reading_a_file(tmp_path):
+def test_reading_a_file(tmp_path, monkeypatch):
     from scipy.io import wavfile
-    x = (np.sin(2 * np.pi * 100 * np.arange(3 * 8000) / 8000) * 20_000).astype(np.int16)
+    x = (np.sin(2 * np.pi * 100 * np.arange(40 * 8000) / 8000) * 20_000).astype(np.int16)
     wavfile.write(tmp_path / "a.wav", 8000, np.stack([x, x], 1))
+    wavfile.write(tmp_path / "short.wav", 8000, x[:3 * 8000])
+    asked, real = [], subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: asked.append(k) or real(*a, **k))
     y = listen.read(tmp_path / "a.wav")
-    assert len(y) == pytest.approx(3 * listen.RATE, abs=5) and np.abs(np.fft.rfft(y[:4000])).argmax() == 200
+    assert len(y) == pytest.approx(40 * listen.RATE, abs=5) and np.abs(np.fft.rfft(y[:4000])).argmax() == 200
+    assert asked[0]["stdin"] == subprocess.DEVNULL                 # or ffmpeg eats the list in `while read f; do ...`
     with pytest.raises(ValueError, match="cannot read"):
         listen.read(Path(__file__))
+    with pytest.raises(ValueError, match="only 3 s long"):
+        listen.read(tmp_path / "short.wav")

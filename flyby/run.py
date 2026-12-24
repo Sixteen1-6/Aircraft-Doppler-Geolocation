@@ -8,7 +8,7 @@ import numba
 import numpy as np
 
 from . import VERSION, engines, flights, ground, lines, listen, match, report, solve, sweep, verdict
-from .units import to_degrees, to_map
+from .units import EAST, NORTH, SOUTH, WEST, to_degrees, to_map
 
 MIDNIGHT = 86_400.0
 FEW = 120.0                    # s of allowed starts: up to this, spots where only one plane fits are looked at as well
@@ -50,23 +50,26 @@ def clock(s):
 
 
 class Search:
-    """The flights of the day and the fly-overs of the recording, ready to be compared."""
+    """The flights of the day and the fly-overs of the recording, ready to be compared. Of the fly-overs only the
+    strongest are looked at; kept: which part of them all that is."""
 
     def __init__(self, day, land, heard, length, cores, area=None):
-        self.day, self.lines, self.length, self.cores, self.area = day, heard, length, cores, area
+        self.day, self.length, self.cores, self.area = day, length, cores, area
+        self.lines, self.kept = heard[:lines.MOST], min(1.0, lines.MOST / len(heard))
         kind = np.array([engines.kind_of(str(t), str(s)) for t, s in zip(day.type, day.shape)], np.int8)[day.plane]
         self.sky = match.Sky(day.flight, day.t, day.y, day.x, day.h, day.vy, day.vx, day.vz, day.order, day.cell_start,
                              day.cell_t, land, kind)
         self.notes = match.engine_worth(day, kind)
-        self.tables = match.worth(match.luck(day, self.sky, match.as_arrays(heard)), length)
+        self.tables = match.worth(match.luck(day, self.sky, match.as_arrays(self.lines)), length, self.kept)
 
     def places(self, windows, need):
         """The best places for the starts in the windows, best first. need: fly-overs that must fit in the sweep."""
         found = []
         for w in windows:
             c = sweep.sweep(self.day, self.sky, self.lines, self.tables, self.notes, w, self.length, need, self.cores,
-                            self.area)
-            found.append(solve.solve(self.sky, self.lines, self.tables, self.notes, c, w, self.length, self.cores))
+                            self.area, self.kept)
+            found.append(solve.solve(self.sky, self.lines, self.tables, self.notes, c, w, self.length, self.cores,
+                                     kept=self.kept))
         return solve.join(found)
 
 
@@ -80,7 +83,10 @@ def locate(audio, date, data, folder, starts=None, area=None, cores=None):
     windows = _windows(starts or [(0.0, MIDNIGHT)])
     if not windows:
         raise ValueError(f"the start time is not on {date} (UTC)")
+    asked = dict(starts=[list(w) for w in windows] if starts else None, area=list(area) if area else None)
     if area:
+        if area[2] < SOUTH or area[0] > NORTH or area[3] < WEST or area[1] > EAST:
+            raise ValueError("the area lies outside the lower 48 states")
         y, x = to_map(np.array([area[0], area[2]]), np.array([area[1], area[3]]))
         area = (y[0], x[0], y[1], x[1])
 
@@ -93,13 +99,14 @@ def locate(audio, date, data, folder, starts=None, area=None, cores=None):
 
     steps.begin("lines", "Looking for planes that pass: lines in the picture that fall")
     heard = lines.find(picture)
-    steps.end(f"{len(heard)} fly-overs heard")
-    for n, x in enumerate(heard, 1):
+    steps.end(f"{len(heard)} fly-overs heard" + (f", the {lines.MOST} clearest are used" if len(heard) > lines.MOST
+                                                 else ""))
+    for n, x in enumerate(heard[:lines.MOST], 1):
         s = np.flatnonzero(x.strength)
         note = f", note {x.spacing:.0f} Hz" if x.spacing > 0 else ""
         print(f"    {n:2d}. at {int(x.t) // 60}:{int(x.t) % 60:02d}, followed for {s[-1] - s[0]} s{note}")
     if not heard:
-        return _finish(folder, steps, audio, date, starts, verdict.nothing("no plane can be heard passing"), None)
+        return _finish(folder, steps, audio, date, asked, verdict.nothing("no plane can be heard passing"), None)
 
     steps.begin("flights", f"Reading every flight of {date} over the lower 48 states")
     land = ground.load(data)
@@ -112,18 +119,20 @@ def locate(audio, date, data, folder, starts=None, area=None, cores=None):
 
     allowed = sum(b - a for a, b in windows)
     between = "" if allowed == MIDNIGHT else ", starts " + ", ".join(f"{clock(a)}-{clock(b)}" for a, b in windows)
-    steps.begin("search", f"Trying every plane at every spot of the country, one spot every 500 m{between}")
-    places = search.places(windows, need=1 if allowed <= FEW else 2)
-    v = verdict.decide(search.sky, places)
+    where = "in the area" if area else "of the country"
+    steps.begin("search", f"Trying every plane at every spot {where}, one spot every 500 m{between}")
+    need = 1 if allowed <= FEW else 2
+    places = search.places(windows, need)
+    v = verdict.decide(search.sky, places, need)
     steps.end(f"{len(places):,} places kept, best first")
-    evidence = report.Evidence(search, picture, places)
-    return _finish(folder, steps, audio, date, starts, v, evidence)
+    evidence = report.Evidence(search, picture, places, len(heard))
+    return _finish(folder, steps, audio, date, asked, v, evidence)
 
 
-def _finish(folder, steps, audio, date, starts, v, evidence):
+def _finish(folder, steps, audio, date, asked, v, evidence):
     """Writes what came out: outcome.json (the answer in short) and report/index.html (all of it)."""
     folder.mkdir(parents=True, exist_ok=True)
-    out = dict(engine=f"flyby {VERSION}", audio=audio.name, date=date, outcome=v.outcome, reason=v.reason,
+    out = dict(engine=f"flyby {VERSION}", audio=audio.name, date=date, **asked, outcome=v.outcome, reason=v.reason,
                luck=v.luck if math.isfinite(v.luck) else None, lead=v.lead, places=[], guess=None)
     if evidence:
         places = [_place(evidence.places, i, date) for i in v.rivals]
@@ -131,7 +140,7 @@ def _finish(folder, steps, audio, date, starts, v, evidence):
         out["places"] = places if v.outcome != verdict.NOT_LOCATED else []
     out["line"] = line(out)
     steps.begin("report", "Writing the report")
-    page = report.write(folder / "report", out, starts, v, evidence, steps.done[:-1])
+    page = report.write(folder / "report", out, evidence, steps.done[:-1])
     steps.end(str(page))
     out["seconds"] = {name: s for name, _, _, s in steps.done}
     (folder / "outcome.json").write_text(json.dumps(out, indent=1) + "\n")

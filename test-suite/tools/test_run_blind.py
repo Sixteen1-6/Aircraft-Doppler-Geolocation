@@ -194,9 +194,24 @@ def test_answer_of_a_flyby_run(tmp_path):
            "guess": {"lat": 1.0, "lon": 2.0, "start_utc": "2024-04-06 16:01:40"}}
     (w / "outcome.json").write_text(json.dumps(out))
     assert rb.answer(tmp_path, "a") == (1.0, 2.0, "2024-04-06T16:01:40Z", "located: 3 fly-overs fit", "best place")
-    assert rb.seconds(tmp_path, "a") == 70 and rb.seconds(tmp_path, "b") is None
     (w / "outcome.json").write_text(json.dumps(dict(out, outcome="not located", reason="no plane", guess=None)))
     assert rb.answer(tmp_path, "a") == (None, None, None, "not located: no plane", "best place")
+
+
+def test_only_answers_of_this_commit_count(tmp_path):
+    """A batch that goes on keeps what it has; after a new commit everything is run, and nothing old is left to find."""
+    def write(name, text):
+        (tmp_path / "results" / name).mkdir(parents=True, exist_ok=True)
+        (tmp_path / "results" / name / "outcome.json").write_text(text)
+
+    out = json.dumps({"outcome": "located", "reason": "", "guess": None, "seconds": {"lines": 10.4, "search": 60.0}})
+    jobs = [rb.Job(c, {"date_utc": "2024-04-08"}, c, [], tmp_path / c) for c in ("a", "b", "c")]
+    write("a", out)
+    write("b", "")                                                     # the disk was full
+    (tmp_path / "plan.json").write_text(json.dumps({"commit": "new"}))
+    assert [j.cid for j in rb.finished(jobs, tmp_path, tmp_path, "new")] == ["a"] and jobs[0].t1 == 70
+    assert rb.outcome(tmp_path, "b") is None and not (tmp_path / "results" / "b" / "outcome.json").exists()
+    assert rb.finished(jobs, tmp_path, tmp_path, "newer") == [] and rb.answer(tmp_path, "a")[3] is None
 
 
 def test_answer_takes_the_first_finalist(tmp_path):
@@ -290,6 +305,15 @@ def test_batch_stops_after_two_warmup_failures(tmp_path):
     jobs = make_jobs(tmp_path, script, ["A", "B", "C", "D"])
     done, left = rb.run_batch(jobs, 4, dict(os.environ), tmp_path, warmup=True, poll_s=0.05)
     assert [j.cid for j in done] == ["A", "B"] and [j.cid for j in left] == ["C", "D"]
+
+
+def test_batch_goes_on_when_no_plane_is_heard(tmp_path):
+    """Such a run ends well before it needs the day's flights: nothing is broken."""
+    script = tmp_path / "silent.sh"
+    script.write_text("exit 0\n")
+    done, left = rb.run_batch(make_jobs(tmp_path, script, ["a", "b", "c", "d"]), 2, dict(os.environ), tmp_path,
+                              poll_s=0.05)
+    assert [j.code for j in done] == [0] * 4 and not left
 
 
 def test_batch_jobs_file_changes_the_limit(tmp_path):

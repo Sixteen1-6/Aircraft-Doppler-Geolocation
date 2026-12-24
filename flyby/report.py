@@ -15,8 +15,8 @@ import numpy as np
 from . import VERSION, match, solve
 from .ground import ear_height
 from .lines import LONG, SHIFTS, SIDE
-from .listen import FREQUENCY, HOP
-from .units import BIN, SOUND, cos_lat, to_degrees
+from .listen import FREQUENCY
+from .units import SOUND, cos_lat, to_degrees
 
 AROUND = 10_000.0              # m: the map shows the planes this close to the place
 CLOSE = 2.0                    # rows, 1 %: how much of a line lies this close to the plane's curve
@@ -31,6 +31,7 @@ class Evidence:
     search: object             # run.Search
     picture: np.ndarray
     places: solve.Places
+    heard: int                 # fly-overs, also those beyond the ones that were compared
 
 
 def _png(ink):
@@ -92,17 +93,17 @@ def _track(search, place, i, **about):
                 distance=round(d), t=round(float(sky.t[i] + d / SOUND - place.start[0])), **about)
 
 
-def _data(out, starts, v, evidence, steps):
+def _data(out, evidence, steps):
     """Everything the page shows."""
-    data = dict(version=VERSION, **{k: out[k] for k in ("audio", "date", "outcome", "reason", "guess", "line")},
-                luck=v.luck if math.isfinite(v.luck) else None, lead=v.lead if math.isfinite(v.lead) else None,
-                given=starts, steps=[s[1:] for s in steps], fly_overs=[], tracks=[], places=[], values=[])
+    known = ("audio", "date", "starts", "area", "outcome", "reason", "guess", "luck")
+    data = dict(version=VERSION, **{k: out[k] for k in known}, steps=[s[1:] for s in steps], heard=0, fly_overs=[],
+                tracks=[], places=[], values=[])
     if evidence is None:
         return data
     search, places = evidence.search, evidence.places
-    data.update(length=search.length, picture=_recording(evidence.picture), low=float(FREQUENCY[0]),
-                high=float(FREQUENCY[-1]), step=BIN, hop=HOP,
-                values=[round(float(x), 2) for x in places.value[:1000]], flights=len(search.day.first))
+    data.update(length=search.length, picture=_recording(evidence.picture), heard=evidence.heard,
+                low=float(FREQUENCY[0]), high=float(FREQUENCY[-1]),
+                values=[round(float(x), 2) for x in places.value[:100]])
     if not len(places):
         data["fly_overs"] = [_fly_over(search, None, j, -1) for j in range(len(search.lines))]
         return data
@@ -110,8 +111,8 @@ def _data(out, starts, v, evidence, steps):
     data["fly_overs"] = [_fly_over(search, best, j, int(i)) for j, i in enumerate(best.sample[0])]
     data["tracks"] = [_track(search, best, int(i), line=j + 1) for j, i in enumerate(best.sample[0]) if i >= 0]
     who, chance, *_ = solve.unheard(search.sky, float(best.y[0]), float(best.x[0]), float(best.start[0]), search.length,
-                                    best.sample[0])
-    data["tracks"] += [_track(search, best, int(i), line=None, chance=round(1 / (1 + math.exp(-c)), 2))
+                                    best.sample[0], search.kept)
+    data["tracks"] += [_track(search, best, int(i), line=None, chance=round(search.kept / (1 + math.exp(-c)), 2))
                        for i, c in zip(who, chance)]
     for p in (places.take(slice(i, i + 1)) for i in range(min(LISTED, len(places)))):
         y, x, start, value = (float(v[0]) for v in (p.y, p.x, p.start, p.value))
@@ -122,10 +123,10 @@ def _data(out, starts, v, evidence, steps):
     return data
 
 
-def write(folder, out, starts, v, evidence, steps):
+def write(folder, out, evidence, steps):
     """Writes index.html into the folder and returns its path."""
     folder.mkdir(parents=True, exist_ok=True)
-    data = json.dumps(_data(out, starts, v, evidence, steps), separators=(",", ":")).replace("</", "<\\/")
+    data = json.dumps(_data(out, evidence, steps), separators=(",", ":")).replace("<", "\\u003c")
     page = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     path = folder / "index.html"
     path.write_text(page.replace("/*DATA*/null", data), encoding="utf-8")

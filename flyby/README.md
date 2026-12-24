@@ -24,8 +24,8 @@ Each step is one file, and each says on the screen what came out of it.
 | Step | Its question | How it answers |
 | --- | --- | --- |
 | [`listen`](listen.py) | How loud is each pitch at each moment? | It draws the sound as a picture on a logarithmic scale, where all harmonics of a plane make the same line. Hum, wind and steady tones are taken out. |
-| [`lines`](lines.py), [`templates`](templates.py) | Which planes pass? | It looks for lines that fall as a passing plane's must, then follows each one second by second, through turns too. The same search run backwards in time finds only false lines, and so shows how many to expect. |
-| [`flights`](flights.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day. The heights of the ground, every 500 m. |
+| [`lines`](lines.py), [`templates`](templates.py) | Which planes pass? | It looks for lines that fall as a passing plane's must, then follows each one second by second, through turns too. The same search run backwards in time finds only false lines, and so shows how many to expect. The 16 clearest lines are used. |
+| [`flights`](flights.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day, without the jumps and speeds that no plane can make. The heights of the ground, every 500 m. |
 | [`match`](match.py), [`engines`](engines.py) | Does this plane explain that line? | It lays the plane's curve on the line and measures how much of the line lies on it. Then 20,000 random planes of the same day are laid on the same line, to see how often luck does as well. |
 | [`sweep`](sweep.py) | Where do several planes fit at once? | It tries every plane at every spot of the country, one spot every 500 m, for every start time of the day. |
 | [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. |
@@ -62,8 +62,8 @@ the verdict rests on it:
 
 | Verdict | What it takes |
 | --- | --- |
-| **located** | luck makes a place this good in at most 1 of 50 recordings, *and* the best place is at least 20 times likelier than any place more than 2 km away |
-| **ambiguous** | luck makes one this good in at most 1 of 5 recordings, or several places explain the same planes equally well |
+| **located** | luck makes a place this good in at most 1 of 50 recordings, *and* the best place is at least 20 times likelier than any place more than 2 km away, *and* at least two planes fit there |
+| **ambiguous** | luck makes one this good in at most 1 of 5 recordings, but it isn't enough to be sure: luck isn't rare enough, another place comes close, or only one plane fits |
 | **not located** | luck does as well. The best guess is still named, as a guess |
 
 The rule is the same whether nothing, a rough start time or an exact one is known. A narrower question leaves luck fewer
@@ -73,7 +73,7 @@ tries, so its best is worse, and the right place stands out more.
 
 - **Jets** roar without a note. Only propeller planes and helicopters help.
 - **Planes that send no position** can't be found. The report shows their lines as "no plane fits".
-- **One plane** is not enough for a place. Two sometimes are, four usually are.
+- **One plane** is never enough for a place. Two sometimes are, four usually are.
 - **Another country, or the wrong date**: it searches the lower 48 states on the UTC date it is given, nothing else.
 - **After midnight UTC** the next day's flights would be needed. Planes heard then are left unexplained.
 

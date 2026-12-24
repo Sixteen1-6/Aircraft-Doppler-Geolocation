@@ -20,6 +20,7 @@ locator. This page is the suite's public side: what a blind run may see and do.
 | [`tools/grade.py`](tools/grade.py) | grader; needs the answer key, which is not in the tree | the grader, after the verdict |
 | [`sealed/MANIFEST.tsv`](sealed/MANIFEST.tsv) | hash-only fingerprints of historical and externally held answer files | everyone; `blind_check.sh` uses it |
 | `runs/<clip>_<pipeline-version>/` | blind run records: `RUN.md`, `result.json`, logs | everyone, once committed |
+| [`V4_RULES.md`](V4_RULES.md) | the rules version 4 is tested by, and which clips it was built on | everyone |
 
 `TS01` is development data. `TS02`–`TS06` also have known-start development runs on main (PR #12);
 see their [redacted summary](runs/TS02-TS06_pipeline-v3.1-known-start_SUMMARY.md).

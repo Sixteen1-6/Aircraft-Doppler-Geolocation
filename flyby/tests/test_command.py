@@ -2,11 +2,14 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 import subprocess
 from pathlib import Path
 
+import numba
 import pytest
 
+import flyby
 from flyby import run
 
 REPO = Path(__file__).resolve().parents[2]
@@ -19,6 +22,7 @@ def locate(monkeypatch, tmp_path):
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader("locate_cli", loader))
     loader.exec_module(module)
     monkeypatch.setattr("flyloc.net.require", lambda: "aria2c")
+    monkeypatch.setenv("FLYLOC_DATA", "somewhere else")
     (tmp_path / "park 1.flac").write_bytes(b"sound")
     seen = []
 
@@ -103,7 +107,29 @@ def test_the_engine_before(locate, monkeypatch):
     seen = []
     monkeypatch.setattr(locate.module.subprocess, "run",
                         lambda command: seen.append(command) or subprocess.CompletedProcess(command, 3))
-    with pytest.raises(SystemExit) as e:
-        locate("--engine", "v3.3", "--with-a")
-    assert e.value.code == 3 and seen[0][1].endswith("locate_v33.py") and Path(seen[0][1]).exists()
-    assert seen[0][-1] == "--with-a" and "--engine" not in seen[0]
+    for how in (["--engine", "v3.3"], ["--engine=v3.3"]):
+        with pytest.raises(SystemExit) as e:
+            locate(*how, "--with-a")
+        command = seen.pop()
+        assert e.value.code == 3 and command[1].endswith("locate_v33.py") and Path(command[1]).exists()
+        assert command[-1] == "--with-a" and not any(x.startswith("--engine") or x == "v3.3" for x in command)
+
+
+def test_downloads_go_into_the_data_folder(locate, tmp_path):
+    import flyloc
+    locate()
+    assert flyloc.data_root() == tmp_path
+
+
+def test_compiled_code_is_never_older_than_the_source(tmp_path):
+    """numba by itself would not see that a function in b, which a function in a calls, has changed."""
+    (tmp_path / "a.py").write_text("1")
+    (tmp_path / "b.py").write_text("2")
+    first = flyby._compiled(tmp_path)
+    first.mkdir(parents=True)
+    assert flyby._compiled(tmp_path) == first and first.exists()
+    (tmp_path / "b.py").write_text("3")
+    assert flyby._compiled(tmp_path) != first and first.exists()        # another run may still use it
+    os.utime(first, (0, 0))
+    assert flyby._compiled(tmp_path) != first and not first.exists()
+    assert str(flyby._compiled(REPO / "flyby")) == numba.config.CACHE_DIR

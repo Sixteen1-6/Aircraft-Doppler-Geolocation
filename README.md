@@ -41,13 +41,13 @@ The last line is the answer, always one of three:
 
 ```
 RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (4 fly-overs fit the flights that passed there; luck does this well in about 1 recording in 300)
-RESULT: ambiguous: more than one place explains the same planes (...)
+RESULT: ambiguous: more than one place fits about as well (...)
 RESULT: not located: no place fits better than luck does (best guess ...)
 ```
 
-- **Located:** one place stands alone. Luck makes one this good in fewer than 1 of 50 recordings, and no other place
-  comes close.
-- **Ambiguous:** several places explain the sound equally well, or the best one could still be luck.
+- **Located:** one place stands alone. Luck makes one this good in fewer than 1 of 50 recordings, no other place comes
+  close, and at least two planes fit there.
+- **Ambiguous:** several places explain the sound about as well, or the best one could still be luck.
 - **Not located:** nothing fits better than luck does. You still get the best guess, but it is only a guess.
 
 The run also makes a page that shows why: the map with the planes around the place, how far luck gets, the recording as a

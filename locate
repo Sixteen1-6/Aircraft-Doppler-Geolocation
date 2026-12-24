@@ -172,9 +172,11 @@ def command_line():
 
 
 def main():
-    if "v3.3" in (sys.argv[i + 1] for i, x in enumerate(sys.argv[:-1]) if x == "--engine"):
-        i = sys.argv.index("--engine")
-        sys.exit(subprocess.run([sys.executable, str(OLD), *sys.argv[1:i], *sys.argv[i + 2:]]).returncode)
+    which = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    which.add_argument("--engine", choices=ENGINES)
+    which, rest = which.parse_known_args()
+    if which.engine == "v3.3":                         # it reads the rest of the line itself
+        sys.exit(subprocess.run([sys.executable, str(OLD), *rest]).returncode)
     a, spec = command_line()
     check(spec)
     starts = allowed_starts(spec)
@@ -187,6 +189,7 @@ def main():
     print(f"locate: {name}: {Path(spec['audio']).name}, {spec['date']}, {'; '.join(known) or 'audio and date only'}\n"
           f"locate: data in {data}", flush=True)
     sys.path.insert(0, str(REPO))
+    os.environ["FLYLOC_DATA"] = str(data)              # the downloads go there too
     from flyby import run
     from flyloc import net
     try:

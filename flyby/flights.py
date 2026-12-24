@@ -4,12 +4,17 @@ The public archive (adsb.lol) holds what the planes broadcast: every few seconds
 a climb rate. Between two such points the plane is put on the smooth curve that has the right place and the right speed
 at both ends. Short holes in the reception are bridged when the speeds on both sides agree with the distance between
 them, and each track is carried on for a few seconds past its ends. Jets are left out: they roar without a steady note.
-What is not known to be a jet, but flies as fast as only jets do, is one too.
+What is not known to be a jet, but flies as fast as only jets do, is one too. Positions and speeds that can't be right
+are left out as well: a plane that seems to jump makes a curve that no plane makes, and such a curve can fit anything.
 """
 import datetime as dt
 import gzip
+import hashlib
 import json
 import math
+import os
+import shutil
+from pathlib import Path
 
 import numba as nb
 import numpy as np
@@ -21,14 +26,18 @@ DT = 4.0                       # s between samples: a plane at 60 m/s moves 240 
 JOIN, BRIDGE = 45.0, 90.0      # s: holes up to JOIN are always closed, up to BRIDGE if both sides agree
 EXTEND = 16.0                  # s: tracks go on straight this long past their first and last point
 SHORTEST = 30.0                # s: shorter tracks are left out
-TOP_SPEED = 350.0              # m/s: two points further apart are not one flight
+TOP_SPEED = 300.0              # m/s: a point with a higher speed is an error
 JET = 220.0                    # m/s (430 knots): no propeller plane keeps this up for a minute, even with the wind
+TURN = 12.0                    # m/s per s: a speed that changes faster is an error; 12 is a turn at 50 degrees of bank
+LATE = 2.5                     # s: a speed and a position that the archive puts at one moment can be this far apart
+MISPLACED = 400.0              # m: a position that is further off is an error
 FOOT, KNOT = 0.3048, 0.514444
 MIDNIGHT = 86_400.0
 CELL = 8000.0                  # m: the lookup table's cells; planes further than one cell away are never asked for
 CELL_ROWS = int((NORTH - SOUTH) * M_LAT / CELL) + 3
 CELL_COLUMNS = int((EAST - WEST) * M_LON * math.cos(math.radians(SOUTH)) / CELL) + 3
 COLUMNS_SAVED = ["flight", "t", "y", "x", "h", "vy", "vx", "vz", "above", "order"]
+CODE = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]      # a saved day that other code made is made again
 
 
 def sound_speed(lat, height, date):
@@ -43,10 +52,25 @@ def sound_speed(lat, height, date):
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
+def _agree(p, i, j):
+    """Can one plane have been at point i and then at point j? It must not have turned or sped up faster than planes
+    do, and the way it went must fit the speeds at both ends, as far as a turn and the errors of positions allow."""
+    gap = p[j, 0] - p[i, 0]
+    if gap > BRIDGE:
+        return False
+    change = math.hypot(p[j, 4] - p[i, 4], p[j, 5] - p[i, 5])
+    speed = 0.5 * (math.hypot(p[i, 4], p[i, 5]) + math.hypot(p[j, 4], p[j, 5]))
+    east = (p[j, 2] - p[i, 2]) * M_LON * math.cos(math.radians(p[i, 1])) / gap
+    north = (p[j, 1] - p[i, 1]) * M_LAT / gap
+    off = math.hypot(east - 0.5 * (p[i, 4] + p[j, 4]), north - 0.5 * (p[i, 5] + p[j, 5]))
+    return change < TURN * (gap + LATE) and off < 0.5 * change + 0.1 * speed + MISPLACED / gap + 3
+
+
+@nb.njit(cache=True, nogil=True, error_model="numpy")
 def _tidy(p, out):
-    """One aircraft's points in order of time. out: time, lat, lon, GPS height (m), speeds east, north, up (m/s).
-    p holds the archive's columns: time, lat, lon, pressure and GPS altitude (ft), ground speed (kt), track, climb
-    (ft/min). Returns how many points are usable."""
+    """One aircraft's points in order of time, without the ones that can't be right. out: time, lat, lon, GPS height
+    (m), speeds east, north, up (m/s). p holds the archive's columns: time, lat, lon, pressure and GPS altitude (ft),
+    ground speed (kt), track, climb (ft/min). Returns how many points are left."""
     order = np.argsort(p[:, 0].copy(), kind="mergesort")
     # GPS height minus pressure altitude, to use for the points that have only the latter
     both = np.isfinite(p[:, 3]) & np.isfinite(p[:, 4])
@@ -55,49 +79,43 @@ def _tidy(p, out):
     for i in order:
         t = p[i, 0]
         h = p[i, 4] * FOOT if np.isfinite(p[i, 4]) else p[i, 3] * FOOT + offset
-        if t - last < 0.05 or not np.isfinite(h):
-            continue
         v, track = p[i, 5] * KNOT, math.radians(p[i, 6])
+        # a position without a speed was worked out by others from when they heard the plane: too rough for a curve
+        if t - last < 0.05 or not np.isfinite(h) or not np.isfinite(track) or not v < TOP_SPEED:
+            continue
         out[m] = (t, p[i, 1], p[i, 2], h, v * math.sin(track), v * math.cos(track), p[i, 7] * FOOT / 60)
         last = t
         m += 1
-    for i in range(m):                       # speeds that were not sent: from the points before and after
-        flat, climb = np.isfinite(out[i, 4]) and np.isfinite(out[i, 5]), np.isfinite(out[i, 6])
-        if flat and climb:
-            continue
-        a = i - 1 if i > 0 and out[i, 0] - out[i - 1, 0] < JOIN else i
-        b = i + 1 if i < m - 1 and out[i + 1, 0] - out[i, 0] < JOIN else i
-        gap = out[b, 0] - out[a, 0]
-        if a == b:
-            if not climb:
-                out[i, 6] = 0.0
-            continue
-        if not flat:
-            out[i, 4] = (out[b, 2] - out[a, 2]) * M_LON * math.cos(math.radians(out[i, 1])) / gap
-            out[i, 5] = (out[b, 1] - out[a, 1]) * M_LAT / gap
-        if not climb:
+    for _ in range(2):                       # points that fit neither the one before nor the one after
+        alone = np.empty(m, np.bool_)
+        for i in range(m):
+            alone[i] = not (i > 0 and _agree(out, i - 1, i)) and not (i < m - 1 and _agree(out, i, i + 1))
+        k = 0
+        for i in range(m):
+            if not alone[i]:
+                out[k] = out[i]
+                k += 1
+        m = k
+    for i in range(m):                       # climb rates that were not sent: from the heights before and after
+        if not np.isfinite(out[i, 6]):
+            a = i - 1 if i > 0 and out[i, 0] - out[i - 1, 0] < JOIN else i
+            b = i + 1 if i < m - 1 and out[i + 1, 0] - out[i, 0] < JOIN else i
+            gap = out[b, 0] - out[a, 0]
             out[i, 6] = (out[b, 3] - out[a, 3]) / gap if gap > 6 else 0.0
-    k = 0
-    for i in range(m):
-        if np.isfinite(out[i, 4]) and np.isfinite(out[i, 5]):
-            out[k] = out[i]
-            k += 1
-    return k
+    return m
 
 
 @nb.njit(cache=True, nogil=True)
 def _joined(p, i):
     """Does the plane fly on from point i to point i + 1, or is this another flight?"""
-    gap = p[i + 1, 0] - p[i, 0]
-    if gap > BRIDGE:
+    if not _agree(p, i, i + 1):
         return False
+    gap = p[i + 1, 0] - p[i, 0]
+    if gap <= JOIN:
+        return True
     east = (p[i + 1, 2] - p[i, 2]) * M_LON * math.cos(math.radians(p[i, 1])) / gap
     north = (p[i + 1, 1] - p[i, 1]) * M_LAT / gap
     speed = math.hypot(east, north)
-    if speed > TOP_SPEED:
-        return False
-    if gap <= JOIN:
-        return True
     off = math.hypot(east - 0.5 * (p[i, 4] + p[i + 1, 4]), north - 0.5 * (p[i, 5] + p[i + 1, 5]))
     turn = math.hypot(p[i, 4] - p[i + 1, 4], p[i, 5] - p[i + 1, 5])
     return off < 0.12 * speed + 2 and turn < 0.6 * speed
@@ -140,7 +158,12 @@ def _pieces(p, m, out, first_flight, write):
             j += 1
         if p[j, 0] - p[i, 0] >= SHORTEST and j - i >= 2:
             q = i
-            for k in range(math.ceil((p[i, 0] - EXTEND) / DT), math.floor((p[j, 0] + EXTEND) / DT) + 1):
+            begin, end = p[i, 0] - EXTEND, p[j, 0] + EXTEND
+            if i > 0:                        # but never into the plane's flight before or after
+                begin = max(begin, 0.5 * (p[i - 1, 0] + p[i, 0]))
+            if j + 1 < m:
+                end = min(end, 0.5 * (p[j, 0] + p[j + 1, 0]))
+            for k in range(math.ceil(begin / DT), math.floor(end / DT) + 1):
                 if write:
                     q = _sample(p, q, j, k * DT, out[n])
                     out[n, 7] = first_flight + f
@@ -273,20 +296,36 @@ def _build(folder, data, date, ground):
     s[4:7] *= factor                         # a plane's shift depends on its speed in units of the speed of sound
     cells = _cells(s[1], s[2], s[7])
     order = np.lexsort((s[0], cells)).astype(np.int32)
-    tmp = folder.with_name(folder.name + ".tmp")
+    tmp = folder.with_name(f"{folder.name}.{os.getpid()}.tmp")
     tmp.mkdir(parents=True, exist_ok=True)
     for name, a in zip(COLUMNS_SAVED, (flight, *s, order)):
         np.save(tmp / f"{name}.npy", a)
-    np.savez(tmp / "about.npz", date=date, midnight=midnight, plane=plane, icao=z["icao"], registration=z["reg"],
-             type=z["type"], shape=np.array([shapes.get(str(t), "") for t in z["type"]]),
+    np.savez(tmp / "about.npz", code=CODE, date=date, midnight=midnight, plane=plane, icao=z["icao"],
+             registration=z["reg"], type=z["type"], shape=np.array([shapes.get(str(t), "") for t in z["type"]]),
              cell_start=np.searchsorted(cells[order], np.arange(CELL_ROWS * CELL_COLUMNS + 1)))
-    tmp.rename(folder)
+    if folder.exists() and not _is_made(folder):
+        shutil.rmtree(folder)
+    try:
+        tmp.rename(folder)
+    except OSError:
+        if not _is_made(folder):
+            raise
+        shutil.rmtree(tmp)                   # another run was quicker
+
+
+def _is_made(folder):
+    """Is the day on disk, and made by this very code?"""
+    about = folder / "about.npz"
+    if not about.exists():
+        return False
+    with np.load(about) as z:
+        return "code" in z and str(z["code"]) == CODE
 
 
 def load(data, date, ground):
     """The Day of a date. The first time it downloads the day's archive (2 to 4 GB) and reads it, which takes some
     minutes; after that it takes seconds."""
     folder = data / "flyby" / date
-    if not folder.exists():
+    if not _is_made(folder):
         _build(folder, data, date, ground)
     return Day(folder)

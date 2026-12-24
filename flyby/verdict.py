@@ -7,6 +7,7 @@ of the best place, this says how many wrong places as good as that one were to b
 
 When the start is known, many of them explain only one line. A single line is worth only so much, so these pile up just
 below that and would hide how far luck gets with two. They are left out, unless the best place explains only one itself.
+And whatever luck says, one plane alone is never enough for "located".
 """
 from dataclasses import dataclass
 
@@ -36,8 +37,10 @@ class Verdict:
 def by_luck(wrong, x):
     """How many wrong places with a value of x or more are to be expected. wrong: the values of the wrong places found.
     Their number falls exponentially, but a few values show only roughly how fast. Allowing for that, and for theory's
-    word that it falls at least by e per point (worth THEORY places), makes this a power of x."""
-    wrong = np.sort(np.asarray(wrong, float))[::-1][:TAIL + 1]
+    word that it falls at least by e per point (worth THEORY places), makes this a power of x. Places without a point
+    say nothing: they fit no better than any place does."""
+    wrong = np.asarray(wrong, float)
+    wrong = np.sort(wrong[wrong > 0])[::-1][:TAIL + 1]
     floor = wrong[-1] if len(wrong) else 0.0
     if x <= floor:
         return float((wrong >= x).sum())
@@ -63,24 +66,26 @@ def nothing(reason):
     return Verdict(NOT_LOCATED, reason, float("inf"), 0.0, np.array([], int))
 
 
-def decide(sky, places: Places):
-    """The verdict on the solved places, best first."""
+def decide(sky, places: Places, need=2):
+    """The verdict on the solved places, best first. need: fly-overs that had to fit at a place to be looked at."""
     if not len(places):
-        return nothing("no flight explains any of the fly-overs")
+        return nothing("nowhere do flights explain " + ("two of the fly-overs" if need > 1 else "any of the fly-overs"))
     best, explained = places.take(slice(0, 1)), (places.sample >= 0).sum(1)
     fits, elsewhere = int(explained[0]), _apart(places, best) > APART
     wrong = elsewhere & (_shared(sky, places, best) < RELATED) & (explained >= min(fits, 2))
-    luck = by_luck(places.value[wrong], best.value[0])
+    luck = by_luck(places.value[wrong], best.value[0]) if best.value[0] > 0 else float("inf")
     lead = float(best.value[0] - places.value[elsewhere].max(initial=0.0))
     rivals = np.flatnonzero(places.value > best.value[0] - LEAD)
-    heard = f"{fits} fly-overs fit the flights that passed there" if fits > 1 else "one fly-over fits a flight there"
-    if luck <= SURE and lead >= LEAD:
-        return Verdict(LOCATED, f"{heard}; luck does this well in {_one_in(luck)}", luck, lead, rivals[:1])
-    if luck <= SURE:
-        return Verdict(AMBIGUOUS, "more than one place explains the same planes", luck, lead, rivals)
-    if luck <= MAYBE:
+    heard = f"{fits} fly-overs fit the flights that passed there"
+    if luck > MAYBE:
+        return Verdict(NOT_LOCATED, "no place fits better than luck does", luck, lead, rivals)
+    if fits < 2:
+        return Verdict(AMBIGUOUS, "one fly-over fits a flight there, and one is too few to be sure", luck, lead, rivals)
+    if luck > SURE:
         return Verdict(AMBIGUOUS, f"{heard}, but luck does this well in {_one_in(luck)}", luck, lead, rivals)
-    return Verdict(NOT_LOCATED, "no place fits better than luck does", luck, lead, rivals)
+    if lead < LEAD:
+        return Verdict(AMBIGUOUS, "more than one place fits about as well", luck, lead, rivals)
+    return Verdict(LOCATED, f"{heard}; luck does this well in {_one_in(luck)}", luck, lead, rivals[:1])
 
 
 def _one_in(luck):

@@ -26,7 +26,7 @@ STANDS_OUT = 4.0               # standard deviations: a row that moves with the 
 IN_TUNE = 0.012                # and it must lie this close to a multiple of the plane's note
 FALSE_FINDS = 3.0              # a line is kept if luck makes fewer than this many as good per recording
 ROUNDS = 6
-MOST = 16                      # lines: the strongest ones
+MOST = 16                      # lines that are compared with the flights: the strongest ones
 SLOWEST = 0.45                 # m/s per s: slower falls than this are engines that wander
 
 
@@ -266,4 +266,4 @@ def find(picture):
         (v0, v1), (d0, d1) = templates.KEEP_SPEED, templates.KEEP_DISTANCE
         if f["sign"] > 0 and f["line"] and false_finds < FALSE_FINDS and v0 <= f["v"] <= v1 and d0 <= f["d"] <= d1:
             out.append(_measure(f["line"], f, false_finds))
-    return [line for line in out[:MOST] if line]
+    return [line for line in out if line]

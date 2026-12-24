@@ -21,7 +21,7 @@ What it does, in order:
   4. refuses to start without uv, aria2c (every download of ./locate goes through it) and bash;
   5. takes the clips one date after another. For each date it runs the first clip alone until the day's flights are on
      disk (parallel downloads of one day would collide), then the rest, at most `jobs` at once, each started only when
-     the free memory holds another clip (wait_for_memory); if two clips in a row end before the day is on disk,
+     the free memory holds another clip (wait_for_memory); if two clips in a row fail before the day is on disk,
      something they share is broken and the batch stops instead of failing every clip;
   6. writes, in DATA/blind_TAG/: plan.json, guard.txt, CLIP.locate.log per clip, summary.json (exit codes, wall
      times, peak memory of each clip's whole process tree, verdicts) and results.json (one entry per clip in
@@ -417,19 +417,24 @@ def locate_cmd(uv, clip, name, data, engine=DEFAULT_ENGINE, threads=None):
     return base + [audio, clip["date_utc"], "--name", name, "--data", str(data), *how]
 
 
+def outcome(data, name):
+    """What a finished run of flyby/ wrote, or None: no such run, or it was stopped while writing."""
+    try:
+        return json.loads((data / "results" / name / "outcome.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def answer(data, name):
     """(lat, lon, start_utc, verdict, source) of a finished run. The verdict's best place is its answer, also when the
     verdict is that nothing is certain. For v3.3 it is step 5's first finalist; with no finalist, the primary search's
     best candidate; with no holdout.json, step 4's best (as the TS03/TS05 run records did). A v3.3 run that ended
     before step 5 (too few fly-overs, or past the run limit: limit.py's stopped.json) has a verdict and no location:
     what its finished steps left behind is partial work, not an answer."""
-    try:
-        out = json.loads((data / "results" / name / "outcome.json").read_text())
+    if out := outcome(data, name):
         guess = out["guess"] or {}
         start = guess["start_utc"].replace(" ", "T") + "Z" if guess else None
         return guess.get("lat"), guess.get("lon"), start, f"{out['outcome']}: {out['reason']}", "best place"
-    except OSError:
-        pass                                           # not a run of flyby/
     w = data / "us" / name
     if (w / "stopped.json").is_file():
         return None, None, None, json.loads((w / "stopped.json").read_text())["verdict"], None
@@ -465,14 +470,6 @@ def answer(data, name):
     start = (dt.datetime.fromtimestamp(round(t), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
              if isinstance(t, (int, float)) else None)
     return best.get("lat"), best.get("lon"), start, verdict, source
-
-
-def seconds(data, name):
-    """How long a finished run of flyby/ took, s, or None when there is none."""
-    try:
-        return round(sum(json.loads((data / "results" / name / "outcome.json").read_text())["seconds"].values()))
-    except OSError:
-        return None
 
 
 # ----------------------------------------------------------------------------------------------------- runner
@@ -598,8 +595,8 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
                 if not is_warm:
                     if warm(j, data):
                         is_warm = True
-                    else:
-                        warm_fails += 1
+                    else:                              # exit 0: it needed no flights, because no plane was heard
+                        warm_fails = warm_fails + 1 if j.code else 0
                 if on_done:
                     on_done(j)
             if not is_warm and not running and warm_fails >= max_warmup_failures and pending:
@@ -623,6 +620,21 @@ def run_batch(jobs_list, n_jobs, env, data, warmup=True, poll_s=5.0, on_done=Non
         if old is not None:
             signal.signal(signal.SIGTERM, old)
     return done, pending
+
+
+def finished(jobs_list, data, batch, commit):
+    """The jobs that a batch of this commit finished before it was stopped. The outcomes of all others are deleted: if
+    their run fails now, an answer of another commit must not pass for this one's."""
+    resumed = json.loads(_read(batch / "plan.json") or "{}").get("commit") == commit
+    done = []
+    for j in jobs_list:
+        out = outcome(data, j.name) if resumed else None
+        if out:
+            j.code, j.t0, j.t1 = 0, 0, round(sum(out["seconds"].values()))
+            done.append(j)
+        else:
+            (data / "results" / j.name / "outcome.json").unlink(missing_ok=True)
+    return done
 
 
 def by_date(jobs_list):
@@ -755,12 +767,7 @@ def main(argv=None):
     if bad:
         fail("; ".join(bad), 1)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-    done = []                                          # what a batch of this commit finished before it was stopped
-    if json.loads(_read(batch / "plan.json") or "{}").get("commit") == head:
-        for j in jobs_list:
-            if (took := seconds(data, j.name)) is not None:
-                j.code, j.t0, j.t1 = 0, 0, took
-                done.append(j)
+    done = finished(jobs_list, data, batch, head)
     if done:
         print(f"run_blind: {len(done)} clip(s) already have an answer from this commit: "
               f"{', '.join(j.cid for j in done)}")

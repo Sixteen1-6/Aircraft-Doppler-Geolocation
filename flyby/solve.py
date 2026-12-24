@@ -296,7 +296,7 @@ def _solve(sky, heard, tables, notes, first, last, place, sample, shares, worth,
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
-def _unheard(sky, y, x, start, length, samples, who, chance):
+def _unheard(sky, y, x, start, length, samples, kept, who, chance):
     """Planes that passed the place during the recording and match no line: who (their closest samples) and chance, the
     ln(odds) that they are heard. A plane that circles counts once per AGAIN seconds, at its best moment. Returns how
     many there are, what they cost (the sum of ln(chance to miss them)), and how many should have been heard."""
@@ -330,32 +330,32 @@ def _unheard(sky, y, x, start, length, samples, who, chance):
                 if not matched:
                     who[n], chance[n] = i, match.odds(math.sqrt(d2), height, speed)
                     n += 1
-    cost, likely, kept = 0.0, 0, 0
-    while kept < n:                                    # the best of those left, and out with its other moments
-        best = kept
-        for u in range(kept, n):
+    cost, likely, done = 0.0, 0, 0
+    while done < n:                                    # the best of those left, and out with its other moments
+        best = done
+        for u in range(done, n):
             if chance[u] > chance[best]:
                 best = u
-        who[kept], who[best] = who[best], who[kept]
-        chance[kept], chance[best] = chance[best], chance[kept]
-        i = who[kept]
-        cost -= math.log1p(math.exp(chance[kept]))
-        likely += chance[kept] > 0
-        kept += 1
-        m = kept
-        for u in range(kept, n):
+        who[done], who[best] = who[best], who[done]
+        chance[done], chance[best] = chance[best], chance[done]
+        i = who[done]
+        cost -= match.silence(chance[done], kept)
+        likely += chance[done] > 0
+        done += 1
+        m = done
+        for u in range(done, n):
             k = who[u]
             if not (sky.flight[k] == sky.flight[i] and abs(sky.t[k] - sky.t[i]) < AGAIN):
                 who[m], chance[m] = k, chance[u]
                 m += 1
         n = m
-    return kept, cost, likely
+    return done, cost, likely
 
 
-def unheard(sky, y, x, start, length, samples):
+def unheard(sky, y, x, start, length, samples, kept=1.0):
     """_unheard for one place: samples, ln(odds), and the sum."""
     who, chance = np.empty(ROOM, np.int64), np.empty(ROOM)
-    n, cost, likely = _unheard(sky, y, x, start, length, samples, who, chance)
+    n, cost, likely = _unheard(sky, y, x, start, length, samples, kept, who, chance)
     return who[:n], chance[:n], cost, likely
 
 
@@ -374,8 +374,9 @@ def _distinct(y, x, start, most):
     return np.array(keep, int)
 
 
-def solve(sky, lines, tables, notes, candidates, starts, length, cores=1, most=1000):
-    """The best distinct places. starts: the earliest and latest start; length: of the recording, s."""
+def solve(sky, lines, tables, notes, candidates, starts, length, cores=1, most=1000, kept=1.0):
+    """The best distinct places. starts: the earliest and latest start; length: of the recording, s; kept: see
+    match.silence()."""
     heard, n = match.as_arrays(lines), len(candidates.value)
     place = np.column_stack([np.zeros(n), candidates.y, candidates.x, candidates.start]).astype(float)
     sample = np.full((n, len(lines)), -1, np.int64)
@@ -385,7 +386,7 @@ def solve(sky, lines, tables, notes, candidates, starts, length, cores=1, most=1
                     range(0, n, 500)))
         good = np.flatnonzero((place[:, 0] > 0) & (place[:, 3] >= starts[0] - 3) & (place[:, 3] <= starts[1] + 3))
         good = good[np.argsort(-place[good, 0], kind="stable")][:CHECKED]
-        missed = ex.map(lambda i: unheard(sky, *place[i, 1:], length, sample[i])[2:], good)
+        missed = ex.map(lambda i: unheard(sky, *place[i, 1:], length, sample[i], kept)[2:], good)
         missed = np.array(list(missed)).reshape(-1, 2)
     value = place[good, 0] + missed[:, 0]
     order = np.argsort(-value, kind="stable")

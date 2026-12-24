@@ -15,6 +15,7 @@ from scipy import signal
 from .units import BIN
 
 RATE = 2000                    # Hz, the sound is brought down to this: nothing above 850 Hz is used
+SHORTEST = 30.0                # s: shorter recordings are refused
 HOP = 0.5                      # s between columns
 LOW, HIGH = 36.0, 850.0        # Hz, from the slowest engine's note to where the harmonics drown
 PITCHES = int(math.log(HIGH / LOW) / BIN) + 1
@@ -33,10 +34,13 @@ def read(path):
         import imageio_ffmpeg
         exe = imageio_ffmpeg.get_ffmpeg_exe()
     command = [exe, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(4 * RATE), "-f", "f32le", "-"]
-    r = subprocess.run(command, capture_output=True)
+    r = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True)
     if r.returncode or not r.stdout:
         raise ValueError(f"ffmpeg cannot read {path}: {r.stderr.decode(errors='replace').strip()[-300:]}")
-    return signal.resample_poly(np.frombuffer(r.stdout, np.float32), 1, 4).astype(np.float32)
+    sound = signal.resample_poly(np.frombuffer(r.stdout, np.float32), 1, 4).astype(np.float32)
+    if len(sound) < SHORTEST * RATE:
+        raise ValueError(f"{path} is only {len(sound) / RATE:.0f} s long: a plane takes a minute or more to pass")
+    return sound
 
 
 @nb.njit(parallel=True, cache=True)

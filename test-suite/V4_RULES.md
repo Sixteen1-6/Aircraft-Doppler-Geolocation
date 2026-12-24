@@ -29,16 +29,20 @@ learned those clips, half of the new ones were set aside. This page is the rule 
 | Clips | What they can show |
 | --- | --- |
 | 22 build recordings: Oyster Bay, TS01 to TS10, 11 of TS21 to TS44 | that it works as meant. Their answers were used to build and correct it, so they are examples, not a test |
-| 13 check clips | whether it also works on recordings it was not built on |
-| 27 sealed clips, TS45 to TS71 | the same, run by people without the answers. Not run yet |
+| 13 check clips, set aside | whether it also works on recordings it was not built on. Not a blind test: some facts about them were seen (below) |
+| 27 sealed clips, TS45 to TS71 | the only blind test: run by others, who don't have the answers. Not run yet |
 
 ## What happened since
 
 - **The rule and the split have not changed.**
-- **One look at the key too many.** At 18:52 UTC a list for all of TS21 to TS44 was printed, the 13 check clips included:
-  each clip's kind, its number of fly-overs and how well its clock is known. No places and no start times. Nothing was
-  tuned on it, but it should not have happened.
-- **Version 3.3 on the check clips** is the code of main (commit c1deed3), run by the same person on the same questions.
+- **Two looks at the key too many.** Both lists were for all of TS21 to TS44, so the 13 check clips were among them.
+  Neither held places or start times, and nothing was tuned on them, but they should have stopped at the build clips.
+  - 17:30 UTC, three minutes before the rule was written: each clip's kind, when and how far away each of its planes
+    passed, and which clips share a recorder. So it was known which check clips have many fly-overs that can be used and
+    which have too few. The split did not use it: it takes every second recorder in the key's order.
+  - 18:52 UTC: each clip's kind, its number of fly-overs and how well its clock is known.
+- **Version 3.3 on the check clips** is the code of main (commit c1deed3), run on the same computer with the same questions.
   One of its 39 runs crashed (`step4_score.py`, when a single pair of flights is left). That output was opened to repair
-  the crash, and the run is repeated with the repair, because an answer is a fairer comparison than a crash. The other
+  the crash, and the run was repeated with the repair, because an answer is a fairer comparison than a crash. At 21:11
+  UTC all outputs were searched for one line, to see how many runs had reached version 3.3's limit of 25 minutes. The
   outputs stay ungraded until version 4 has made its run.

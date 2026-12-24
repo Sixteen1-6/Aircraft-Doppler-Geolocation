@@ -100,8 +100,11 @@ addEventListener("focusout", () => box.style.display = "none");
 // ---- the answer
 const g = D.guess, sign = {located: ["\u2713", "--good", "Located"], ambiguous: ["?", "--unsure", "Ambiguous"],
   "not located": ["\u2715", "--bad", "Not located"]}[D.outcome];
-add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC)`
-  + (D.given ? `, start given: ${D.given.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}` : ", nothing else given"));
+const known = [];
+if (D.starts) known.push(`started ${D.starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}`);
+if (D.area) known.push(`somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
+add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC). Given besides: ${known.join("; ") || "nothing"}.`);
+const country = D.area ? "the area that was given" : "the country";
 const chip = add(page, "div", {class: "chip"});
 add(chip, "span", {style: `background: var(${sign[1]})`}, sign[0]);
 chip.append(sign[2]);
@@ -156,7 +159,7 @@ function map(card) {
 
 // ---- the best places as dots: is one of them far from all others?
 function dots(card) {
-  const W = 500, H = 240, best = D.places[0].value, all = [best, ...D.values.filter(v => Math.abs(v - best) > 0.005)].slice(0, 100);
+  const W = 500, H = 240, all = D.values, best = all[0];
   const lo = Math.floor(Math.min(...all)) - 1, hi = Math.ceil(best) + 2, x = v => 10 + (v - lo) / (hi - lo) * (W - 20);
   const s = draw(card, "svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Points of the best hundred places"});
   const base = H - 34, wide = 0.5, stack = {};
@@ -181,8 +184,8 @@ if (D.places.length) {
   const row = add(page, "div", {class: "row"}), left = add(row, "div", {class: "card"}), right = add(row, "div", {class: "card"});
   map(left);
   add(right, "h3", {}, "Could it be luck?");
-  add(right, "p", {class: "small"}, "The search tried every spot of the country, so it always finds places that fit a little. At most one is right: "
-    + "the others show how far luck gets in this recording. These are the hundred best.");
+  add(right, "p", {class: "small"}, `The search tried every spot of ${country}, so it always finds places that fit a little. At most one is right: `
+    + `the others show how far luck gets in this recording. ${D.values.length < 100 ? "These are all that were found." : "These are the hundred best."}`);
   dots(right);
   const rival = D.places.find(p => p.away > 2);
   add(right, "p", {class: "small", style: "margin-top: 12px"}, (D.luck === null ? "" : D.luck < 0.001 ? "A wrong place this good turns up in less than 1 recording in 1000. "
@@ -196,7 +199,8 @@ if (D.places.length) {
 if (D.picture) {
   add(page, "h2", {}, "What was heard");
   add(page, "p", {}, `The whole recording as a picture: time runs to the right, pitch upwards, and dark means louder than its surroundings. `
-    + (D.fly_overs.length ? `A plane that passes draws falling lines, one for each harmonic of its engine. The program found ${D.fly_overs.length}.` : "No line falls the way a passing plane's does."));
+    + (D.heard ? `A plane that passes draws falling lines, one for each harmonic of its engine. The program found ${D.heard} fly-over${D.heard > 1 ? "s" : ""}`
+      + (D.heard > D.fly_overs.length ? ` and compared the ${D.fly_overs.length} clearest with the flights.` : ".") : "No line falls the way a passing plane's does."));
   const L = 44, W = 1080, H = 380, card = add(page, "div", {class: "card wide"}), x = t => L + t / D.length * (W - L);
   // the numbers stand above the picture, one below the other where fly-overs are close in time
   const last = [], level = {};
