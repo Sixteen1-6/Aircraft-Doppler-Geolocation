@@ -9,7 +9,7 @@ Recordings and data are not covered by it: each keeps its owner's terms.
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/) (`afg`) | AlanBacker | MIT, copyright 2026 AlanBacker: its [own LICENSE file](audio-flyover-geolocation/LICENSE) stays with it |
 | Parts of [`seismic-enf/`](seismic-enf/) (reading seismometer files, tracking the hum, comparing stations) | [Provenance](https://github.com/jdak907/provenance), Jeff Dumps | MIT, copyright 2026 Jeff Dumps: its notice is in the [LICENSE file](seismic-enf/LICENSE) there |
 | Everything else in the code | the authors in this repository's commit history | MIT |
-| Flight history | [adsb.lol](https://www.adsb.lol/docs/open-data/historical/) and its volunteer receivers | ODbL 1.0: credit adsb.lol when you publish a result |
+| Flight history | [adsb.lol](https://www.adsb.lol/docs/open-data/historical/) and its volunteer receivers | ODbL 1.0: credit adsb.lol when you publish a result. The packed days in [`flight-data/`](flight-data/) are a changed copy, under the same licence |
 | Aircraft types | [tar1090-db](https://github.com/wiedehopf/tar1090-db) | see that repository |
 | Ground heights | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) | see the attribution its page asks for |
 | Ground motion for the grid logs in [`sound-cues/`](sound-cues/) | the seismic networks each log's JSON file lists, through EarthScope, SCEDC and NCEDC | credit [those networks](https://www.fdsn.org/networks/) when you publish a result |

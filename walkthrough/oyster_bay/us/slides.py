@@ -217,6 +217,7 @@ def us_sample(n_keep=400_000):
     path = adsb.cache_path(common.DATE, common.CONUS)
     with np.load(path, allow_pickle=False) as f:
         start, typ, cat = f["start"], f["type"], f["cat"]
+        jets = "without" not in f.files                        # a day from flight-data has no positions of jets
     table = adsb.type_table()
     cls_air = np.array([CLASSES.index(adsb.classify(str(t), str(c), table)) for t, c in zip(typ, cat)], np.int8)
     lat, lon, row = [], [], []
@@ -240,7 +241,7 @@ def us_sample(n_keep=400_000):
     row = np.concatenate(row)
     air = np.searchsorted(start, row, side="right") - 1
     d = {"lat": np.concatenate(lat), "lon": np.concatenate(lon), "cls": cls_air[air], "n_pts": np.int64(n),
-         "n_air": np.int64(start.size), "air_by_class": np.bincount(cls_air, minlength=4)}
+         "n_air": np.int64(start.size), "air_by_class": np.bincount(cls_air, minlength=4), "jets": jets}
     np.savez(out, **d)
     return d
 
@@ -544,15 +545,17 @@ def main():
     if us is not None:
         c = us["cls"]
         nb = us["air_by_class"]
+        jets = bool(us.get("jets", True))
         map_fig(F("flights.png"),
-                f"every aircraft position over the US on {common.DATE} (1 in {int(us['n_pts']) // len(c):,} drawn)",
+                f"every aircraft position over the US on {common.DATE}{'' if jets else ', without known jets'} "
+                f"(1 in {int(us['n_pts']) // len(c):,} drawn)",
                 CONUS_BOX, [dict(lat=us["lat"][c == 0], lon=us["lon"][c == 0], s=0.15, c="#8a8a8a", alpha=.35,
-                                 label=f"jets ({nb[0]:,} aircraft)"),
+                                 label=f"jets ({nb[0]:,} aircraft{'' if jets else ', most not drawn'})"),
                             dict(lat=us["lat"][c != 0], lon=us["lon"][c != 0], s=0.25, c="#2a6fdb", alpha=.5,
                                  label=f"propeller, rotor, unknown ({nb[1] + nb[2] + nb[3]:,})")])
         deck.append(S("4 · Every flight that day", "flights.png", [
-            f"adsb.lol's record of the whole day: {int(us['n_air']):,} aircraft, {int(us['n_pts']):,} positions over "
-            "the continental US.",
+            f"adsb.lol's record of the whole day: {int(us['n_air']):,} aircraft, {int(us['n_pts']):,} positions "
+            f"{'' if jets else 'of those that are not known jets '}over the continental US.",
             "Jets (grey) are set aside: the recording's tones are propeller planes. The rest (blue) is resampled every "
             "4 s, and only pieces fast enough for E1 or E2 go on."],
             nums=[(n, f"{nb[i]:,} aircraft") for i, n in enumerate(CLASSES)]
