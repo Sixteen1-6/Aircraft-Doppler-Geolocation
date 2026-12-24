@@ -48,7 +48,7 @@ aircraft["reg"][k], aircraft["type"][k], points[first:first + n]
 
 The workflow [`flight-data.yml`](../.github/workflows/flight-data.yml) packs days on GitHub's machines and stores them.
 Under Actions choose *flight-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
-already, so after a failure just start it again. adsb.lol publishes a day one or two days later. Afterwards
+already, so after a failure just start it again; tick *again* to replace stored days instead. adsb.lol publishes a day one or two days later. Afterwards
 `python flight-data/build.py index` brings `index.csv` up to date.
 
 If the files ever have to move, change `HOME` in [`packed.py`](../flyover-locate/flyloc/packed.py): it is the only place

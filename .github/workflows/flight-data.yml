@@ -1,6 +1,6 @@
 # Packs days of flight data and stores them in this repository's Releases (flight-data/README.md). Start it by hand
 # under Actions, with the first and the last day. Days that are stored already are skipped, so after a failure or a
-# stop just start it again; to add new days, start it with a later last day.
+# stop just start it again; to add new days, start it with a later last day. "again" replaces stored days.
 name: flight-data
 
 on:
@@ -12,6 +12,10 @@ on:
       last:
         description: Last day (YYYY-MM-DD)
         required: true
+      again:
+        description: Store these days again, in place of the files that are there
+        type: boolean
+        default: false
 
 permissions:
   contents: write                       # the Releases
@@ -27,6 +31,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       FIRST: ${{ inputs.first }}
       LAST: ${{ inputs.last }}
+      AGAIN: ${{ inputs.again && '--again' || '' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install "numpy>=1.26"
@@ -38,7 +43,7 @@ jobs:
           done
       - id: missing
         run: |
-          groups=$(python flight-data/build.py missing "$FIRST" "$LAST")
+          groups=$(python flight-data/build.py missing "$FIRST" "$LAST" $AGAIN)
           echo "$groups"
           echo "groups=$groups" >> "$GITHUB_OUTPUT"
 
