@@ -171,37 +171,60 @@ recipe and nothing by hand, and the search was run again on the others, which co
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | the 11 older recordings | the 11 newer ones | 33 | 9 | 8 | 0 | 1 | 0 of 66 |
 | the 11 newer ones | the 11 older ones | 33 | 30 | 24 | 0 | 0 | 1 of 55 |
-| 12, every second microphone | the other 10 | 20 | 13 | 12 | 0 | 0 | 0 of 50 |
-| the other 10 | those 12 | 24 | 14 | 15 | 0 | 0 | 0 of 60 |
+| 12, every second microphone | the other 10 | 30 | 19 | 18 | 0 | 0 | 0 of 50 |
+| the other 10 | those 12 | 36 | 20 | 21 | 0 | 0 | 0 of 60 |
 
 "Before" is the program as it is, with numbers from all 22 recordings; "after" uses the first group only.
 
-Recordings that had no part in the numbers do about as well: in the two mixed halves together 27 right answers before and
-27 after. Only the newer recordings are too few to measure from. They hold 19 planes that can be matched with a line, the
-older ones 49, and with numbers from those 19 the older recordings lose 6 of their 30 right answers. Even then they do far
-better than the newer ones. So the older recordings are easier because of their planes, not because the numbers were
-measured on them.
+Recordings that had no part in the numbers do as well: the two mixed halves together gave 39 right answers of 66 before
+and 39 after, from the date alone 12 of 22 both times, and none was wrong. Only the newer recordings are too few to
+measure from. They hold 19 planes that can be matched with a line, the older ones 49, and with numbers from those 19 the
+older recordings lose 6 of their 30 right answers. Even then they do far better than the newer ones. So the older
+recordings are easier because of their planes, not because the numbers were measured on them.
 
 Both wrong answers have one cause. The recipe also picks anew how luck is estimated, and what it picks leans on the 10 to 15
 best wrong places, where the program takes 50 and lets theory have a say. From so few places, a gap of a few points already
-looks very rare. With the program's own rule for luck, all four trials are free of wrong answers, and they give 7, 23, 12
-and 13 right ones. But that rule was picked with all 22 recordings in view, so the table is the fairer measure.
+looks very rare. With the program's own rule for luck, all four trials are free of wrong answers, and they give 7, 23, 18
+and 19 right ones. But that rule was picked with all 22 recordings in view, so the table is the fairer measure.
 
 This tests the numbers, not the design. What is measured and how it is put together was decided with all 22 recordings in
 view; only recordings that nobody looked at can test that.
 
-**Moved up and down.** Every number that was measured or set by hand was made smaller and larger, one at a time, and all
-198 questions were judged again.
+**Moved up and down.** 21 numbers that were measured or set by hand were made smaller and larger, one at a time, most of
+them to 0.7 and 1.4 times their value. After each change the best 400 places of every question were worked out and judged
+again, on the code as it was before the last changes (with 20,000 random planes). As it was, 38 of 66 answers were right
+and "located", none was wrong.
 
-Half of this is done, on the code as it was before the last changes (with 20,000 random planes): how well a plane has to
-fit, how many passing planes are heard, which lines are planes, which engine hums at which pitch, and everything the
-verdict rests on, each at about 0.7 and 1.4 times its value. Of 1,776 answers, 73 got another verdict: 4 in 100. The right
-"located" answers stayed between 36 and 39 of 66; as it was, there were 38. One wrong place came out as "located", with
-other random planes, and 2 of 3,527 answers to questions that have no right one. What hurts most is to replace all four
-measured tables by round guesses at once: 31 right answers are left, and still none is wrong.
+| What was moved | Answers with another verdict | Located, right | Located, wrong |
+| --- | --- | --- | --- |
+| how well a plane has to fit, and gaps in its data: 5 numbers | 35 of 660 | 35 to 39 | 0 |
+| which of the planes that pass are heard: 4 numbers | 16 of 528 | 37 to 39 | 0 |
+| which lines are planes near by, and engine notes: 3 numbers | 14 of 396 | 37 to 39 | 0 |
+| which lines are found, and how many are compared: 5 numbers | 30 of 660 | 35 to 39 | 1 |
+| how luck is judged, and the bars for "located": 4 numbers | 13 of 528 | 36 to 39 | 0 |
+| the random planes: 3 other draws | 7 of 198 | 36 to 38 | 1 |
+| engine notes left out | 4 of 66 | 38 | 0 |
+| all measured tables fitted again by a fixed recipe | 1 of 66 | 39 | 0 |
+| all measured tables replaced by round guesses, at once | 16 of 66 | 31 | 0 |
 
-The tolerances of a fit and the numbers that decide which lines are found are still being measured. Their results will be
-added here.
+So no single number carries the result. 4 answers in 100 got another verdict, nearly always the one next to it. Two wrong
+places came out as "located": one with other random planes, which is a reason why a run now uses five times as many, and
+one when lines were followed further into the noise. That question stands just short of the bar as it is, with luck of 1 in
+39 where 1 in 50 is asked for. Of 5,852 answers to questions without a right one, 10 came out as "located", 9 of them to
+one question that is as close to the bar.
+
+What hurts most is to replace all four measured tables by round guesses at once. Even then 31 right answers are left, and
+none is wrong.
+
+Some numbers decide which lines and spots get into the search at all, and the best 400 places can't show what that does. So
+the whole country was searched again with four of them made smaller and larger, for the 11 newer recordings: how far a line
+is followed into the noise, how clearly a harmonic must stand out, how far away a plane is still looked for, and how many
+spots are worked out exactly (the last two aren't among the 21). 9 of 177 answers got another verdict, and one right
+"located" became "ambiguous". The only wrong place was the one described above, and of 220 answers to questions without a
+right one none was "located".
+
+Not moved were the settings of the search that finds a falling line in the first place, the limits for how slow and how
+much out of tune a line may be, and the numbers for narrow questions.
 
 ## Does it stay quiet when every answer is wrong?
 
@@ -369,7 +392,8 @@ simulated sound. They decide which lines are found, not where a recording is pla
 gets. These decide what "good" means, and they come from the recording and the day at hand, never from another clip.
 
 **Chosen for speed.** One spot every 500 m, the best 200,000 of them worked out exactly, and 100,000 random planes, because
-the time allows that many.
+the time allows that many. Working out 140,000 or 280,000 spots instead changed no verdict on the 7 newer recordings that
+have so many.
 
 **Chosen as odds.** "Located" needs luck to do as well at most once in 50 recordings, and the best place to be 3 points
 ahead of the next one. If the points were exact odds, 3 of them would be 20 to 1. They aren't quite: luck alone came out 3
