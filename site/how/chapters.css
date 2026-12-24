@@ -366,7 +366,7 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 #tests [data-s=hit] { color: var(--you) }
 
 /* numbers that change in place: room for the widest, and for the longest usual answer beside them */
-#hum .readouts { display: grid; grid-template-columns: 9.4em 9.4em; column-gap: 22px }
+#hum .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 9.4em)); column-gap: 22px }
 #hum .choice i { font-style: normal }
 
 /* the other sounds */
