@@ -19,7 +19,7 @@
 # reserve_mem_gb = 4           # memory left for everything else, GB (default 10 %, at least 2)
 # min_threads = 2              # fewest threads per clip when choosing jobs
 # data = "~/flyover-data"      # data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)
-# tag = "v40"                  # run names are CLIP_TAG (default: the engine's version without dots)
+# tag = "v41"                  # run names are CLIP_TAG (default: the engine's version without dots)
 # allow_known_history = true   # pass --allow-known-history to blind_check.sh (needed on a clone of main)
 # caffeinate = true            # macOS: keep the machine awake while the batch runs
 # warmup = true                # one clip first until the day's flights are on disk, then the rest

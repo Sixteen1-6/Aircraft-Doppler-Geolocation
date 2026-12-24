@@ -225,23 +225,6 @@ def _new_finds(search, picture, scores, level_of_luck):
     return new
 
 
-def _search_again(search, scores, spans, length):
-    """Run the templates again where something was blanked."""
-    joined = []
-    for a, b in sorted((a - templates.REACH_T, b + templates.REACH_T) for a, b in spans):
-        if joined and a <= joined[-1][1]:
-            joined[-1][1] = max(b, joined[-1][1])
-        else:
-            joined.append([a, b])
-    search.merge()
-    for a, b in joined:
-        for (scale, rising), (score, which) in scores.items():
-            hop = HOP * templates.SCALES[scale][0]
-            part = slice(int(max(a, 0) / hop), min(len(score), math.ceil(min(b, length) / hop)))
-            new_score, new_which = search.run(scale, rising, a, b)
-            score[part], which[part] = new_score[part], new_which[part]
-
-
 def find(picture):
     """The fly-overs in a picture, strongest first."""
     search, left = templates.Search(picture.copy()), picture.copy()
@@ -259,7 +242,8 @@ def find(picture):
         if not new:
             break
         found += new
-        _search_again(search, scores, [f["span"] for f in new], len(picture) * HOP)
+        search.merge()
+        scores = {which: search.run(*which, [f["span"] for f in new]) for which in scores}
     luck, out = level_of_luck(), []
     for f in sorted(found, key=lambda f: -f["first_score"]):
         false_finds = luck[f["scale"]](f["score"]) * len(scales)

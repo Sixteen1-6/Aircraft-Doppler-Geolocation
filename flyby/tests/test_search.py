@@ -54,6 +54,18 @@ def test_a_rough_candidate_is_enough(search, whole_day, place):
         assert away(found, place) < 60 and found.value[0] == pytest.approx(whole_day.value[0], abs=0.3)
 
 
+def test_lines_that_fit_alone_are_passed_over(search, monkeypatch):
+    """The sweep doesn't work out how well a line fits where no other fits at the same start. That loses nothing."""
+    def spots():
+        c = sweep.sweep(search.day, search.sky, search.lines, search.tables, search.notes, run.WHOLE_DAY[0], LENGTH,
+                        area=BOX)
+        return c.found, c.y, c.x, c.start, c.value
+
+    quick = spots()
+    monkeypatch.setattr(sweep, "_company", lambda tests, pair_open: pair_open.fill(0xFFFF))
+    assert quick[0] > 100 and all(np.array_equal(a, b) for a, b in zip(quick, spots()))
+
+
 def test_unheard_planes_cost(search, place):
     """The same place without two of its lines: their planes now count as not heard."""
     y, x = place

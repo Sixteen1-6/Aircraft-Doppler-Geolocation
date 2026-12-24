@@ -27,8 +27,9 @@ It needs a recording of some ten minutes or more in which propeller planes can b
 least and better four, and the UTC date on which it started. Jets don't help.
 
 It needs uv (https://docs.astral.sh/uv/) and aria2 (`apt install aria2`, `brew install aria2`, `winget install
-aria2.aria2`). uv installs the Python packages and ffmpeg on the first run; aria2 downloads the flights of the day (2 to
-4 GB, once per date) and the heights of the ground (70 MB, once). On Windows: `uv run --script locate AUDIO DATE`.
+aria2.aria2`). uv installs the Python packages and ffmpeg on the first run; aria2 downloads the flights of the day (100
+to 170 MB for a day of 2025 or 2026, else 2 to 4 GB; once per date) and the heights of the ground (70 MB, once). On
+Windows: `uv run --script locate AUDIO DATE`.
 
 INPUT.json holds "audio" and "date", and whatever else is known:
 

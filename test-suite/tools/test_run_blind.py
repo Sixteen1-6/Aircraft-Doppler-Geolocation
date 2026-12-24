@@ -183,14 +183,14 @@ def test_another_suite(tmp_path, monkeypatch, capsys):
     how = ["--suite", str(suite), "--data", str(tmp_path / "data"), "--dry-run"]
     assert rb.main(how) == 0
     out = capsys.readouterr().out
-    assert "2 clip(s) TS901, TS902;" in out and f"{suite}/clips/TS902.flac 2024-04-08 --name TS902_v40" in out
+    assert "2 clip(s) TS901, TS902;" in out and f"{suite}/clips/TS902.flac 2024-04-08 --name TS902_v41" in out
     assert rb.main(["TS902", *how]) == 0 and "1 clip(s) TS902;" in capsys.readouterr().out
     monkeypatch.setattr(rb.shutil, "which", lambda t: f"/bin/{t}")
     monkeypatch.setattr(rb.subprocess, "run", lambda *a, **k: argparse.Namespace(returncode=0, stdout="ok", stderr=""))
     with pytest.raises(SystemExit):
         rb.main(how[:-1])                                              # its clips aren't there
     assert "TS901.flac is missing" in capsys.readouterr().err
-    assert [p.name for p in (tmp_path / "data").iterdir()] == ["blind_v40_more-clips"]
+    assert [p.name for p in (tmp_path / "data").iterdir()] == ["blind_v41_more-clips"]
     (suite / "sealed").mkdir()
     (suite / "sealed" / "answer_key.json").write_text("{}")
     with pytest.raises(SystemExit):
@@ -425,7 +425,7 @@ def test_dry_run_prints_plan(capsys, monkeypatch):
     assert rb.main(["TS11-TS12", "--cores", "8", "--mem-gb", "32", "--dry-run", "--data", "/tmp/fd"]) == 0
     out = capsys.readouterr().out
     assert "2 clip(s) TS11, TS12; engine v4, 2 at once, 3 cores each" in out
-    assert "--name TS11_v40 --data /tmp/fd --cores 3" in out
+    assert "--name TS11_v41 --data /tmp/fd --cores 3" in out
     assert rb.main(["TS11", "--engine", "v3.3", "--dry-run", "--data", "/tmp/fd"]) == 0
     assert "--name TS11_v33 --data /tmp/fd --engine v3.3" in capsys.readouterr().out
     with pytest.raises(SystemExit):

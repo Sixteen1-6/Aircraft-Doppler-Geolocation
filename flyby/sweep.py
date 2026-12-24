@@ -40,7 +40,8 @@ BLOCKS = 300
 UNHEARD = 0.5                  # a plane not heard counts half here, because solve.py may still find its line
 ENOUGH, SHORT = 4.0, 7200.0    # sums below ENOUGH are dropped at once, unless less than SHORT s of starts are allowed
 KEEP = 200_000                 # candidates handed on
-ROOM_PAIRS, ROOM_VOTES, ROOM_SPOTS = 12_000_000, 6_000_000, 400_000       # memory per core and band
+ROOM_PAIRS, ROOM_TESTS, ROOM_VOTES, ROOM_SPOTS = 12_000_000, 24_000_000, 6_000_000, 400_000     # per core and band
+assert BAND * COLUMNS < 1 << 18 and MOST <= 16 and ROOM_PAIRS < 1 << 24                         # see _company()
 
 
 @dataclass
@@ -155,14 +156,17 @@ def _meet(sky, flights, first, end, row0, row1, starts, length, kept, cosines, q
 
 
 @nb.njit(cache=True, nogil=True, fastmath=True, error_model="numpy")
-def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines, shapes, table, least, notes, vote_cell,
-          vote_t, vote_line, vote_i, vote_value):
+def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines, shapes, table, least, notes, tests,
+          pair_open, vote_cell, vote_t, vote_line, vote_i, vote_value):
     """Lays the curves of the listed pairs on all lines. Each match worth something is a vote: cell, start, line,
     sample, worth. Returns how many there are.
 
+    With room in tests, it only looks which lines are as steep as each curve and at which start the two would meet, and
+    lists that there for _company. Otherwise it lays each curve on the lines whose bit is set in pair_open.
+
     The loops over points and lines have fixed lengths, so that they run in vector registers."""
     steep, when, level, close, strength = shapes
-    lines, samples, n = len(heard.t), len(sky.t), 0
+    lines, samples, n, glance = len(heard.t), len(sky.t), 0, len(tests) > 0
     one, zero, quarter = np.float32(1), np.float32(0), np.float32(0.25)
     gentlest = steep[:, :lines].min() - 0.5
     track = np.empty((3, 7, POINTS), np.float32)       # per scale: x, y, h, vx, vy, vz, t around the sample
@@ -174,6 +178,8 @@ def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines,
     early, late = np.float32(starts[0]), np.float32(starts[1])
     last = -1
     for p in range(pairs):
+        if not glance and pair_open[p] & 0xFFFF == 0:
+            continue
         i, cell, far = pair_i[p], pair_cell[p], math.exp(pair_far[p])
         if i != last:
             last, v2 = i, sky.vx[i] ** 2 + sky.vy[i] ** 2
@@ -239,6 +245,13 @@ def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines,
             any_line += open_[j]
         if any_line == zero:
             continue
+        if glance:
+            for j in range(lines):
+                if open_[j] != zero:
+                    if n < len(tests):
+                        tests[n] = ((cell << 17 | int(start[j] - early)) << 4 | j) << 24 | p
+                    n += 1
+            continue
         # the share of each line: first where the engine's note lies, with twice the tolerance, then how much is on it
         for u in range(POINTS):
             k = int(at[u] - moment + np.float32(200.5)) - 200 + SIDE
@@ -281,7 +294,7 @@ def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines,
         chance = match.odds(far, float(sky.h[i]) - ear, math.sqrt(v2))
         kind = sky.kind[sky.flight[i]]
         for j in range(lines):
-            if open_[j] == zero:
+            if open_[j] == zero or not (pair_open[p] | pair_open[p] >> 16) >> j & 1:
                 continue
             value = match.look_up(table[j], min(1.0, got[j])) + match.note_worth(notes, kind, heard.spacing[j], SHIFTS)
             if value >= GOOD:
@@ -290,6 +303,24 @@ def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines,
                     vote_value[n] = value + chance
                 n += 1
     return n
+
+
+@nb.njit(cache=True, nogil=True)
+def _company(tests, pair_open):
+    """Sets the bits in pair_open of the lines that have company: another line with another plane at the same cell and
+    start. A plane makes one line, the one it fits better. So the lines that it may make instead are set too, 16 bits
+    higher. tests: in order, each made of cell, start (s), line and pair, 18, 17, 4 and 24 bits."""
+    for a in range(len(tests)):
+        line, pair = 1 << (tests[a] >> 24 & 15), tests[a] & 0xFFFFFF
+        b = a + 1
+        while b < len(tests) and (tests[b] >> 28) - (tests[a] >> 28) <= AGREE + 1:
+            line_b, pair_b = 1 << (tests[b] >> 24 & 15), tests[b] & 0xFFFFFF
+            if pair == pair_b:
+                pair_open[pair] |= (line | line_b) << 16
+            elif line != line_b:
+                pair_open[pair] |= line
+                pair_open[pair_b] |= line_b
+            b += 1
 
 
 @nb.njit(cache=True, nogil=True)
@@ -350,6 +381,7 @@ class _Room:
     def __init__(self):
         whole, real = np.int32, np.float32
         self.pairs = [np.empty(ROOM_PAIRS, kind) for kind in (whole, whole, real)]
+        self.tests, self.pair_open = np.empty(ROOM_TESTS, np.int64), np.empty(ROOM_PAIRS, np.uint32)
         self.votes = [np.empty(ROOM_VOTES, kind) for kind in (whole, real, np.int8, whole, real)]
         self.spots = [np.empty(ROOM_SPOTS, kind) for kind in (np.int64, real, real)]
         self.quiet = np.zeros((BLOCKS, BAND * COLUMNS), np.uint8)
@@ -374,6 +406,7 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=N
     t0, t1 = np.minimum.reduceat(day.t, day.first), np.maximum.reduceat(day.t, day.first)
     during = (t1 > starts[0] - 60) & (t0 < starts[1] + length + 60)
     wide = (starts[0] - 8.0, starts[1] + 8.0)
+    blocks = slice(max(0, int((starts[0] - 60) / QUIET)), int((starts[1] + length + 60) / QUIET) + 1)       # in use
     rooms = queue.Queue()
     for _ in range(cores):
         rooms.put(_Room())
@@ -383,14 +416,24 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=N
         flights = np.flatnonzero((north > row0 * STEP - REACH) & (south < row1 * STEP + REACH) & during)
         room = rooms.get()
         try:
-            room.quiet[:], room.latest[:] = 0, -1
+            room.quiet[blocks], room.latest[:] = 0, -1
             pairs = _meet(sky, flights, day.first, day.end, row0, row1, wide, length, kept, cosines, room.quiet,
                           room.latest, *room.pairs)
-            votes = _vote(sky, heard, *room.pairs, min(pairs, ROOM_PAIRS), row0, wide, cosines, shapes, table, least,
-                          notes, *room.votes)
+            listed = min(pairs, ROOM_PAIRS)
+            vote = lambda tests: _vote(sky, heard, *room.pairs, listed, row0, wide, cosines, shapes, table, least,
+                                       notes, tests, room.pair_open, *room.votes)
+            tests = vote(room.tests) if need > 1 else 0
+            if 0 < tests <= ROOM_TESTS:                # how well a line fits matters only where another one does too
+                room.tests[:tests].sort()
+                room.pair_open[:listed] = 0
+                _company(room.tests[:tests], room.pair_open)
+            else:
+                room.pair_open[:listed] = 0xFFFF
+            votes = vote(room.tests[:0])
             full = pairs > ROOM_PAIRS or votes > ROOM_VOTES
             cell, start, line, i, value = (v[:min(votes, ROOM_VOTES)] for v in room.votes)
-            order = np.argsort(cell.astype(np.int64) << 20 | ((start + 5000) * 8).astype(np.int64))
+            order = np.argsort(cell.astype(np.int64) << 32 | ((start.astype(float) + 5000) * 4096).astype(np.int64),
+                               kind="stable")          # so that every computer comes to the same order
             passed = day.flight[i].astype(np.int64) * 4096 + (day.t[i] / 60).astype(np.int64)
             k = _add_up(order, cell, start, line, passed, value, len(lines), need, room.quiet, length, enough,
                         *room.spots)

@@ -145,3 +145,7 @@ and never runs version 4 on them, because every place it named there is now know
   the crash, and the run was repeated with the repair, because an answer is a fairer comparison than a crash. At 21:11
   UTC all outputs were searched for one line, to see how many runs had reached version 3.3's limit of 25 minutes. The
   outputs stayed ungraded until version 4 had made its run.
+- **Version 4.1 is the same search, made faster.** It came after all the runs on this page, which belong to version 4.0,
+  commit `bb07702`. On the 198 questions about the build recordings it gives the same verdict and the same first place
+  every time. Neither the 13 check clips nor the sealed ones were run again for it. Because `flyby/` has changed, the 13
+  count as build clips from now on, as said above.

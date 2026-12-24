@@ -55,7 +55,7 @@ test-suite/blind.local.toml (git-ignored: one machine's settings), ~/.config/fly
     reserve_mem_gb    --reserve-mem-gb G      BLIND_RESERVE_MEM_GB      10 % of memory, at least 2
     min_threads       --min-threads N         BLIND_MIN_THREADS         2
     data              --data DIR              BLIND_DATA                $WALK_DATA, $FLYOVER_DATA, ~/flyover-data
-    tag               --tag TAG               BLIND_TAG                 the engine's version without dots (v40, v33)
+    tag               --tag TAG               BLIND_TAG                 the engine's version without dots (v41, v33)
     allow_known_history --allow-known-history BLIND_ALLOW_KNOWN_HISTORY false
     caffeinate        --no-caffeinate         BLIND_CAFFEINATE          true (macOS: keeps the machine awake)
     warmup            --no-warmup             BLIND_WARMUP              true
@@ -379,7 +379,7 @@ def size(n_clips, cores, mem_gb, mem_per_clip_gb=MEM_PER_CLIP_GB[OLD], reserve_c
 # -------------------------------------------------------------------------------------------------- pipeline
 
 def pipeline_tag(engine):
-    """'v33' for the engine whose code says "v3.3", 'v40' for "4.0": read as text (no imports)."""
+    """'v33' for the engine whose code says "v3.3", 'v41' for "4.1": read as text (no imports)."""
     path, name = VERSIONS[engine]
     m = re.search(rf'^{name}\s*=\s*"v?([^"]+)"', _read(path) or "", re.M)
     return "v" + re.sub(r"[^A-Za-z0-9_-]", "", m.group(1)) if m else "blind"
@@ -671,7 +671,7 @@ def parse_args(argv=None):
     ap.add_argument("--reserve-mem-gb", type=float, help="memory left free for the rest of the machine, GB")
     ap.add_argument("--min-threads", type=int, help="fewest cores per clip when sizing jobs (default 2)")
     ap.add_argument("--data", help="data folder (default $WALK_DATA, $FLYOVER_DATA, ~/flyover-data)")
-    ap.add_argument("--tag", help="run names are CLIP_TAG (default: the engine's version, e.g. v40)")
+    ap.add_argument("--tag", help="run names are CLIP_TAG (default: the engine's version, e.g. v41)")
     ap.add_argument("--allow-known-history", action="store_const", const=True, default=None,
                     help="pass --allow-known-history to blind_check.sh (record it in each RUN.md)")
     ap.add_argument("--no-caffeinate", dest="caffeinate", action="store_const", const=False, default=None,
