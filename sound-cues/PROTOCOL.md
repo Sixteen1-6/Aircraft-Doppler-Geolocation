@@ -89,3 +89,22 @@ given the sound and the date only, with commit 2ff73d7 of the search on one 4-co
 
 **What this can't show.** The search was built on these 11 clips, and the hum clock was tried on them too. So this shows
 whether the two work together as meant, not how often they are right on other recordings.
+
+### Added after seeing those results, 2026-12-24
+
+The fourth condition was **not met**. With hums that were wrong on purpose, 1 of the 11 clips (TS32) was "located" at a
+wrong place: two fly-overs happened to fit planes on the wrong grid at the wrong hour, with luck put at 1 in 92. The rule
+above allows for this (step 3: luck of up to 1 in 50 when the hum is wrong), the fourth condition did not. They
+contradicted each other from the start, and one draw per clip can't tell bad luck from a rule that is too loose.
+
+So one more measurement, with nothing in the rule changed: **18 wrong hums for each of the 11 clips**, 6 on each grid,
+drawn the same way (1 to 6 hours off, seed: the clip's name and the number), 198 in all. Counted: how many call a wrong
+place "located".
+
+- At most 1 in 50 is what the search promises. If the count fits that (7 or fewer of 198; 8 or more would come up by chance
+  less than once in 20 times), step 3 stays as it is, and the page says that a wrong hum can lead to a wrong "located" and how
+  often.
+- If there are more, step 3 is too loose: the hum may then guide the search only together with a whole search, and must not
+  be used alone.
+
+This second test was thought of after the first one failed. Whoever reads the result should know that.
