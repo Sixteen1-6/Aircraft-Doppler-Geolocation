@@ -56,6 +56,16 @@ learned those clips, half of the new ones were set aside. This page is the rule 
   to compare with carries no number for luck any more (each of these questions has more than 100); an error message for
   files that aren't a recording; and a sentence on the report page. An auditor asked 64 of the questions again on another
   machine with the last of these changes in, and got the same answers, to the digit.
+- **How the run on the check clips is done, written down before it began.**
+  - `./locate` itself, 39 runs, one at a time on a computer with 4 cores. Nobody looks at an answer before the last one is
+    done. Checksums of all 78 outputs, 39 of each version, and of the program that grades them are written down before
+    anything is graded, and an auditor reads that program first.
+  - A run of version 4 that ends with an error counts as "not located" without a best guess. It is not repaired and run
+    again, as version 3.3 was once (below), because a repair would change `flyby/`. Only a run that is cut off because the
+    computer went away is started again, and this page will say which.
+  - Version 3.3 names no place when it says "not located". The best place of its own ranking then counts as its best guess.
+  - The start handed over is drawn with the names of the clip and of the question as the seed. The rule says "clip name";
+    with both, the two starts of a clip differ. Both versions got the same starts.
 - **Two looks at the key too many.** Both lists were for all of TS21 to TS44, so the 13 check clips were among them.
   Neither held places or start times, and nothing was tuned on them, but they should have stopped at the build clips.
   - 17:30 UTC, three minutes before the rule was written: each clip's kind, when and how far away each of its planes
