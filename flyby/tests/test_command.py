@@ -26,14 +26,14 @@ def locate(monkeypatch, tmp_path):
     (tmp_path / "park 1.flac").write_bytes(b"sound")
     seen = []
 
-    def search(audio, date, data, folder, starts, area, cores):
-        seen.append((folder.name, starts, area, cores))
+    def search(audio, date, data, folder, starts, area, cores, state):
+        seen.append((folder.name, starts, area or state, cores))
         return {"line": "not located: no plane can be heard passing"}
 
     monkeypatch.setattr(run, "locate", search)
 
     def go(*args, spec=None):
-        """Runs ./locate; returns the run's name, the starts, the area and the cores it asks for."""
+        """Runs ./locate; returns the run's name, the starts, the area or state and the cores it asks for."""
         first = [str(tmp_path / "park 1.flac"), "2024-04-06"]
         if spec is not None:
             (tmp_path / "in.json").write_text(json.dumps(spec))
@@ -65,6 +65,13 @@ def test_an_area(locate):
     assert locate("--area", "38", "-80", "42", "-73")[2] == [38, -80, 42, -73]
 
 
+def test_a_state(locate, capsys):
+    plain, (name, _, state, _) = locate()[0], locate("--state", "NY")
+    assert state == "NY" and name.startswith(plain + "_") and name != locate("--state", "NJ")[0]
+    assert "2024-04-06, in NY\n" in capsys.readouterr().out
+    assert locate(spec={"audio": "park 1.flac", "date": "2024-04-06", "state": "NY"})[:3] == (name, None, "NY")
+
+
 def test_input_file(locate):
     spec = {"audio": "park 1.flac", "date": "2024-04-06", "start_utc": 1712404800, "tol_s": 5, "name": "mine",
             "alternatives": [{"offset_s": -3600, "why": "summer time"}, {"offset_s": 60, "tol_s": 30}],
@@ -79,6 +86,7 @@ def test_input_file(locate):
     (["--start", "noon"], None, "must look like"),
     (["--start", "2024-04-06T12:00", "--tol", "-1"], None, "negative"),
     (["--area", "42", "-80", "38", "-73"], None, "south west north east"),
+    (["--area", "38", "-80", "42", "-73", "--state", "NY"], None, "not both"),
     (["--name", "a/b"], None, "may hold only"),
     ([], {"audio": "park 1.flac"}, 'needs "date"'),
     ([], {"audio": "park 1.flac", "date": "6 April"}, "YYYY-MM-DD"),
@@ -87,6 +95,7 @@ def test_input_file(locate):
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "tol_s": "5"}, "can't be"),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "start_utc": 0, "alternatives": [5]}, "an alternative is"),
     (["--name", "x"], {"audio": "park 1.flac", "date": "2024-04-06"}, "goes into the file"),
+    (["--state", "NY"], {"audio": "park 1.flac", "date": "2024-04-06"}, "goes into the file"),
 ])
 def test_mistakes_are_named(locate, args, spec, says):
     with pytest.raises(SystemExit) as e:

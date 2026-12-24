@@ -14,7 +14,7 @@ Recordings and data are not covered by it: each keeps its owner's terms.
 | Ground heights | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) | see the attribution its page asks for |
 | Ground motion for the grid logs in [`sound-cues/`](sound-cues/) and on the website's walkthrough | the seismic networks each log's JSON file lists (the walkthrough names its own at the end), through EarthScope, SCEDC and NCEDC | credit [those networks](https://www.fdsn.org/networks/) when you publish a result |
 | The website's coastline | OpenStreetMap contributors, through [geo-maps](https://github.com/simonepri/geo-maps) | ODbL 1.0 |
-| The website's state outlines | US Census Bureau, through [us-atlas](https://github.com/topojson/us-atlas) | public domain; us-atlas is ISC |
+| The state outlines, on the website and in [`flyby/states-10m.json`](flyby/states-10m.json) | US Census Bureau, through [us-atlas](https://github.com/topojson/us-atlas) 3.0.1 | public domain; us-atlas is ISC, copyright 2013-2019 Michael Bostock: its [notice](flyby/states-10m.LICENSE) stays with the file |
 | Towns, counties and states beside a visitor's answer | US Census Bureau, [cartographic boundary files](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html), downloaded when used | public domain |
 | The nearest street beside a visitor's answer | OpenStreetMap contributors, through [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), when the visitor asks for it | ODbL 1.0 |
 | Reading sound files piece by piece on the upload page, [`site/locate/vendor/`](site/locate/vendor/) | [Mediabunny](https://github.com/Vanilagy/mediabunny), Vanilagy and contributors | MPL 2.0 |

@@ -30,6 +30,7 @@ Each step is one file, and each says on the screen what came out of it.
 | [`sweep`](sweep.py) | Where do several planes fit at once? | It tries every plane at every spot of the country, one spot every 500 m, for every start time of the day. |
 | [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. The best thousand get there once more from eight sides, in case the first way ended beside the best fit. |
 | [`verdict`](verdict.py) | Is that place clearly the one? | It compares the best place with all the wrong ones the same search has found. |
+| [`area`](area.py) | Only if the state is known: what belongs to it? | The state's outline, and a little more, because outlines are drawn roughly: 5 km over the border into another state, 25 km out to sea. |
 | [`report`](report.py) | Why? | One page with the map, the recording, and each fly-over with its plane's curve drawn over it. |
 
 [`run.py`](run.py) puts them in order. It is the place to start reading the code.
@@ -69,12 +70,21 @@ the verdict rests on it:
 The rule is the same whether nothing, a rough start time or an exact one is known. A narrower question leaves luck fewer
 tries, so its best is worse, and the right place stands out more.
 
-A very narrow question, a few minutes or a small area, may leave too few wrong places to learn from. Then the program
-looks further. First at the hours around the allowed starts, where every place is wrong: it counts the allowed part of
-the luck it finds there, a quarter of it if a quarter of those starts were allowed. If that doesn't settle it for an area,
-it searches the whole country, because a part of the country can't hold more luck than all of it. So an area never makes
-the answer worse. If even that gives fewer than ten wrong places, nobody can say how likely luck is, and the answer is at
-most "ambiguous".
+A very narrow question, a few minutes, may leave too few wrong places to learn from. Then the program looks further, at
+the hours around the allowed starts, where every place is wrong. It counts the allowed part of the luck it finds there, a
+quarter of it if a quarter of those starts were allowed. If even that gives fewer than ten wrong places, nobody can say
+how likely luck is, and the answer is at most "ambiguous".
+
+### If the state is known
+
+Then a wrong place in another state does no harm, and luck has fewer tries. The program still searches the whole country,
+because that shows how far luck gets, but it counts only the state's share. If 12 of the 900 wrong places lie in New York,
+that is 13 of 901. The one more is the best place itself: if it is wrong too, there are 13. Without it, a state in which
+no wrong place turned up would seem to have no luck at all, and anything would pass there. The same goes for an area
+between two latitudes and two longitudes.
+
+What was given may be wrong. So the program also looks outside. If a place there is clearly the one, or explains the same
+planes better, the answer is not "located", and it names that place.
 
 ## What it can't do
 

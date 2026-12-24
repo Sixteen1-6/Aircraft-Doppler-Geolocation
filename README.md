@@ -24,14 +24,18 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and aria2 
 That is all it needs: the sound file and its date in UTC. uv installs the Python packages and ffmpeg on the first run.
 On Windows, use Ubuntu under WSL, or run `uv run --script locate ...` from Git Bash.
 
-If you know more, say so. `--tol` is how many seconds the start may be off (15 if you leave it out); a rough time is
-fine, and so is a rough area (south, west, north, east):
+If you know more, say so. `--tol` is how many seconds the start may be off (15 if you leave it out), and a rough time is
+fine. The state helps too, or an area (south, west, north, east). Two states next to each other: `--state NY,CT`.
 
 ```bash
 ./locate recording.flac 2024-04-06 --start 2024-04-06T15:42:50 --tol 15
 ./locate recording.flac 2024-04-06 --start 2024-04-06T15:00:00 --tol 1800
+./locate recording.flac 2024-04-06 --state NY
 ./locate recording.flac 2024-04-06 --area 38 -80 42 -73
 ```
+
+If the state is wrong, the program notices it only if the right place stands out in the whole country. Then it names that
+place.
 
 `./locate --help` lists the rest, such as putting it all in one input file.
 
@@ -62,8 +66,8 @@ date is. The recording from Oyster Bay (`audio/oyster_bay.webm`), an hour with m
 hours of sound take 2.6.
 
 On six questions, one at a time with nothing else running, version 3.3 took 8.2 minutes on average and version 4.0 took 1.6.
-This version, 4.1, gives the same answers as 4.0 in two thirds of the time: 74 seconds against 112, measured in turns in a
-slower hour of the same computer.
+Since version 4.1 it gives the same answers in two thirds of the time: 74 seconds against 112, measured in turns in a
+slower hour of the same computer. A state doesn't make it faster, because the whole country is searched all the same.
 
 The first run for a new date also gets that day's flights and sorts them. A day of 2025 or 2026 comes as one packed file
 of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. For any other day it is the whole

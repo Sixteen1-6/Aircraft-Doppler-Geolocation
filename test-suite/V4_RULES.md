@@ -149,3 +149,46 @@ and never runs version 4 on them, because every place it named there is now know
   commit `bb07702`. On the 198 questions about the build recordings it gives the same verdict and the same first place
   every time. Neither the 13 check clips nor the sealed ones were run again for it. Because `flyby/` has changed, the 13
   count as build clips from now on, as said above.
+- **Version 4.2 can be told the state.** Without one it gives the same answers as 4.1, to the last digit, and no question
+  above names one. What it does with a state had its own rule:
+
+## The rule for version 4.2: a state, and its share of the luck
+
+Written down at 14:07 UTC on 2026-12-24, before anything was measured. Both auditors had found version 4.0 too careful when
+an area is known, because it judged a place there by the luck of the whole country. The change: only the area's share of
+that luck counts, n + 1 of N + 1 if n of the N wrong places lie in it, and if a place outside is clearly the one, or
+explains the same planes better, the answer is "ambiguous" at most. Nothing in it was chosen from results, and the limits
+for "located" stay.
+
+Real recordings only: the 22 build recordings, then the 13 that were set aside for version 4.0, once. The sealed ones are
+not used.
+
+| Set | Questions about the 22 | Number | Passed if |
+| --- | --- | --- | --- |
+| A | the right state; date alone, start to half an hour, start to 15 seconds | 66 | all 39 "located" without a state stay "located" at the same place, at least 5 more at the right place, at most 1 at a wrong one |
+| B | the same with each of the 48 other states (47 and DC) | 3,168 | at most 1 in 50 "located", also for each of the three kinds of question, and for the five states with the most flights that day |
+| C | the right state, but a wrong start or a wrong day | 132 | at most 1 in 50 "located" |
+| D | a wrong state as well, each of the 48 | 6,336 | as for B |
+| E | areas of 10 and 50 km: around the true place (132), elsewhere or on a wrong day (308) | 440 | at least the 86 right ones of version 4.0; of the 308 at most 1 in 50 "located" |
+| F | no area at all: the 198 questions of before | 198 | the same answers as version 4.1, to the last digit |
+| G | sets A and B for the 13 set aside before | 39 and 1,872 | at least as many right "located" as without the state in each of the three questions, at most 1 wrong; with a wrong state at most 1 in 50 |
+
+One thing was corrected before the first measurement: a state counts for 5 km over its border and 25 km out to sea, not for
+2 km all around, because the outlines turned out to miss more than that.
+
+**Result: passed.** The 22 were asked between 14:38 and 16:19 UTC, the 13 between 16:49 and 17:19.
+
+| Set | Result |
+| --- | --- |
+| A | all 39 stay "located" at the same place, 8 more are "located" at the right one, none at a wrong one |
+| B | 11 of 3,168 "located", 3 of them at the right place, which lies within 5 km of that state. At most 5 of 1,056 for one kind of question, none of 321 for the busiest states |
+| C | 1 of 132 "located" |
+| D | 40 of 6,336 "located". At most 11 of 1,056 for one kind of question, 3 of 641 for the busiest states |
+| E | 107 of 132 right, where there were 86. One of these 86 is lost: by the new count its place is no better than luck. Of the 308, 2 are "located" |
+| F | all 198 the same, to the last digit |
+| G | with the right state 3, 3 and 5 right (date alone, half an hour, 15 seconds) where there were 3, 3 and 3; 1 of 39 is wrong. With a wrong state 13 of 1,872 are "located", 3 of them at the right place |
+
+One search served all states and areas of a question, in A, C, E and F too. To see that this changes nothing, 100 questions
+of B and D, drawn at random, were asked again one by one as `./locate` does it: all 100 answers are the same to the last
+digit. An independent session asked 82 questions of A, C, E and F and 45 of G one by one on another computer, with nothing
+shared: the same outcome, place and luck every time.
