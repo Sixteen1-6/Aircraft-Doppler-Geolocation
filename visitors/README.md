@@ -80,8 +80,8 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 
 - **Place:** the lower 48 states. The search looks nowhere else, so for a recording from elsewhere it should answer "not
   located". It can't notice by itself that a recording is from abroad.
-- **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The days that the archive lacks
-  are listed in [`when.js`](../site/locate/when.js).
+- **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The days that the archive lacks,
+  and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
 - **Length:** 15 to 60 minutes, best 40 to 60. This was measured on ten development recordings of 40 minutes, with the
   start known to 30 minutes: whole, and then only their first or their last part.
 

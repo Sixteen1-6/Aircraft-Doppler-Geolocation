@@ -50,6 +50,17 @@ test("days without flight records are refused before anything is sent", () => {
   assert.ok(ask({date: "2026-12-20"}).request);
 });
 
+test("times when the flight records have almost nothing", () => {
+  assert.match(ask({date: "2026-05-05"}).problem, /almost nothing from May 4.* 6:40\sPM to May 7.* 2:10\sPM/);
+  assert.match(ask({date: "2026-08-09", time: "09:00", tol: 300}).problem, /almost nothing/);
+  for (const o of [{date: "2026-05-07"}, {date: "2026-08-09", time: "07:45", tol: 300}, {date: "2026-08-09", time: "13:30", tol: 3600}]) {
+    const w = ask(o);
+    assert.ok(w.request);
+    assert.match(w.notes.at(-1), /almost nothing/);
+  }
+  for (const time of ["06:30", "14:10"]) assert.equal(ask({date: "2026-08-09", time, tol: 300}).notes.length, 0);
+});
+
 test("a recording that runs past the end of the flight day gets a note", () => {
   assert.match(ask({time: "19:45", tol: 60}).notes[0], /can't be matched/);
 });

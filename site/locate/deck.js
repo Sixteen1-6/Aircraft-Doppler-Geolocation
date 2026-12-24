@@ -8,8 +8,10 @@ import {degrees} from './place.js';
 
 const LONG = 200, ROWS = 180, STEP = .005, NEAR = 2;           // as in replay.js; rows on each side of a curve that count as on it
 const fixed = (x, n = 0) => x.toFixed(n).replace('-', '\u2212');
-const round = x => x < 100 ? fixed(x, x < 10 ? 1 : 0) : Number(x.toPrecision(2)).toLocaleString('en-US');
-export const times = points => points > 25 ? 'more than ten billion' : round(Math.exp(points));
+const many = x => x.toLocaleString('en-US');
+export const oneIn = luck => luck < .001 ? 'less than 1 recording in 1,000' : `about 1 recording in ${many(Number((1 / luck).toPrecision(2)))}`;
+/** What points mean. By the formula 3 points are 20 to 1; tried on recordings without a right answer, 10 to 1 is nearer. */
+export const WORTH = '3 points more make it about ten times likelier.';
 
 // ---- formulas, as MathML
 const el = (tag, name) => (...c) => `<${tag}${name ? ` class="${name}"` : ''}>${c.join('')}</${tag}>`;
@@ -73,6 +75,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     return c && h('details', {class: 'more'}, h('summary', {}, 'The code that does it', h('span', {}, `${c.name}() in ${c.file}, line ${c.line}`)), h('div', {}, h('pre', {tabindex: '0'}, c.text)));
   };
   const p = (...words) => h('p', {}, ...words);
+  const aircraft = new Set(fits.map(f => f.plane.icao)).size, few = D.luck === null && D.outcome === 'ambiguous';     // few: too few wrong places to tell
 
   // ---- pictures
   function whole(box) {
@@ -185,7 +188,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
       f = x; since = s.t;
       close.set(`${Math.round(100 * f.plane.close)} %`, 'of the line, within 1 %');
       worth.set(fixed(f.plane.worth, 1));
-      say.set(`${If}${f.plane.name || f.plane.icao} is ${times(f.plane.worth)} times likelier here than luck.`);
+      say.set(`${If}This is ${f.plane.name || f.plane.icao}, ${fixed(f.plane.distance / 1000, 1)} km away at its closest.`);
       if (calm.matches) s.redraw(); else s.play();
     };
     const order = [...fits].sort((a, b) => a.number - b.number);
@@ -258,10 +261,10 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
       p(`At ${place}, the plane of fly-over ${best.number} came as close as ${fixed(best.track.distance / 1000, 1)} km. Its sound took ${fixed(best.track.distance / 343, 1)} seconds to arrive.`),
       code('curve')], box => drag(box, [best])]);
     steps.push(['How well does each curve fit?', () => [
-      p('The share s says how much of the line lies on the curve: 1 is a perfect fit. Then 20,000 random planes of the same day are laid on the same line, to see how often luck does as well.'),
+      p('The share s says how much of the line lies on the curve: 1 is a perfect fit. Then ', RULE.PLANES ? many(RULE.PLANES) : 'many', ' random planes of the same day are laid on the same line, to see how often luck does as well.'),
       ...formula([mrow(i('s'), eq, over(mrow(sum('k'), sub(heard('w'), i('k')), sup(i('e'), mrow(minus, both(i('d'), i('k'), n(2)), o('/'), n(2), both(i('\u03c3'), i('k'), n(2))))), mrow(sum('k'), sub(heard('w'), i('k'))))),
         mrow(t('points'), eq, ln, over(mrow(i('P'), par(i('s'), o('|'), t('the right plane'))), mrow(i('P'), par(i('s'), o('|'), t('a random plane')))))],
-      'w is how loud second k of the line is, d how far it lies from the curve, \u03c3 how much an engine wanders. Every point makes the plane 2.7 times likelier. They also count whether such a plane can be heard at all, and whether the note suits its type.'),
+      'w is how loud second k of the line is, d how far it lies from the curve, \u03c3 how much an engine wanders. Points say how much likelier the right plane is to fit like this than a random one. They also count whether such a plane can be heard at all, and whether the note suits its type.'),
       code('share'), code('worth')], fitting]);
     if (movable.length > 1) steps.push(['One place and one start for all of them', () => [
       p('One plane alone fits at thousands of places. So all curves must fit at the same place, with the same start time. The place and the start are moved until every curve lies on its line as well as it can:'),
@@ -274,9 +277,11 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
       p(missed.length ? `${missed.length} plane${missed.length > 1 ? 's' : ''} passed ${place} without being found in the sound.` : `No plane passed ${place} without being found in the sound.`), code('odds')], sums]);
     steps.push(['Could it be luck?', () => [
       p('The search looks at millions of places and times, so something always fits a little. At most one place is right. All the others are wrong, and they show how far luck gets with this recording on this day.'),
-      ...formula([mrow(i('L'), par(i('x')), eq, i('k'), sup(par(n(1), plus, over(mrow(i('x'), minus, i('u')), mrow(i('S'), plus, n(RULE.THEORY)))), mrow(minus, par(i('k'), plus, n(RULE.THEORY)))))],
-        `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.`),
-      D.luck !== null && p(`The best place has x = ${fixed(g0.value, 1)} points. That gives L ${D.luck < .001 ? '< 0.001' : `= ${D.luck < 1 ? D.luck.toPrecision(2) : round(D.luck)}`}: ${D.luck < .5 ? `a wrong place this good turns up in ${D.luck < .001 ? 'less than 1 recording in 1,000' : `about 1 recording in ${Math.round(1 / D.luck)}`}` : 'wrong places this good turn up in most recordings'}.`),
+      D.more && p('The start you gave leaves few wrong places to learn from. So here luck was judged by ', D.more, '.'),
+      ...formula([mrow(i('L'), par(i('x')), eq, ...D.more ? [i('a'), o('\u00b7')] : [], i('k'), sup(par(n(1), plus, over(mrow(i('x'), minus, i('u')), mrow(i('S'), plus, n(RULE.THEORY)))), mrow(minus, par(i('k'), plus, n(RULE.THEORY)))))],
+        `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.${D.more ? ' a is the part of that wider search that you asked for.' : ''}`),
+p(`The best place has x = ${fixed(g0.value, 1)} points. `, few ? 'There are too few wrong places to say how likely luck is, so the answer can\u2019t be sure.' : D.luck === null || D.luck >= .5 ? 'Wrong places this good turn up in most recordings.'
+        : `That gives L ${D.luck < .001 ? '< 0.001' : `= ${Number(D.luck.toPrecision(2))}`}: a wrong place this good turns up in ${oneIn(D.luck)}.`),
       code('luck')], luck]);
   }
   steps.push([sure ? 'The answer' : 'Why there is no sure answer', () => [
@@ -288,9 +293,10 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     if (!best) return;
     const check = (ok, what, is) => h('li', {class: ok ? 'yes' : 'no'}, h('b', {}, ok ? '\u2713' : '\u2715'), h('span', {}, what, h('small', {}, `Here: ${is}`)));
     box.append(h('p', {}, '\u201cLocated\u201d needs all three:'), h('ul', {},
-      check(D.luck !== null && D.luck <= RULE.SURE, `Luck does as well in at most 1 recording in ${Math.round(1 / RULE.SURE)}`, D.luck === null || D.luck > .5 ? 'in most recordings' : D.luck < .001 ? 'under 1 in 1,000' : `1 in ${Math.round(1 / D.luck)}`),
-      check(LEAD >= RULE.LEAD, `At least ${Math.round(Math.exp(RULE.LEAD))} times likelier than any place more than 2 km away`, LEAD > 0 ? `${times(LEAD)} times` : 'another place fits as well'),
-      check(fits.length > 1, 'At least two fly-overs fit', String(fits.length))));
+      check(D.luck !== null && D.luck <= RULE.SURE, `Luck does as well in at most 1 recording in ${Math.round(1 / RULE.SURE)}`, few ? 'too few wrong places to tell' : D.luck === null || D.luck >= .5 ? 'in most recordings' : oneIn(D.luck)),
+      check(LEAD >= RULE.LEAD, `At least ${RULE.LEAD} points ahead of any place more than 2 km away`, LEAD > 0 ? `${fixed(LEAD, 1)} points ahead` : 'another place fits as well'),
+      check(aircraft > 1, 'At least two different planes fit', aircraft < fits.length ? `${aircraft} plane${aircraft > 1 ? 's' : ''} in ${fits.length} fly-overs` : String(aircraft))),
+      h('p', {class: 'small'}, WORTH));
   }]);
 
   // ---- one slide at a time

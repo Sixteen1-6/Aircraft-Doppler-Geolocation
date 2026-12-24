@@ -130,6 +130,7 @@ def program(tmp_path, monkeypatch):
     repo = tmp_path / "program"
     (repo / "flyby").mkdir(parents=True)
     (repo / "flyby" / "verdict.py").write_text("SURE = 0.02\nA, B = 1, 2\n\n\ndef decide(x):\n    return x\n")
+    (repo / "flyby" / "match.py").write_text("PLANES = 100_000\nHELD = 0.5\n")
     (repo / "locate").write_text(STAND_IN.replace("{fail}", ""))
     monkeypatch.setattr(job, "REPO", repo)
     return repo
@@ -142,7 +143,7 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     a = node("open", answer=base64.b64encode(path.read_bytes()).decode(), reply=REPLY)
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
     assert a["run"]["asked"] == ["2026-09-08", "--start", "2026-09-08T19:17:30Z", "--tol", "15"]
-    assert a["rules"] == {"SURE": 0.02} and a["lead"] == 5.0
+    assert a["rules"] == {"SURE": 0.02, "PLANES": 100_000} and a["lead"] == 5.0
     assert a["code"]["verdict"]["text"] == "def decide(x):\n    return x" and "picture" not in a["code"]
     assert a["report"].count(job.GAP) == 1 and "located" not in a["report"]      # the page fills the gap
     said = capfd.readouterr()
@@ -318,7 +319,7 @@ def test_the_search_is_as_expected():
     data, page = job.taken_apart(template.replace(job.GAP, '{"outcome":"located"}'))
     assert data == {"outcome": "located"} and page == template
     assert set(job.code_shown()) == set(job.SHOWN)
-    assert {"SURE", "LEAD", "TAIL", "THEORY"} <= set(job.rules())
+    assert {"SURE", "LEAD", "TAIL", "THEORY", "PLANES"} <= set(job.rules())
 
 
 @pytest.mark.skipif(not (job.REPO / "flyby" / "report.html").exists(), reason="this copy has no flyby/ yet")

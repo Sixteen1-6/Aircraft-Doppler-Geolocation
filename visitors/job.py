@@ -143,10 +143,13 @@ def code_shown():
 
 
 def rules():
-    """The numbers in verdict.py that decide, read from the program so that the page can't name old ones."""
-    tree = ast.parse((REPO / "flyby" / "verdict.py").read_text(encoding="utf-8"))
-    return {x.targets[0].id: x.value.value for x in tree.body if isinstance(x, ast.Assign)
-            and isinstance(x.targets[0], ast.Name) and isinstance(x.value, ast.Constant)}
+    """The numbers that the page names, read from the program so that it can't name old ones: those that decide
+    (verdict.py), and how many random planes show what luck does (match.py)."""
+    def numbers(module):
+        tree = ast.parse((REPO / "flyby" / f"{module}.py").read_text(encoding="utf-8"))
+        return {x.targets[0].id: x.value.value for x in tree.body if isinstance(x, ast.Assign)
+                and isinstance(x.targets[0], ast.Name) and isinstance(x.value, ast.Constant)}
+    return numbers("verdict") | {"PLANES": numbers("match")["PLANES"]}
 
 
 def taken_apart(report):

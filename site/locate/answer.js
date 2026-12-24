@@ -3,7 +3,7 @@
 import {h, button} from '../how/js/lib/ui.js';
 import {finding} from './finding.js';
 import {replay} from './replay.js';
-import {deck, times} from './deck.js';
+import {deck, WORTH} from './deck.js';
 import {timed} from './chart.js';
 import {degrees, mapLink, onMap, stateOf, UNIT} from './place.js';
 
@@ -27,9 +27,9 @@ export async function show(root, a, {save = null} = {}) {
   const D = a.run, sure = a.outcome === 'located', points = D?.places || [], best = a.place, tracks = timed(D?.tracks || []);
   const names = await Promise.all(points.map(p => stateOf(p.lat, p.lon).catch(() => null)));
   const words = h('div', {class: 'say'}), rest = h('div', {class: 'say'}), sky = h('div', {class: 'sky'}), top = h('section', {class: `top-of-answer ${sure ? '' : 'flat'}`, 'aria-labelledby': 'says'}, sky, words, rest);
-  const count = points.length, reason = `${cap(a.reason)}.`;
+  const count = points.length, reason = `${cap(a.reason)}.`, most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, rivals = points.filter(p => p.value > most - lead).length;
   words.append(h('p', {class: `verdict ${sure ? 'yes' : 'no'}`}, sure ? 'Located' : a.outcome === 'ambiguous' ? 'Not sure' : 'Not located'),
-    h('h1', {id: 'says', tabindex: '-1'}, sure ? (names[0] ? (names[0].startsWith('near ') ? cap(names[0]) : `In ${names[0]}`) : 'Found') : a.outcome === 'ambiguous' ? 'More than one place fits' : 'No place stands out'));
+    h('h1', {id: 'says', tabindex: '-1'}, sure ? (names[0] ? (names[0].startsWith('near ') ? cap(names[0]) : `In ${names[0]}`) : 'Found') : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure'));
   let map = null;
   if (sure) {
     const zoom = button('Show the country', () => map.zoom(!map.down));
@@ -46,7 +46,7 @@ export async function show(root, a, {save = null} = {}) {
   root.append(top);
 
   // ---- the points, ranked
-  const rows = [], most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, total = D?.fly_overs?.length || 0, rivals = points.filter(p => p.value >= most - lead).length;
+  const rows = [], total = D?.fly_overs?.length || 0;
   const choose = (i, from = 'list') => {
     rows.forEach((r, j) => r.setAttribute('aria-current', j === i ? 'true' : 'false'));
     map?.choose(i);
@@ -56,7 +56,7 @@ export async function show(root, a, {save = null} = {}) {
   const apart = (p, q) => { const [x, y] = onMap(p.lat, p.lon), [u, v] = onMap(q.lat, q.lon); return Math.hypot(x - u, y - v) * UNIT; };
   points.forEach((p, i) => {
     const same = points.slice(0, i).findIndex(q => apart(p, q) < SAME);
-    rows.push(h('li', {class: p.value >= most - lead ? 'close' : null},
+    rows.push(h('li', {class: p.value > most - lead ? 'close' : null},
       h('button', {type: 'button', class: 'rank', 'aria-label': `Show point ${i + 1} on the map`, onclick: () => choose(i)}, String(i + 1)),
       h('div', {class: 'what'}, h('b', {}, names[i] ? cap(names[i]) : 'At sea'), h('span', {class: 'num'}, degrees(p)),
         h('small', {}, `${p.lines.length} of ${total} fly-overs fit, start at ${utc(p.start)} UTC${same >= 0 ? `. The same spot as point ${same + 1}, at another time` : ''}`)),
@@ -67,8 +67,8 @@ export async function show(root, a, {save = null} = {}) {
     h('h2', {id: 'h-points'}, sure ? `The ${count} points that fit best` : `The ${count} best points, ranked`),
     h('div', {class: 'cols'},
       h('p', {}, sure ? `Number 1 is the answer. The others show how well a wrong place can do by luck.`
-        : `These are guesses. At most one of them is right, and the real place may be none of them. ${rivals > 1 ? `The first ${rivals} are too close to tell apart.` : 'The first one does no better than luck often does.'}`),
-      h('p', {class: 'small'}, `The score says how much better a point explains the recording than luck does. Every score point makes it about 2.7 times likelier. To be the answer, one place must lead every other place by at least ${lead}, which is ${times(lead)} times likelier.`)),
+        : `These are guesses. At most one of them is right, and the real place may be none of them. ${rivals > 1 ? `The first ${rivals} are too close to tell apart.` : a.outcome === 'ambiguous' ? 'Number 1 is well ahead of the others, but that is not enough to be sure.' : 'Number 1 does no better than luck often does.'}`),
+      h('p', {class: 'small'}, `The score says how much better a point explains the recording than luck does. ${WORTH} To be the answer, one place must be at least ${lead} points ahead of every other place.`)),
     h('ol', {}, ...rows)) : null;
 
   // ---- the fly-overs, the mathematics, everything else

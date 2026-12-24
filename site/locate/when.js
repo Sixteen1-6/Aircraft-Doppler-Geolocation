@@ -15,6 +15,12 @@ export const SHORTEST = 15, GOOD = 40, LONGEST = 60;
 // day of every year. A day appears there some hours after it has ended, UTC.
 export const FIRST_DAY = "2023-03-10";
 const missing = day => day.endsWith("-12-31") || day === "2026-05-06" || (day >= "2025-05-28" && day <= "2025-06-10");
+// Stretches of an hour or more, UTC, in which it has almost nothing (flight-data/README.md; 2025 and 2026 were looked at).
+const HOLES = [
+  ["2026-01-23T23:00", "2026-01-24T00:00"], ["2026-03-07T14:30", "2026-03-07T15:30"], ["2026-05-04T22:40", "2026-05-07T18:10"],
+  ["2026-08-01T15:40", "2026-08-02T02:30"], ["2026-08-09T12:20", "2026-08-09T18:00"], ["2026-08-12T20:30", "2026-08-13T07:20"],
+  ["2026-08-19T14:30", "2026-08-19T15:30"],
+].map(hole => hole.map(t => Date.parse(t + "Z")));
 const LATE = 24 * 3600e3;                      // ms after a day's end until its flights are surely there
 
 const DAY = 86400e3, pad = n => String(n).padStart(2, "0");
@@ -38,6 +44,8 @@ export function toUtc(date, time, zone) {
 export function clockIn(ms, zone) {
   return new Intl.DateTimeFormat("en-US", {timeZone: zone, hour: "numeric", minute: "2-digit"}).format(ms);
 }
+
+const moment = (ms, zone) => new Intl.DateTimeFormat("en-US", {timeZone: zone, month: "long", day: "numeric", hour: "numeric", minute: "2-digit"}).format(ms);
 
 // {date, time, tol, zone, seconds} as typed: time "" if unknown, tol in s, seconds: the recording's length or null.
 // Returns {problem} or {request: {date, start, tol}, notes: [text, ...]}.
@@ -67,6 +75,13 @@ export function when({date, time, tol, zone, seconds}, now = Date.now()) {
     notes.push(`Planes after ${clockIn(ends, zone)} can't be matched: the flight records of the day end then.`);
   }
   from = Math.max(from, begins), to = Math.min(to, ends);
+  const over = Math.min(to + (seconds ?? 0) * 1000, ends);     // when the recording has ended in any case
+  for (const [a, b] of HOLES) {
+    if (a >= over || b <= from) continue;
+    const span = `from ${moment(a, zone)} to ${moment(b, zone)}`;
+    if (a <= from && b >= over) return {problem: `The public flight records have almost nothing ${span}, so nothing can be found for that time.`};
+    notes.push(`The public flight records have almost nothing ${span}. Planes from then can't be matched.`);
+  }
   return {request: {date: day, start: iso((from + to) / 2), tol: Math.round((to - from) / 2000)}, notes};
 }
 
