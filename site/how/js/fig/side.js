@@ -3,8 +3,9 @@
 import {C, line} from '../lib/stage.js';
 import {where, SOUND} from '../lib/physics.js';
 
-/** What the sound alone gives for planes 1 and 2, from this run's step 2: the moment each is heard closest (seconds
- *  into the recording), its distance then (m), and the limits for speed²/distance (m/s²). */
+/** What the sound alone gives for planes 1 and 2, from the curve that runs best through the points of each line: the
+ *  moment each is heard closest (seconds into the recording), its distance then (m), and the limits for
+ *  speed²/distance (m/s²). */
 export const HEARD = [{t: 2155.5, d: 6302, k: [2.04, 4.15]}, {t: 3074.1, d: 3001, k: [2.43, 4.93]}];
 export const GAP = HEARD[1].t - HEARD[0].t;                  // 918.6 s: 15 minutes and 19 seconds
 export const SLACK = 12;                                     // how far off the gap may be, s

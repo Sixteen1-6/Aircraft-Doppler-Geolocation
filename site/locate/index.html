@@ -35,7 +35,7 @@
       <h1 id="h1">Where was your recording made?</h1>
       <p class="lead">Every plane that passes leaves its own curve in the sound. Give this page a recording and its date. It compares what it hears with every flight of that day, and finds the spot.</p>
       <div class="row"><label class="btn main" for="file">Choose a recording</label><a class="btn" href="#example">See a real answer</a></div>
-      <p class="small">Only for the lower 48 states, and best with 40 to 60 minutes of sound. Nothing leaves your device until you send it yourself.</p>
+      <p class="small">No account needed. Only for the lower 48 states, and best with 40 minutes to 2 hours of sound. Most everyday recordings come back <a href="#expect">“not located”</a>. Nothing leaves your device until you press Send.</p>
     </div>
     <p class="small cap">Moving lights: one flight in six of 8 September 2026. White ones are the propeller planes and helicopters that help.</p>
   </section>
@@ -43,10 +43,19 @@
   <section class="deep band needs" aria-label="What it needs">
     <ul>
       <li><svg viewBox="0 0 975 610" aria-hidden="true"><path id="usa"/></svg><span><b>Lower 48 states only</b> Not Alaska, Hawaii or another country.</span></li>
-      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path class="on" d="M24 24V5A19 19 0 0 1 24 43A19 19 0 0 1 5 24Z"/></svg><span><b>40 to 60 minutes</b> 15 is the least, and short ones are found less often.</span></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path class="on" d="M24 24V5A19 19 0 0 1 24 43A19 19 0 0 1 5 24Z"/></svg><span><b>40 minutes to 2 hours</b> 15 minutes is the least. The longer it runs, the more planes pass.</span></li>
       <li><svg viewBox="-16 -16 32 32" aria-hidden="true"><path class="on" d="M0-13L2.4-8V-4L14 0V3L2.2 2 1.6 8 6 11V13L0 12-6 13V11L-1.6 8-2.2 2-14 3V0L-2.4-4V-8Z"/></svg><span><b>Propeller planes passing</b> Two at the least. Jets don't help.</span></li>
       <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 21V15a9 9 0 0 1 18 0V21"/><rect class="on" x="9" y="21" width="30" height="22" rx="4"/></svg><span><b>Locked before it is sent</b> Only your private link opens the answer. <a href="#who">Who sees what</a></span></li>
     </ul>
+  </section>
+  <section id="expect" class="tint band" aria-labelledby="h2x">
+    <div>
+      <h2 id="h2x">Most everyday recordings come back “not located”</h2>
+      <p>We tried 20 ordinary hours that nobody had picked for their planes, with only the date to go on. It found 3 of them, each within 750&nbsp;m. With several small planes close by it does much better.</p>
+      <p>If no place stands out, you get the 15 best guesses, plainly called guesses, and the same walk through the mathematics.</p>
+      <p>A search starts by itself as soon as your recording has arrived, up to 20 a day. <b id="left"></b></p>
+    </div>
+    <figure><svg viewBox="0 0 400 112" role="img" aria-label="20 dots, 3 of them pins on a map"><path class="pin" d="M20 46C14 36 7 30 7 21a13 13 0 0 1 26 0c0 9-7 15-13 25ZM20 16a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z"/><path class="pin" transform="translate(40)" d="M20 46C14 36 7 30 7 21a13 13 0 0 1 26 0c0 9-7 15-13 25ZM20 16a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z"/><path class="pin" transform="translate(80)" d="M20 46C14 36 7 30 7 21a13 13 0 0 1 26 0c0 9-7 15-13 25ZM20 16a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z"/><path class="dots" d="M140 28h0M180 28h0M220 28h0M260 28h0M300 28h0M340 28h0M380 28h0M20 84h0M60 84h0M100 84h0M140 84h0M180 84h0M220 84h0M260 84h0M300 84h0M340 84h0M380 84h0"/></svg><figcaption>20 ordinary hours: <b class="you">3 located</b>, 17 not located</figcaption></figure>
   </section>
   <p id="closed" class="band notice" hidden><b>Sending isn't open yet.</b> You can try everything on this page, and nothing leaves your device.</p>
 
@@ -63,11 +72,12 @@
 
     <section id="when" class="band tint" aria-labelledby="h2w">
       <h2 id="h2w">When did it start?</h2>
-      <p>The date is needed. The time is optional, but even a rough one helps a lot. The time stamp of a file is often when the recording ended.</p>
+      <p>The date is needed. The time is optional, but even a rough one helps a lot. The time stamp of a file is often when the recording ended. Pick a state only if you are sure of it: with a wrong one the recording can’t be located.</p>
       <div class="fields">
         <label>Date it started <input id="date" type="date" min="2023-03-10" required></label>
         <label>Time zone there <select id="zone"></select></label>
         <label><span>Start time <i>(optional)</i></span> <input id="time" type="time" step="1"></label>
+        <label><span>State <i>(optional)</i></span> <select id="state"><option value="">I don’t know</option><option>Alabama</option><option>Arizona</option><option>Arkansas</option><option>California</option><option>Colorado</option><option>Connecticut</option><option>Delaware</option><option>District of Columbia</option><option>Florida</option><option>Georgia</option><option>Idaho</option><option>Illinois</option><option>Indiana</option><option>Iowa</option><option>Kansas</option><option>Kentucky</option><option>Louisiana</option><option>Maine</option><option>Maryland</option><option>Massachusetts</option><option>Michigan</option><option>Minnesota</option><option>Mississippi</option><option>Missouri</option><option>Montana</option><option>Nebraska</option><option>Nevada</option><option>New Hampshire</option><option>New Jersey</option><option>New Mexico</option><option>New York</option><option>North Carolina</option><option>North Dakota</option><option>Ohio</option><option>Oklahoma</option><option>Oregon</option><option>Pennsylvania</option><option>Rhode Island</option><option>South Carolina</option><option>South Dakota</option><option>Tennessee</option><option>Texas</option><option>Utah</option><option>Vermont</option><option>Virginia</option><option>Washington</option><option>West Virginia</option><option>Wisconsin</option><option>Wyoming</option></select></label>
       </div>
       <div id="ribbon"></div>
       <div id="tol"></div>
@@ -77,8 +87,8 @@
     <section id="who" class="band" aria-labelledby="h2p">
       <h2 id="h2p">Who will see it?</h2>
       <div class="see">
-        <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>Everyone sees this</h3><p>The locked file, and that your GitHub account sent it. Requests are public and stay on GitHub.</p></div>
-        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key: the sound below 1,150&nbsp;Hz, the date and the time you gave.</p></div>
+        <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>On its way it looks like this</h3><p>A locked file. A mailbox at Cloudflare holds it until the search is done, 3 days at most, and then deletes it. Everyone can see on GitHub that a search ran, not whose or of what.</p></div>
+        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key, so while the file is there the owner could read the sound below 1,150&nbsp;Hz, the date, and the time and state if you gave them.</p></div>
         <div><canvas id="see-you" role="img" aria-label="A pin on the map"></canvas><h3>Only you get the answer</h3><p>It opens with your private link and nothing else. It is taken down after 30 days, when a later answer is published.</p></div>
       </div>
       <p class="small">Your browser cuts everything above 1,150&nbsp;Hz. That muffles speech but doesn't remove it. The file's name and whatever else is stored in it are left out.</p>
@@ -88,31 +98,10 @@
       <h2 id="h2s">Ready to send?</h2>
       <label class="check"><input id="us" type="checkbox"> <span>It was recorded in the lower 48 states of the USA. Anywhere else, the answer can only be wrong or empty.</span></label>
       <label class="check"><input id="mine" type="checkbox"> <span>It is my recording, or I may use it, and I am not trying to find out where someone else is.</span></label>
-      <div class="row"><button id="lock" class="main" type="submit">Lock my recording</button></div>
+      <div class="row"><button id="lock" class="main" type="submit">Send my recording</button></div>
       <p id="lock-note" class="says" aria-live="polite"></p>
     </section>
   </form>
-
-  <section id="ticket" class="deep band" aria-labelledby="h2t" hidden>
-    <div class="ticket">
-      <div id="sealed"></div>
-      <h2 id="h2t" tabindex="-1">Locked. Two things left</h2>
-      <ol class="todo">
-        <li>
-          <h3>Keep your private link</h3>
-          <p>It is the only way to open the answer. We can't send it to you again.</p>
-          <div class="link"><input id="link" readonly aria-label="Your private link"><button id="copy" type="button">Copy</button></div>
-        </li>
-        <li>
-          <h3>Send the locked file</h3>
-          <p id="saved">It is in your downloads as <b id="name"></b>. <a id="again" href="#">Save it again</a></p>
-          <p>Attach it to a request on GitHub and submit. You need a free GitHub account for this.</p>
-          <p><a id="open" class="btn main" target="_blank" rel="noopener">Open the request form</a></p>
-        </li>
-      </ol>
-      <p class="small">We look at each request and start it by hand, at most 4 a day. The search usually takes about 10 minutes, and GitHub writes to you when it is done.</p>
-    </div>
-  </section>
 
   <section id="earlier" class="tint band" aria-labelledby="h2e" hidden>
     <h2 id="h2e">Your requests in this browser</h2>
@@ -125,7 +114,13 @@
   <div class="say">
     <h1 id="wait-h" tabindex="-1">Looking for your answer</h1>
     <p id="wait-p" class="lead" aria-live="polite"></p>
-    <div class="row"><a class="btn" href="#">Back to the start</a></div>
+    <div id="way" hidden></div>
+    <div id="keep" hidden>
+      <h2>Keep your private link</h2>
+      <p class="small">It is the only way to open the answer, and we can't send it to you again.</p>
+      <div class="link"><input id="link" readonly aria-label="Your private link"><button id="copy" type="button">Copy</button></div>
+    </div>
+    <div class="row"><button id="retry" class="btn main" type="button" hidden>Try again</button><a class="btn" href="#">Back to the start</a></div>
   </div>
 </section>
 <p id="shown" class="band notice" hidden></p>

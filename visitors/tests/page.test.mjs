@@ -6,7 +6,10 @@ import test from "node:test";
 import {length, toUtc, when} from "../../site/locate/when.js";
 import {RATE, Reducer, readWavHeader, reduce, SoundError, toSixteenBits} from "../../site/locate/sound.js";
 import {standalone} from "../../site/locate/keep.js";
-import {nameOf, newReplyKey, toBytes, toText, zip} from "../../site/locate/lock.js";
+import {inWords} from "../../site/locate/place.js";
+import {nameOf, newReplyKey, toBytes, toText} from "../../site/locate/lock.js";
+import {PIECE, Refused, send} from "../../site/locate/post.js";
+import {lasted, stand} from "../../site/locate/way.js";
 
 const NOW = Date.parse("2026-12-24T00:00:00Z");
 const ask = (o, now = NOW) => when({date: "2026-09-08", time: "", tol: 60, zone: "America/New_York", seconds: 2400, ...o}, now);
@@ -45,9 +48,9 @@ test("without a time: from local midnight to the end of the UTC day", () => {
 });
 
 test("days without flight records are refused before anything is sent", () => {
-  for (const [date, why] of [["2022-05-01", /begin on/], ["2025-06-02", /missing/], ["2024-12-31", /missing/],
+  for (const [date, why] of [["2022-05-01", /begin on/], ["2026-05-06", /missing/],
     ["2026-12-23", /published/], ["2027-02-01", /future/], ["", /date/]]) assert.match(ask({date}).problem, why);
-  assert.ok(ask({date: "2026-12-20"}).request);
+  for (const date of ["2026-12-20", "2025-06-02", "2024-12-31", "2023-03-10"]) assert.ok(ask({date}).request);
 });
 
 test("times when the flight records have almost nothing", () => {
@@ -68,10 +71,10 @@ test("a recording that runs past the end of the flight day gets a note", () => {
 test("lengths", () => {
   assert.match(length(30).problem, /less than a minute/);
   assert.match(length(9 * 60).problem, /only 9 minutes long.*15 is the least/);
-  assert.match(length(25 * 60).note, /found less often than 40 to 60/);
+  assert.match(length(25 * 60).note, /found less often than 40 minutes to 2 hours/);
   assert.deepEqual(length(40 * 60), {});
-  assert.deepEqual(length(60 * 60 + 5), {});
-  assert.match(length(90 * 60).note, /first 60/);
+  assert.deepEqual(length(120 * 60 + 5), {});
+  assert.match(length(150 * 60).note, /first 2 hours/);
 });
 
 function tone(hz, rate, seconds, size = 0.5) {
@@ -134,17 +137,77 @@ test("WAV files of every kind, also with a wrong size in the header", async () =
   assert.equal(await readWavHeader(new Blob(["OggS and more of it"])), null);
 });
 
-test("keys, names and the zip file", async () => {
+test("keys and names", async () => {
   const key = newReplyKey();
   assert.equal(toBytes(key).length, 32);
   assert.equal(toText(toBytes(key)), key);
   assert.match(await nameOf(key), /^[0-9a-f]{20}$/);
-  const z = Buffer.from(zip("a.sealed", Uint8Array.of(1, 2, 3)));
-  assert.equal(z.length, 30 + 8 + 3 + 46 + 8 + 22);
-  assert.equal(z.readUInt32LE(14), 0x55bc801d);                    // crc32 of 1, 2, 3
+});
+
+/** Stands in for the browser's XMLHttpRequest: answers(method, url, body) gives [status, text], or null for no connection. */
+function mailbox(answers) {
+  return class {
+    upload = {};
+    open(method, url) { this.what = [method, url]; }
+    send(body) {
+      this.upload.onprogress?.({loaded: (body?.length ?? 0) / 2});
+      const said = answers(...this.what, body);
+      queueMicrotask(() => { if (!said) return this.onerror(); [this.status, this.responseText] = said; this.onload(); });
+    }
+  };
+}
+
+test("a recording is sent in pieces, and a lost piece is sent again", async () => {
+  const bytes = new Uint8Array(PIECE * 2 + 10).fill(3), got = {}, moved = [], stuck = [];
+  let turn = 0;
+  globalThis.XMLHttpRequest = mailbox((method, url, body) => {
+    if (++turn === 2) return null;
+    if (turn === 3) return [500, "<html>"];
+    if (method === "PUT") got[url] = body.length;
+    return [200, method === "PUT" ? "{}" : '{"state": "starting", "seconds": 0}'];
+  });
+  const said = await send("https://box", "ab", bytes, {moved: n => moved.push(n), stuck: is => stuck.push(is), pause: async () => {}});
+  assert.equal(said.state, "starting");
+  assert.deepEqual(got, {"https://box/ab/0": PIECE, "https://box/ab/1": PIECE, "https://box/ab/2": 10});
+  assert.equal(moved.at(-1), bytes.length);
+  assert.ok(stuck.includes(true) && stuck.at(-1) === false);
+  for (const [status, text, words] of [[429, '{"why": "visitor"}', /come back tomorrow/], [503, '{"why": "full"}', /line is full/], [400, '{"why": "refused", "words": "it is short"}', /^it is short$/], [403, "<html>", /later/]]) {
+    globalThis.XMLHttpRequest = mailbox(() => [status, text]);
+    await assert.rejects(send("b", "ab", bytes), e => e instanceof Refused && words.test(e.words));
+  }
+  globalThis.XMLHttpRequest = mailbox(() => null);
+  await assert.rejects(send("b", "ab", bytes, {pause: async () => {}}), TypeError);
+});
+
+test("the page shows a step only when something has said so", () => {
+  const at = (...x) => { const {now, part, title, notes, took} = stand(...x); return {now, part, title, notes, took}; };
+  assert.deepEqual([at({doing: "lock"}).now, at({doing: "lock"}).part], [0, null]);
+  const half = at({doing: "send", sent: 5e6, size: 1e7});
+  assert.deepEqual([half.now, half.part, half.notes.send], [1, .5, "5.0 of 10.0 MB"]);
+  assert.match(stand({doing: "send", sent: 0, size: 1, stuck: true}).words, /no connection/);
+  assert.deepEqual([at(null, {state: "waiting", ahead: 2, seconds: 1}).now, at(null, {state: "waiting", ahead: 2}).notes.line], [2, "2 ahead of yours. "]);
+  assert.match(at(null, {state: "waiting", ahead: 0, opens: Date.parse("2026-12-25T00:00:00Z")}).notes.line, /^Today.s searches are used up. Yours starts by itself \w+day at /);
+  assert.equal(at(null, {state: "starting", seconds: 3}).now, 3);
+  assert.equal(at(null, {state: "searching", seconds: 3}, null).now, 3);
+  const told = {done: [["listen", "60 minutes", 4], ["lines", "9 fly-overs heard", 2]], now: "flights"}, s = at(null, {state: "searching", seconds: 3}, told);
+  assert.deepEqual([s.now, s.notes, s.took, s.part], [5, {listen: "9 fly-overs heard."}, {listen: 6}, null]);
+  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["flights", "x", 1], ["luck", "y", 1]], now: "search"}).now, 6);
+  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["report", "", 1]], now: null}).now, 7);
+  assert.equal(at(null, {state: "done"}, null).now, 7);
+  assert.equal(at(null, {state: "searching", seconds: 3}, null, true).now, 4);
+  assert.deepEqual([lasted(7.4), lasted(65), lasted(600)], ["7 s", "1 min 05 s", "10 min 00 s"]);
 });
 
 const example = name => JSON.parse(readFileSync(new URL(`../../site/locate/${name}.json`, import.meta.url)));
+
+test("the place in words", () => {
+  const words = (near, state) => Object.values(inWords(near, state));
+  assert.deepEqual(words({town: "Oyster Bay", km: 0, county: "Nassau County", state: "New York"}, "New York"), ["Near Oyster Bay, New York", "Nassau County"]);
+  assert.deepEqual(words({town: "Fort Klamath", km: 26.7, county: "Klamath County", state: "Oregon"}, "Oregon"), ["In Oregon", "About 27 km from Fort Klamath, Klamath County"]);
+  assert.deepEqual(words({town: null, km: null, county: null, state: null}, "near Michigan"), ["Near Michigan", ""]);
+  assert.deepEqual(words(null, "Ohio"), ["In Ohio", ""]);
+  assert.deepEqual(words(undefined, null), ["Found", ""]);
+});
 
 test("both examples are real answers with 15 ranked places", () => {
   for (const [name, outcome] of [["example", "located"], ["example-unsure", "not located"]]) {

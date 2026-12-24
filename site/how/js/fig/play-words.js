@@ -11,7 +11,7 @@ export const STEPS = [
   ['Record', 'What does this spot hear in 20 minutes?', 'picture', 'How sound becomes a picture'],
   ['Trace', 'Follow every line that falls.', 'trace', 'How a curve is traced'],
   ['Cross', 'Try every plane of the log at every place, with one start time for all curves.', 'cross', 'Why two planes leave one spot'],
-  ['Climb', 'Go from the best square to the exact spot.', 'score', 'How the recording judges'],
+  ['Climb', 'Go from the best square to the exact spot.', 'exact', 'How sharp the answer is'],
   ['Doubt', 'Search again with the curves at wrong moments. How well does luck do?', 'luck', 'Could it be luck?'],
 ];
 

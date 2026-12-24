@@ -24,14 +24,18 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and aria2 
 That is all it needs: the sound file and its date in UTC. uv installs the Python packages and ffmpeg on the first run.
 On Windows, use Ubuntu under WSL, or run `uv run --script locate ...` from Git Bash.
 
-If you know more, say so. `--tol` is how many seconds the start may be off (15 if you leave it out); a rough time is
-fine, and so is a rough area (south, west, north, east):
+If you know more, say so. `--tol` is how many seconds the start may be off (15 if you leave it out), and a rough time is
+fine. The state helps too, or an area (south, west, north, east). Two states next to each other: `--state NY,CT`.
 
 ```bash
 ./locate recording.flac 2024-04-06 --start 2024-04-06T15:42:50 --tol 15
 ./locate recording.flac 2024-04-06 --start 2024-04-06T15:00:00 --tol 1800
+./locate recording.flac 2024-04-06 --state NY
 ./locate recording.flac 2024-04-06 --area 38 -80 42 -73
 ```
+
+If the state is wrong, the program notices it only if the right place stands out in the whole country. Then it names that
+place.
 
 `./locate --help` lists the rest, such as putting it all in one input file.
 
@@ -56,17 +60,20 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How long it takes
 
-**One to two minutes** for 40 minutes of sound on a computer with 4 cores, once that day's flights are on the disk: 1.3
-minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The recording from Oyster Bay
-(`audio/oyster_bay.webm`), an hour with many planes, takes 3.3 minutes, and three hours of sound take 7.
+**Half a minute to two and a half minutes** on a computer with 4 cores, once that day's flights are on the disk, with 1.2 GB
+of memory. For 40 minutes of sound with few planes it takes half a minute if the start is known, and 0.9 minutes if only the
+date is. The recording from Oyster Bay (`audio/oyster_bay.webm`), an hour with many planes, takes 1.5 and 2.4 minutes. Three
+hours of sound take 2.6.
 
-That is five times as fast as version 3.3. On six questions that both were asked, one at a time with nothing else
-running, version 3.3 took 8.2 minutes on average and version 4 took 1.6.
+On six questions, one at a time with nothing else running, version 3.3 took 8.2 minutes on average and version 4.0 took 1.6.
+Since version 4.1 it gives the same answers in two thirds of the time: 74 seconds against 112, measured in turns in a
+slower hour of the same computer. A state doesn't make it faster, because the whole country is searched all the same.
 
-The first run for a new date also downloads that day's flights (2 to 4 GB) and sorts them. Besides the download, that
-takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with nothing prepared, the recording from Oyster Bay
-took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of it, the folder
-`adsb`, can be deleted afterwards.
+The first run for a new date also gets that day's flights and sorts them. A day of 2025 or 2026 comes as one packed file
+of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. For any other day it is the whole
+archive, 2 to 4 GB. Besides the download, that takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with
+nothing prepared, the recording from Oyster Bay took 3.6 minutes with a fast connection. The flights leave 3 GB on the
+disk, or 5 to 9 from an archive. All but about 1 GB of it, the folder `adsb`, can be deleted afterwards.
 
 ## What it needs from a recording
 
@@ -74,13 +81,13 @@ took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the dis
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
-- Longer is better. Our tests use 25 to 60 minutes.
+- Longer is better. Our tests use 25 minutes to 3 hours.
 
 ## How well it works
 
 Tested on real recordings only. Right means within 2 km of the microphone.
 
-**The blind test.** When the program was finished, it was run once on 67 sealed recordings that it had never heard, with
+**The blind test.** When version 4.0 was finished, it was run once on 67 sealed recordings that it had never heard, with
 nothing but the sound and its date. Claude wrote the program; a separate Claude session, without the answers, ran the test,
 and another one counted. It named a place for 23 of the 67, and all 23 are right, within 750 m.
 

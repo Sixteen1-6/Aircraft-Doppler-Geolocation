@@ -7,6 +7,8 @@ cell of the picture says how far it stands above its own surroundings, in standa
 import math
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 
 import numba as nb
 import numpy as np
@@ -67,23 +69,27 @@ def _running_median(a, half, every):
 
 def _power(x):
     """Power at each pitch and time [pitch, column], averaged over two windows half a hop apart."""
-    columns = int(len(x) / RATE / HOP)
+    columns, longest = int(len(x) / RATE / HOP), round(max(seconds for *_, seconds in WINDOWS) * RATE)
     power = np.empty((PITCHES, columns), np.float32)
+    x = np.pad(x, (longest // 2, longest + int(RATE * HOP)))
     size, hop = 8192, int(RATE * HOP / 2)
-    for low, high, seconds in WINDOWS:
-        rows = np.flatnonzero((low <= FREQUENCY) & (high > FREQUENCY))
+
+    def part(job):
+        (low, high, seconds), first = job
+        rows, c = np.flatnonzero((low <= FREQUENCY) & (high > FREQUENCY)), np.arange(first, min(columns, first + 256))
         n = round(seconds * RATE)
-        window = signal.windows.hann(n, sym=False).astype(np.float32)
-        frames = np.lib.stride_tricks.sliding_window_view(np.pad(x, (n // 2, n + int(RATE * HOP))), n)
+        frames = np.lib.stride_tricks.sliding_window_view(x[longest // 2 - n // 2:], n)
+        frames = frames[(c[:, None] * 2 + np.arange(2)).ravel() * hop + hop // 2]
+        f = np.fft.rfft(frames * signal.windows.hann(n, sym=False).astype(np.float32), size, axis=1)
+        p = (f.real ** 2 + f.imag ** 2).astype(np.float32)
         at = FREQUENCY[rows] * size / RATE
         k = np.floor(at).astype(int)
         w = (at - k)[None, :].astype(np.float32)
-        for s in range(0, columns, 256):
-            c = np.arange(s, min(columns, s + 256))
-            f = np.fft.rfft(frames[(c[:, None] * 2 + np.arange(2)).ravel() * hop + hop // 2] * window, size, axis=1)
-            p = (f.real ** 2 + f.imag ** 2).astype(np.float32)
-            p = p[:, k] * (1 - w) + p[:, k + 1] * w
-            power[np.ix_(rows, c)] = p.reshape(len(c), 2, -1).mean(1).T
+        p = p[:, k] * (1 - w) + p[:, k + 1] * w
+        power[np.ix_(rows, c)] = p.reshape(len(c), 2, -1).mean(1).T
+
+    with ThreadPoolExecutor(nb.get_num_threads()) as ex:
+        list(ex.map(part, product(WINDOWS, range(0, columns, 256))))
     return power
 
 

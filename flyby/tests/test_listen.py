@@ -57,6 +57,22 @@ def test_noise_holds_nothing():
     assert all(x.false_finds > 0.02 for x in found)
 
 
+def test_only_what_lies_near_a_change_is_searched_again(picture):
+    search = templates.Search(picture.copy())
+    for scale, (columns, *_) in enumerate(templates.SCALES):
+        for rising in (False, True):
+            score, which = search.run(scale, rising)
+            best = int(score.argmax())
+            find = search.find(scale, which[best], best, rising, score[best])
+            half = max(10 * find["d"] / find["v"], 30.0)
+            search.blank(find)
+            search.merge()
+            near, _ = search.run(scale, rising, [(find["t"] - half, find["t"] + half)])
+            everywhere, _ = search.run(scale, rising)
+            assert np.array_equal(near, everywhere) and near[best] < score[best]
+            assert len(near) == len(picture) // columns
+
+
 def test_reading_a_file(tmp_path, monkeypatch):
     from scipy.io import wavfile
     x = (np.sin(2 * np.pi * 100 * np.arange(40 * 8000) / 8000) * 20_000).astype(np.int16)

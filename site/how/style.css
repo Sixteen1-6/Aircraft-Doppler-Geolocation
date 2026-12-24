@@ -61,11 +61,11 @@ output, .num { font-variant-numeric: tabular-nums }
 
 /* ---- controls */
 button, .btn { font: inherit; font-size: 15px; line-height: 1.3; min-height: 44px; padding: 8px 18px; border-radius: 22px; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation }
-button:hover, .btn:hover { background: color-mix(in srgb, currentColor 12%, transparent) }
+@media (hover: hover) { button:hover, .btn:hover { background: color-mix(in srgb, currentColor 12%, transparent) } }
 button:disabled { opacity: .45; cursor: default }
 button.main, .btn.main { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700 }
 :is(.blue, .deep) :is(button.main, .btn.main) { background: #fff; border-color: #fff; color: #10264a }
-button.main:hover, .btn.main:hover { filter: brightness(1.12) }
+@media (hover: hover) { button.main:hover, .btn.main:hover { filter: brightness(1.12) } }
 .listen::before { content: ""; width: 0; height: 0; margin-right: 9px; border-left: 10px solid currentColor; border-block: 6px solid transparent }
 .listen.on::before { width: 10px; height: 10px; border: 0; background: currentColor }
 .row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; margin-top: 16px }

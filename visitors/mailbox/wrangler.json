@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "doppler-mailbox",
+  "main": "mailbox.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {"bindings": [{"name": "MAILBOX", "class_name": "Mailbox"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Mailbox"]}],
+  "vars": {
+    "PER_DAY": 20,
+    "PER_VISITOR": 3,
+    "LINE": 24,
+    "REPO": "Sixteen1-6/Aircraft-Doppler-Geolocation",
+    "REF": "main"
+  }
+}

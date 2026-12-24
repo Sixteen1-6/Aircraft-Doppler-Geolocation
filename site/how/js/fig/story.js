@@ -1,6 +1,6 @@
-// The whole idea as one long drawing: a single line that is a sound, then a curve, then a flight, then a line on the
-// map, and ends in a dot. In a row on wide screens, one small picture beside each sentence on phones.
-import {stage, calm, C, line, dot, plane, pin} from '../lib/stage.js';
+// The whole idea as one long drawing: a single line that is a sound, then a curve, then a flight, then a count of votes
+// over the day, and climbs to a dot in the end. In a row on wide screens, one small picture beside each sentence on phones.
+import {stage, calm, C, line, plane, pin, text} from '../lib/stage.js';
 import {h} from '../lib/ui.js';
 import {pass, limits, random, mix, clamp, ease} from '../lib/physics.js';
 
@@ -8,7 +8,6 @@ const ROUND = 11;                                            // seconds for the 
 const FLY = {v: 105, d: 1500, f0: 1, tc: -4};
 const r = random(12);
 const specks = Array.from({length: 130}, () => [r(), .06 + .9 * r(), .12 + .3 * r()]);
-const spots = Array.from({length: 19}, () => [.12 + .82 * r(), .1 + .8 * r(), r()]).filter(([x, y]) => Math.hypot(x - .5, (y - .5) * .8) > .17);
 const others = [[-.1, .28, 1.1, .1], [.05, 1.05, .62, -.08], [-.05, .52, 1.1, .92], [1.05, .42, -.05, .06], [.3, -.05, 1.0, .72], [.98, 1.02, .28, -.02]];
 const bend = u => u * u * (3 - 2 * u);
 
@@ -27,9 +26,22 @@ const wave = hum(false), alone = hum(true);                   // alone: in a pic
 const first = shape(0), end = shape(1);
 const curve = Array.from({length: 81}, (_, i) => [i / 80, mix(.82, .2, (shape(i / 80) - end) / (first - end))]);
 const flight = Array.from({length: 61}, (_, i) => { const u = i / 60; return [u, .82 - .6 * bend(u) - .05 * Math.sin(u * Math.PI)]; });
-const strip = Array.from({length: 41}, (_, i) => [i / 40, mix(.22, .8, i / 40)]);
-const last = Array.from({length: 31}, (_, i) => { const u = i / 30; return [u * .5, mix(.8, .56, bend(u))]; });
-const PARTS = [[wave, C.hear], [curve, C.hear], [flight, C.know], [strip, C.you], [last, C.you]];
+// The votes of a day at one place, one small plane each: [where on the day, how high in its pile, which way it points, when it comes].
+// Two agree by chance. Five agree on 4:17 in the afternoon.
+const FLOOR = .84, STEP = .1, HOUR = h => .1 + .87 * h / 24, PILE = HOUR(16.29);
+const votes = [HOUR(4.2), HOUR(7.4), HOUR(9.6), HOUR(9.6), HOUR(12.7), HOUR(19.4), HOUR(22.6), ...Array(5).fill(PILE)]
+  .map((x, i, all) => [x, all.slice(0, i).filter(y => y === x).length, r() * 6.3, x === PILE ? .35 + .11 * (i - 7) : .08 + .5 * r()]);
+const over = (x, wide) => Math.min(...[...new Set(votes.map(v => v[0]))].map(at => {            // the line runs over them, close to each pile
+  const high = STEP * (votes.filter(v => v[0] === at).length + .35);
+  return FLOOR - high * Math.exp(-(((x - at) / wide) ** 4));
+}));
+const tally = Array.from({length: 241}, (_, i) => { const x = i / 240; return [x, Math.min(mix(.22, FLOOR, bend(clamp(x / .2, 0, 1))), over(x, .034))]; });
+// The places of the whole country, as high as their points: luck makes many low ones. The line climbs the one that stands out.
+const LUCK = .5, TOP = .24, peaks = (from, to, n) => Array.from({length: n}, (_, i) => [mix(from, to, (i + .5) / n), mix(LUCK + .06, FLOOR - .07, r() ** .6)]);
+const range = list => list.flatMap(([x, y]) => [[x - .013, FLOOR], [x, y], [x + .013, FLOOR]]);
+const last = [[0, FLOOR], ...range(peaks(.03, .47, 8)), [.488, FLOOR], [.5, TOP]];
+const others5 = [[.5, TOP], [.512, FLOOR], ...range(peaks(.53, .97, 8)), [1, FLOOR]];
+const PARTS = [[wave, C.hear], [curve, C.hear], [flight, C.know], [tally, C.you], [last, C.you]];
 
 export default function mount(root) {
   const list = root.querySelector('.tale'), items = [...list.children], box = h('div');
@@ -46,7 +58,7 @@ export default function mount(root) {
       for (let i = 0; i < 4; i++) cells[i][2] = cells[i + 1][0] - cells[i][0];
     }
   };
-  const s = stage(box, {draw, auto: true, label: 'Five small pictures: a plane and its waves, a falling curve, flight paths, two crossing lines, and one dot left on the map.'});
+  const s = stage(box, {draw, auto: true, label: 'Five small pictures: a plane and its waves, a falling line, flight paths, the hours of a day with a pile of five planes in the afternoon, and one peak that stands out of the water.'});
   measure();
   new ResizeObserver(() => { measure(); s.redraw(); }).observe(list);
 
@@ -57,14 +69,14 @@ export default function mount(root) {
       const X = a => x + a * w, Y = b => y + b * k, u = clamp(now - i, 0, 1);
       g.save();
       if (!wide) { g.beginPath(); if (i) g.rect(x, y + 5, w, k - 10); else g.rect(0, y - 40, x + w, k + 35); g.clip(); }
-      [plays, picture, sky, places, answer][i](g, X, Y, w, k, u, t);
+      [plays, picture, sky, agree, answer][i](g, X, Y, w, k, u, t);
       const color = PARTS[i][1], pts = i || wide ? PARTS[i][0] : alone;
       line(g, pts, {X, Y, color, width: wide ? 2.6 : 2.2, alpha: .9});
       if (u > 0 && u < 1 && !calm.matches) {                  // the light
         const n = Math.floor(u * (pts.length - 1)), tail = Math.max(0, n - Math.round(pts.length * .22));
         line(g, pts.slice(tail, n + 1), {X, Y, color: C.ink, width: wide ? 4 : 3.4});
       }
-      if (i === 4) pin(g, X(.5), Y(.56), {size: (wide ? 1.15 : .9) * (1 + .12 * Math.sin(Math.PI * clamp(now - 4.7, 0, 1)))});
+      if (i === 4) pin(g, X(.5), Y(TOP), {size: (wide ? 1.05 : .8) * (1 + .12 * Math.sin(Math.PI * clamp(now - 4.7, 0, 1)))});
       g.restore();
     });
   }
@@ -101,20 +113,27 @@ export default function mount(root) {
     const n = Math.round(mix(12, 48, calm.matches ? .6 : (t * .09) % 1)), [a, b] = flight[n], [c, d] = flight[n + 1];
     plane(g, X(a), Y(b), Math.atan2((c - a) * w, -(d - b) * k), {size: size * .19});
   }
-  // Two lines of places.
-  function places(g, X, Y, w, k, u) {
-    line(g, [[.1, .95], [.92, .08]], {X, Y, color: C.you, width: wide ? 2.6 : 2.2, alpha: .9});
-    const cross = [.507, .514], on = calm.matches ? 1 : ease(clamp((u - .45) * 4, 0, 1));
-    dot(g, X(cross[0]), Y(cross[1]), 5, C.ink);
-    if (on > 0 && u < 1) { g.globalAlpha = 1 - on * .7; dot(g, X(cross[0]), Y(cross[1]), 6 + on * 15, null, C.ink); g.globalAlpha = 1; }
+  // The hours of the day, and the votes for them.
+  function agree(g, X, Y, w, k, u) {
+    for (let h = 0; h <= 24; h++) line(g, [[X(HOUR(h)), Y(FLOOR) + 5], [X(HOUR(h)), Y(FLOOR) + (h % 6 ? 8 : 12)]], {width: 1, alpha: h % 6 ? .35 : .7});
+    for (const [h, words] of wide ? [[6, '6 am'], [12, 'noon'], [18, '6 pm']] : [[12, 'noon']]) text(g, words, X(HOUR(h)), Y(FLOOR) + 26, {size: 12, color: C.soft, align: 'center'});
+    for (const [x, n, way, when] of votes) {
+      const fall = calm.matches ? 1 : ease(clamp((u - when) * 5, 0, 1)), seen = u >= 1 || calm.matches ? 1 : Math.min(1, fall * 3);
+      plane(g, X(x), Y(mix(.02, FLOOR - STEP * (n + .52), fall)), way, {size: Math.min(k * STEP * .86, w * .09), alpha: seen * (x === PILE ? 1 : .6), edge: null});
+    }
+    const all = calm.matches ? 1 : clamp((u - .92) * 12, 0, 1);
+    if (all) { g.globalAlpha = all; text(g, '4:17', X(PILE), Y(FLOOR - STEP * 5.9), {size: wide ? 15 : 13, bold: true, color: C.you, align: 'center'}); g.globalAlpha = 1; }
   }
-  // Many spots that fit by chance. One stays.
+  // The water rises as high as luck gets. One place still stands above it.
   function answer(g, X, Y, w, k, u) {
-    spots.forEach(([a, b, when]) => {
-      const gone = calm.matches ? 1 : ease(clamp((u * 1.5 - .15 - when * .8) * 4, 0, 1)), x = X(a), y = Y(b), z = wide ? 4.5 : 3.6;
-      g.globalAlpha = mix(.95, .5, gone);
-      dot(g, x, y, z * (1 + .5 * Math.sin(Math.PI * gone)), gone < .5 ? C.you : null, gone < .5 ? null : C.youDim);
-    });
+    const rise = calm.matches ? 1 : ease(clamp((u - .25) * 1.6, 0, 1)), top = Y(mix(FLOOR, LUCK, rise));
+    line(g, others5, {X, Y, color: C.you, width: wide ? 1.8 : 1.5, alpha: .75});
+    if (!rise) return;
+    const shore = color => { const f = g.createLinearGradient(X(0), 0, X(1), 0); [`${color}00`, color, color, `${color}00`].forEach((c, i) => f.addColorStop([0, .09, .93, 1][i], c)); return f; };
+    g.globalAlpha = .42;
+    g.fillStyle = shore('#2f6fc0'); g.fillRect(X(0), top, w, Y(FLOOR) + 3 - top);
     g.globalAlpha = 1;
+    g.fillStyle = shore(C.hear); g.fillRect(X(0), top - .7, w, 1.4);
+    text(g, 'luck', X(.93), top - 7, {size: 13, color: C.hear, align: 'right'});
   }
 }

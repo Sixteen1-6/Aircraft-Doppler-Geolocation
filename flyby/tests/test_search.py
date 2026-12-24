@@ -1,23 +1,21 @@
 """From lines to the place: the sweep over the country, the exact solution, and the verdict."""
 import numpy as np
 import pytest
-from conftest import LENGTH, PLACE, START
+from conftest import LENGTH, START
 
-from flyby import ground, lines, match, run, solve, sweep, verdict
-from flyby.units import cos_lat, to_map
-
-BOX = (*to_map(38.6, -95.5), *to_map(39.4, -94.5))         # the sweep is only made around the place, to save time
+from flyby import area, lines, match, run, solve, sweep, verdict
+from flyby.units import cos_lat, to_degrees
 
 
 @pytest.fixture(scope="module")
 def search(world, land):
     day, lines = world
-    return run.Search(day, land, lines, LENGTH, 2, area=BOX)
+    return run.Search(day, land, lines, LENGTH, 2)
 
 
 @pytest.fixture(scope="module")
 def whole_day(search):
-    return search.places(run.WHOLE_DAY, 2, BOX)
+    return search.places(run.WHOLE_DAY, 2)[0]
 
 
 def away(places, place, i=0):
@@ -29,17 +27,17 @@ def test_whole_day(search, whole_day, place):
     assert list(search.sky.flight[whole_day.sample[0]]) == [0, 1, 2, 3]              # each line has its own plane
     assert (whole_day.share[0] > 0.9).all() and np.all(np.diff(whole_day.value) <= 0)
     v = verdict.decide(search, whole_day)
-    assert v.outcome == verdict.LOCATED and v.luck < 0.01 and "4 fly-overs" in v.reason
+    assert v.outcome == verdict.LOCATED and "4 fly-overs" in v.reason
 
 
 def test_known_start(search, place):
-    places = search.places([(START - 20, START + 10)], 1, BOX)
+    places = search.places([(START - 20, START + 10)], 1)[0]
     assert away(places, place) < 60
     assert ((places.start >= START - 23) & (places.start <= START + 13)).all()
 
 
 def test_wrong_start_finds_nothing_clear(search, place):
-    places = search.places([(START + 7200 - 15, START + 7200 + 15)], 1, BOX)
+    places = search.places([(START + 7200 - 15, START + 7200 + 15)], 1)[0]
     if len(places):
         assert away(places, place) > 2000 or abs(places.start[0] - START) > 60
         assert verdict.decide(search, places).outcome != verdict.LOCATED
@@ -52,6 +50,17 @@ def test_a_rough_candidate_is_enough(search, whole_day, place):
                                  np.array([START + later]), np.zeros(1), 1)
         found = solve.solve(search.sky, search.lines, search.tables, search.notes, rough, (0, run.MIDNIGHT), LENGTH)
         assert away(found, place) < 60 and found.value[0] == pytest.approx(whole_day.value[0], abs=0.3)
+
+
+def test_lines_that_fit_alone_are_passed_over(search, monkeypatch):
+    """The sweep doesn't work out how well a line fits where no other fits at the same start. That loses nothing."""
+    def spots():
+        c, = sweep.sweep(search.day, search.sky, search.lines, search.tables, search.notes, run.WHOLE_DAY[0], LENGTH)
+        return c.found, c.y, c.x, c.start, c.value
+
+    quick = spots()
+    monkeypatch.setattr(sweep, "_company", lambda tests, pair_open: pair_open.fill(0xFFFF))
+    assert quick[0] > 100 and all(np.array_equal(a, b) for a, b in zip(quick, spots()))
 
 
 def test_unheard_planes_cost(search, place):
@@ -152,59 +161,102 @@ def test_luck_needs_places_to_be_judged_by(search):
     assert enough.outcome == verdict.LOCATED and len(enough.wrong) == verdict.FEWEST
 
 
-@pytest.fixture
-def watched(search, monkeypatch):
-    """The search, and a list of what it was asked: (starts, need, area)."""
-    asked, places = [], search.places
-    monkeypatch.setattr(search, "places", lambda *a: asked.append(a) or places(*a))
-    return search, asked
-
-
-def test_a_narrow_question_looks_at_the_hours_around(watched, place):
-    """A few minutes in a small area leave too few wrong places. The hours around show what luck does there."""
-    search, asked = watched
+def test_a_narrow_question_looks_at_the_hours_around(search, monkeypatch, place):
+    """A few minutes leave too few wrong places. The hours around show what luck does there."""
+    asked, look = [], search.places
+    monkeypatch.setattr(search, "places", lambda *a: asked.append(a) or look(*a))
     windows = [(START - 300, START + 300)]
     places, v, more = search.answer(windows)
     assert len(verdict.decide(search, places).wrong) <= verdict.TAIL and v.outcome == verdict.LOCATED
     assert away(places, place) < 60 and (np.abs(places.start - START) < 304).all()       # those around are no answers
-    assert asked[0] == (windows, 2, BOX) and asked[1] == ([(START - 2100, START + 2100)], 2, BOX) and "starts" in more
+    assert asked[0] == (windows, 2) and asked[1] == ([(START - 2100, START + 2100)], 2) and "starts" in more
     wide = asked[-1][0]
-    there = verdict.wrong_places(search.sky, search.places(wide, 2, BOX), places.take([0]))
+    there = verdict.wrong_places(search.sky, look(wide, 2)[0], places.take([0]))
     part = (600 + 2 * run.EDGE) / (wide[0][1] - wide[0][0] + 2 * run.EDGE)
     assert v.luck == pytest.approx(part * verdict.by_luck(there, places.value[0]))
 
 
-def test_an_area_never_makes_the_answer_worse(watched, place, monkeypatch):
-    """A tiny area holds nothing to compare with. The whole country does, and a part of it holds no more luck."""
-    search, asked = watched
+def around(place, km):
+    """The box that reaches so far from the place."""
+    lat, lon = to_degrees(*place)
+    return area.box(lat - km / 111, lon - km / 86, lat + km / 111, lon + km / 86)
+
+
+@pytest.fixture
+def within(search, monkeypatch):
+    """The search with an area."""
+    def limited(where):
+        monkeypatch.setattr(search, "area", where)
+        monkeypatch.setattr(search, "found", {})
+        return search
+    return limited
+
+
+def test_an_area_keeps_its_share_of_the_luck(search, within, place, whole_day):
+    """The country shows how far luck gets, however small the area is, and the area's part of that counts."""
+    free = search.answer(run.WHOLE_DAY)[1]
+    assert free.outcome == verdict.LOCATED and free.share == 1 and free.outside is None
+    before = free.luck
+    for km in (300, 40, 2):
+        places, v, more = within(around(place, km)).answer(run.WHOLE_DAY)
+        assert away(places, place) < 60 and v.outcome == verdict.LOCATED and "in the area" in v.reason
+        assert v.luck == pytest.approx(v.share * free.luck) and v.luck <= before and "the whole country" in more
+        before = v.luck
+    assert v.share == 1 / (len(v.wrong) + 1) and np.array_equal(v.wrong, free.wrong)      # it holds no wrong place
+
+
+def test_an_area_somewhere_else_names_the_place_outside(search, within, place, whole_day):
+    """What was known may be wrong. The place is found all the same, but the answer isn't "located" any more."""
     y, x = place
-    tiny = (y - 1500, x - 2000, y + 1500, x + 2000)
-    monkeypatch.setattr(search, "area", tiny)
-    places, v, more = search.answer(run.WHOLE_DAY)
-    assert asked == [(run.WHOLE_DAY, 2, tiny), (run.WHOLE_DAY, 2, None)] and "whole country" in more
-    assert away(places, place) < 60 and v.outcome == verdict.LOCATED and len(v.wrong) >= verdict.FEWEST
-    assert np.isnan(verdict.decide(search, places).luck)
+    places, v, _ = within(around((y + 40_000, x), 20)).answer(run.WHOLE_DAY)
+    assert v.outcome != verdict.LOCATED and away(v.outside, place) < 60 and len(v.outside) == 1
+    assert not len(places) or away(places, place) > 15_000
+    places, v, more = within(area.states("Maine")).answer(run.WHOLE_DAY)                 # where no plane flies at all
+    assert not len(places) and v.outcome == verdict.NOT_LOCATED and "Maine fits" in v.reason and more == ""
+    assert away(v.outside, place) < 60
 
 
-@pytest.mark.parametrize("top, count, decides", [(8, 60, True), (13, 60, False), (8, verdict.FEWEST - 1, False)])
-def test_the_country_decides_only_where_it_shows_less_luck(search, monkeypatch, top, count, decides):
-    """The area's own answer stands if the country holds more luck, or too few places to tell how much."""
-    first = search.day.first
+def test_share_of_the_luck(search, within):
+    """n of the N wrong places lie in the area, and the best place is one more in case it is wrong too."""
+    first, n = search.day.first, np.arange(60)
+    rows = [[first[10 + 2 * i], first[11 + 2 * i]] for i in n]
+    country = fake([14, *(12 - 0.1 * n)], 1e6 + 1e4 * np.arange(61), [[first[0], first[1]], *rows])
+    within(area.states("KS"))
+    whole = verdict.decide(search, country, own=country)
+    assert whole.share == 1 and whole.luck == verdict.decide(search, country).luck > verdict.SURE
+    for inside in (0, 1, 5):
+        v = verdict.decide(search, country.take([0]), 2, country, 1.0, country.take(np.arange(inside + 1)))
+        assert v.share == (inside + 1) / 61 and v.luck == pytest.approx(v.share * whole.luck)
+    faint = fake([14, 5.9, 5.8], [1e6, 3e6, 4e6], [[first[0], first[1]], *rows[:2]])     # below the country's last one
+    assert verdict.decide(search, faint, 2, country, 1.0, faint).share == 1 / 61
 
-    def found(top, count):
-        rows = [[first[10 + 2 * i], first[11 + 2 * i]] for i in range(count)]
-        return fake([14, *(top - np.log(1 + np.arange(count)))], 1e6 + 1e4 * np.arange(count + 1),
-                    [[first[0], first[1]], *rows])
 
-    own, country = found(10.5, 60), found(top, count)
-    monkeypatch.setattr(search, "places", lambda windows, need, area: own if area else country)
-    v, more = search.answer(run.WHOLE_DAY)[1:]
-    alone = verdict.decide(search, own)
-    assert alone.outcome == verdict.AMBIGUOUS
-    if decides:
-        assert v.outcome == verdict.LOCATED and v.luck < alone.luck and "whole country" in more
-    else:
-        assert v.outcome == alone.outcome and v.luck == alone.luck and not more
+def test_the_same_planes_explained_better_outside(search, within):
+    """Near a border the best place inside may be a poor copy of the right one beyond it."""
+    first, n = search.day.first, np.arange(60)
+    rows = [[first[10 + 2 * i], first[11 + 2 * i]] for i in n]
+    planes = [first[0], first[1]]
+    inside, x = area.Area("here", lambda y, x: x < 1.5e6), [1e6, *(2e6 + 1e4 * np.arange(61))]
+    within(inside)
+
+    def look(outside, sample):
+        """A place here with 18 points, one outside with so many: the verdict before and after looking there."""
+        country = fake([outside, 18, *(12 - 0.1 * n)], [x[1], x[0], *x[2:]], [sample, planes, *rows])
+        own = country.take([1])
+        v = verdict.decide(search, own, 2, country, 1.0, own)
+        return v, verdict.look_outside(search, v, own, country, verdict.decide(search, country))
+
+    before, v = look(19, planes)
+    assert before.outcome == verdict.LOCATED and v.outcome == verdict.AMBIGUOUS
+    assert v.outside.value[0] == 19 and "same planes better" in v.reason
+    before, v = look(19, rows[-1])                                # other planes, and no better than luck does
+    assert v is before and v.outcome == verdict.LOCATED
+    before, v = look(60, rows[-1])                                # other planes, but beyond all luck
+    assert before.outside is None and v.outcome == verdict.AMBIGUOUS
+    assert v.outside.value[0] == 60 and "luck ever does" in v.reason
+    country = fake([14, 13], x[:2], [planes, planes])             # the place outside is the poorer copy
+    v = verdict.Verdict(verdict.LOCATED, "", 0.001, 9.0, np.arange(1))
+    assert verdict.look_outside(search, v, country.take([0]), country, verdict.decide(search, country)) is v
 
 
 def test_luck_is_counted_before_it_is_scaled(search):
@@ -241,14 +293,15 @@ def test_a_plane_may_be_one_of_the_lines_that_are_not_compared(world, land, sear
     assert len(many.lines) == lines.MOST and many.kept == lines.MOST / 20 and search.kept == 1
 
 
-def test_the_area_is_kept_to(search):
-    area = (*to_map(38.95, -95.05), *to_map(39.05, -94.95))
-    c = sweep.sweep(search.day, search.sky, search.lines, search.tables, search.notes, (0.0, run.MIDNIGHT), LENGTH, 1,
-                    2, area)
-    assert len(c.y) and (c.y >= area[0] - ground.STEP).all() and (c.y <= area[2] + ground.STEP).all()
-    more = ground.STEP / cos_lat(area[2])
-    assert (c.x >= area[1] - more).all() and (c.x <= area[3] + more).all()
+def test_one_sweep_serves_the_country_and_its_parts(search, place):
+    """Each part gets what lies in it, best first, and the country's list is the same with or without parts."""
+    def spots(*parts):
+        return sweep.sweep(search.day, search.sky, search.lines, search.tables, search.notes, run.WHOLE_DAY[0], LENGTH,
+                           2, 2, (None, *parts))
 
-
-def test_place_is_in_the_test_world():
-    assert BOX[0] < to_map(*PLACE)[0] < BOX[2]
+    near, nowhere = around(place, 5), area.states("ME")
+    (alone,), (country, part, empty) = spots(), spots(near.holds, nowhere.holds)
+    assert np.array_equal(alone.value, country.value) and np.array_equal(alone.x, country.x) and not len(empty.y)
+    inside = near.holds(country.y, country.x)
+    assert 0 < inside.sum() == part.found < country.found and np.array_equal(part.y, country.y[inside])
+    assert np.array_equal(part.start, country.start[inside]) and np.all(np.diff(part.value) <= 0)

@@ -103,18 +103,22 @@ const g = D.guess, sign = {located: ["\u2713", "--good", "Located"], ambiguous: 
 const known = [];
 if (D.starts) known.push(`started ${D.starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}`);
 if (D.area) known.push(`somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
+if (D.state) known.push(`somewhere in ${D.state}`);
 add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC). Given besides: ${known.join("; ") || "nothing"}.`);
-const country = D.area ? "the area that was given" : "the country";
 const chip = add(page, "div", {class: "chip"});
 add(chip, "span", {style: `background: var(${sign[1]})`}, sign[0]);
 chip.append(sign[2]);
 add(page, "div", {class: "hero"}, g ? `${fixed(g.lat, 5)}, ${fixed(g.lon, 5)}` : "No place found");
 const said = D.reason[0].toUpperCase() + D.reason.slice(1) + ".";
+const mapOf = (p, at) => add(p, "a", {href: `https://www.openstreetmap.org/?mlat=${at.lat}&mlon=${at.lon}#map=14/${at.lat}/${at.lon}`, rel: "noreferrer"}, "Open the map");
 if (g) {
-  const p = add(page, "p", {}, D.outcome === "located" ? "" : "This is only the best guess. ", said
-    + ` The recording would have started at ${g.start_utc.slice(11)} UTC. `);
-  add(p, "a", {href: `https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=14/${g.lat}/${g.lon}`, rel: "noreferrer"}, "Open the map");
+  mapOf(add(page, "p", {}, D.outcome === "located" ? "" : "This is only the best guess. ", said
+    + ` The recording would have started at ${g.start_utc.slice(11)} UTC. `), g);
 } else add(page, "p", {}, said);
+if (D.outside) {
+  mapOf(add(page, "p", {}, `The place outside: ${fixed(D.outside.lat, 5)}, ${fixed(D.outside.lon, 5)}, with the recording started at `
+    + `${D.outside.start_utc.slice(11)} UTC. If it is right, the recording wasn't made in ${D.state || "the area that was given"}. `), D.outside);
+}
 
 // ---- the planes around the place
 function map(card) {
@@ -184,7 +188,7 @@ if (D.places.length) {
   const row = add(page, "div", {class: "row"}), left = add(row, "div", {class: "card"}), right = add(row, "div", {class: "card"});
   map(left);
   add(right, "h3", {}, "Could it be luck?");
-  add(right, "p", {class: "small"}, `The search tried every spot of ${country}, so it always finds places that fit a little. At most one is right: `
+  add(right, "p", {class: "small"}, "The search tried every spot of the country, so it always finds places that fit a little. At most one is right: "
     + "the others show how far luck gets in this recording. "
     + (D.more ? `Here luck was judged by ${D.more}. ` : "")
     + (D.values.length < 100 ? "These are all that were found." : "These are the hundred best."));

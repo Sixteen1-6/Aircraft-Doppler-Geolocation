@@ -1,13 +1,12 @@
-// The last act of "The places left" (left.js): one long dive, from the whole country to the last 400 metres around the microphone.
+// The last act of "Our hour so far" (left.js): one long dive, from the whole country to the last 200 metres around the microphone.
 import {C, text, pin} from '../lib/stage.js';
 import {mix} from '../lib/physics.js';
 import {json} from '../lib/data.js';
-import {GROUND, LAND, kept, still, lay, glowing, slow, part} from './night.js';
-import {closer, northeast, piece, shade, dust} from './left-map.js';
+import {GROUND, LAND, kept, glowing, slow, part} from './night.js';
+import {closer, northeast, piece, shade} from './left-map.js';
 
 const RAD = Math.PI / 180, UNIT = 4900.8;                     // m in one unit of the country's map
-const FOUND = [39, -99], MID = [19.5, -49.5];                 // m east and north of the microphone: the program's answer, and what the camera goes to
-const LAST = 400;                                             // m across at the end
+const LAST = 220, LONG = 105, WIDE = 68;                      // m: how much is seen at the end, and a football pitch
 const START = .8, DIVE = 7, END = START + DIVE;               // s
 // names on the map: m east and north, and between which widths of the picture (m) they show
 const NAMES = [['New York', -40500, -18000, 700e3, 110e3], ['Long Island', 11000, -9500, 230e3, 16e3], ['Oyster Bay', -1300, 500, 11e3, 1500]];
@@ -36,15 +35,16 @@ function glide(u) {
   return u < a ? v * u * u / 2 / a : u < 1 - b ? v * (u - a / 2) : 1 - v * (1 - u) ** 2 / 2 / b;
 }
 
-export async function dive({spots, top, land}) {
-  const [{land: rings, origin}, coast] = await Promise.all([json('planes.json'), northeast()]);
+export async function dive(land) {
+  const [{land: rings, origin}, {answer: {east: E, north: N, off}}, coast] = await Promise.all([json('planes.json'), json('places.json'), northeast()]);
   const onMap = (e, n) => albers(origin[0] + n / 110950, origin[1] + e / (111320 * Math.cos(origin[0] * RAD)));
   const o = onMap(0, 0), east = onMap(1000, 0).map((v, i) => (v - o[i]) / 1000), north = onMap(0, 1000).map((v, i) => (v - o[i]) / 1000);
   const metres = new DOMMatrix([...east, ...north, ...o]), up = new DOMMatrix([1 / UNIT, 0, 0, -1 / UNIT, 0, 0]).multiply(new DOMMatrix([...east, ...north, 0, 0]).inverse());
-  const pieces = [coast, piece(rings.map(round), [-32500, -25500, 32500, 21500], metres, 6)], goal = metres.transformPoint({x: MID[0], y: MID[1]});
-  const other = top.find(p => p.third && p.km > 1);
+  // The microphone stands in the goal of a football pitch, and the answer lies straight ahead. The camera goes to the middle of the pitch
+  const ahead = LONG / 2 / Math.hypot(E, N), goal = metres.transformPoint({x: E * ahead, y: N * ahead});
+  const pieces = [coast, piece(rings.map(round), [-32500, -25500, 32500, 21500], metres, 6)];
 
-  // The camera goes to the middle between the microphone and the answer. On the way it turns, until north is up.
+  // On the way it turns, until north is up.
   const flight = kept(V => {
     const steps = Math.log2(V.free / LAST * UNIT / V.k), x0 = V.x0 + V.k * goal.x, y0 = V.y0 + V.k * goal.y;
     const view = e => {
@@ -54,17 +54,17 @@ export async function dive({spots, top, land}) {
     };
     return {view, map: closer(land, pieces, V, view, steps)};
   });
-  const before = still((g, V) => { lay(g, V, V.sheet); dust(g, V, flight(V).view(0), spots); });
 
   return {
-    long: END + 2.4,
-    label: 'A dive from the map of the United States to Long Island and on to the last 400 metres. The answer lies 110 metres from the real microphone.',
-    count: t => t < END + .3 ? '2' : `${Math.round(110 * slow(part(t, END + .3, 1.2)))} m`,
-    words: t => t < END + .3 ? 'places left' : 'from the microphone',
+    long: END + 2.6,
+    label: 'A dive from the map of the United States to Long Island and on to the last 200 metres. '
+      + `The answer lies ${off} metres from the real microphone, less than half a football pitch.`,
+    count: t => t < END + .3 ? '1' : `${Math.round(off * slow(part(t, END + .3, 1.2)))} m`,
+    words: t => t < END + .3 ? 'place left' : 'from the microphone',
     draw(g, V, t) {
-      const {view, map} = flight(V), e = glide(part(t, START, DIVE)), m = view(e), at = m.multiply(metres), scale = Math.hypot(at.a, at.b), across = V.free / scale;
-      const spot = (x, y) => { const q = at.transformPoint({x, y}); return [q.x, q.y]; }, p = m.transformPoint({x: other.x, y: other.y}), thin = part(across, 12e3, 60e3);
-      if (e) { map.draw(g, e); if (thin) dust(g, V, m, spots, .2 * thin); } else { lay(g, V, before(V)); map.ready(); }
+      const {view, map} = flight(V), e = glide(part(t, START, DIVE)), at = view(e).multiply(metres), scale = Math.hypot(at.a, at.b), across = V.free / scale;
+      const spot = (x, y) => { const q = at.transformPoint({x, y}); return [q.x, q.y]; };
+      if (e) map.draw(g, e); else { g.drawImage(V.sheet, 0, 0, V.w, V.h); map.ready(); }
       grid(g, V, spot, scale, across);
       shade(g, V, 40 * e);
       for (const [name, x, y, from, to] of NAMES) {
@@ -73,17 +73,16 @@ export async function dive({spots, top, land}) {
         if (on) text(g, name, ...spot(x, y), {size: V.small ? 13 : 15, color: C.soft, align: 'center', halo: LAND});
       }
       g.globalAlpha = 1;
-      if (p.x > -20) glowing(g, p.x, p.y, V.small ? 3.6 : 5.5);
-      marks(g, V, spot(0, 0), spot(...FOUND), across, t);
+      marks(g, V, spot(0, 0), spot(E, N), across, t);
       bar(g, V, scale);
     },
   };
 }
 
-// Lines every 100 km, 10 km, 1 km and 100 m: each set comes out of the night as it opens up.
+// Lines every 100 km, 10 km, 1 km, 100 m and 10 m: each set comes out of the night as it opens up.
 function grid(g, V, spot, scale, across) {
   g.strokeStyle = '#8fbdf5'; g.lineWidth = 1;
-  for (const step of [1e5, 1e4, 1e3, 100]) {
+  for (const step of [1e5, 1e4, 1e3, 100, 10]) {
     const gap = step * scale, n = Math.ceil(1.3 * across / step), l = n * step;
     if (gap < 24 || gap > 3 * V.w) continue;
     g.globalAlpha = .1 * part(gap, 24, 160);
@@ -95,14 +94,14 @@ function grid(g, V, spot, scale, across) {
 }
 
 function marks(g, V, mic, it, across, t) {
-  const on = slow(1 - part(across, 1600, 1600)), long = slow(part(t, END + .3, 1.2)), size = V.small ? 13 : 15;
+  const on = slow(1 - part(across, 8 * LAST, 8 * LAST)), long = slow(part(t, END + .3, 1.2)), size = V.small ? 13 : 15;
+  pitch(g, V, mic, it, slow(part(t, END - .4, 1)));
   if (long) {
-    pitch(g, V, mic, it, part(t, END + 1.4, .8));
     g.strokeStyle = C.know; g.lineWidth = 1.5; g.setLineDash([2, 5]); g.lineCap = 'round';
     g.beginPath(); g.moveTo(...mic); g.lineTo(mix(mic[0], it[0], long), mix(mic[1], it[1], long)); g.stroke();
     g.setLineDash([]); g.lineCap = 'butt';
   }
-  glowing(g, ...it, V.small ? 4.5 : 6.5);
+  glowing(g, ...it, V.small ? 3.4 : 5);
   if (on) pin(g, ...mic, {size: on * (V.small ? .9 : 1.1), color: C.know, edge: GROUND});
   g.globalAlpha = slow(part(t, END - .3, .6));
   text(g, 'the microphone', mic[0] + 18, mic[1] - 20, {size, bold: true, halo: LAND});
@@ -110,14 +109,17 @@ function marks(g, V, mic, it, across, t) {
   g.globalAlpha = 1;
 }
 
-// A football pitch of 105 by 68 metres lies between the two, for comparison.
+// A football pitch with the microphone in one goal, and the answer straight ahead.
 function pitch(g, V, a, b, on) {
   if (!on) return;
   const k = V.free / LAST, box = (x, y, w, h) => g.strokeRect(k * x, k * y, k * w, k * h);
-  g.save(); g.globalAlpha = .34 * on; g.strokeStyle = C.know; g.lineWidth = 1;
-  g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
-  box(-52.5, -34, 105, 68); box(-52.5, -20.2, 16.5, 40.3); box(36, -20.2, 16.5, 40.3);
-  g.beginPath(); g.moveTo(0, -34 * k); g.lineTo(0, 34 * k); g.moveTo(9.15 * k, 0); g.arc(0, 0, 9.15 * k, 0, 6.2832); g.stroke();
+  g.save(); g.globalAlpha = .4 * on; g.strokeStyle = C.know; g.lineWidth = 1;
+  g.translate(...a); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+  box(0, -WIDE / 2, LONG, WIDE);
+  for (const x of [0, LONG - 16.5]) box(x, -20.2, 16.5, 40.3);
+  for (const x of [0, LONG - 5.5]) box(x, -9.2, 5.5, 18.3);
+  g.beginPath(); g.moveTo(k * LONG / 2, -k * WIDE / 2); g.lineTo(k * LONG / 2, k * WIDE / 2);
+  g.moveTo(k * (LONG / 2 + 9.15), 0); g.arc(k * LONG / 2, 0, 9.15 * k, 0, 6.2832); g.stroke();
   g.restore();
 }
 
@@ -127,5 +129,5 @@ function bar(g, V, scale) {
   const x = V.small ? 18 : 26, y = V.h - (V.small ? 26 : 28);
   g.strokeStyle = C.know; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + m * scale, y); g.lineTo(x + m * scale, y - 5); g.stroke();
-  text(g, m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString('en-GB')} km`, x + 1, y - 11, {size: 13, halo: GROUND});
+  text(g, m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString('en-US')} km`, x + 1, y - 11, {size: 13, halo: GROUND});
 }

@@ -2,22 +2,22 @@
 import {stage, C, text, line, dot, tip, calm} from '../lib/stage.js';
 import {row, button, tries, says, tells, h} from '../lib/ui.js';
 import {clamp, clock} from '../lib/physics.js';
-import {near, now, here, REACH} from './overhead.js';
+import {near, now, here, called, REACH} from './overhead.js';
 
 const ROWS = [['jet', 'jets', 'A jet'], ['propeller', 'propeller planes', 'A propeller plane'],
   ['helicopter', 'helicopters', 'A helicopter'], ['unknown', 'of unknown type', 'An aircraft of unknown type']];
-const big = str => str[0].toUpperCase() + str.slice(1);
 
 export default async function mount(root) {
-  const {all, heard} = await near(), nearest = list => list.sort((a, b) => a.d - b.d);
+  const {all} = await near(), nearest = list => list.sort((a, b) => a.d - b.d);
   let L = null, over = null, picked = null, drawn = -1;       // over: pointed at, picked: chosen with a click, a tap or a button
   const box = h('div');
   root.append(box);
   const s = stage(box, {ratio: 3.9, narrow: 1.04, draw, label: '185 flights by how close they came: 120 jets, 52 propeller planes, 4 helicopters and 9 of unknown type. '
-    + 'Four propeller planes were heard, 3.6 to 8.4 km away. Apart from the jets, most of the others stayed beyond 10 km.'});
+    + 'Four propeller planes and a helicopter were heard, 3.6 to 8.4 km away, and four airliners. Apart from the jets, most of the others stayed beyond 10 km.'});
 
   function layout(w, hh) {
-    const small = w < 560, tight = w < 900, r = small ? 2.8 : tight ? 3.6 : 4.4, x0 = small ? 16 : tight ? 164 : 190, x1 = w - 26, X = d => x0 + d / REACH * (x1 - x0), gap = small ? 32 : 14, marks = [];
+    const small = w < 560, tight = w < 900, r = small ? 2.8 : tight ? 3.6 : 4.4, x0 = small ? 16 : tight ? 164 : 190, x1 = w - 26;
+    const X = d => x0 + d / REACH * (x1 - x0), gap = small ? 32 : 14, marks = [];
     let y = small ? 32 : 22;
     const rows = ROWS.map(([kind, name], i) => {
       const group = nearest(all.filter(o => o.kind === kind)), tall = (small ? [66, 52, 12, 16] : [68, 62, 16, 20])[i], top = y;
@@ -35,29 +35,31 @@ export default async function mount(root) {
       text(g, small && d < 25 ? d : d ? `${d} km` : 'overhead', X(d * 1000), foot + 8, {size: 12, color: C.soft, base: 'top', align: d ? d < 25 ? 'center' : 'right' : 'left'});
     }
     for (const a of L.rows) text(g, a.name, small ? x0 : 26, small ? a.top - 8 : a.mid, {base: small ? 'alphabetic' : 'middle', halo: C.bg});
-    for (const m of L.marks) {
+    for (const m of L.marks) {                                 // heard: planes 1 to 5 as full points, airliners as rings
       g.globalAlpha = m.o.heard || here(m.o, now.t) ? 1 : .42;
-      dot(g, m.x, m.y, m.o.heard ? r + 1.6 : r, m.o.heard ? C.hear : C.know);
+      if (m.o.heard && !m.o.number) dot(g, m.x, m.y, r + .8, C.bg, C.hear);
+      else dot(g, m.x, m.y, m.o.heard ? r + 1.6 : r, m.o.heard ? C.hear : C.know);
     }
     g.globalAlpha = 1;
-    for (const m of L.marks) if (m.o.heard) {
-      const fourth = m.o.name === 'a fourth plane', name = fourth ? 'a fourth' : tight ? m.o.name.slice(-1) : m.o.name;
-      text(g, name, m.x, m.y + (fourth ? 22 : -12), {size: 12, bold: true, color: C.hear, align: 'center', halo: C.bg});
+    for (const m of L.marks) if (m.o.number) {                 // above the point; plane 4 stands close under plane 3, and above plane 5 is the name of its row
+      const [x, y, align] = {4: [0, 22, 'center'], 5: [10, 4, 'left']}[m.o.number] || [0, -12, 'center'];
+      text(g, tight ? m.o.number : `plane ${m.o.number}`, m.x + x, m.y + y, {size: 12, bold: true, color: C.hear, align, halo: C.bg});
     }
     const m = L.marks.find(m => m.o === (over || picked));
     if (!m) return;
     dot(g, m.x, m.y, r + 5, null, C.know);
     tip(g, `${name(m.o)}\n${(m.o.d / 1000).toFixed(1)} km away at ${clock(m.o.t)}`, m.x, m.y, {w});
   }
-  const name = o => o.heard ? `${big(o.name)}, a ${o.type}` : ROWS.find(a => a[0] === o.kind)[2];
+  const name = o => o.heard ? called(o) : ROWS.find(a => a[0] === o.kind)[2];
 
   // ---- one flight in words
   const say = says();
   function story(o) {
-    if (!o) return 'Each point is one of the 185 flights, at the distance it came closest. The four blue ones were heard.';
+    if (!o) return 'Each point is one of the 185 flights, at the distance it came closest. The blue ones were heard: planes 1 to 5, and as rings four airliners that whistled.';
     const far = o.d < 1000 ? `${Math.round(o.d / 100) * 100} metres` : `${(o.d / 1000).toFixed(1)} kilometres`;
-    return `${name(o)}${o.heard ? ',' : ''} came as close as ${far} at ${clock(o.t)}${o.heard ? ', and it was heard.'
-      : o.kind === 'jet' ? '. A jet leaves no line, however close it is.' : o.d < 10000 ? '. No clear line of it is in the recording.' : '. From that far away it can hardly be heard.'}`;
+    const end = o.number ? ', and it was heard.' : o.heard ? '. It whistled on its way to landing, and that left a line.'
+      : o.kind === 'jet' ? '. It roared, and a roar leaves no line.' : o.d < 10000 ? '. It left no line in the recording.' : '. From that far away it can hardly be heard.';
+    return `${name(o)}${o.number ? ',' : ''} came as close as ${far} at ${clock(o.t)}${end}`;
   }
   const tell = () => say.set(story(over || picked));
   const pick = o => { picked = o; over = null; see.disabled = !o; tell(); s.redraw(); };
@@ -72,9 +74,9 @@ export default async function mount(root) {
     (map.querySelector('.stage') || map).scrollIntoView({block: 'center', behavior: calm.matches ? 'instant' : 'smooth'});
   }, {main: true});
   root.append(tells(say), row(see), tries([
-    ['The closest jet', () => pick(nearest(all.filter(o => o.kind === 'jet'))[0])],
-    ['The closest helicopter', () => pick(nearest(all.filter(o => o.kind === 'helicopter'))[0])],
-    ['The farthest plane that was heard', () => pick(nearest([...heard])[3])],
+    ['The closest of all', () => pick(nearest([...all])[0])],
+    ['The closest small plane that was silent', () => pick(nearest(all.filter(o => !o.heard && o.kind !== 'jet'))[0])],
+    ['The farthest that was heard', () => pick(nearest(all.filter(o => o.heard)).at(-1))],
   ]), h('figcaption', {}, 'Point at or tap a flight to see what it was. The bright ones are within 25 km at the moment that the map above shows.'));
   pick(null);
 }

@@ -277,7 +277,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
       p(missed.length ? `${missed.length} plane${missed.length > 1 ? 's' : ''} passed ${place} without being found in the sound.` : `No plane passed ${place} without being found in the sound.`), code('odds')], sums]);
     steps.push(['Could it be luck?', () => [
       p('The search looks at millions of places and times, so something always fits a little. At most one place is right. All the others are wrong, and they show how far luck gets with this recording on this day.'),
-      D.more && p('The start you gave leaves few wrong places to learn from. So here luck was judged by ', D.more, '.'),
+      D.more && p(D.state ? `You said it was made in ${D.state}, so a wrong place elsewhere can\u2019t mislead, and only a part of the luck counts` : 'The start you gave leaves few wrong places to learn from', '. So here luck was judged by ', D.more, '.'),
       ...formula([mrow(i('L'), par(i('x')), eq, ...D.more ? [i('a'), o('\u00b7')] : [], i('k'), sup(par(n(1), plus, over(mrow(i('x'), minus, i('u')), mrow(i('S'), plus, n(RULE.THEORY)))), mrow(minus, par(i('k'), plus, n(RULE.THEORY)))))],
         `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.${D.more ? ' a is the part of that wider search that you asked for.' : ''}`),
 p(`The best place has x = ${fixed(g0.value, 1)} points. `, few ? 'There are too few wrong places to say how likely luck is, so the answer can\u2019t be sure.' : D.luck === null || D.luck >= .5 ? 'Wrong places this good turn up in most recordings.'
@@ -292,10 +292,11 @@ p(`The best place has x = ${fixed(g0.value, 1)} points. `, few ? 'There are too 
     box.append(h('p', {class: 'huge'}, sure ? degrees(g0) : D.outcome === 'ambiguous' ? 'Not sure' : 'Not located'));
     if (!best) return;
     const check = (ok, what, is) => h('li', {class: ok ? 'yes' : 'no'}, h('b', {}, ok ? '\u2713' : '\u2715'), h('span', {}, what, h('small', {}, `Here: ${is}`)));
-    box.append(h('p', {}, '\u201cLocated\u201d needs all three:'), h('ul', {},
+    box.append(h('p', {}, `\u201cLocated\u201d needs all ${D.state ? 'four' : 'three'}:`), h('ul', {},
       check(D.luck !== null && D.luck <= RULE.SURE, `Luck does as well in at most 1 recording in ${Math.round(1 / RULE.SURE)}`, few ? 'too few wrong places to tell' : D.luck === null || D.luck >= .5 ? 'in most recordings' : oneIn(D.luck)),
       check(LEAD >= RULE.LEAD, `At least ${RULE.LEAD} points ahead of any place more than 2 km away`, LEAD > 0 ? `${fixed(LEAD, 1)} points ahead` : 'another place fits as well'),
-      check(aircraft > 1, 'At least two different planes fit', aircraft < fits.length ? `${aircraft} plane${aircraft > 1 ? 's' : ''} in ${fits.length} fly-overs` : String(aircraft))),
+      check(aircraft > 1, 'At least two different planes fit', aircraft < fits.length ? `${aircraft} plane${aircraft > 1 ? 's' : ''} in ${fits.length} fly-overs` : String(aircraft)),
+      D.state && check(!D.outside, `No place outside ${D.state} stands out instead`, D.outside ? degrees(D.outside) : 'none does')),
       h('p', {class: 'small'}, WORTH));
   }]);
 

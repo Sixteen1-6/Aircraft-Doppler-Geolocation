@@ -33,7 +33,7 @@ AREA = (38.7, -95.3, 39.3, -94.7)
 
 def test_located(stand_in, tmp_path, capsys):
     out = run.locate(tmp_path / "park <!--<script>.flac", "2023-11-14", tmp_path, tmp_path / "run",
-                     [(START - 15, START + 15)], AREA, 2)
+                     [(START - 15, START + 15)], AREA, cores=2)
     assert out["outcome"] == verdict.LOCATED and out["places"] == [out["guess"]]
     assert abs(out["guess"]["lat"] - PLACE[0]) < 0.001 and abs(out["guess"]["lon"] - PLACE[1]) < 0.001
     assert out["guess"]["start_utc"] == "2023-11-14 13:53:20" and out["guess"]["planes"] == 4
@@ -52,6 +52,23 @@ def test_located(stand_in, tmp_path, capsys):
     assert "4 fly-overs heard" in said and "Writing the report" in said
 
 
+def test_a_state(stand_in, tmp_path):
+    """The place is in Kansas. Asked about Nebraska, the program must not say "located", but where the place is."""
+    def ask(state):
+        out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / state, state=state, cores=2)
+        page = (tmp_path / state / "report" / "index.html").read_text()
+        return out, json.loads(page.split("const D = ")[1].split(";\n")[0])
+
+    right, page = ask("KS")
+    assert right["outcome"] == verdict.LOCATED and right["state"] == page["state"] == "Kansas"
+    assert right["outside"] is None and right["share"] < 1 and "in Kansas" in right["line"]
+    wrong, page = ask("Nebraska")
+    assert wrong["outcome"] == verdict.NOT_LOCATED and wrong["places"] == [] and "one outside does" in wrong["reason"]
+    assert wrong["outside"] == page["outside"] == right["guess"]
+    where = f"{right['guess']['lat']:.5f}, {right['guess']['lon']:.5f}"
+    assert wrong["line"].endswith(f"but one outside does: {where}, started 2023-11-14 13:53:20 UTC")
+
+
 def test_nothing_heard(stand_in, monkeypatch, tmp_path):
     monkeypatch.setattr(lines, "find", lambda picture: [])
     out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run")
@@ -65,7 +82,7 @@ def test_planes_that_are_not_in_the_flights(stand_in, monkeypatch, tmp_path):
     other = [heard(points(39.0, -95.0 + 0.01 * i, START + 300 * i, 50 + 9 * i, 77 * i, 400 + 300 * i), PLACE, START)
              for i in range(1, 4)]
     monkeypatch.setattr(lines, "find", lambda picture: other)
-    out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run", None, AREA, 2)
+    out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run", None, AREA, cores=2)
     assert out["outcome"] != verdict.LOCATED
     assert bool(out["places"]) == (out["outcome"] == verdict.AMBIGUOUS)
 
@@ -79,6 +96,10 @@ def test_an_area_somewhere_else(tmp_path):
     for area in ((51, -100, 52, -90), (30, -60, 40, -50), (10, -100, 20, -90), (30, -140, 40, -130)):
         with pytest.raises(ValueError, match="outside the lower 48 states"):
             run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, None, area)
+    with pytest.raises(ValueError, match="'AK' is none of the lower 48 states"):
+        run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, state="AK")
+    with pytest.raises(ValueError, match="not both"):
+        run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, None, AREA, state="NY")
 
 
 def test_lines_of_the_outcome():
@@ -87,6 +108,10 @@ def test_lines_of_the_outcome():
     assert run.line(out) == "ambiguous: two fit (39.00000, -95.00000; 40.00000, -95.00000)"
     out = dict(outcome="not located", reason="no place fits better than luck does", places=[], guess=p)
     assert run.line(out).endswith("(best guess 39.00000, -95.00000, started 2023-11-14 13:53:20 UTC)")
+    out = dict(outcome="ambiguous", reason="a place outside Iowa explains the same planes better", places=[p], guess=p,
+               outside=dict(p, lat=40.0))
+    assert run.line(out) == ("ambiguous: a place outside Iowa explains the same planes better: 40.00000, -95.00000, "
+                             "started 2023-11-14 13:53:20 UTC (within what was given: 39.00000, -95.00000)")
 
 
 def test_every_engine_is_known():

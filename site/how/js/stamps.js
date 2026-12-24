@@ -6,12 +6,12 @@ import {h} from './lib/ui.js';
 /** name: [what the stamp is called, what to do for it, where on the page]. */
 export const STAMPS = {
   note: ['First note', 'Listen to a plane.', 'wave'],
-  four: ['All four', 'Find the four planes by yourself.', 'hour'],
+  lines: ['Sharp eyes', 'Find five falling lines by yourself.', 'hour'],
   trace: ['Beat the computer', 'Follow the line more closely than the computer does.', 'trace'],
   places: ['Could be here', 'Stand where one flight fits.', 'line'],
   lock: ['Lock open', 'Open the lock by hand.', 'cross'],
-  judge: ['Straight and level', 'Get both strips straight.', 'score'],
-  luck: ['Pure luck', 'Find a moment when four places have a plane.', 'luck'],
+  vote: ['All agree', 'Find the place where five planes agree.', 'country'],
+  judge: ['Straight and level', 'Get all five strips straight.', 'score'],
   hum: ['Right on time', 'Slide the hum to where it fits.', 'hum'],
   found: ['Found you', 'Hide, and let the page find you.', 'play'],
   away: ['Got away', 'Hide where the page can’t find you.', 'play'],

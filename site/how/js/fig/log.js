@@ -4,8 +4,8 @@ import {h, button, row} from '../lib/ui.js';
 import {STAMPS, ALL, log, press} from '../stamps.js';
 import {ink, place} from './log-ink.js';
 
-const LEAVES = [['note', 'four', 'trace', 'places', 'lock'], ['judge', 'luck', 'hum', 'found', 'away']];      // the third of a page is a wide one
-const TURN = {note: -7, four: 4, trace: -3, places: 3, lock: -5, judge: 5, luck: -8, hum: 2, found: 6, away: -4};       // nobody stamps quite straight
+const LEAVES = [['note', 'lines', 'trace', 'places', 'lock'], ['vote', 'judge', 'hum', 'found', 'away']];      // the third of a page is a wide one
+const TURN = {note: -7, lines: 4, trace: -3, places: 3, lock: -5, vote: -8, judge: 5, hum: 2, found: 6, away: -4};       // nobody stamps quite straight
 const REMARKS = ['Nothing yet. Any sound button will do for a start.', 'One in, nine to go.', 'Two in, eight to go.', 'Three in, seven to go.', 'Four in, six to go.',
   'Halfway there.', 'Four to go.', 'Three to go.', 'Two to go.', 'One to go.', 'If anyone asks where you were on 8\u00a0September 2026, you have the stamps to prove it.'];
 
@@ -17,9 +17,6 @@ export default function mount(root) {
   const book = h('div', {class: 'book'},
     leaf(LEAVES[0], [field('Pilot', 'You'), field('Aircraft', 'None needed')], [field('Stamps', sum)]),
     leaf(LEAVES[1], [field('Place', 'Oyster Bay'), field('Date', '8 Sep 2026')], [field('Remarks', remarks)]));
-
-  const hour = document.querySelector('.hour-head h3');            // the hour is the second picture of its chapter: its hint leads to the words above it
-  if (hour) hour.id ||= 'hour';
 
   let old = null;
   const again = button('Start a new log', () => {

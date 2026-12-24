@@ -160,7 +160,7 @@ date,bytes,sha256,url
 2025-06-08,98565194,ee59da97645047b98013d766f09cd087cee71eadbeadd25fcd01ab0df1b276dc,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-08.zip
 2025-06-09,114687315,09c4ab8579d7c3ef8c9712b5bc1fafd8e07a831bbfe3ec53bd05f0da8636e06e,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-09.zip
 2025-06-10,136574905,cb1b2773ed11a1de109d74b6f89dfe6a8bdf4845c73162fe1580e3e1d69369b0,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-10.zip
-2025-06-11,42170568,eaae57b91a3bc3f6986ab8b95c12103510975b5d572d1fd4a042090bdcf23418,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-11.zip
+2025-06-11,155775170,179c3d564e2bd528f48900e35954b0b268262a73bb369838de18b9e63fbe375f,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-11.zip
 2025-06-12,144115334,bed1f80a229d4f2a7711dbe683f208fd73791acc57e578627b58e4f80c8b810a,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-12.zip
 2025-06-13,141000748,c017086642b26d2d87d73da4e79028f434547583f0292ed2f607a0ef862dcee8,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-13.zip
 2025-06-14,104473328,b57a74e41a2a16cb5a51fdeb0395b2702461f02ae877da37e948727a08a02e28,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2025/2025-06-14.zip
@@ -446,7 +446,7 @@ date,bytes,sha256,url
 2026-03-21,163201405,415abbdc33780c44a7ceb8bc42ba50d8bc25e627bb8298b314459a69f0bd0df2,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-21.zip
 2026-03-22,118250026,f694e7843b4afb979f5cdd3f490ea934ea3c8ccdd21b2e68669644f61ad64105,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-22.zip
 2026-03-23,141300714,015b6fd99fad8d7a364aa21e97b5a8a45b43fedc2d16184cd7e7c0d500acf38c,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-23.zip
-2026-03-24,116748743,63ed4ca3d3f062ed3f9eb95fb1f0b5320dc9284ec4ce66f78ae2ed8cb41da623,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-24.zip
+2026-03-24,170625051,63664ddd8b4da0022b97cd6dd62366bb04a5342eac4ff02c07bea21bfcf5c286,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-24.zip
 2026-03-25,161466093,2d5fdce83639b32163d2b841d0b112eaa2480283ed4ac76d6f041972fb9de1c6,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-25.zip
 2026-03-26,156344010,66b46bde2363e679b32a3730101bb4f2cbe623409ce226f977d658309acd9320,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-26.zip
 2026-03-27,150597171,415384b099a7b34a8524cb15bc1aa71df96f586ca54d10e34d0c458f8bbf3054,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-27.zip
@@ -454,8 +454,8 @@ date,bytes,sha256,url
 2026-03-29,130082278,9e99e0376739efdc256527aa25ddb6f307e12be699fcddea5bd2f48b5588917c,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-29.zip
 2026-03-30,138212108,dcca699aa2e8017ef05009e98e0905ffe3929f07f56fa9df1daa75318dd3b91b,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-30.zip
 2026-03-31,129354608,ee9acbb7cf707346080b2085f4b85331a826234a10f9cf580ac35766db2ee0b2,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-03-31.zip
-2026-04-01,77203169,ba36b513d06df3dcbeaa999c41b791b0eb76a2b52d7fbfb10756efc6ee3b8a60,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-01.zip
-2026-04-02,72546067,8a7e0a6fd2eb9fe5b99b9c07c5d55d61ec4d14ecc75a1c5b5c3c91f4d6f51828,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-02.zip
+2026-04-01,92984366,6283fad565c66806d73e0a98f86dbdb95012173f2b24355ee1e2e294d5531799,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-01.zip
+2026-04-02,101559952,027698e8a935efc22d8a3075e933cc198e06dcf6fd4a9a1af5671fab98cc450d,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-02.zip
 2026-04-03,126122390,59b067927c1acec3d110be83130257cf329e8ed4b1ef9dcc0e09e363244515b0,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-03.zip
 2026-04-04,107336858,e3e14f864dad98a8d50f127aaf561299c4103570495c25d974b95601377a876c,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-04.zip
 2026-04-05,70209676,7f121be6f1317f04cbe11981af165ccc26ccad0d8b715d80f95f571276d74b6f,https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases/download/flights-2026/2026-04-05.zip

@@ -1,12 +1,12 @@
 // The page's side of the two locks, for test_visitors.py: node lock.mjs lock|open < JSON > JSON
-import {lock, nameOf, openAnswer, zip} from "../../site/locate/lock.js";
+import {lock, nameOf, openAnswer} from "../../site/locate/lock.js";
 let text = "";
 for await (const piece of process.stdin) text += piece;
 const q = JSON.parse(text), hex = b => Buffer.from(b).toString("base64");
 if (process.argv[2] === "lock") {
-  const samples = Int16Array.from({length: q.samples}, (_, i) => (i * 7919) % 65536 - 32768);
+  const wide = q.wide ?? 65536, samples = Int16Array.from({length: q.samples}, (_, i) => (i * 7919) % wide - wide / 2);
   const locked = await lock(q.request, samples, q.key);
-  console.log(JSON.stringify({locked: hex(locked), zip: hex(zip("a.locked", locked)), name: await nameOf(q.request.reply)}));
+  console.log(JSON.stringify({locked: hex(locked), name: await nameOf(q.request.reply)}));
 } else {
   console.log(JSON.stringify(await openAnswer(new Uint8Array(Buffer.from(q.answer, "base64")), q.reply)));
 }

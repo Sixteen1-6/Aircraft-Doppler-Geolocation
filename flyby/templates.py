@@ -32,6 +32,7 @@ SCALES = ((1, 3.4, 99.0), (2, 1.7, 3.4), (4, 0.0, 1.7))         # columns added 
 APART = 8.0                    # s, two finds closer than this are one
 TAIL = 20                      # rising finds that set the level of luck
 CHUNKS = 8
+BLANKED = 8.0                  # s: a line is blanked up to this long before its first and after its last second
 
 
 def curve(t, v, d):
@@ -61,70 +62,107 @@ def _bank(scale):
     return shape, shift, weight, cuts
 
 
+@njit(fastmath={"contract"}, error_model="numpy", cache=True)
+def _gather(got, padded, column, pad_f, shift, weight, cuts, step):
+    """What a template collects around one column in each of its pieces, got[piece, row]. step: -1 for a rising one."""
+    def cells(i):
+        at = pad_f + shift[i]
+        return padded[column + step * (i - len(shift) // 2), at:at + PITCHES]
+
+    for g in range(PIECES):
+        row, i, end = got[g], cuts[g], cuts[g + 1]
+        row[:] = 0
+        while i + 4 <= end:                            # four columns at a time: faster, and the same to the last digit
+            c0, c1, c2, c3 = cells(i), cells(i + 1), cells(i + 2), cells(i + 3)
+            w0, w1, w2, w3 = weight[i], weight[i + 1], weight[i + 2], weight[i + 3]
+            for b in range(PITCHES):
+                row[b] = (((row[b] + w0 * c0[b]) + w1 * c1[b]) + w2 * c2[b]) + w3 * c3[b]
+            i += 4
+        while i < end:
+            c0, w0 = cells(i), weight[i]
+            for b in range(PITCHES):
+                row[b] += w0 * c0[b]
+            i += 1
+
+
+@njit(fastmath=True, error_model="numpy", cache=True)
+def _score(got, one_over, harmonic, energy, note):
+    """The score of every note, from what a template collected: z^2/2 - COST, added up over the note's harmonics where
+    that is positive. energy: room for that, longer than the rows by the highest harmonic and zero there."""
+    c0, c1, c2, c3, c4 = got[0], got[1], got[2], got[3], got[4]
+    for b in range(PITCHES):
+        lo1, hi1 = min(c0[b], c1[b]), max(c0[b], c1[b])
+        lo2, hi2 = min(c2[b], c3[b]), max(c2[b], c3[b])
+        x, y = max(lo1, lo2), min(hi1, hi2)
+        median = max(min(x, y), min(max(x, y), c4[b]))
+        z = min(PIECES * median, lo1 + hi1 + lo2 + hi2 + c4[b]) * one_over[b]
+        energy[b] = max(0.5 * z * z - COST, 0.0) if z > 0 else 0.0
+    note[:] = 0
+    for o in harmonic:
+        above = energy[o:o + len(note)]
+        for b in range(len(note)):
+            note[b] += above[b]
+
+
+@njit(error_model="numpy", cache=True)
+def _largest(x):
+    """The largest of x, which it uses up. Laying one half over the other again and again lets the compiler compare many
+    at a time."""
+    n = len(x)
+    while n > 1:
+        half = (n + 1) // 2
+        for b in range(n - half):
+            x[b] = max(x[b], x[b + half])
+        n = half
+    return x[0]
+
+
 @njit(parallel=True, fastmath=True, cache=True)
-def _lay(padded, pad_t, pad_f, columns, shift, weight, cuts, rising, harmonic, notes, t_from, t_to, every, noise,
-         known):
-    """The best score over all templates at every column, and which template and lowest harmonic made it.
+def _lay(padded, pad_f, shift, weight, cuts, rising, harmonic, notes, changed, margin, every, noise, known, score):
+    """Lays every template at every column where it touches what has changed: changed[n] = (from, to), in columns, in
+    order. Writes the best score of a note there, score[template, column].
 
     What a template collects in each row is divided by its own noise: the median over time of what it collects there,
-    smoothed over rows. A note's score adds z^2/2 - COST over its harmonics where that is positive."""
-    half = shift.shape[1] // 2
-    best = np.zeros((CHUNKS, columns), np.float32)
-    made = np.zeros((CHUNKS, columns, 2), np.int32)
-    order = np.arange(len(shift))
+    smoothed over rows."""
+    columns, half, step = score.shape[1], shift.shape[1] // 2, -1 if rising else 1
     for q in prange(CHUNKS):
-        got = np.empty((columns, PIECES, PITCHES), np.float32)
-        e, note = np.empty(PITCHES, np.float32), np.empty(notes, np.float32)
-        for a in order[q::CHUNKS]:
-            n = 0
-            seen = np.empty((PITCHES, columns // every + 1), np.float32)
-            for t in range(columns):
-                if (t < t_from or t >= t_to) and (known or t % every):
-                    continue
-                got[t] = 0
-                for g in range(PIECES):
-                    row = got[t, g]
-                    for i in range(cuts[a, g], cuts[a, g + 1]):
-                        w, at = weight[a, i], pad_f + shift[a, i]
-                        cells = padded[t + pad_t + (half - i if rising else i - half)][at:at + PITCHES]
-                        for b in range(PITCHES):
-                            row[b] += w * cells[b]
-                if t % every == 0 and not known:
-                    for b in range(PITCHES):
-                        seen[b, n] = abs(got[t, 0, b] + got[t, 1, b] + got[t, 2, b] + got[t, 3, b] + got[t, 4, b])
-                    n += 1
+        got, note = np.empty((PIECES, PITCHES), np.float32), np.empty(notes, np.float32)
+        energy = np.zeros(PITCHES + harmonic[-1] + notes, np.float32)
+        for a in range(q, len(shift), CHUNKS):
             one_over = noise[a]
             if not known:
+                seen, n = np.empty((PITCHES, columns // every + 1), np.float32), 0
+                for t in range(0, columns, every):
+                    _gather(got, padded, t + half, pad_f, shift[a], weight[a], cuts[a], step)
+                    for b in range(PITCHES):
+                        seen[b, n] = abs(got[0, b] + got[1, b] + got[2, b] + got[3, b] + got[4, b])
+                    n += 1
                 total = np.zeros(PITCHES + 1)
                 for b in range(PITCHES):
                     total[b + 1] = total[b] + np.median(seen[b, :n])
                 for b in range(PITCHES):
                     lo, hi = max(0, b - 10), min(PITCHES, b + 11)
                     one_over[b] = 1 / (1.4826 * (total[hi] - total[lo]) / (hi - lo) + 1e-9)
-            for t in range(max(0, t_from), min(columns, t_to)):
-                c0, c1, c2, c3, c4 = got[t, 0], got[t, 1], got[t, 2], got[t, 3], got[t, 4]
-                for b in range(PITCHES):
-                    lo1, hi1 = min(c0[b], c1[b]), max(c0[b], c1[b])
-                    lo2, hi2 = min(c2[b], c3[b]), max(c2[b], c3[b])
-                    x, y = max(lo1, lo2), min(hi1, hi2)
-                    median = max(min(x, y), min(max(x, y), c4[b]))
-                    z = min(PIECES * median, lo1 + hi1 + lo2 + hi2 + c4[b]) * one_over[b]
-                    e[b] = max(0.5 * z * z - COST, 0.0) if z > 0 else 0.0
-                note[:] = 0
-                for o in harmonic:
-                    for b in range(min(notes, PITCHES - o)):
-                        note[b] += e[b + o]
-                top = 0
-                for b in range(1, notes):
-                    if note[b] > note[top]:
-                        top = b
-                if note[top] > best[q, t]:
-                    best[q, t], made[q, t, 0], made[q, t, 1] = note[top], a, top
-    score, which = np.zeros(columns, np.float32), np.zeros((columns, 2), np.int32)
-    for t in range(columns):
-        q = np.argmax(best[:, t])
-        score[t], which[t] = best[q, t], made[q, t]
-    return score, which
+            near, done = min(half, half - cuts[a, 0] + margin), 0
+            for begin, end in changed:
+                until = min(columns, int(math.ceil(end + near)))
+                for t in range(max(done, int(max(0.0, begin - near))), until):
+                    _gather(got, padded, t + half, pad_f, shift[a], weight[a], cuts[a], step)
+                    _score(got, one_over, harmonic, energy, note)
+                    score[a, t] = _largest(note)
+                done = max(done, until)
+
+
+@njit(cache=True)
+def _best(score):
+    """The best template at every column: its score, and which one it is."""
+    best, which = np.zeros(score.shape[1], np.float32), np.zeros(score.shape[1], np.int32)
+    for q in range(CHUNKS):
+        for a in range(q, len(score), CHUNKS):
+            for t in range(len(best)):
+                if score[a, t] > best[t]:
+                    best[t], which[t] = score[a, t], a
+    return best, which
 
 
 @njit(parallel=True, fastmath=True, cache=True)
@@ -188,7 +226,7 @@ class Search:
     def __init__(self, picture):
         self.picture = picture
         self.banks = [_bank(s) for s in SCALES]
-        self.noise = {}
+        self.noise, self.scores = {}, {}
         self.harmonic = np.round(np.log(np.arange(1, HARMONICS + 1)) / BIN).astype(np.int32)
         self.notes = int(np.searchsorted(FREQUENCY, NOTE[1]))
         self.merge()
@@ -202,20 +240,30 @@ class Search:
             t, f = shift.shape[1] // 2, int(np.abs(shift).max()) + 1
             self.padded.append((np.pad(p, ((t, t), (f, f))).astype(np.float32), t, f, n))
 
-    def run(self, scale, rising, t_from=0.0, t_to=1e9):
-        """Best score per column between two times, and the (template, row of the lowest harmonic) that made it."""
-        padded, pad_t, pad_f, n = self.padded[scale]
-        _, shift, weight, cuts = self.banks[scale]
-        hop = HOP * SCALES[scale][0]
-        known = (scale, rising) in self.noise
-        noise = self.noise.setdefault((scale, rising), np.empty((len(shift), PITCHES), np.float32))
-        return _lay(padded, pad_t, pad_f, n, shift, weight, cuts, rising, self.harmonic, self.notes,
-                    int(max(t_from, 0) / hop), int(min(n, math.ceil(t_to / hop))), int(8 / hop), noise, known)
+    def run(self, scale, rising, changed=((0.0, 1e9),)):
+        """Best score per column, and the template that made it. changed: stretches of the picture that aren't as they
+        were in the last run, [(from, to), ...] in s; only what lies near them is done again."""
+        padded, _, pad_f, n = self.padded[scale]
+        shape, shift, weight, cuts = self.banks[scale]
+        hop, known = HOP * SCALES[scale][0], (scale, rising) in self.noise
+        if not known:
+            self.noise[scale, rising] = np.empty((len(shape), PITCHES), np.float32)
+            self.scores[scale, rising] = np.zeros((len(shape), n), np.float32)
+        _lay(padded, pad_f, shift, weight, cuts, rising, self.harmonic, self.notes, np.array(sorted(changed)) / hop,
+             BLANKED / hop, int(8 / hop), self.noise[scale, rising], known, self.scores[scale, rising])
+        return _best(self.scores[scale, rising])
 
-    def find(self, scale, which, column, rising, score):
+    def find(self, scale, template, column, rising, score):
         """A find as a dict: when it is closest (t, as heard), speed v, fall k, distance d, lowest harmonic."""
-        v, k, d = self.banks[scale][0][which[0]]
-        return dict(t=(column + 0.5) * HOP * SCALES[scale][0], v=v, k=k, d=d, note=float(FREQUENCY[which[1]]),
+        padded, pad_t, pad_f, _ = self.padded[scale]
+        shape, shift, weight, cuts = self.banks[scale]
+        got, note = np.empty((PIECES, PITCHES), np.float32), np.empty(self.notes, np.float32)
+        energy = np.zeros(PITCHES + self.harmonic[-1] + self.notes, np.float32)
+        _gather(got, padded, column + pad_t, pad_f, shift[template], weight[template], cuts[template],
+                -1 if rising else 1)
+        _score(got, self.noise[scale, rising][template], self.harmonic, energy, note)
+        v, k, d = shape[template]
+        return dict(t=(column + 0.5) * HOP * SCALES[scale][0], v=v, k=k, d=d, note=float(FREQUENCY[note.argmax()]),
                     sign=-1 if rising else 1, scale=scale, score=float(score))
 
     def _columns(self, find, reach):

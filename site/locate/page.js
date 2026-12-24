@@ -1,9 +1,11 @@
-// The upload page: from a sound file to a locked request, and from a private link to the answer. What happens to the
-// request in between is in visitors/README.md. setup.json says where requests go: to GitHub, or, when visitors/serve.py
-// shows this page, to that computer itself. Without a key there, everything can be tried and nothing can be sent.
+// The upload page: from a sound file to the answer. What happens in between is in visitors/README.md. setup.json says
+// where recordings go: to the project's mailbox, or, when visitors/serve.py shows this page, to that computer itself.
+// Without a key or a mailbox there, everything can be tried and nothing can be sent.
 import {GIVE_OR_TAKE, length, LONGEST, SHORTEST, when, ZONES} from './when.js';
 import {lengthOf, reduce, SoundError} from './sound.js';
-import {lock, nameOf, newReplyKey, openAnswer, zip} from './lock.js';
+import {lock, nameOf, newReplyKey, openAnswer, toBytes} from './lock.js';
+import {Refused, send, today, where} from './post.js';
+import {stand, way} from './way.js';
 import {country, sky} from './sky.js';
 import {FASTER, strip} from './strip.js';
 import {ribbon} from './day.js';
@@ -16,7 +18,7 @@ import {joined} from '../how/js/lib/maps.js';
 import {stop} from '../how/js/lib/sound.js';
 
 const $ = id => document.getElementById(id), STORE = 'doppler-requests';
-const setup = await (await fetch('setup.json', {cache: 'no-store'})).json(), here = setup.send === 'here', open = Boolean(setup.key);
+const setup = await (await fetch('setup.json', {cache: 'no-store'})).json(), here = Boolean(setup.here), open = Boolean(setup.key && setup.mailbox), TITLE = document.title;
 const say = (id, text, wrong = false) => { $(id).textContent = text; $(id).classList.toggle('wrong', wrong); };
 const linkFor = key => `${location.href.split('#')[0]}#answer=${key}`;
 
@@ -62,7 +64,7 @@ const skies = new Map();
 const night = id => { if (!skies.has(id)) skies.set(id, sky($(id), beside($(id))).catch(() => {})); };
 
 const tape = strip($('strip'), {label: 'An hour of sound as a picture of pitch against time, with falling lines where planes pass'});
-let example = null, file = null, samples = null, seconds = null, made = null, turn = 0;
+let example = null, file = null, samples = null, seconds = null, turn = 0;
 
 picture('hour-clean.webp').then(p => {
   example = {levels: p.px, w: p.w, h: p.h, low: p.f[0], high: p.f[1], seconds: p.t[1], even: true, marks: [[2156, 'a plane passes'], [3077, 'another one']]};
@@ -118,7 +120,7 @@ $('time').addEventListener('input', () => { if (!$('time').value) tol.value = NO
 // ---- the recording
 function checkFile() {
   if (!file) return say('file-note', 'Choose a recording first.', true), false;
-  if (seconds === null) return say('file-note', `The length can't be read yet. It must be ${SHORTEST} to ${LONGEST} minutes.`), true;
+  if (seconds === null) return say('file-note', `The length can't be read yet. It must be ${SHORTEST} minutes to ${LONGEST / 60} hours.`), true;
   const l = length(seconds);
   say('file-note', l.problem ?? l.note ?? `${Math.round(seconds / 60)} minutes long: good. Look for lines that fall. Each one is something that passed.`, Boolean(l.problem));
   return !l.problem;
@@ -139,10 +141,9 @@ const drawing = x => new Promise((done, fail) => {
 async function choose(f) {
   if (!f) return;
   const me = ++turn;
-  [file, samples, seconds, made] = [f, null, null, null];
+  [file, samples, seconds] = [f, null, null];
   stop();
-  $('ticket').hidden = $('listen').hidden = true;
-  $('form').hidden = false;
+  $('listen').hidden = true;
   $('h2r').textContent = f.name;
   $('file-about').textContent = 'This is drawn on your device. Nothing has been sent.';
   $('choose').textContent = 'Choose another one';
@@ -157,7 +158,7 @@ async function choose(f) {
   checkWhen(false);
   try {
     if (s === null || checkFile()) {
-      say('file-note', 'Listening through it \u2026');
+      say('file-note', s > 3600 ? 'Listening through it. This can take a few minutes \u2026' : 'Listening through it \u2026');
       const r = await reduce(f, LONGEST * 60, part => { if (me === turn) $('reading').value = part; });
       if (me !== turn) return;
       seconds = r.seconds;
@@ -198,58 +199,58 @@ $('listen').addEventListener('click', () => {
 
 // ---- sending
 function progress() {
-  const done = [Boolean(samples), Boolean(typed().request), $('us').checked && $('mine').checked, Boolean(made)];
+  const done = [Boolean(samples), Boolean(typed().request), $('us').checked && $('mine').checked, Boolean(own)];
   [...$('flight').children].forEach((li, i) => li.classList.toggle('done', done[i]));
 }
 const missingBox = () => !$('us').checked ? 'us' : !$('mine').checked ? 'mine' : null;
 for (const id of ['us', 'mine']) $(id).addEventListener('change', () => { progress(); if ($('lock-note').classList.contains('wrong')) say('lock-note', ''); });
-const save = () => download(made.name, made.blob);
+let own = null;                                               // the recording that this page is sending: see post()
 
-async function publicKey() {
-  if (open) return setup.key;
-  const pair = await crypto.subtle.generateKey({name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'}, true, ['encrypt', 'decrypt']);
-  return crypto.subtle.exportKey('jwk', pair.publicKey);       // the other half is thrown away: nobody can open it
+/** Keeps the page open and the screen on while something is on its way. */
+let light = null;
+const leaving = e => e.preventDefault();
+async function busy(on) {
+  $('lock').disabled = on;
+  if (on) addEventListener('beforeunload', leaving); else removeEventListener('beforeunload', leaving);
+  if (!on) light?.release().catch(() => {});
+  light = on ? await navigator.wakeLock?.request('screen').catch(() => null) : null;
 }
 
-$('form').addEventListener('submit', async e => {
+/** Locks what own holds and sends it, and shows both. */
+async function post() {
+  const me = own;
+  Object.assign(me, {doing: 'lock', failed: null, stuck: false});
+  busy(true);
+  draw();
+  try {
+    const locked = await lock({...me.request, reply: me.key}, me.samples, setup.key);
+    Object.assign(me, {doing: 'send', sent: 0, size: locked.length});
+    draw();
+    await send(setup.mailbox, await nameOf(me.key), locked, {moved(n) { me.sent = n; draw(); }, stuck(is) { me.stuck = is; draw(); }});
+    own = null;
+    if (location.hash === `#answer=${me.key}`) look(me.key, waiting);
+  } catch (error) {
+    console.error(error);
+    me.failed = error instanceof Refused ? error.words : error instanceof TypeError ? 'There was no connection for several minutes.' : why(error);
+    draw();
+  }
+  busy(false);
+  progress();
+}
+
+$('form').addEventListener('submit', e => {
   e.preventDefault();
   const fine = checkFile() && samples, w = checkWhen(true), box = missingBox();
   if (!fine) { if (file && $('reading').hidden === false) say('file-note', 'One moment, it is still being read.'); return $('recording').scrollIntoView(); }
   if (w.problem) return $('when').scrollIntoView(), $('date').focus({preventScroll: true});
   if (box) return say('lock-note', box === 'us' ? 'It only works for recordings from the lower 48 states.' : 'Please confirm this too.', true), $(box).focus();
-  $('lock').disabled = true;
-  say('lock-note', here ? 'Sending it to the search \u2026' : 'Locking it \u2026');
-  try {
-    const key = newReplyKey(), locked = await lock({...w.request, reply: key}, samples, await publicKey()), name = await nameOf(key);
-    if (open) remember([{key, about: `Recording of ${$('date').value}, locked on ${new Date().toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})}`}, ...remembered()]);
-    if (here) {
-      const r = await fetch('api/requests', {method: 'POST', body: locked});
-      if (!r.ok) throw new SoundError((await r.text()).slice(0, 300));
-      location.hash = `answer=${key}`;
-    } else {
-      made = {blob: new Blob([zip(`${name}.locked`, locked)], {type: 'application/zip'}), name: `recording-${name.slice(0, 6)}.zip`};
-      $('name').textContent = made.name;
-      $('link').value = open ? linkFor(key) : 'Your private link will be here';
-      if (open) $('open').href = `https://github.com/${setup.repo}/issues/new?template=recording.yml`;
-      $('ticket').hidden = false;
-      $('ticket').scrollIntoView();
-      $('h2t').focus({preventScroll: true});
-      const seal = $('sealed').seal ??= strip($('sealed'), {label: 'The recording turns into noise, which is what the locked file looks like'});
-      seal.show({...tape.picture, marks: []}, {drawn: true});
-      setTimeout(() => seal.seal(locked), 700);
-      drawWho(tape.picture, locked);
-      if (open) save();
-    }
-    say('lock-note', '');
-  } catch (error) {
-    console.error(error);
-    say('lock-note', why(error), true);
-  } finally {
-    $('lock').disabled = false;
-    progress();
-  }
+  if (!open) return say('lock-note', 'Everything is ready, but sending isn\u2019t open yet. Nothing has left your device.');
+  own = {key: newReplyKey(), request: {...w.request, ...$('state').value && {state: $('state').value}}, samples};
+  remember([{key: own.key, about: `Recording of ${$('date').value}, sent on ${new Date().toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})}`}, ...remembered()]);
+  location.hash = `answer=${own.key}`;
+  post();
 });
-$('again').addEventListener('click', e => { e.preventDefault(); if (open) save(); });
+$('retry').addEventListener('click', post);
 $('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('link').value);
@@ -263,13 +264,30 @@ $('copy').addEventListener('click', async () => {
 
 // ---- the answer
 let waiting = 0;
-const status = (title, words) => { $('wait-h').textContent = title; if ($('wait-p').textContent !== words) $('wait-p').textContent = words; };
+const path = way($('way'), here);
 
-async function fetchAnswer(key) {
-  const name = await nameOf(key);
-  const r = await fetch(here ? `api/answers/${name}.bin` : `https://raw.githubusercontent.com/${setup.repo}/answers/${name}.bin?${Date.now()}`, {cache: 'no-store'});
+/** The heading and the words under it; at: where the recording stands (way.js), if that is known. */
+function status(title, words, at = null) {
+  document.title = title;
+  if ($('wait-h').textContent !== title) $('wait-h').textContent = title;
+  if ($('wait-p').textContent !== words) $('wait-p').textContent = words;
+  $('way').hidden = $('keep').hidden = !at;
+  $('retry').hidden = true;
+  if (at) path.show(at);
+}
+/** What this page itself is doing with the recording. */
+function draw() {
+  if (location.hash !== `#answer=${own.key}`) return;
+  const at = stand(own);
+  if (!own.failed) return status(at.title, at.words, at), document.title = own.doing === 'send' ? `${Math.floor(at.part * 100)}% sent` : at.title;
+  status('It wasn\u2019t sent', own.failed);
+  $('retry').hidden = false;
+}
+
+async function fetchAnswer(name, key) {
+  const r = await fetch(`${setup.answers}/${name}.bin?${Date.now()}`, {cache: 'no-store'});
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) throw new TypeError(`HTTP ${r.status}`);
   return openAnswer(new Uint8Array(await r.arrayBuffer()), key);
 }
 
@@ -279,6 +297,7 @@ const EXAMPLES = {
 };
 async function present(a, isExample) {
   if (a.outcome === 'failed' || !a.run) return status('The search didn\u2019t finish', `${a.reason[0].toUpperCase()}${a.reason.slice(1)}. ${isExample ? '' : 'You can send the recording again.'}`);
+  document.title = isExample ? TITLE : 'Your answer is ready';
   $('wait').hidden = true;
   $('answer').hidden = false;
   $('shown').hidden = !isExample;
@@ -291,20 +310,33 @@ async function present(a, isExample) {
   $('says')?.focus({preventScroll: true});
 }
 
+/** Asks where the recording is until its answer is there. */
 async function look(key, mine) {
-  const wait = here ? 5000 : 60_000;
+  let rest = 4;                                                // s until it asks again
   try {
-    const answer = await fetchAnswer(key);
+    const name = await nameOf(key), said = open ? await where(setup.mailbox, name) : null;
+    const answer = !said || said.state === 'done' ? await fetchAnswer(name, key) : null;
+    const told = said?.progress ? await openAnswer(toBytes(said.progress), key) : null;
     if (mine !== waiting) return;
     if (answer) return present(answer);
-    status('Not there yet', here ? 'The search is running or waiting for its turn. It usually takes about 10 minutes, and this page shows the answer as soon as it is there.'
-      : 'We start each request by hand, at most 4 a day, and the search usually takes about 10 minutes. This page looks again every minute. You can also close it and come back with this link.');
+    if (said?.state === 'failed') return status('The search didn\u2019t finish', 'Something went wrong on the computer that searched. Please send the recording again.');
+    if (said?.state === 'sending') return status('It hasn\u2019t arrived', 'The page was closed before all of it had been sent. Please send the recording again.');
+    if (said) {
+      const at = stand(null, said, told, here);
+      status(at.title, at.words, at);
+      if (said.state === 'waiting') rest = said.opens ? 60 : 15;
+    } else {
+      status('There is no answer here', 'Is the link complete? Answers are taken down after 30 days.');
+      rest = 60;
+    }
   } catch (error) {
     if (mine !== waiting) return;
     console.error(error);
-    status('The answer can\u2019t be opened', error instanceof TypeError || /HTTP/.test(error.message) ? 'There is no connection to where it is kept. This page tries again every minute.' : 'Is the link complete? It must be the whole private link that you got when you locked the recording.');
+    if (!(error instanceof TypeError)) return status('The answer can\u2019t be opened', 'Is the link complete? It must be the whole private link that you got when you sent the recording.');
+    status('No connection', 'The search goes on without this page. It asks again by itself.');
+    rest = 15;
   }
-  setTimeout(() => mine === waiting && look(key, mine), wait);
+  setTimeout(() => mine === waiting && look(key, mine), rest * 1000);
 }
 
 function route(moved) {
@@ -317,24 +349,23 @@ function route(moved) {
   $('answer').hidden = $('shown').hidden = true;
   $('answer').replaceChildren();
   if (moved && asking && !$(location.hash.slice(1))) scrollTo(0, 0); else if (moved && !asking) scrollTo(0, 0);
-  if (asking) { night('sky'); drawWho(); return showEarlier(); }
+  if (asking) { document.title = TITLE; night('sky'); drawWho(); return showEarlier(); }
   night('wait-sky');
-  status(isExample ? 'One moment' : 'Looking for your answer', '');
-  if (!isExample) return look(key, mine);
+  if (!isExample) {
+    $('link').value = linkFor(key);
+    if (own?.key === key) return draw();
+    status('Looking for your answer', '');
+    return look(key, mine);
+  }
+  status('One moment', '');
   fetch(EXAMPLES[location.hash][0]).then(r => r.json()).then(a => mine === waiting && present(a, true)).catch(error => { console.error(error); status('The example can\u2019t be loaded', 'Is there a connection to the internet?'); });
 }
 addEventListener('hashchange', () => route(true));
 $('closed').hidden = open;
-if (!open) {
-  $('h2t').textContent = 'Locked. This is where it would go on';
-  $('open').textContent = 'Not open yet';
-  $('open').setAttribute('aria-disabled', 'true');
-  $('saved').hidden = $('copy').hidden = true;
-}
-if (here) {                                                    // the computer that shows this page also searches
-  $('who').hidden = true;
-  $('lock').textContent = 'Search';
-}
-say('lock-note', here ? 'It is searched on the computer that shows this page, and deleted there afterwards.' : 'It is locked here in your browser. Nothing is sent yet.');
+if (here) $('who').hidden = true;                              // the computer that shows this page also searches
+say('lock-note', here ? 'It is searched on the computer that shows this page, and deleted there afterwards.' : 'It is locked here in your browser before it leaves.');
+if (open) today(setup.mailbox).then(({left, perDay}) => {
+  $('left').textContent = left ? `${left} of ${perDay} are left today.` : 'Today\u2019s are used up, so yours would wait in line until tomorrow.';
+}, () => {});
 checkWhen(false);
 route(false);

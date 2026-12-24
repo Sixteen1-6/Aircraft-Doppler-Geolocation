@@ -5,30 +5,33 @@
 # ///
 """One visitor's recording, from the locked file to the locked answer.
 
-    visitors/job.py open FILE FOLDER       unlocks what the upload page made (a .zip) into FOLDER, with the private key
-                                           in the environment variable LOCATE_KEY
-    visitors/job.py run FOLDER [--data D]  runs ./locate on it and writes the answer, locked, to FOLDER/answer/NAME.bin
+    visitors/job.py open FILE FOLDER       unlocks what the upload page made into FOLDER, with the private key in the
+                                           environment variable LOCATE_KEY
+    visitors/job.py run FOLDER [--data D]  runs ./locate on it and writes the answer, locked, to FOLDER/answer/NAME.bin.
+                                           With --tell, the mailbox hears of each step, locked like the answer
 
 They are two commands so that the private key is gone before the search begins. In a public repository everyone can read
 what a run prints, so these print nothing about the recording: no date, no place, not even whether there is one. All of
 that is in the answer, which only the visitor's private link opens. site/locate/lock.js is the other side.
 """
 import argparse
+import array
 import ast
 import base64
 import datetime as dt
 import gzip
 import hashlib
-import io
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 import wave
-import zipfile
 from pathlib import Path
 
+import places
+import postman
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -36,12 +39,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+STATES = REPO / "site" / "locate" / "states.json"      # the names that the page offers
 MAGIC, ANSWER = b"DOPPLER1", b"DOPPLERA"
 RATE = 2000                                    # Hz, of the samples that the page sends
-SHORTEST, LONGEST = 15 * 60, 60 * 60           # s, as on the page (when.js)
-BIGGEST = 25_000_000                           # bytes: GitHub takes no larger attachment
+BLOCK = 256                                    # samples that share a scale (lock.js)
+SHORTEST, LONGEST = 15 * 60, 120 * 60          # s, as on the page (when.js)
+BIGGEST = postman.BIGGEST                      # bytes
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
 LISTED = 15                                    # places that the answer lists, best first
+STEP = "step: "                                # begins the lines in which the search says how far it is
 GAP = "/*DATA*/null"                           # stands in the report page for its data
 # The functions that the slides of the mathematics (site/locate/deck.js) show, as they are in the program
 SHOWN = {"picture": ("listen", "picture"), "curve": ("match", "curve"), "share": ("match", "share"),
@@ -57,7 +63,7 @@ class Refused(Exception):
 
 def _checked(about, samples):
     """The request, checked: nothing in it is believed because the page would never send it."""
-    date, start, tol, reply = (about.get(k) for k in ("date", "start", "tol", "reply"))
+    date, start, tol, reply, state = (about.get(k) for k in ("date", "start", "tol", "reply", "state"))
     try:
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", date) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", start):
             raise ValueError
@@ -70,22 +76,32 @@ def _checked(about, samples):
         raise Refused("the give or take can't be right")
     if not isinstance(reply, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", reply):
         raise Refused("the key for the answer is missing")
+    if state is not None and state not in list(json.loads(STATES.read_text(encoding="utf-8"))):
+        raise Refused("the state can't be right")
     if not SHORTEST - 1 <= samples / RATE <= LONGEST + 1:
-        raise Refused(f"the recording must be {SHORTEST // 60} to {LONGEST // 60} minutes long")
-    return dict(date=date, start=start, tol=tol, reply=reply)
+        raise Refused(f"the recording must be {SHORTEST // 60} minutes to {LONGEST // 3600} hours long")
+    return dict(date=date, start=start, tol=tol, reply=reply) | (dict(state=state) if state else {})
+
+
+def unsqueeze(sound):
+    """The samples, 16 bits, of what squeeze() in site/locate/lock.js made of them."""
+    if len(sound) % (1 + BLOCK * 3 // 2):
+        raise Refused("this is not a file that the page made")
+    out = array.array("h")
+    for at in range(0, len(sound), 1 + BLOCK * 3 // 2):
+        halved, block = sound[at], sound[at + 1:at + 1 + BLOCK * 3 // 2]
+        if halved > 4:
+            raise Refused("this is not a file that the page made")
+        for low, both, high in zip(block[::3], block[1::3], block[2::3], strict=True):
+            out.append((low + (both & 15) * 256 - 2048) << halved)
+            out.append((both >> 4) + high * 16 - 2048 << halved)
+    if sys.byteorder == "big":
+        out.byteswap()
+    return out
 
 
 def unlock(blob, private_pem):
     """The request and the samples (16 bits, little-endian) in a locked file."""
-    if blob[:4] == b"PK\x03\x04":
-        try:
-            with zipfile.ZipFile(io.BytesIO(blob)) as z:
-                (entry,) = z.infolist()
-                if entry.file_size > BIGGEST:
-                    raise ValueError
-                blob = z.read(entry)
-        except (ValueError, zipfile.BadZipFile, NotImplementedError, RuntimeError):
-            raise Refused("this is not a file that the page made") from None
     key = serialization.load_pem_private_key(private_pem, None)
     wrapped = key.key_size // 8
     if blob[:8] != MAGIC or len(blob) < 8 + wrapped + 12 + 16:
@@ -103,8 +119,8 @@ def unlock(blob, private_pem):
             raise ValueError
     except (ValueError, RecursionError):
         raise Refused("this is not a file that the page made") from None
-    sound = plain[4 + size:]
-    return _checked(about, len(sound) // 2), sound[:len(sound) // 2 * 2]
+    sound = unsqueeze(plain[4 + size:])
+    return _checked(about, len(sound)), sound.tobytes()
 
 
 def name_of(reply):
@@ -160,47 +176,109 @@ def taken_apart(report):
     return json.loads(data[1]), report[:data.start(1)] + GAP + report[data.end(1):]
 
 
-def with_points(data):
-    """The path of a script that is ./locate, but its report lists the best LISTED places. Nothing else is different:
-    the search and its verdict don't know that number. The packages it needs are read from ./locate itself."""
-    program = REPO / "locate"
+def program(data):
+    """The path of a script that is ./locate, but its report lists the best LISTED places, and it says in a line of its
+    own when a step begins and when it ends. Nothing else is different: the search and its verdict don't know of either.
+    The packages it needs are read from ./locate itself."""
+    original = REPO / "locate"
     if not (REPO / "flyby" / "report.py").exists():
-        return program
-    needs = re.search(r"^# /// script\n(?:#.*\n)*?# ///\n", program.read_text(encoding="utf-8"), re.M)[0]
+        return original
+    needs = re.search(r"^# /// script\n(?:#.*\n)*?# ///\n", original.read_text(encoding="utf-8"), re.M)[0]
     script = data / f"locate_{LISTED}.py"
     data.mkdir(parents=True, exist_ok=True)
-    script.write_text(f"""{needs}import runpy
+    script.write_text(f"""{needs}import json
+import runpy
 import sys
 
 sys.path.insert(0, {str(REPO)!r})
-from flyby import report
+from flyby import report, run
 
 report.LISTED = {LISTED}
-runpy.run_path({str(program)!r}, run_name="__main__")
+
+
+class Steps(run.Steps):
+    def begin(self, name, does):
+        super().begin(name, does)
+        print("{STEP}" + json.dumps([name]), flush=True)
+
+    def end(self, result):
+        super().end(result)
+        name, _, words, seconds = self.done[-1]
+        print("{STEP}" + json.dumps([name, words, seconds]), flush=True)
+
+
+run.Steps = Steps
+runpy.run_path({str(original)!r}, run_name="__main__")
 """, encoding="utf-8")
     return script
 
 
-def search(folder, data, patience=PATIENCE):
-    """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows."""
+def steps(said):
+    """What the search has said about its steps: dict(done=[[name, what came out of it, seconds], ...], now=name)."""
+    done, now = [], None
+    for text in said[:said.rfind("\n") + 1].splitlines():
+        if text.startswith(STEP):
+            name, *more = json.loads(text[len(STEP):])
+            now = None if more else name
+            if more:
+                done.append([name, more[0] if name != "report" else "", more[1]])
+    return dict(done=done, now=now)
+
+
+def follow(command, log, patience, tell):
+    """Runs a command that writes to the file log, and calls tell(steps) whenever it has got further. Returns its exit
+    code and what it said."""
+    until, before = time.monotonic() + patience, None
+    with open(log, "wb") as out:
+        p = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+    while True:
+        try:
+            code = p.wait(min(1, patience))
+        except subprocess.TimeoutExpired:
+            code = None
+        said = log.read_text(encoding="utf-8", errors="replace")
+        if tell and (now := steps(said)) != before:
+            before = now
+            tell(now)
+        if code is not None:
+            return code, said
+        if time.monotonic() > until:
+            p.kill()
+            p.wait()
+            raise subprocess.TimeoutExpired(command, patience)
+
+
+def named(place, data):
+    """The town, county and state of the answer, or None if they can't be told: an answer without them is still one."""
+    try:
+        return places.near(place["lat"], place["lon"], data / "places")
+    except Exception:
+        return None
+
+
+def search(folder, data, patience=PATIENCE, tell=None):
+    """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows. tell
+    is called with steps() whenever it has got further."""
     request = json.loads((folder / "request.json").read_text())
-    name, asked = name_of(request["reply"]), {k: request[k] for k in ("date", "start", "tol")}
+    name, asked = name_of(request["reply"]), {k: v for k, v in request.items() if k != "reply"}
     results = data / "results" / name
-    command = ["uv", "run", "--script", str(with_points(data)), str(folder / "recording.wav"), request["date"],
+    command = ["uv", "run", "--script", str(program(data)), str(folder / "recording.wav"), request["date"],
                "--start", request["start"], "--tol", str(request["tol"]), "--name", name, "--data", str(data)]
+    if "state" in request:
+        command += ["--state", request["state"]]
     log = folder / "log.txt"
     try:
-        with open(log, "wb") as out:
-            code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
-                                  timeout=patience).returncode
-        why = None
+        (code, said), why = follow(command, log, patience, tell), None
     except subprocess.TimeoutExpired:
-        code, why = 1, f"it took longer than {patience // 60} minutes"
-    said = log.read_text(encoding="utf-8", errors="replace").replace(str(folder), "").replace(str(data), "")
+        code, said = 1, log.read_text(encoding="utf-8", errors="replace")
+        why = f"it took longer than {patience // 60} minutes"
+    said = said.replace(str(folder), "").replace(str(data), "")
     if code == 0 and (results / "outcome.json").exists():
         found = json.loads((results / "outcome.json").read_text())
         shown, report = taken_apart((results / "report" / "index.html").read_text(encoding="utf-8"))
-        return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], luck=found["luck"],
+        near = named(found["guess"], data) if found["outcome"] == "located" else None
+        return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
+                    outside=found.get("outside"), luck=found["luck"],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:
@@ -216,11 +294,12 @@ def lock_answer(answer, reply):
     return ANSWER + iv + AESGCM(key).encrypt(iv, packed, ANSWER)
 
 
-def run(folder, data):
-    """Searches and writes the locked answer. Returns its path."""
+def run(folder, data, tell=None):
+    """Searches and writes the locked answer. Returns its path. tell(name, box) is called with each step of the search,
+    locked like the answer: whoever carries it learns that the search goes on, and nothing else."""
     reply = json.loads((folder / "request.json").read_text())["reply"]
     try:
-        answer = search(folder, data)
+        answer = search(folder, data, tell=tell and (lambda now: tell(name_of(reply), lock_answer(now, reply))))
     except Exception as e:                     # the visitor gets an answer in any case, and the public log no details
         answer = dict(outcome="failed", reason="the program stopped with an error",
                       log=f"{type(e).__name__}: {e}"[-3000:])
@@ -239,6 +318,7 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("folder", type=Path)
     r.add_argument("--data", type=Path, default=Path.home() / "flyover-data")
+    r.add_argument("--tell", action="store_true", help="tell the mailbox of each step (in a run of locate.yml)")
     a = ap.parse_args()
     if a.what == "open":
         if not (key := os.environ.get("LOCATE_KEY", "")).strip():
@@ -249,7 +329,7 @@ def main():
             sys.exit(f"job: {e}")
         print("opened")
     else:
-        run(a.folder.resolve(), a.data.expanduser().resolve())
+        run(a.folder.resolve(), a.data.expanduser().resolve(), postman.progress if a.tell else None)
         print("answered")
 
 

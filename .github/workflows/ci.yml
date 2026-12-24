@@ -88,6 +88,9 @@ jobs:
       - run: pip install cryptography pytest uv
       - run: node --test visitors/tests/page.test.mjs
       - run: python -m pytest visitors/tests -q
+      - name: the mailbox, in Cloudflare's own runtime
+        working-directory: visitors/mailbox
+        run: npm ci --no-fund --no-audit && npm test
 
   blind-check:
     runs-on: ubuntu-latest

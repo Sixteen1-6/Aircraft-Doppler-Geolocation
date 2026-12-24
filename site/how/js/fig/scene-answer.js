@@ -1,143 +1,159 @@
-// The scene before the part "The answer": the 3,044 places that were left stand as its title. Scrolling puts them out, one
-// here and one there, then in crowds, until two are left. These pulse in turn, and the light of each runs through the dark
-// letters to the other one.
-import {scene, calm} from '../lib/scene.js';
-import {C} from '../lib/stage.js';
+// The scene before the part "The answer": the 999 places that are left stand as its title, one lamp for each. Scrolling lifts every
+// lamp as high as the points of its place. One after the other they stop, and one goes on far above the rest, like a lighthouse.
+import {scene} from '../lib/scene.js';
+import {C, text, watch} from '../lib/stage.js';
 import {json} from '../lib/data.js';
 import {clamp, mix, random} from '../lib/physics.js';
 import {face, inked} from './scene-dots.js';
-import {title, tally} from './scene-type.js';
+import {title} from './scene-type.js';
+import {glowing, paper, part, slow} from './night.js';
 
-const WORDS = ['The', 'answer'], MANY = [1157, 1887], START = [0, 1.94];     // how many points a word gets, by its ink, and where it starts, in letter sizes
-const BEST = 25, LAST = [[.66, -.6], [4.86, -.16]];          // so many go one by one, and two of them never: these are their places
-const OUT = .85, TURN = 1.7;                                 // seconds: a point flares up and goes out; one lamp waits for the other
-const NIGHT = [47, 66, 110], PINK = [255, 106, 169], WHITE = [255, 236, 244];
-const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
-const bump = v => v < 1 ? (1 - v * v) ** 2 : 0;              // 1 in the middle, 0 from v = 1 on
-
-// How a point shines is one number: 0 is out, 1 is on, 2 is as bright as it gets. Its colour and its size follow from it.
-const SHADES = Uint32Array.from({length: 129}, (_, i) => {
-  const [r, g, b] = [0, 1, 2].map(c => Math.round(i < 64 ? mix(NIGHT[c], PINK[c], i / 64) : mix(PINK[c], WHITE[c], i / 64 - 1)));
-  return b << 16 | g << 8 | r;
-});
-const thick = v => v < 1 ? mix(.66, 1, v) : v;
-const FADE = Float32Array.from({length: 65}, (_, i) => { const s = i / 64 * OUT; return s < .1 ? 1 + 8 * s : 1.8 * ((OUT - s) / (OUT - .1)) ** 2.2; });
+const WORDS = ['The', 'answer'], FIRST = .38, FULL = 2 * Math.PI;      // so much of the ink of the title belongs to its first word
+const TOP = 42, TILT = .42, TURN = .12;                                // points; how the camera looks down at the end, and how far it has gone round
+const HALO = 4.4, SHADES = 12, ROUND = 10;                             // the light around a lamp, in radii of it; pictures of lamps; seconds for one turn of the light
+const pink = alpha => `rgba(255, 106, 169, ${alpha})`, hump = (v, wide) => Math.exp(-((v / wide) ** 2)), round = v => v - FULL * Math.round(v / FULL);
 
 export default async function mount(root) {
-  const late = new Promise(done => setTimeout(done, 1500));   // letters of another face are better than none
-  const [{spots}] = await Promise.all([json('spots.json'), Promise.race([document.fonts?.load(face(100)), late])]);
-  const ink = [...await inked(WORDS[0], MANY[0]), ...await inked(WORDS[1], MANY[1])], n = ink.length / 2, word = i => i < MANY[0] ? 0 : 1;
-  const r = random(5), luck = Float32Array.from({length: n}, () => r()), {best, end} = fate(), order = Float32Array.from(end).sort();
-  const X = new Float32Array(n), Y = new Float32Array(n), since = new Float32Array(n);         // places in real pixels; seconds since a point went out
-  const hand = {x: 0, y: 0, on: 0, to: 0};                    // a pointer or a finger parts the points and wakes them
+  const late = new Promise(done => setTimeout(done, 1500));             // letters of another face are better than none
+  const [{places}] = await Promise.all([json('places.json'), Promise.race([document.fonts?.load(face(100)), late])]);
+  const points = places.map(p => p[2]).sort((a, b) => b - a), n = points.length, many = Math.round(FIRST * n), seats = await seat(points, many);
+  const r = random(6), luck = Float32Array.from(points, () => r()), bulbs = Array.from({length: SHADES}, (_, i) => bulb(i / (SHADES - 1))), beam = cone();
+  const hand = {x: 0, y: 0, on: 0, to: 0};
+  // Lamp i has the points of place i, and 0 is ours. X, Z: where it stands on the ground, right of and behind the middle of the title.
+  // bear: which way it lies from ours. at: where it is seen, three numbers for each lamp. bright: from 0 to 1.
+  const X = new Float32Array(n), Z = new Float32Array(n), bear = new Float32Array(n), at = new Float32Array(3 * n), bright = new Float32Array(n), foot = new Float32Array(3);
   let L = null;
 
-  /** When each point goes out, as a part of the way. A bar rises through the real scores of the 3,044 places, and points
-   *  that stand together go at about the same time. The best go last, one by one, well apart from each other. */
-  function fate() {
-    const all = Array.from({length: n}, (_, i) => i), x = all.map(i => ink[2 * i] + START[word(i)]), y = all.map(i => ink[2 * i + 1]);
-    const least = f => all.reduce((k, i) => f(i) < f(k) ? i : k, 0), far = (i, a, b) => Math.hypot(x[i] - a, y[i] - b);
-    const best = [], room = new Float32Array(n).fill(9);
-    const add = i => { best.push(i); for (const j of all) room[j] = Math.min(room[j], far(j, x[i], y[i]) * (.6 + .4 * luck[j])); };
-    for (const [a, b] of LAST) add(least(i => far(i, a, b)));
-    while (best.length < BEST) add(least(i => -room[i]));
-    const key = all.map(i => luck[i] + .3 * Math.sin(x[i] * 2.9 + 1.3 * Math.sin(y[i] * 4.1 + 1)) * Math.cos(y[i] * 5.3 + x[i] * 1.7));
-    const crowd = all.filter(i => !best.includes(i)).sort((i, j) => key[i] - key[j]), end = new Float32Array(n);
-    const score = spots.filter(p => p[2]).map((p, i) => p[3] ?? 3 + 15 * luck[i]).sort((a, b) => a - b), low = score[0], high = score[crowd.length - 1];
-    crowd.forEach((i, k) => { end[i] = mix(.03, .67, (score[k] - low) / (high - low)); });
-    best.forEach((i, k) => { end[i] = k < 2 ? 9 : mix(.85, .69, (k - 2) / (BEST - 3)); });
-    return {best, end};
-  }
-
-  const label = 'The answer. 3,044 points stand as these words. They go out until two are left, which pulse in turn.';
+  const label = 'The answer. 999 lamps stand as these words. They rise on beams of light, each as high as the points of a place. '
+    + 'One of them, with 42.0 points, comes out far above all the others. The next one has 28.1.';
   const s = scene(root, {label, rest: 1, draw(g, w, h, u, t, dt) {
     if (L?.w !== w || L.h !== h) L = layout(g, w, h);
-    const {px, size, reach, dots} = L, two = smooth(.84, .95, u), few = smooth(.5, .7, u), band = .3 * size;
-    hand.on += (hand.to - hand.on) * Math.min(1, dt * 7);
-    hand.to *= Math.exp(-dt * 1.6);
-    const lamps = [0, 1].map(k => {
-      const age = calm.matches ? .25 : (t / TURN + k) % 2, beat = age < .12 ? bump(1 - age / .12) : Math.exp(-3.2 * (age - .12));       // at 1 its light is at the other lamp
-      return {x: X[best[k]], y: Y[best[k]], on: two, beat, reach: .14 * size, wide: 1.05 * size, level: .35 + .5 * beat, front: age * L.apart, wave: .8 * bump(age / 1.6)};
-    });
-    const lights = [...lamps, {x: hand.x * px, y: hand.y * px, on: hand.on, reach, wide: 1.6 * reach, level: 1, front: 0, wave: 0}].filter(a => a.on > .01);
-    dots.clear();
+    hand.on += (hand.to - hand.on) * Math.min(1, dt * 4);
+    hand.to *= Math.exp(-dt * .5);
+    const lean = slow(part(u, .04, .5)), level = TOP * part(u, .12, .68), alone = slow(part(level, 24, 14)), on = slow(part(u, .8, .12));
+    const eye = camera(lean, t), {mid, turn, k} = eye, beams = new Path2D(), angle = 3.7 - FULL * t / ROUND, shine = w * ((t / 7 % 1) * 1.8 - .9), low = mix(.6, .3, alone);
     for (let i = 0; i < n; i++) {
-      since[i] = dt ? clamp(since[i] + (u > end[i] ? dt : -2 * dt), 0, OUT) : u > end[i] ? OUT : 0;
-      let x = X[i], y = Y[i], v = calm.matches ? .45 : 0;
-      for (const a of lights) {
-        const p = x - a.x, o = y - a.y, d = Math.hypot(p, o);
-        v += a.on * (a.level * bump(d / a.wide) + a.wave * bump(Math.abs(d - a.front) / band));
-        if (d < a.reach) { const f = a.on * .55 * a.reach * (1 - d / a.reach) ** 2 / (d + 1); x += p * f; y += o * f; }
-      }
-      v = Math.min(2, Math.max(FADE[since[i] / OUT * 64 | 0], Math.min(.92, v)) * (.86 + .14 * Math.sin(t * (.7 + luck[i]) + 40 * luck[i])));
-      dots.add(x, y, L.r * thick(v), SHADES[v * 64 | 0]);
+      const near = hand.on > .01 ? hand.on * hump(Math.hypot(at[3 * i] - hand.x, at[3 * i + 1] - hand.y), L.reach) : 0;       // a pointer or a finger lifts the lamps around it
+      eye(X[i], Z[i], L.up * Math.min(level, points[i]) + 60 * near, at, 3 * i);
+      if ((i < 60 || i % L.every === 0) && level + near > .2) { eye(X[i], Z[i], 0, foot); beams.moveTo(foot[0], foot[1]); beams.lineTo(at[3 * i], at[3 * i + 1]); }
+      let v = (level > points[i] ? low + (.8 - low) * Math.exp((points[i] - level) / 1.6) : .8) + .1 * Math.sin(t * (.7 + luck[i]) + 40 * luck[i]) + near;
+      if (lean < 1) v += (1 - lean) * .4 * hump(X[i] - shine, .09 * w);
+      if (on) { const past = ((bear[i] - angle) % FULL + FULL) % FULL; v += .7 * on * (Math.exp(-1.5 * past) + hump(FULL - past, .12)); }      // the light goes by
+      bright[i] = clamp(v, 0, 1);
     }
-    dots.show(g);
-    g.save();
-    g.scale(1 / px, 1 / px);
-    if (few) for (let k = BEST - 1; k >= 0; k--) star(g, best[k], few, k < 2 ? two : 0, lamps[k]?.beat * two || 0);
-    if (two) for (const a of lamps) ring(g, a, two, .36 * px * Math.min(h, 1.4 * w));
-    g.restore();
-    tally(g, w, h, (n - order.findIndex(v => v >= u)).toLocaleString('en-US'), 'places left', {color: C.you});
+    ground(g, eye, lean);
+    const light = g.createLinearGradient(0, mid + 20, 0, mid - L.up * k * Math.max(4, Math.min(level, 24)));
+    light.addColorStop(0, pink(0)); light.addColorStop(.35, pink(.12)); light.addColorStop(1, 'rgba(255, 120, 178, .52)');
+    g.strokeStyle = light; g.lineWidth = .9 * L.r; g.stroke(beams);
+    if (on) ray(g, eye, angle, on);
+    for (const i of L.order) {
+      const R = HALO * L.r * at[3 * i + 2] * mix(.88, 1.12, bright[i]);
+      g.drawImage(bulbs[bright[i] * (SHADES - .01) | 0], at[3 * i] - R, at[3 * i + 1] - R, 2 * R, 2 * R);
+    }
+    if (alone) ours(g, eye, alone, on, 1 + .1 * Math.sin(2 * t) + on * hump(round(angle + FULL / 4 - turn), .4));       // it dazzles when it looks at us
   }});
-  s.hover((x, y) => { if (x === null) return; hand.x = x; hand.y = y; hand.to = 1; });
+  s.hover((x, y) => { if (x === null) { hand.to = 0; return; } hand.x = x; hand.y = y; hand.to = 1; });
+  watch(root, 1200, near => { if (!near) L = null; });                 // far away it gives its pictures back
 
-  // One of the best: it grows as the others go out. The last two grow into lamps (two: 0 to 1), which beat.
-  function star(g, i, few, two, beat) {
-    const on = FADE[since[i] / OUT * 64 | 0], r = mix(L.r * mix(1, 1.9, few) * on, .036 * L.size, two) * (1 + .28 * beat), wide = r * mix(9, 11, two) * (1 + .25 * beat);
-    if (on < .02) return;
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = few * Math.min(1, on) * (.5 + .5 * beat);
-    g.drawImage(L.glow, X[i] - wide, Y[i] - wide, 2 * wide, 2 * wide);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    const c = SHADES[Math.min(128, 64 * Math.max(1, on) + 40 * beat) | 0];
-    g.fillStyle = `rgb(${c & 255}, ${c >> 8 & 255}, ${c >> 16})`;
-    g.beginPath(); g.arc(X[i], Y[i], r, 0, 7); g.fill();
+  /** Where things are seen: eye(x, z, up, to, j) writes a place in the picture and how large it is there into to, from j on. The camera
+   *  looks straight down on the title at first and from the side at the end. There it goes a little to and fro, and with the pointer. */
+  function camera(lean, t) {
+    const {w, h, far} = L, right = hand.on * (2 * hand.x / w - 1), down = hand.on * (2 * hand.y / h - 1), tilt = mix(FULL / 4, TILT - .08 * down, lean);
+    const turn = lean * (TURN + .025 * Math.sin(.3 * t) + .14 * right), S = Math.sin(tilt), K = Math.cos(tilt), a = Math.cos(turn), b = Math.sin(turn);
+    const mid = mix(L.flat, L.low, lean), cx = w * (.5 + (w < h ? .02 : -.012) * lean), back = far * (1 + L.back * lean);
+    const eye = (x, z, up, to, j = 0) => {
+      const p = x * a + z * b, q = z * a - x * b, k = far / (back + q * K - up * S);
+      to[j] = cx + p * k; to[j + 1] = mid - (q * S + up * K) * k; to[j + 2] = k;
+      return to;
+    };
+    return Object.assign(eye, {turn, S, a, b, cx, mid, k: far / back});
   }
-  // The light that leaves a lamp, as a thin ring. It is gone before it comes to the lines above and below the title.
-  function ring(g, a, two, far) {
-    if (a.front >= far) return;
-    g.globalAlpha = .55 * two * (1 - a.front / far) ** 1.5; g.strokeStyle = C.you; g.lineWidth = L.px;
-    g.beginPath(); g.arc(a.x, a.y, a.front, 0, 7); g.stroke();
+  // The light on the ground, as it was when the lamps stood there.
+  function ground(g, {S, a, b, cx, mid, k}, lean) {
+    g.save();
+    g.transform(k * a, k * S * b, -k * b, k * S * a, cx, mid);
+    g.globalAlpha = mix(.55, 1, lean); g.drawImage(L.pool, -L.w / 2, -L.flat, L.w, L.h);
+    g.restore();
+  }
+  // The one that goes on alone.
+  function ours(g, eye, alone, on, strong) {
+    const [x0, y0] = eye(X[0], Z[0], 0, foot), [x, y, k] = at, x1 = at[3], light = g.createLinearGradient(0, y0, 0, y), size = L.w < 560 ? 15 : 19;
+    light.addColorStop(0, pink(.1)); light.addColorStop(1, 'rgba(255, 220, 234, 1)');
+    g.strokeStyle = light; g.lineCap = 'round';
+    for (const [wide, alpha] of [[10, .07], [5, .12], [1.4, 1]]) {
+      g.globalAlpha = alpha * alone; g.lineWidth = wide * L.r * k;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke();
+    }
+    glowing(g, x, y, Math.max(5, 2.7 * L.r) * k * alone * strong);
+    if (!on) return;
+    g.globalAlpha = on;
+    text(g, '42.0 points', x + Math.max(16, 9 * L.r), y + 6, {size, head: true});
+    let top = at[4];                                         // the next one: its number stands above it and above its neighbours
+    for (let i = 2; i < 80; i++) if (Math.abs(at[3 * i] - x1 - 14) < 28) top = Math.min(top, at[3 * i + 1]);
+    text(g, '28.1', x1 - 3, top - 3 * L.r - 3, {size: size - 2, head: true, color: C.soft});
     g.globalAlpha = 1;
   }
+  // The light that it sends round. It falls a little.
+  function ray(g, eye, angle, on) {
+    const long = .62 * L.far, [x, y, k] = eye(X[0] + long * Math.cos(angle), Z[0] + long * Math.sin(angle), L.up * 26, foot), p = x - at[0], q = y - at[1], wide = .19 * long * k;
+    g.save();
+    g.translate(at[0], at[1]); g.rotate(Math.atan2(q, p));
+    g.globalAlpha = on; g.drawImage(beam, 0, -wide, Math.hypot(p, q), 2 * wide);
+    g.restore();
+  }
 
-  // From here on everything is in real pixels.
   function layout(g, w, h) {
-    const px = Math.min(2, devicePixelRatio || 1), {size: letter, words} = title(g, WORDS, w, h), size = px * letter, r = Math.max(1.05 * px, .0085 * size);
-    for (let i = 0; i < n; i++) { const {x, y} = words[word(i)]; X[i] = px * x + size * ink[2 * i]; Y[i] = px * y + size * ink[2 * i + 1]; }
-    const top = Math.max(0, Math.floor(px * words[0].y - 1.1 * size)), low = Math.min(Math.round(h * px), Math.ceil(px * words[1].y + .35 * size));
-    const apart = Math.hypot(X[best[0]] - X[best[1]], Y[best[0]] - Y[best[1]]), dots = field(Math.round(w * px), top, low - top, 1.9 * r);
-    return {w, h, px, size, r, dots, apart, glow: glow(), reach: px * (w < 560 ? 70 : 110)};
+    const {size, words} = title(g, WORDS, w, h), room = h - root.nextElementSibling.offsetHeight, flat = (words[0].y - .7 * size + words[1].y) / 2;
+    seats.forEach(([x, y, m], i) => {
+      X[i] = words[m].x + size * x - w / 2; Z[i] = flat - words[m].y - size * y;
+      bear[i] = Math.atan2(Z[i] - Z[0], X[i] - X[0]);
+    });
+    // the light on the ground: soft shadows of the words, which stand outside themselves
+    const pool = paper(w / 3, h / 3), p = pool.getContext('2d');
+    p.scale(1 / 3, 1 / 3); p.font = face(size); p.shadowOffsetX = 2 * pool.width;
+    for (const [wide, alpha] of [[.09, .42], [.4, .3]]) {
+      p.shadowBlur = wide * size / 3; p.shadowColor = `rgba(240, 78, 150, ${alpha})`;
+      for (const {word, x, y} of words) p.fillText(word, x - 2 * w, y);
+    }
+    // so many pixels to a point that our lamp ends just below the top
+    const S = Math.sin(TILT), K = Math.cos(TILT), low = room - 18 - (words[1].y - flat) * S, far = 1.3 * Math.max(w, h), back = w < h ? .13 : .04;
+    const q = Z[0] - TURN * X[0], way = low - Math.min(78, .13 * h), up = (way * (far + far * back + q * K) - far * q * S) / (far * K + way * S) / TOP;
+    const order = seats.map((_, i) => i).sort((i, j) => Z[j] - Z[i]), every = w < 560 ? 2 : 1;                 // on a phone the beams stand close, and half of them are enough
+    return {w, h, flat, low, pool, far, back, up, order, every, r: Math.max(1.45, .0118 * size), reach: Math.max(60, .4 * size)};
   }
 }
 
-// The light around a lamp. It is added to what is there: on the night that gives our pink.
-function glow() {
-  const cv = document.createElement('canvas'), g = cv.getContext('2d'), light = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  cv.width = cv.height = 256;
-  for (let i = 0; i <= 8; i++) light.addColorStop(i / 8, `rgba(250, 85, 125, ${.75 * (1 - i / 8) ** 2.6})`);
-  g.fillStyle = light; g.fillRect(0, 0, 256, 256);
-  return cv;
+/** Where the lamps stand in the title: [x, y, word], measured in the size of the letters from the start of the word. The first one, ours,
+ *  stands on the middle of the w. The others are shared out so that neighbours rise about as high: then the words can still be read. */
+async function seat(points, many) {
+  const ink = [await inked(WORDS[0], many), await inked(WORDS[1], points.length - many)], g = paper(1, 1).getContext('2d'), r = random(5);
+  g.font = face(100);
+  const wide = c => g.measureText(c).width / 100, peak = wide('ans') + wide('w') / 2;
+  const all = points.map((_, i) => {
+    const m = i < many ? 0 : 1, j = i - m * many, x = ink[m][2 * j], y = ink[m][2 * j + 1], off = m ? Math.hypot(x - peak, y + .5) : 9;
+    const a = x + 1.94 * m;                                   // the second word begins so far to the right of the first
+    return {x, y, m, off, hill: Math.sin(2.1 * a + .9) + .6 * Math.sin(3.7 * a + 3 * y) - .2 * a + .5 * r() - 1.5 * hump(off, .4)};
+  });
+  const first = all.reduce((a, b) => b.off < a.off ? b : a);
+  first.hill = 9;
+  return all.sort((a, b) => b.hill - a.hill).map(({x, y, m}) => [x, y, m]);
 }
 
-/** Thousands of round points at once, plotted pixel by pixel into a strip of the canvas: w pixels wide, h high, from row
- *  top on. big is the largest radius. */
-function field(w, top, h, big) {
-  const image = new ImageData(w, h), px = new Uint32Array(image.data.buffer), SIZES = 24;
-  const shapes = Array.from({length: SIZES * 16}, (_, i) => {   // ready in 24 sizes, for 4 x 4 places within a pixel
-    const r = big * (1 + (i >> 4)) / SIZES, R = Math.floor(r + .5), N = R + Math.floor(r + 1.25) + 1;
-    return {R, N, a: Uint8Array.from({length: N * N}, (_, k) => 255 * clamp(r + .5 - Math.hypot(k % N - R - (i & 3) / 4, (k / N | 0) - R - (i >> 2 & 3) / 4), 0, 1))};
-  });
-  return {
-    clear() { px.fill(0); },
-    add(x, y, r, colour) {
-      const X = Math.round(4 * x - 2), Y = Math.round(4 * (y - top) - 2), {R, N, a} = shapes[Math.min(SIZES - 1, r / big * SIZES | 0) << 4 | (Y & 3) << 2 | X & 3];
-      const left = (X >> 2) - R, up = (Y >> 2) - R;
-      if (left < 0 || up < 0 || left + N > w || up + N > h) return;
-      for (let k = 0, o = up * w + left; k < a.length; o += w - N) {
-        for (const e = k + N; k < e; k++, o++) if (a[k] > px[o] >>> 24) px[o] = a[k] << 24 | colour;
-      }
-    },
-    show(g) { g.putImageData(image, 0, top); },
-  };
+/** A lamp as a picture: v from 0, dim, to 1, white in the middle with much light around it. */
+function bulb(v) {
+  const cv = paper(72, 72), g = cv.getContext('2d'), light = g.createRadialGradient(36, 36, 0, 36, 36, 36);
+  const c = (a, b, d) => Math.round(v < .5 ? mix(a, b, 2 * v) : mix(b, d, 2 * v - 1));
+  for (let i = 0; i <= 8; i++) light.addColorStop(i / 8, pink(mix(.12, .8, v) * (1 - i / 8) ** 2.4));
+  g.fillStyle = light; g.fillRect(0, 0, 72, 72);
+  g.fillStyle = `rgb(${c(150, 255, 255)}, ${c(62, 106, 240)}, ${c(106, 169, 246)})`;
+  g.beginPath(); g.arc(36, 36, 36 / HALO, 0, 7); g.fill();
+  return cv;
+}
+/** The light of a lighthouse from left to right: cones, one in the other. */
+function cone() {
+  const cv = paper(512, 256), g = cv.getContext('2d'), light = g.createLinearGradient(0, 0, 512, 0);
+  light.addColorStop(0, 'rgba(255, 200, 222, .5)'); light.addColorStop(.25, 'rgba(255, 150, 196, .2)'); light.addColorStop(.7, pink(.05)); light.addColorStop(1, pink(0));
+  g.fillStyle = light; g.globalAlpha = .1;
+  for (let j = 1; j <= 18; j++) { g.beginPath(); g.moveTo(0, 128); g.lineTo(512, 128 + 7.1 * j); g.lineTo(512, 128 - 7.1 * j); g.fill(); }
+  return cv;
 }

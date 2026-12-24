@@ -9,12 +9,12 @@ export const GIVE_OR_TAKE = [
 ];
 
 // Lengths, in minutes. README.md in visitors/ says where they come from.
-export const SHORTEST = 15, GOOD = 40, LONGEST = 60;
+export const SHORTEST = 15, GOOD = 40, LONGEST = 120;
 
-// The public flight archive begins on FIRST_DAY and has these holes (looked up on 24 December 2026), among them the last
-// day of every year. A day appears there some hours after it has ended, UTC.
+// The public flight archive begins on FIRST_DAY and lacks one day (every day was looked up on 24 December 2026). A day
+// appears there some hours after it has ended, UTC.
 export const FIRST_DAY = "2023-03-10";
-const missing = day => day.endsWith("-12-31") || day === "2026-05-06" || (day >= "2025-05-28" && day <= "2025-06-10");
+const MISSING = "2026-05-06";
 // Stretches of an hour or more, UTC, in which it has almost nothing (flight-data/README.md; 2025 and 2026 were looked at).
 const HOLES = [
   ["2026-01-23T23:00", "2026-01-24T00:00"], ["2026-03-07T14:30", "2026-03-07T15:30"], ["2026-05-04T22:40", "2026-05-07T18:10"],
@@ -63,7 +63,7 @@ export function when({date, time, tol, zone, seconds}, now = Date.now()) {
   const middle = (from + to) / 2, day = iso(middle).slice(0, 10), begins = Date.parse(day + "T00:00:00Z"), ends = begins + DAY;
   if (middle > now) return {problem: "That is in the future."};
   if (day < FIRST_DAY) return {problem: "The public flight records begin on 10 March 2023."};
-  if (missing(day)) return {problem: `The public flight records of ${day} (UTC) are missing, so nothing can be found for that day.`};
+  if (day === MISSING) return {problem: `The public flight records of ${day} (UTC) are missing, so nothing can be found for that day.`};
   if (ends + LATE > now) return {problem: `The flights of that day are published about a day later. Come back after ${new Date(ends + LATE).toLocaleDateString("en-US", {month: "long", day: "numeric"})}.`};
   if (!time && to < toUtc(date, "23:59:59", zone)) {
     notes.push(`Without a time, starts from midnight to ${clockIn(ends, zone)} are searched. Was it later in the evening? Then give a rough time.`);
@@ -88,8 +88,8 @@ export function when({date, time, tol, zone, seconds}, now = Date.now()) {
 // Is the length all right? {problem} or {note}, or {} for the lengths it was tested with.
 export function length(seconds) {
   const minutes = seconds / 60;
-  if (minutes < SHORTEST) return {problem: `It is ${minutes < 1 ? "less than a minute" : `only ${Math.floor(minutes)} minute${minutes < 2 ? "" : "s"}`} long. ${SHORTEST} is the least, and ${GOOD} to ${LONGEST} work best.`};
-  if (minutes > LONGEST + 0.5) return {note: `It is ${Math.floor(minutes)} minutes long. Only the first ${LONGEST} are used.`};
-  if (minutes < GOOD) return {note: `It is ${Math.floor(minutes)} minutes long. That is found less often than ${GOOD} to ${LONGEST} minutes: fewer planes pass.`};
+  if (minutes < SHORTEST) return {problem: `It is ${minutes < 1 ? "less than a minute" : `only ${Math.floor(minutes)} minute${minutes < 2 ? "" : "s"}`} long. ${SHORTEST} is the least, and ${GOOD} minutes to ${LONGEST / 60} hours work best.`};
+  if (minutes > LONGEST + 0.5) return {note: `It is ${Math.floor(minutes)} minutes long. Only the first ${LONGEST / 60} hours are used.`};
+  if (minutes < GOOD) return {note: `It is ${Math.floor(minutes)} minutes long. That is found less often than ${GOOD} minutes to ${LONGEST / 60} hours: fewer planes pass.`};
   return {};
 }

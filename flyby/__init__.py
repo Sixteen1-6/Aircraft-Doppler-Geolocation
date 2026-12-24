@@ -12,6 +12,7 @@ The steps, one module each, in the order they run:
     lines     the fly-overs in that picture, one falling line each
     engines   what the note tells about the engine: four cylinders, six, or a turboprop
     match     how well a plane's curve fits a line, and how often luck fits as well
+    area      where to look, if that is known: in a state, or between two latitudes and longitudes
     sweep     every plane at every spot of the country: where do several curves fit at once?
     solve     the exact place and start time at the best of those spots
     verdict   is one place clearly the one, or could it be luck?
@@ -28,7 +29,7 @@ from pathlib import Path
 
 import numba
 
-VERSION = "4.0"
+VERSION = "4.2"
 
 # threads that wait for each other sleep instead of spinning: much faster when something else runs on the computer too
 os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")

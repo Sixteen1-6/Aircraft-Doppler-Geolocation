@@ -1,66 +1,69 @@
 # Searches where a visitor's recording was made, on GitHub's computers. visitors/README.md explains all of it.
 #
-# A visitor opens an issue with a locked file from the upload page (site/locate/). Nothing happens until someone with
-# rights in this repository gives the issue the label "locate". At most 4 run a day (visitors/gate.py).
+# The upload page (site/locate/) hands a locked recording to the mailbox (visitors/mailbox/), and the mailbox starts this
+# for it. NAME is all it says: the name under which the mailbox keeps the recording and the answer is published. The
+# number of searches per day is in visitors/mailbox/wrangler.json, and visitors/gate.py holds this to it.
 #
 # Everyone can read what these jobs print, so they print nothing about the recording, and the answer is locked with a key
 # that only the visitor has. The job that handles the visitor's file can't write to the repository, and the job that can
 # write never looks into the file.
 name: locate
-run-name: "${{ github.event.label.name }} #${{ github.event.issue.number }}"
+run-name: "locate ${{ inputs.name }}"
 
 on:
-  issues:
-    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      name:
+        description: The name of the recording in the mailbox. The mailbox fills this in.
+        required: true
+      mailbox:
+        description: The mailbox's address. The mailbox fills this in too.
+        required: true
 
 permissions: {}
 
-jobs:
-  ask:
-    if: github.event.label.name == 'locate' && github.event.issue.state == 'open'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      issues: write
-    outputs:
-      file: ${{ steps.ask.outputs.file }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          lfs: false
-      - id: ask
-        run: python3 visitors/gate.py ask
-        env:
-          GH_TOKEN: ${{ github.token }}
+env:
+  NAME: ${{ inputs.name }}
+  MAILBOX: ${{ inputs.mailbox }}
 
+jobs:
   search:
-    needs: ask
-    if: needs.ask.outputs.file != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
+      actions: read                            # to count today's runs
+      id-token: write                          # to show the mailbox who is asking
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
     steps:
       - uses: actions/checkout@v6
         with:
           lfs: false
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
-      - name: aria2, for the flights of the day
-        run: sudo apt-get install -y -q aria2 > /dev/null
-      - name: Fetch the locked recording
-        run: curl -fsSL --proto =https --max-filesize 25000000 --retry 3 -o "$RUNNER_TEMP/request.zip" "$FILE"
+      - name: May it run today?
+        id: gate
+        run: python3 visitors/gate.py
         env:
-          FILE: ${{ needs.ask.outputs.file }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Fetch the locked recording
+        if: steps.gate.outputs.go == 'yes'
+        run: python3 visitors/postman.py fetch "$NAME" "$RUNNER_TEMP/request.locked"
+      - uses: astral-sh/setup-uv@v7
+        if: steps.gate.outputs.go == 'yes'
+      - name: aria2, for the flights of the day
+        if: steps.gate.outputs.go == 'yes'
+        run: sudo apt-get install -y -q aria2 > /dev/null
       - name: Unlock it
-        run: visitors/job.py open "$RUNNER_TEMP/request.zip" "$RUNNER_TEMP/request"
+        if: steps.gate.outputs.go == 'yes'
+        run: visitors/job.py open "$RUNNER_TEMP/request.locked" "$RUNNER_TEMP/request"
         env:
           LOCATE_KEY: ${{ secrets.LOCATE_KEY }}
       - name: Search, and lock the answer
-        run: visitors/job.py run "$RUNNER_TEMP/request" --data "$RUNNER_TEMP/data"
+        if: steps.gate.outputs.go == 'yes'
+        run: visitors/job.py run "$RUNNER_TEMP/request" --data "$RUNNER_TEMP/data" --tell
       - uses: actions/upload-artifact@v6
+        if: steps.gate.outputs.go == 'yes'
         with:
           name: answer
           path: ${{ runner.temp }}/request/answer/*.bin
@@ -68,13 +71,13 @@ jobs:
           retention-days: 1
 
   answer:
-    needs: [ask, search]
-    if: always() && needs.ask.outputs.file != ''
+    needs: search
+    if: always() && needs.search.outputs.go != 'no'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-      issues: write
+      id-token: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -89,9 +92,8 @@ jobs:
         run: python3 visitors/publish.py "$RUNNER_TEMP/answer"
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Tell the visitor
+      - name: Tell the mailbox, and with it the visitor
         if: always()
-        run: python3 visitors/gate.py done "$WELL"
+        run: python3 visitors/postman.py tell "$NAME" "$HOW"
         env:
-          GH_TOKEN: ${{ github.token }}
-          WELL: ${{ job.status == 'success' && needs.search.result == 'success' && 'ok' || 'failed' }}
+          HOW: ${{ job.status == 'success' && needs.search.result == 'success' && 'done' || 'failed' }}
