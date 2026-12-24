@@ -388,12 +388,11 @@ class _Room:
         self.latest = np.zeros((2, BAND * COLUMNS), np.int32)
 
 
-def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=None, kept=1.0):
-    """The best spots and starts of the whole country. starts: the earliest and latest start, s since midnight; length:
-    of the recording, s; need: lines that must fit at a spot; area: (y, x, y, x) of the south-western and north-eastern
-    corners of the only part to search; kept: see match.silence()."""
+def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=(None,), kept=1.0):
+    """The best spots and starts of each of these parts of the country: [Candidates, ...]. starts: the earliest and
+    latest start, s since midnight; length: of the recording, s; need: lines that must fit at a spot; parts: what says
+    of places (y, x) which of them lie in that part, None: the whole country; kept: see match.silence()."""
     enough = ENOUGH if starts[1] - starts[0] > SHORT else 0.0
-    bands = [r for r in range(0, ROWS, BAND) if not area or area[0] - (BAND + 1) * STEP < r * STEP <= area[2] + STEP]
     heard, shapes = match.as_arrays(lines), _shapes(lines)
     table = table[0]                                   # what a share is worth at the widest tolerance
     top = max(0.0, float(notes.max()))
@@ -440,18 +439,22 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, area=N
             cell, start, value = (v[:k].copy() for v in room.spots)
         finally:
             rooms.put(room)
-        if area:
-            row = row0 + cell // COLUMNS               # one spot more on each side: solve.py moves them a little
-            y, x, more = row * STEP, cell % COLUMNS * STEP / cosines[row], STEP / cosines[row]
-            inside = (y >= area[0] - STEP) & (y <= area[2] + STEP) & (x >= area[1] - more) & (x <= area[3] + more)
-            cell, start, value = cell[inside], start[inside], value[inside]
         return cell + row0 * COLUMNS, start, value, full
 
     with ThreadPoolExecutor(cores) as ex:
-        found = list(ex.map(band, bands))
+        found = list(ex.map(band, range(0, ROWS, BAND)))
     if any(f[3] for f in found):
         print("  sweep: more planes than there is room for in some bands; the weakest matches there were left out")
     cell, start, value = (np.concatenate([f[k] for f in found]) for k in range(3))
-    best = np.argsort(-value, kind="stable")[:KEEP]
-    r, c = np.divmod(cell[best], COLUMNS)
-    return Candidates(r * STEP, c * STEP / cosines[r], start[best].astype(float), value[best], len(value))
+    best = np.argsort(-value, kind="stable")
+
+    def where(k):
+        row, column = np.divmod(cell[k], COLUMNS)
+        return row * STEP, column * STEP / cosines[row]
+
+    def candidates(part):
+        inside = best if part is None else best[part(*where(best))]
+        k = inside[:KEEP]
+        return Candidates(*where(k), start[k].astype(float), value[k], len(inside))
+
+    return [candidates(part) for part in parts]

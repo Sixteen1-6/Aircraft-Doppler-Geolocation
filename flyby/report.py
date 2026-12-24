@@ -97,13 +97,13 @@ def _track(search, place, i, **about):
 
 def _data(out, evidence, steps):
     """Everything the page shows."""
-    known = ("audio", "date", "starts", "area", "outcome", "reason", "guess", "luck")
+    known = ("audio", "date", "starts", "area", "state", "outcome", "reason", "guess", "outside", "luck")
     data = dict(version=VERSION, **{k: out[k] for k in known}, steps=[s[1:] for s in steps], heard=0, fly_overs=[],
                 tracks=[], places=[], values=[], more="")
     if evidence is None:
         return data
     search, places = evidence.search, evidence.places
-    points = [places.value[0], *np.sort(evidence.wrong)[::-1]] if evidence.more else places.value
+    points = [*places.value[:1], *np.sort(evidence.wrong)[::-1]] if evidence.more else places.value
     data.update(length=search.length, picture=_recording(evidence.picture), heard=evidence.heard,
                 low=float(FREQUENCY[0]), high=float(FREQUENCY[-1]), more=evidence.more,
                 values=[round(float(x), 2) for x in points[:100]])

@@ -49,7 +49,8 @@ questions about the build recordings again, it gave the same verdict and the sam
 the same to the last digit. In the others places far down the list had moved, and with them the number for luck, by at most
 7 in 100 of itself. Both versions differ about as much from one kind of processor to another. An independent check asked
 both 49 more questions, about TS11 to TS20 and the 13 set aside: again the same verdict and the same first place every
-time. The 67 sealed recordings were not run again.
+time. Version 4.2 [can be told the state](#if-the-state-is-known). As long as it isn't, all 198 answers are those of 4.1
+to the last digit. The 67 sealed recordings were not run again.
 
 **What this can't tell.** Phones and winter are untested, and the West hardly. All clips but Oyster Bay and the 40 sealed
 ones from elsewhere come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who
@@ -353,21 +354,50 @@ came out as "located" is wrong, as 1 in 50 of them may be.
 located, and luck "locates" 1 in 50 of the others. That makes 1 or 2 wrong places beside 17 right ones: about 1 in 10 of
 the answers that say "located" are then wrong.
 
+## If the state is known
+
+Since version 4.2 the state can be given (`--state NY`), or a smaller area as before. Then only
+[the state's share of the luck](../flyby/README.md#if-the-state-is-known) counts. Until then a place in the state was
+judged as if the whole country had been searched for it, and two auditors had found that too careful.
+
+The rule for this change was written down before anything was measured. The right state must not lose an answer and must
+bring at least 5 more. And because people can be mistaken, the same recordings were asked about each of the 48 other
+states as well, and with a wrong start or a wrong day: there at most 1 in 50 may come out as "located".
+
+| The 22 recordings it was built on | Asked | "Located" without a state | With it |
+| --- | --- | --- | --- |
+| the right state, nothing else known | 22 | 12, all right | 12, all right |
+| the right state, start known to half an hour | 22 | 12, all right | 17, all right |
+| the right state, start known to 15 seconds | 22 | 15, all right | 18, all right |
+| a wrong state | 3,168 | | 8 wrong, 3 right |
+| the right state, but a wrong start or day | 132 | none | 1 wrong |
+| a wrong state and a wrong start or day | 6,336 | | 40 wrong |
+
+The 13 recordings that were set aside for version 4.0 are asked last, when nothing changes any more. Their numbers will
+stand here.
+
+The program was built on these recordings, so they are no test of how often it is right. They are a check that the change
+works, and they show where a state helps: when the start is known roughly or well. With the date alone it brought the
+right place to the top three times more, but never made it sure enough.
+
+**A wrong state** is found out if the right place stands out in the whole country. That was so for 1,872 of the 3,168. In
+1,869 of them the answer was "not located" or "ambiguous", and the program named the right place outside. In the other 3 it
+said "located" for the right place itself, which lies within 5 km of the state that was given. If the right place doesn't
+stand out, the program can't know that the state is wrong. It then answered "not located" as a rule, and "located" for a
+wrong place in 8 of 1,296, about 1 in 160.
+
 ## What it takes for granted
 
 - **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
   city hears less, and the planes it couldn't hear count against the right place.
 - **What falls in pitch is mostly planes.** Many equal sounds, such as the cars that pass on one road, are untested.
-- **The date is right, and so is the start if one is given.** Nothing warns of a wrong clock.
+- **The date is right, and so is the start if one is given.** Nothing warns of a wrong clock. A wrong state shows only if
+  the right place stands out in the whole country.
 - **Two passes of one plane are two pieces of evidence.** They aren't quite: a plane that comes round again after a few
   minutes flies much the same path. The one wrong "located" on the unused days got most of its points that way.
 - **The recording has no gaps.** If a webm or MP4 recording was interrupted, everything after the gap is taken to be
   earlier than it was.
 - **All planes fly on one UTC day.** Those after midnight UTC aren't loaded.
-
-One weakness is known and left for a later version. If the town is given and only two or three planes fit, the answer is
-often only "ambiguous" even where nothing else in that town comes close, most of all without a start time, because luck is
-then judged by the whole country. That is too cautious.
 
 ## Mistakes found on the way
 
@@ -391,7 +421,8 @@ to prove the program wrong. Each now has a test in `flyby/tests`:
 - **A narrow question had nothing to compare with.** Asked about a few minutes or a small area, the program found hardly
   any wrong places. Then its number for luck rested on theory alone, and called a wrong place "1 in 1,400". Now the hours
   around are looked at as well, until there is enough to compare with, and for a small area the whole country. An auditor
-  counted before and after, always with an area given:
+  counted before and after, always with an area given (up to version 4.1; since then an area counts only
+  [its share](#if-the-state-is-known) of the country's luck):
 
   | Question | Asked | "Located" before | Now |
   | --- | --- | --- | --- |

@@ -15,13 +15,15 @@
     ./locate AUDIO DATE                                              nothing else is known
     ./locate AUDIO DATE --start 2024-04-06T15:42:50                  the start is known, within 15 s
     ./locate AUDIO DATE --start 2024-04-06T15:40 --tol 1800          ... or only within half an hour
-    ./locate AUDIO DATE --area 38 -80 42 -73                         it is between these: south west north east
+    ./locate AUDIO DATE --state NY                                   it was made in this state; one of several: NY,CT
+    ./locate AUDIO DATE --area 38 -80 42 -73                         it was made between these: south west north east
     ./locate INPUT.json                                              the same as a file (below)
 
 The last line it prints is the answer: "RESULT: located: ...", "RESULT: ambiguous: ..." or "RESULT: not located: ...",
 with the reason. The page it names shows the evidence: the map, and every fly-over with the curve of the plane that
-explains it. Everything is searched every time, the lower 48 states and all of the day unless --start or --area say
-otherwise, and nothing has to be set or looked at in between.
+explains it. The lower 48 states are searched every time, all of the day unless --start says otherwise, and nothing has
+to be set or looked at in between. A state or an area makes the answer surer, because luck gets fewer tries there. If a
+place outside it fits better, the program says so, because what was given may be wrong.
 
 It needs a recording of some ten minutes or more in which propeller planes can be heard passing, two of them at the
 least and better four, and the UTC date on which it started. Jets don't help.
@@ -36,7 +38,8 @@ INPUT.json holds "audio" and "date", and whatever else is known:
     {"audio": "park.flac", "date": "2024-04-06",
      "start_utc": "2024-04-06T15:42:50Z", "tol_s": 15,                    or the start in seconds since 1970
      "alternatives": [{"offset_s": -3600, "tol_s": 15, "why": "the clock may be on summer time"}],
-     "region": [38, -80, 42, -73], "name": "park", "source": "the file's time stamp"}
+     "state": "NY",                                                       or "region": [38, -80, 42, -73]
+     "name": "park", "source": "the file's time stamp"}
 
 Results go to <data>/results/NAME/ (outcome.json and report/index.html), where <data> is --data, else $WALK_DATA, else
 $FLYOVER_DATA, else ~/flyover-data, and NAME is the audio file's name, the date and a hash of the audio and of what is
@@ -57,8 +60,8 @@ OLD = REPO / "walkthrough" / "oyster_bay" / "us" / "locate_v33.py"
 ENGINES = ("v4", "v3.3")
 TOL = 15.0                     # s: how far a start may be off when nobody says
 KEYS = {"audio": str, "date": str, "name": str, "start_utc": (str, int, float), "tol_s": (int, float),
-        "alternatives": list, "region": list, "source": str}
-KNOWN = ("start_utc", "tol_s", "alternatives", "region")
+        "alternatives": list, "state": str, "region": list, "source": str}
+KNOWN = ("start_utc", "tol_s", "alternatives", "state", "region")
 
 
 def fail(message):
@@ -126,6 +129,8 @@ def check(spec):
         dt.date.fromisoformat(spec["date"])
     except ValueError:
         fail(f"the date must be YYYY-MM-DD (the recording's UTC date), not {spec['date']!r}")
+    if "state" in spec and "region" in spec:
+        fail("give a state or an area, not both")
     if area := spec.get("region"):
         if len(area) != 4 or not all(isinstance(v, (int, float)) for v in area):
             fail("an area is four numbers: south west north east")
@@ -154,8 +159,9 @@ def command_line():
     ap.add_argument("date", nargs="?", help="the UTC date on which the recording started, YYYY-MM-DD")
     ap.add_argument("--start", help="when the recording started, UTC, if known: 2024-04-06T15:42:50")
     ap.add_argument("--tol", type=float, help=f"how far --start may be off, s (default {TOL:g})")
+    ap.add_argument("--state", help="the state it was made in, NY or 'New York'; with commas: one of these")
     ap.add_argument("--area", type=float, nargs=4, metavar=("SOUTH", "WEST", "NORTH", "EAST"),
-                    help="search only between these latitudes and longitudes, degrees")
+                    help="the latitudes and longitudes it was made between, degrees")
     ap.add_argument("--name", help="the run's name (default: from the audio file, the date and what is known)")
     ap.add_argument("--data", help="the data folder (default: $WALK_DATA, $FLYOVER_DATA or ~/flyover-data)")
     ap.add_argument("--cores", type=int, help="how many processor cores to use (default: all)")
@@ -164,11 +170,11 @@ def command_line():
     if a.date is None:
         if not a.audio.lower().endswith(".json"):
             fail("give AUDIO DATE, or one INPUT.json (see ./locate --help)")
-        if a.start or a.tol is not None or a.area or a.name:
+        if a.start or a.tol is not None or a.state or a.area or a.name:
             fail("with an INPUT.json, what is known goes into the file")
         return a, read_input(Path(a.audio).resolve())
     spec = {"audio": str(Path(a.audio).resolve()), "date": a.date, "name": a.name, "start_utc": a.start, "tol_s": a.tol,
-            "region": a.area}
+            "state": a.state, "region": a.area}
     return a, {k: v for k, v in spec.items() if v is not None}
 
 
@@ -186,6 +192,7 @@ def main():
     name = spec.get("name") or default_name(spec)
     known = [f"started {spec['start_utc']}, give or take {spec.get('tol_s', TOL):g} s"] if starts else []
     known += [f"{len(spec['alternatives'])} other start(s)"] if spec.get("alternatives") else []
+    known += [f"in {spec['state']}"] if "state" in spec else []
     known += ["within {:g}, {:g} and {:g}, {:g}".format(*spec["region"])] if "region" in spec else []
     print(f"locate: {name}: {Path(spec['audio']).name}, {spec['date']}, {'; '.join(known) or 'audio and date only'}\n"
           f"locate: data in {data}", flush=True)
@@ -196,7 +203,7 @@ def main():
     try:
         net.require()                                  # aria2c, before the work begins
         out = run.locate(Path(spec["audio"]), spec["date"], data, data / "results" / name, starts, spec.get("region"),
-                         a.cores)
+                         a.cores, spec.get("state"))
     except (ValueError, OSError) as e:
         fail(str(e))
     print(f"\nRESULT: {out['line']}")
