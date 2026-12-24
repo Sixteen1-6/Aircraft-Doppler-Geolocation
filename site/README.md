@@ -7,8 +7,13 @@ Two static pages, without a build step or libraries: the front page (`index.html
 python -m http.server --directory site
 ```
 
-[`pages.yml`](../.github/workflows/pages.yml) puts it on GitHub Pages, <https://oaydas.github.io/doppler-geolocation/>,
-when a change to it reaches `main` of the public repository.
+[`pages.yml`](../.github/workflows/pages.yml) puts it on GitHub Pages at two addresses that show the same:
+<https://sixteen1-6.github.io/Aircraft-Doppler-Geolocation/> and <https://oaydas.github.io/doppler-geolocation/>.
+
+**Merging a change doesn't put it online.** The website shows this folder as it was in the commit that
+[`.github/website-commit`](../.github/website-commit) names. To publish, write the full number of a newer commit there and
+merge that. The first address follows within minutes, the second within a few hours, or at once when its workflow "same
+website" is started by hand.
 
 ## The front page
 

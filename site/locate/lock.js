@@ -24,17 +24,36 @@ function join(...parts) {
   return out;
 }
 
+// 12 bits for each 16-bit sample, or two hours would not fit in the 25 MB that GitHub takes. Every BLOCK samples share a
+// scale, so quiet stretches lose nothing, and what a loud one loses is 72 dB below its loudest sample. A block is its
+// scale (0 to 4: how often the samples were halved) and then two samples in every three bytes.
+const BLOCK = 256;
+export function squeeze(samples) {
+  const blocks = Math.ceil(samples.length / BLOCK), out = new Uint8Array(blocks * (1 + BLOCK * 1.5));
+  for (let b = 0, at = 0; b < blocks; b++) {
+    const x = samples.subarray(b * BLOCK, (b + 1) * BLOCK);
+    let top = 0, halved = 0;
+    for (const v of x) top = Math.max(top, Math.abs(v));
+    while (top >> halved > 2048) halved++;
+    const small = i => Math.min(4095, Math.round((x[i] ?? 0) / (1 << halved)) + 2048);
+    out[at++] = halved;
+    for (let i = 0; i < BLOCK; i += 2) {
+      const p = small(i), q = small(i + 1);
+      out[at++] = p & 255; out[at++] = p >> 8 | (q & 15) << 4; out[at++] = q >> 4;
+    }
+  }
+  return out;
+}
+
 // request: {date, start, tol, reply, ...}; samples: Int16Array; publicKey: a JWK. Returns the locked bytes.
 export async function lock(request, samples, publicKey) {
   const about = text.encode(JSON.stringify(request)), size = new Uint8Array(4);
   new DataView(size.buffer).setUint32(0, about.length, true);
-  const sound = new DataView(new ArrayBuffer(samples.length * 2));
-  samples.forEach((v, i) => sound.setInt16(2 * i, v, true));
   const once = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
   const aes = await crypto.subtle.importKey("raw", once, "AES-GCM", false, ["encrypt"]);
   const rsa = await crypto.subtle.importKey("jwk", publicKey, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
   const wrapped = await crypto.subtle.encrypt({name: "RSA-OAEP"}, rsa, once);
-  const locked = await crypto.subtle.encrypt({name: "AES-GCM", iv, additionalData: text.encode(MAGIC)}, aes, join(size, about, sound));
+  const locked = await crypto.subtle.encrypt({name: "AES-GCM", iv, additionalData: text.encode(MAGIC)}, aes, join(size, about, squeeze(samples)));
   return join(text.encode(MAGIC), wrapped, iv, locked);
 }
 

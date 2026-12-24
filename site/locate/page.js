@@ -118,7 +118,7 @@ $('time').addEventListener('input', () => { if (!$('time').value) tol.value = NO
 // ---- the recording
 function checkFile() {
   if (!file) return say('file-note', 'Choose a recording first.', true), false;
-  if (seconds === null) return say('file-note', `The length can't be read yet. It must be ${SHORTEST} to ${LONGEST} minutes.`), true;
+  if (seconds === null) return say('file-note', `The length can't be read yet. It must be ${SHORTEST} minutes to ${LONGEST / 60} hours.`), true;
   const l = length(seconds);
   say('file-note', l.problem ?? l.note ?? `${Math.round(seconds / 60)} minutes long: good. Look for lines that fall. Each one is something that passed.`, Boolean(l.problem));
   return !l.problem;
@@ -157,7 +157,7 @@ async function choose(f) {
   checkWhen(false);
   try {
     if (s === null || checkFile()) {
-      say('file-note', 'Listening through it \u2026');
+      say('file-note', s > 3600 ? 'Listening through it. This can take a few minutes \u2026' : 'Listening through it \u2026');
       const r = await reduce(f, LONGEST * 60, part => { if (me === turn) $('reading').value = part; });
       if (me !== turn) return;
       seconds = r.seconds;

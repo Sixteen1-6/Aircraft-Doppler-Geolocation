@@ -1,6 +1,6 @@
 // The recording, cut down in the browser to the little that the search uses: one channel, 2000 samples a second,
 // 16 bits. The search listens between 36 and 850 Hz, so all of that stays, and everything above 1150 Hz is gone, with it
-// most of what makes speech understandable. An hour takes 14 MB.
+// most of what makes speech understandable.
 
 export const RATE = 2000;                      // Hz
 const PASS = 850, STOP = RATE - PASS;          // Hz: what lies in between may fold back, but never below PASS
@@ -135,7 +135,56 @@ export async function reduceWav(file, wav, longest, progress = () => {}) {
   return reducer.finish();
 }
 
-// ---- every other kind of file is decoded by the browser, as a whole
+// ---- MP3, M4A and the like are decoded a few thousand samples at a time, by the browser's own decoder. Two hours of
+// stereo sound as a whole would take gigabytes, more than a phone's browser has.
+
+export async function reducePieces(file, longest, progress = () => {}) {
+  if (!globalThis.AudioDecoder) return null;
+  const {AudioSampleSink, BlobSource, Input, ...kinds} = await import("./vendor/mediabunny.js");
+  const input = new Input({source: new BlobSource(file), formats: Object.values(kinds)});
+  let reducer = null, rate = 0, given = 0, mono = null, filled = 0, first = 0;
+  const empty = async () => {
+    reducer.push(mono.subarray(0, filled));
+    filled = 0;
+    progress(Math.min(1, given / rate / longest));
+    await new Promise(go => setTimeout(go));
+  };
+  const add = async v => {
+    mono[filled++] = v;
+    given++;
+    if (filled === mono.length) await empty();
+  };
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !await track.canDecode()) return null;
+    const seconds = await track.computeDuration();
+    longest = Math.min(longest, seconds);
+    for await (const sample of new AudioSampleSink(track).samples(0, longest)) {
+      const n = sample.numberOfFrames, x = new Float32Array(n), all = new Float32Array(n);
+      if (!reducer) {
+        rate = sample.sampleRate;
+        first = Math.max(0, sample.timestamp);
+        reducer = new Reducer(rate);
+        mono = new Float32Array(PIECE);
+      } else if (sample.sampleRate !== rate) throw new SoundError("its sample rate changes on the way");
+      for (let c = 0; c < sample.numberOfChannels; c++) {
+        sample.copyTo(x, {planeIndex: c, format: "f32-planar"});
+        for (let i = 0; i < n; i++) all[i] += x[i] / sample.numberOfChannels;
+      }
+      // what is missing in the file is silence, so that nothing after it moves
+      for (let gap = Math.round((sample.timestamp - first) * rate) - given; gap > rate / 50; gap--) await add(0);
+      for (let i = 0; i < n && given < longest * rate; i++) if (filled < mono.length - 1) { mono[filled++] = all[i]; given++; } else await add(all[i]);
+      sample.close();
+    }
+    if (!reducer) return null;
+    if (filled) await empty();
+    return {samples: reducer.finish(), seconds};
+  } finally {
+    input.dispose();
+  }
+}
+
+// ---- where the browser has no decoder for pieces, it decodes the file as a whole
 
 export async function reduceDecoded(sound, longest, progress = () => {}) {
   const frames = Math.min(sound.length, Math.round(longest * sound.sampleRate)), reducer = new Reducer(sound.sampleRate);
@@ -174,6 +223,13 @@ export async function reduce(file, longest, progress) {
   if (wav) {
     const seconds = wav.bytes / (wav.channels * wav.bits / 8) / wav.rate;
     return {samples: toSixteenBits(await reduceWav(file, wav, longest, progress)), seconds};
+  }
+  try {
+    const read = await reducePieces(file, longest, progress);
+    if (read) return {samples: toSixteenBits(read.samples), seconds: read.seconds};
+  } catch (error) {
+    if (error instanceof SoundError) throw error;
+    console.warn(error);                       // the browser may still manage the file as a whole
   }
   let sound;
   try {
