@@ -92,7 +92,8 @@ def test_what_the_job_locks_the_page_opens():
 @pytest.mark.parametrize("change", [
     dict(date="2026-9-8"), dict(date=None), dict(date="2026-02-30"), dict(start="2026-09-10T00:00:00Z"),
     dict(start="now"), dict(start="2026-09-08T19:17:30Z --engine v3.3"), dict(tol=0), dict(tol="15"),
-    dict(tol=90000), dict(tol=True), dict(reply="short"), dict(reply="../" * 14 + "a"), dict(reply=None)])
+    dict(tol=90000), dict(tol=True), dict(reply="short"), dict(reply="../" * 14 + "a"), dict(reply=None),
+    dict(state="Alaska"), dict(state=["Ohio"]), dict(state="--engine"), dict(state="")])
 def test_a_request_that_the_page_would_not_make_is_refused(pem, change):
     with pytest.raises(job.Refused):
         job._checked({**REQUEST, **change}, LONG)
@@ -214,6 +215,13 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     assert a["report"].count(job.GAP) == 1 and "located" not in a["report"]      # the page fills the gap
     said = capfd.readouterr()
     assert said.out == said.err == ""          # the public log must not hold a word about it
+
+
+def test_a_state_is_passed_on(pem, program, tmp_path):
+    (program / "locate").write_text(STAND_IN.replace("{fail}", "").replace("a[2:7]", "a[-2:]"))
+    job.open_blob(locked(pem, state="New York"), tmp_path / "r", pem)
+    a = job.search(tmp_path / "r", tmp_path / "data")
+    assert a["run"]["asked"] == ["--state", "New York"] and a["state"] == "New York" and "reply" not in a
 
 
 RUN = '''class Steps:

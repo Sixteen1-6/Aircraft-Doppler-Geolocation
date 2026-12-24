@@ -245,7 +245,7 @@ $('form').addEventListener('submit', e => {
   if (w.problem) return $('when').scrollIntoView(), $('date').focus({preventScroll: true});
   if (box) return say('lock-note', box === 'us' ? 'It only works for recordings from the lower 48 states.' : 'Please confirm this too.', true), $(box).focus();
   if (!open) return say('lock-note', 'Everything is ready, but sending isn\u2019t open yet. Nothing has left your device.');
-  own = {key: newReplyKey(), request: w.request, samples};
+  own = {key: newReplyKey(), request: {...w.request, ...$('state').value && {state: $('state').value}}, samples};
   remember([{key: own.key, about: `Recording of ${$('date').value}, sent on ${new Date().toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})}`}, ...remembered()]);
   location.hash = `answer=${own.key}`;
   post();

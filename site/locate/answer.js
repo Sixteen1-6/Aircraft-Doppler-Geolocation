@@ -29,7 +29,7 @@ export async function show(root, a, {save = null} = {}) {
   const words = h('div', {class: 'say'}), rest = h('div', {class: 'say'}), sky = h('div', {class: 'sky'}), top = h('section', {class: `top-of-answer ${sure ? '' : 'flat'}`, 'aria-labelledby': 'says'}, sky, words, rest);
   const spoken = inWords(a.near, names[0]), count = points.length, reason = `${cap(a.reason)}.`, most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, rivals = points.filter(p => p.value > most - lead).length;
   words.append(h('p', {class: `verdict ${sure ? 'yes' : 'no'}`}, sure ? 'Located' : a.outcome === 'ambiguous' ? 'Not sure' : 'Not located'),
-    h('h1', {id: 'says', tabindex: '-1'}, sure ? spoken.title : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure'));
+    h('h1', {id: 'says', tabindex: '-1'}, sure ? spoken.title : a.outside ? `A place outside ${a.state} fits better` : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure'));
   let map = null;
   if (sure) {
     const zoom = button('Show the country', () => map.zoom(!map.down));
@@ -50,6 +50,10 @@ export async function show(root, a, {save = null} = {}) {
   } else {
     if (count) words.append(h('p', {class: 'guesses'}, `The ${count} points that fit best. They are guesses, and the real place may be none of them.`));
     rest.append(h('p', {class: 'lead'}, reason));
+    if (a.outside) {
+      const there = await stateOf(a.outside.lat, a.outside.lon).catch(() => null);
+      rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), '. If that may be wrong, look at ', there && `${there}, `, h('a', {href: mapLink(a.outside), target: '_blank', rel: 'noopener noreferrer'}, degrees(a.outside)), ', or send the recording again without a state.'));
+    }
     if (count) rest.append(h('div', {class: 'row'}, h('a', {class: 'btn main', href: '#', onclick: e => { e.preventDefault(); list.scrollIntoView(); }}, `See the ${count} points`)));
   }
   root.append(top);
