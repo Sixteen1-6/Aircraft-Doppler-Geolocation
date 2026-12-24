@@ -1,0 +1,68 @@
+[hidden] { display: none !important }
+h3 { margin-bottom: 6px }
+.lead { font-size: 18px; margin: 14px 0 0; max-width: 60ch }
+.needs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 28px; margin-top: 30px; font-size: 14px; line-height: 1.5 }
+.needs li { border-top: 2px solid #ffffff66; padding-top: 10px }
+.needs b { display: block; font: 600 21px/1.2 Jost, "Century Gothic", Futura, sans-serif; margin-bottom: 4px }
+.notice { background: var(--tint); padding-block: 18px; max-width: none; margin: 0 }
+
+form { display: grid; gap: 38px }
+.part { display: block }
+.part h2 { font-size: 27px; margin-bottom: 14px }
+.part label { cursor: auto }
+.part input, .part select, .link input { position: static; opacity: 1; font: inherit; color: inherit; background: var(--bg); border: 1.5px solid var(--line); border-radius: 6px; min-height: 46px; padding: 6px 12px; width: 100% }
+.part label.drop { display: grid; gap: 4px; place-items: center; text-align: center; padding: 34px 20px; border: 2px dashed var(--plot); border-radius: 10px; background: var(--tint); cursor: pointer }
+.part .drop span, .part .check span { all: unset }
+.part .drop span { font-size: 14px; color: var(--soft) }
+.drop b { font-size: 18px; overflow-wrap: anywhere }
+.drop.over { background: color-mix(in srgb, var(--plot) 22%, var(--bg)) }
+#file { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0 }
+#file:focus-visible + .tell, .drop:has(+ #file:focus-visible) { outline: 3px solid var(--pink); outline-offset: 3px }
+.fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 20px }
+.fields label { display: grid; gap: 6px; font-size: 14px; align-content: end }
+.fields select:disabled { opacity: .5 }
+.fields i { font-style: normal; color: var(--soft) }
+.fields label:has(#time) { grid-template-columns: auto 1fr }
+.fields #time { grid-column: 1 / -1 }
+.part .check { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 8px 0; max-width: 74ch; cursor: pointer }
+.part .check input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--blue) }
+.tell { margin: 10px 0 0 }
+.tell:empty { display: none }
+.tell.wrong { color: var(--mag); font-weight: 700 }
+.go-on { display: grid; justify-items: start; gap: 6px }
+.main { display: inline-block; background: var(--blue); color: #fff; border: 1.5px solid var(--blue); border-radius: 26px; padding: 12px 26px; font: 700 16px/1.4 B612, Verdana, sans-serif; text-decoration: none; cursor: pointer }
+.main:hover { background: color-mix(in srgb, var(--blue) 84%, #fff) }
+.main:disabled { opacity: .5; cursor: default }
+progress { width: min(100%, 420px); height: 10px; accent-color: var(--plot); margin-top: 8px }
+
+.todo { list-style: none; counter-reset: n; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px; margin: 26px 0 0; padding: 0 }
+.todo li { counter-increment: n; border-top: 2px solid var(--plot); padding-top: 14px }
+.todo h3::before { content: counter(n) ". " }
+.link { display: flex; gap: 10px }
+.link input { font: 14px ui-monospace, Consolas, Menlo, monospace }
+.see { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 40px; margin-top: 22px }
+.see p { margin: 0 }
+#list { margin-top: 14px }
+#list li { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line) }
+
+.found-it { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: center }
+.found-it h1 { font-size: clamp(32px, 4.4vw, 56px); overflow-wrap: anywhere }
+.found-it h1:focus { outline: none }
+#verdict { font-weight: 700; margin: 0 0 6px }
+#verdict:empty { display: none }
+#links { margin-top: 20px }
+#links:empty { display: none }
+.go { cursor: pointer }
+#us-map path { fill: none; stroke: #ffffff8c; vector-effect: non-scaling-stroke }
+#us-map .outline { stroke: #fff; stroke-width: 1.5 }
+#pages { padding-top: 26px }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+.tabs [aria-selected=true] { background: var(--blue); border-color: var(--blue); color: #fff }
+iframe { display: block; width: 100%; height: max(560px, 100svh - 110px); border: 1px solid var(--line); border-radius: 8px; background: var(--bg) }
+footer p { max-width: none; margin: 0 }
+
+@media (max-width: 900px) {
+  .needs, .fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .todo, .see, .found-it { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 520px) { .needs { grid-template-columns: minmax(0, 1fr); gap: 12px } .fields { grid-template-columns: minmax(0, 1fr) } }

@@ -72,6 +72,21 @@ jobs:
         continue-on-error: true
         run: python walkthrough/oyster_bay/us/dev/sim_e2e.py --seed 7
 
+  # The upload page and what happens to a visitor's recording (visitors/): no audio, no network, a stand-in for the search
+  visitors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install cryptography pytest uv
+      - run: node --test visitors/tests/page.test.mjs
+      - run: python -m pytest visitors/tests -q
+
   blind-check:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,97 @@
+# Searches where a visitor's recording was made, on GitHub's computers. visitors/README.md explains all of it.
+#
+# A visitor opens an issue with a locked file from the upload page (site/locate/). Nothing happens until someone with
+# rights in this repository gives the issue the label "locate". At most 4 run a day (visitors/gate.py).
+#
+# Everyone can read what these jobs print, so they print nothing about the recording, and the answer is locked with a key
+# that only the visitor has. The job that handles the visitor's file can't write to the repository, and the job that can
+# write never looks into the file.
+name: locate
+run-name: "${{ github.event.label.name }} #${{ github.event.issue.number }}"
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  ask:
+    if: github.event.label.name == 'locate' && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    outputs:
+      file: ${{ steps.ask.outputs.file }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+      - id: ask
+        run: python3 visitors/gate.py ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  search:
+    needs: ask
+    if: needs.ask.outputs.file != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: aria2, for the flights of the day
+        run: sudo apt-get install -y -q aria2 > /dev/null
+      - name: Fetch the locked recording
+        run: curl -fsSL --proto =https --max-filesize 25000000 --retry 3 -o "$RUNNER_TEMP/request.zip" "$FILE"
+        env:
+          FILE: ${{ needs.ask.outputs.file }}
+      - name: Unlock it
+        run: visitors/job.py open "$RUNNER_TEMP/request.zip" "$RUNNER_TEMP/request"
+        env:
+          LOCATE_KEY: ${{ secrets.LOCATE_KEY }}
+      - name: Search, and lock the answer
+        run: visitors/job.py run "$RUNNER_TEMP/request" --data "$RUNNER_TEMP/data"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: answer
+          path: ${{ runner.temp }}/request/answer/*.bin
+          if-no-files-found: error
+          retention-days: 1
+
+  answer:
+    needs: [ask, search]
+    if: always() && needs.ask.outputs.file != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v7
+        if: needs.search.result == 'success'
+        with:
+          name: answer
+          path: ${{ runner.temp }}/answer
+      - name: Publish the locked answer on the branch "answers"
+        if: needs.search.result == 'success'
+        run: python3 visitors/publish.py "$RUNNER_TEMP/answer"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Tell the visitor
+        if: always()
+        run: python3 visitors/gate.py done "$WELL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WELL: ${{ job.status == 'success' && needs.search.result == 'success' && 'ok' || 'failed' }}
