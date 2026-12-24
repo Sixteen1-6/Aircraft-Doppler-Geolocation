@@ -156,3 +156,43 @@ is over: the 11 clips without and with the hum, the 11 wrong hums, and the 198 w
 kind of computer, one timed run at a time. The new numbers go beside the old ones. The rule for the hum (15 s, the grid's
 area, the whole search as fallback) and the four conditions stay as they are, whatever comes out. A rule changed after
 seeing these results would need new clips to test it.
+
+### What came of the repeat, 2026-12-24
+
+With commit bb07702, the finished search, after its run on the set-aside clips. Nothing about the hum was changed.
+Distances are from the best guess to the true place.
+
+| Clip | Without the hum | | With the hum | |
+| --- | --- | --- | --- | --- |
+| TS21 | not located, 0.2 km | 110 s | located, 0.2 km | 64 s |
+| TS23 | located, 0.1 km | 100 s | located, 0.1 km | 71 s |
+| TS25 | not located, 1,645 km | 130 s | ambiguous, 0.6 km | 217 s |
+| TS27 | not located, 1,161 km | 81 s | located, 0.2 km | 55 s |
+| TS29 | not located, 693 km | 85 s | not located, 580 km | 150 s |
+| TS32 | not located, 0.2 km | 78 s | located, 0.2 km | 61 s |
+| TS34 | located, 0.1 km | 64 s | located, 0.1 km | 45 s |
+| TS36 | not located, 0.2 km | 43 s | not located, 0.2 km | 52 s |
+| TS39 | ambiguous, 425 km | 80 s | not located, 927 km | 142 s |
+| TS41 | not located, 234 km | 90 s | not located, 313 km | 159 s |
+| TS44 | ambiguous, 1,237 km | 57 s | not located, 426 km | 106 s |
+
+| 11 clips | 2ff73d7 without | 2ff73d7 with | bb07702 without | bb07702 with |
+| --- | --- | --- | --- | --- |
+| right "located" | 2 | 5 | 2 | 5 |
+| wrong "located" | 0 | 0 | 0 | 0 |
+| right best guess | 4 | 6 | 5 | 7 |
+| median time | 96 s | 77 s | 81 s | 71 s |
+| time for all | 18.5 min | 20.5 min | 15.3 min | 18.7 min |
+
+| Condition | bb07702 |
+| --- | --- |
+| 1. no more wrong "located" | met: none in either |
+| 2. as many right "located" and right best guesses, no right clip turned wrong | met: 5 for 2, and 7 for 5 |
+| 3. less time in the middle | met: 71 s for 81 s. The total is longer again: 18.7 min for 15.3 |
+| 4. with a wrong hum, no wrong "located", and rightly "located" places still named | **not met**, as before: TS32 is wrongly "located" at the same place, with luck now put at 1 in 230; both places still named |
+
+Of the 198 wrong hums, 1 gave a wrong "located", 22 "ambiguous" and 175 "not located"; before, it was 1, 16 and 181.
+That is within the 7 fixed for it, so step 3 stays.
+
+This time a short search ran first, so that the search had compiled itself before the first timed run. Both columns are
+faster than before, so compare times only within one commit.

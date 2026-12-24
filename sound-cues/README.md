@@ -77,10 +77,8 @@ python -m soundcues.locate recording.flac 2024-04-06
 
 ### What it changes
 
-**These numbers are from an earlier state of the search** (commit 2ff73d7). It has since become stricter about just the
-kind of question the hum asks. They will be measured again when it is finished ([`PROTOCOL.md`](PROTOCOL.md)).
-
-The 11 build clips of the search, given the sound and the date, on one computer with 4 cores:
+The 11 build clips of the search, given the sound and the date, with the finished search (commit bb07702) on one computer
+with 4 cores:
 
 | | Without the hum | With the hum |
 | --- | --- | --- |
@@ -89,29 +87,32 @@ The 11 build clips of the search, given the sound and the date, on one computer 
 | "Ambiguous", with the right place named | 0 | 1 |
 | "Ambiguous", without it | 2 | 0 |
 | "Not located" | 7 | 5 |
-| Best guess right, whatever the verdict | 4 | **6** |
-| Time for a clip, median | 96 s | **77 s** |
-| Time for all 11 | 18.5 min | 20.5 min |
+| Best guess right, whatever the verdict | 5 | **7** |
+| Time for a clip, median | 81 s | **71 s** |
+| Time for all 11 | **15.3 min** | 18.7 min |
 
 No clip that was right became wrong. Fewer starts to try means fewer planes that fit by luck, so fewer fly-overs are
 enough to be sure.
 
-The search itself drops from 50 s to 5 s, but listening for planes takes 25 to 65 s either way, and the hum clock adds
-11 s. So the five clips that the hum settles are 41 % faster, and the six that need the whole search after it are 61 %
+The search itself drops from 37 s to 6 s, but listening for planes takes 20 to 50 s either way, and the hum clock adds
+10 s. So the five clips that the hum settles are 32 % faster, and the six that need the whole search after it are 70 %
 slower: five of them listen twice. If the search could be given what was already heard, that would save about 4 of the
-20.5 minutes. The first recording of a new date also needs the grid logs, about 3 minutes for each of the three grids.
+18.7 minutes. The first recording of a new date also needs the grid logs, about 3 minutes for each of the three grids.
+
+An earlier state of the search gave the same number of "located" ([`PROTOCOL.md`](PROTOCOL.md) has both).
 
 ### When the hum is wrong
 
-Each clip was run again with a hum that was wrong on purpose: 1 to 6 hours off, on a grid drawn at random. The two places
-that the whole search is sure of were still named, as "ambiguous". But **one of the 11 was "located" at a wrong place**,
-where two fly-overs happened to fit planes on the wrong grid at the wrong hour. The conditions set beforehand allowed
-none, so that condition failed.
+Each clip was run again with a hum that was wrong on purpose: 1 to 6 hours off, on a grid drawn at random. The two
+places that the whole search is sure of were still named, as "ambiguous". But **one of the 11 was "located" at a wrong
+place**, where two fly-overs happened to fit planes on the wrong grid at the wrong hour. The conditions set beforehand
+allowed none, so that condition failed, with the earlier search and with the finished one.
 
-To see how often this happens, 198 more wrong hums were tried, 18 for each clip. One of them gave a wrong "located". The
-search promises at most 1 in 50 when it only has luck to go on, so this is what to expect, and the rule was left as it
-was. This second test was thought of after the first had failed. The hum clock itself gave a wrong date in 2 of 216 tries
-to fool it, so both going wrong together should be rare. It can happen, and then nothing in the answer shows it.
+To see how often this happens, 198 more wrong hums were tried, 18 for each clip. One of them gave a wrong "located"
+(one, with the earlier search). The search promises at most 1 in 50 when it only has luck to go on, so the rule was
+left as it was. This second test was thought of after the first had failed. The hum clock itself gave a wrong date in 2
+of 216 tries to fool it, so both going wrong together should be rare. It can happen, and then nothing in the answer
+shows it.
 
 **Read all of this with care.** The search was built on these 11 clips and the hum clock was tried on them, so this shows
 that the two work together, not how often they are right on other recordings. The rules, the conditions and what came of
