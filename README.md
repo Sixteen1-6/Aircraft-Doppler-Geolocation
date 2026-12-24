@@ -40,7 +40,7 @@ fine, and so is a rough area (south, west, north, east):
 The last line is the answer, always one of three:
 
 ```
-RESULT: located: 40.87535, -73.52479, recording started 2026-09-08 20:17:30 UTC (4 fly-overs fit the flights that passed there; luck does this well in about 1 recording in 300)
+RESULT: located: 40.87613, -73.52527, recording started 2026-09-08 20:17:30 UTC (5 fly-overs fit the flights that passed there; luck does this well in less than 1 recording in 1000)
 RESULT: ambiguous: more than one place fits about as well (...)
 RESULT: not located: no place fits better than luck does (best guess ...)
 ```
@@ -56,7 +56,17 @@ everything is kept in `~/flyover-data` (change it with `--data`).
 
 ## How long it takes
 
-@@TIME@@
+**One to two minutes** for 40 minutes of sound on a computer with 4 cores, once that day's flights are on the disk: 1.3
+minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The recording from Oyster Bay
+(`audio/oyster_bay.webm`), an hour with many planes, takes 3.3 minutes, and three hours of sound take 7.
+
+That is five times as fast as version 3.3. On six questions that both were asked, one at a time with nothing else
+running, version 3.3 took 8.2 minutes on average and version 4 took 1.6.
+
+The first run for a new date also downloads that day's flights (2 to 4 GB) and sorts them. Besides the download, that
+takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with nothing prepared, the recording from Oyster Bay
+took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of it, the folder
+`adsb`, can be deleted afterwards.
 
 ## What it needs from a recording
 
@@ -64,11 +74,55 @@ everything is kept in `~/flyover-data` (change it with `--data`).
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
-- Longer is better. Our tests use 40 to 60 minutes.
+- Longer is better. Our tests use 25 to 60 minutes.
 
 ## How well it works
 
-@@RESULTS@@
+Tested on real recordings only. Right means within 2 km of the microphone.
+
+**The blind test.** When the program was finished, it was run once on 67 sealed recordings that it had never heard, with
+nothing but the sound and its date. Claude wrote the program; a separate Claude session, without the answers, ran the test,
+and another one counted. It named a place for 23 of the 67, and all 23 are right, within 750 m.
+
+| Sealed recordings | Number | "Located", all right | "Ambiguous" or "not located" |
+| --- | --- | --- | --- |
+| made like the ones it was built on | 27 | 7 | 20 |
+| from other recorders, places and years | 40 | 16 | 24 |
+| of these 40, ordinary hours, drawn without looking at the flights | 20 | 3 | 17 |
+
+Most of the others were picked because enough planes passed. So the last row is the nearest there is to a number for an
+ordinary recording, and it is a rough one.
+
+**What decides is how many small planes pass near by.** Of the 27 sealed recordings with four or more fly-overs that a plane
+explains it located 21, of the 5 with three it located 2, and of the 35 with two or fewer none.
+
+There is no sign that it learned its own recordings by heart: of those made and picked the same way it located 7 of 22 new
+ones, and 2 of the 9 it was built on.
+
+**On 13 recordings that were set aside while it was built,** each asked in three ways:
+
+| Known besides the date | "Located" | The right place first, whatever it said | Version 3.3: "located" | Right place first |
+| --- | --- | --- | --- | --- |
+| nothing | 3, all right | 3 | 0 | 0 |
+| the start, to half an hour | 3, all right | 4 | 0 | 0 |
+| the start, to 15 seconds | 3, all right | 8 | 1, right | 1 |
+
+The three it located are the same ones each time, and the only ones with four or more fly-overs that a plane explains. One
+of the 8 lies exactly on the limit of 2 km.
+
+**On the 22 recordings it was built on** it said "located" to 39 of 66 questions, always at the right place. That is no
+test: it was measured and corrected on them.
+
+**Version 3.3** had a blind test on ten recordings, with the date alone. It located 1 of them, and named a wrong place for
+another. Version 4 locates 6 of the same ten, none wrong. For version 4 that is no blind test, because its design started
+from how version 3.3 had done on them.
+
+"Located" can be wrong too. Luck makes a place this good in up to 1 of 50 recordings that can't be located. If 17 of 100
+recordings can be, about 1 in 10 of the "located" answers is then wrong. None wrong in the blind test fits that, but
+doesn't prove it. Phones and winter are untested, and the West hardly.
+
+[`docs/ACCURACY.md`](docs/ACCURACY.md) has the whole story: how it was tested, what it takes for granted, the mistakes
+found on the way, and where every number in the code comes from.
 
 ## How it works
 

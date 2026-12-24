@@ -24,13 +24,81 @@ learned those clips, half of the new ones were set aside. This page is the rule 
 > If it fails, it is not adopted, and the numbers are reported as they are. The sealed clips (TS45-TS71) are run once, by
 > others, on the commit I name.
 
-## Three groups, never added together
+## The result
+
+Version 4 keeps the rule on all four points and replaces version 3.3.
+
+| Point of the rule | Version 4 | Version 3.3 |
+| --- | --- | --- |
+| 1. wrong "located", all three questions | 0 | 0 |
+| 2. right "located": date only, start to 30 min, start to 15 s | 3, 3, 3 | 0, 0, 1 |
+| 3. right best guess, the same three questions | 3, 4, 8 | 0, 0, 1 |
+| 4. longest run and most memory, 4 cores | 2.3 min, 1.02 GB | |
+
+One of the 8 right guesses lies exactly on the limit of 2 km. The rule is kept without it, too. What the numbers mean and
+what they can't tell is in [`docs/ACCURACY.md`](../docs/ACCURACY.md).
+
+The 39 runs of version 4 went from 06:25 to 07:14 UTC on 2026-12-24. None ended with an error and none was repeated. The
+checksums of all 78 answers were written at 07:14:02 and the grading began at 07:14:10. An auditor counted again on its
+own and got the same numbers, and repeated all 39 runs on another machine and got the same answers.
+
+## The sealed run
+
+The rule above asks for one run on the sealed clips, but doesn't say what a bad result would be. An auditor wrote that down
+at 04:38 UTC on 2026-12-24, before any sealed clip was run. By then 40 more sealed clips had been collected, from other
+recorders, places and years. They are not in this repository, and the rule calls them TS72-TS111:
+
+> Date alone, right = within 2 km. TS45-TS71 and TS72-TS111 are reported separately, by the key's groups, and never added
+> to the 22 build or 13 set-aside clips. Rules 1 and 2b are judged over all 67 sealed clips, 2a over TS45-TS71.
+>
+> 1. Wrong "located": the claim is at most 1 in 50 recordings, so 1 or 2 of 67 are expected. Five or more refute the claim.
+> 2. a) By the key, TS45-TS71 only: the 22 recordings the key calls rich (two or more usable fly-overs). 2 of 9 rich build
+>    recordings made the same way were located, so about 5 of 22 are expected. None or one means it did better on the
+>    recordings it was built on than on new ones. TS72-TS111 were picked differently: the count per group, no expectation.
+>
+>    b) By the program: after the blind records are closed, the grader runs the finished program once more per recording,
+>    with the true start and a small area around the true place, only to count the planes that fit there. With four or
+>    more, 11 of 12 build recordings were located. If at least five sealed recordings have that many and fewer than half
+>    of them were located, the points it gives don't carry over to new recordings.
+> 3. Recordings with fewer than four planes in the sense of 2b: no promise, only the count.
+> 4. The first run counts. A crash counts as "not located". The totals are published whatever comes out (never places,
+>    times or sources).
+
+Points 2 and 3 got this wording three minutes later, still before any run: the first one mixed up the two ways to count
+planes, and the build clips would have failed it. At 06:54 UTC, still before any run, it was added that "located" in point
+2 means located and right.
+
+| Point | Would have been bad | Found |
+| --- | --- | --- |
+| 1. wrong "located", all 67 | 5 or more | **0** (23 located, all right) |
+| 2a. right "located" among the 22 rich ones of TS45-TS71 | 0 or 1 | **7** |
+| 2b. right "located" among those with four or more planes that fit | fewer than half | **21 of 27** |
+
+So none of it came, and the rules are kept. In 2b the program counts fly-overs that a plane explains, so a plane that passes
+twice counts twice, on the build clips too. By different planes it is 18 of 23. Point 3: with exactly three it located 2 of
+5, with two or fewer none of 35.
+
+By group: 7 of the 27 clips TS45 to TS71 and 16 of the 40 others were located, all at the right place. Of the 20 ordinary
+hours among the 40 it was 3. [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-blind-test-67-sealed-recordings) has the table
+and what it can't tell.
+
+Claude wrote version 4, and a separate Claude session ran the clips. It had no answers: they were locked, and it didn't have
+the passphrase. It got the sound and the date of each clip, and `./locate` of the commit below. The 67 runs went from 07:41
+to 10:59 UTC on 2026-12-24, none ended with an error, and none was repeated. At 11:00 the records were closed: the file with
+their checksums has the SHA-256 `9a48d7c3721ea177873cc49712b9487661d32a44213404bb6aa9fb0593edc606`. Only after that did a
+third session get the key and count, with two programs that agree. The records aren't published, because they would give the
+places away.
+
+These 67 are used up for version 4. For a later version they stay a blind test only if its author knows nothing but totals
+and never runs version 4 on them, because every place it named there is now known to be right.
+
+## The groups, never added together
 
 | Clips | What they can show |
 | --- | --- |
 | 22 build recordings: Oyster Bay, TS01 to TS10, 11 of TS21 to TS44 | that it works as meant. Their answers were used to build and correct it, so they are examples, not a test |
 | 13 check clips, set aside | whether it also works on recordings it was not built on. Not a blind test: some facts about them were seen (below) |
-| 27 sealed clips, TS45 to TS71 | the only blind test: run by others, who don't have the answers. Not run yet |
+| 67 sealed clips: TS45 to TS71 and the 40 others | the only blind test: run once, by a session without the answers |
 
 ## What happened since
 
@@ -76,4 +144,4 @@ learned those clips, half of the new ones were set aside. This page is the rule 
   One of its 39 runs crashed (`step4_score.py`, when a single pair of flights is left). That output was opened to repair
   the crash, and the run was repeated with the repair, because an answer is a fairer comparison than a crash. At 21:11
   UTC all outputs were searched for one line, to see how many runs had reached version 3.3's limit of 25 minutes. The
-  outputs stay ungraded until version 4 has made its run.
+  outputs stayed ungraded until version 4 had made its run.
