@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 from conftest import LENGTH, PLACE, START, heard, points
 
-from flyby import engines, flights, ground, lines, listen, run, verdict
+from flyby import area, engines, flights, ground, lines, listen, run, verdict
+from flyby.units import to_map
 
 
 def test_windows():
@@ -69,6 +70,39 @@ def test_a_state(stand_in, tmp_path):
     assert wrong["line"].endswith(f"but one outside does: {where}, started 2023-11-14 13:53:20 UTC")
 
 
+def test_one_recording_and_several_questions(stand_in, monkeypatch, tmp_path):
+    """A program with other clues listens once, asks twice, and says in the report where the clues came from."""
+    listened, read = [], listen.read
+    monkeypatch.setattr(listen, "read", lambda audio: listened.append(audio) or read(audio))
+    recording, date = run.Recording(tmp_path / "a.flac", "2023-11-14", tmp_path, 2), "2023-11-14"
+    kansas, south = area.states("KS"), to_map(38.9, -95.0)[0]
+    birds = area.Area("the region the birds point to", lambda y, x: kansas.holds(y, x) & (y > south), 0.9)
+    plain = recording.ask(run.question(date))
+    near = recording.ask(run.question(date, [(START - 15, START + 15)], kansas, likely=birds))
+    assert plain.outcome["outcome"] == near.outcome["outcome"] == verdict.LOCATED and len(listened) == 1
+    assert plain.outcome["guess"]["lat"] == pytest.approx(near.outcome["guess"]["lat"], abs=0.001)
+    likely = near.outcome["likely"]
+    assert near.outcome["area"] == "Kansas" and likely["trust"] == 0.9 and likely["used"]
+    whole = recording.ask(run.question(date, state="KS", likely=area.Area("the plains", kansas.holds, 0.9))).outcome
+    assert not whole["likely"]["used"] and whole["outcome"] == verdict.LOCATED
+    assert recording.steps.done[-1][2].endswith("the plains isn't used, because it says nothing about where in Kansas")
+    near.outcome |= dict(outcome=verdict.AMBIGUOUS, reason="the clues contradict each other")
+    out = recording.write(near, tmp_path / "run", ["The hum dates it.", "The birds sing in Kansas."])
+    assert out["line"].startswith("ambiguous: the clues contradict each other")
+    assert {"search", "search 2", "search 3", "report"} <= set(out["seconds"])
+    assert json.loads((tmp_path / "run" / "outcome.json").read_text())["notes"] == out["notes"]
+    data = json.loads((tmp_path / "run" / "report" / "index.html").read_text().split("const D = ")[1].split(";\n")[0])
+    assert data["notes"] == out["notes"] and data["likely"]["name"] == birds.name and data["outcome"] == "ambiguous"
+    asked = [run.question(date, state=s, likely=b) for s in ("KS", "NE") for b in (None, birds)]
+    alone = [recording.ask(q).outcome for q in asked]
+    recording.search.found.clear()
+    recording.together(asked)                              # one sweep for all of them, and nothing else changes
+    assert [recording.ask(q).outcome for q in asked] == alone and len(recording.search.found) == 1
+    for trust in (0, 1, 90):
+        with pytest.raises(ValueError, match="a chance between 0 and 1"):
+            run.question(date, likely=area.Area("", kansas.holds, trust))
+
+
 def test_nothing_heard(stand_in, monkeypatch, tmp_path):
     monkeypatch.setattr(lines, "find", lambda picture: [])
     out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run")
@@ -93,9 +127,9 @@ def test_wrong_day(tmp_path):
 
 
 def test_an_area_somewhere_else(tmp_path):
-    for area in ((51, -100, 52, -90), (30, -60, 40, -50), (10, -100, 20, -90), (30, -140, 40, -130)):
+    for box in ((51, -100, 52, -90), (30, -60, 40, -50), (10, -100, 20, -90), (30, -140, 40, -130)):
         with pytest.raises(ValueError, match="outside the lower 48 states"):
-            run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, None, area)
+            run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, None, box)
     with pytest.raises(ValueError, match="'AK' is none of the lower 48 states"):
         run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path, state="AK")
     with pytest.raises(ValueError, match="not both"):
@@ -111,7 +145,7 @@ def test_lines_of_the_outcome():
     out = dict(outcome="ambiguous", reason="a place outside Iowa explains the same planes better", places=[p], guess=p,
                outside=dict(p, lat=40.0))
     assert run.line(out) == ("ambiguous: a place outside Iowa explains the same planes better: 40.00000, -95.00000, "
-                             "started 2023-11-14 13:53:20 UTC (within what was given: 39.00000, -95.00000)")
+                             "started 2023-11-14 13:53:20 UTC (with all that was given: 39.00000, -95.00000)")
 
 
 def test_every_engine_is_known():

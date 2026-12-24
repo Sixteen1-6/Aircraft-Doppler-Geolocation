@@ -51,7 +51,7 @@ class Candidates:
     x: np.ndarray
     start: np.ndarray          # s since midnight UTC
     value: np.ndarray
-    found: int                 # how many there were before the best were kept
+    parts: list                # for each part of the country the positions of the best KEEP that lie in it
 
 
 def _shapes(lines):
@@ -389,9 +389,9 @@ class _Room:
 
 
 def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=(None,), kept=1.0):
-    """The best spots and starts of each of these parts of the country: [Candidates, ...]. starts: the earliest and
+    """The Candidates of the whole country, and which of them lie in each of these parts of it. starts: the earliest and
     latest start, s since midnight; length: of the recording, s; need: lines that must fit at a spot; parts: what says
-    of places (y, x) which of them lie in that part, None: the whole country; kept: see match.silence()."""
+    of places (y, x) which of them lie in that part, None: all; kept: see match.silence()."""
     enough = ENOUGH if starts[1] - starts[0] > SHORT else 0.0
     heard, shapes = match.as_arrays(lines), _shapes(lines)
     table = table[0]                                   # what a share is worth at the widest tolerance
@@ -447,14 +447,7 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=
         print("  sweep: more planes than there is room for in some bands; the weakest matches there were left out")
     cell, start, value = (np.concatenate([f[k] for f in found]) for k in range(3))
     best = np.argsort(-value, kind="stable")
-
-    def where(k):
-        row, column = np.divmod(cell[k], COLUMNS)
-        return row * STEP, column * STEP / cosines[row]
-
-    def candidates(part):
-        inside = best if part is None else best[part(*where(best))]
-        k = inside[:KEEP]
-        return Candidates(*where(k), start[k].astype(float), value[k], len(inside))
-
-    return [candidates(part) for part in parts]
+    row, column = np.divmod(cell[best], COLUMNS)
+    y, x = row * STEP, column * STEP / cosines[row]
+    inside = [np.flatnonzero(part(y, x) if part else np.ones(len(y), bool))[:KEEP] for part in parts]
+    return Candidates(y, x, start[best].astype(float), value[best], inside)

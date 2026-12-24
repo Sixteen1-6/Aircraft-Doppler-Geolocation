@@ -19,6 +19,18 @@ lie in the area, that is (n + 1) / (N + 1). The one more is the best place itsel
 many. So "located" is as rarely wrong in a small area as in the whole country, also where n is 0. And what was known may
 not be true. So a place outside that is clearly the one, or that explains the same planes better, leaves the answer at
 "ambiguous" at most.
+
+An area that is only likely, such as the region that the birds point to, rules nothing out. Say it holds the right place
+9 times in 10, and s is its share of the luck. Then a place in it is judged by s / 0.9 of the luck, and one outside by
+(1 - s) / 0.1 of it. Both together are the luck of the whole country, so a wrong place is no more often "located" than
+without the area, even if the area is wrong. If n of the N wrong places that judged the answer without it lie in it, s
+is (n + 1) / (N + 2): one more on each side, because the best place may be a wrong one on either. And a place that was
+"located" without the area is never kept back: it is named, and the answer is "ambiguous" if the area speaks against it.
+
+If the state is known as well, a place in the likely area is still as many times likelier than one outside it, and both
+sides together have the luck of the state. But the likely area is never taken to be surer than it says. If it is wrong,
+it may have missed narrowly, and then the place can well be in the same state. An area that holds all of the state, or
+nothing of it, or more of its luck than the trust, says nothing about where in the state, and isn't used.
 """
 import math
 from dataclasses import dataclass, replace
@@ -46,8 +58,18 @@ class Verdict:
     lead: float                # its value less the next best place's
     rivals: np.ndarray         # places that LEAD can't tell from the best one, positions, the best first
     wrong: np.ndarray = ()     # the values of the wrong places that show how far luck gets
-    share: float = 1.0         # how much of that luck falls into the area that was asked for
+    among: Places = None       # those of them that lie in the area, None: there are no places at all
+    share: float = 1.0         # how much of that luck counts, because of an area
     outside: Places = None     # the place outside the area that speaks against it, if there is one
+
+
+@dataclass
+class Judged:
+    """The best places, best first, and what they are worth as an answer."""
+    places: Places
+    verdict: Verdict
+    more: str                  # what else was searched to judge luck by, in words
+    points: dict = None        # what a likely area adds to places in it (True) and outside (False)
 
 
 def by_luck(wrong, x):
@@ -83,34 +105,37 @@ def nothing(reason):
     return Verdict(NOT_LOCATED, reason, float("inf"), 0.0, np.array([], int))
 
 
-def wrong_places(sky, places: Places, best):
-    """The values of the places that show how far luck gets. best: the place that is compared with them, as Places."""
+def is_wrong(sky, places: Places, best):
+    """Which places show how far luck gets. best: the place that is compared with them, as Places."""
     explained, fits = (places.sample >= 0).sum(1), int((best.sample[0] >= 0).sum())
     elsewhere = (_apart(places, best) > APART) & (_shared(sky, places, best) < RELATED)
-    return places.value[elsewhere & (explained >= min(fits, 2)) & (places.value > 0)]
+    return elsewhere & (explained >= min(fits, 2)) & (places.value > 0)
 
 
-def decide(search, places: Places, need=2, around: Places = None, part=1.0, own: Places = None):
+def decide(search, places: Places, need=2, around: Places = None, part=1.0, own: Places = None, area=None):
     """The verdict on the solved places, best first. need: fly-overs that had to fit at a place to be looked at.
-    around: the places of a wider search, to judge luck by those; part: how much of that search was asked for. own: with
-    an area, those of the wider search that lie in it."""
-    here = "" if own is None else f" in {search.area.name}"
+    around: the places of a wider search, to judge luck by those; part: how much of that search was asked for. area: the
+    area.Area that was asked for, None: the whole country. own: the places of the wider search in it."""
+    here = f" in {area.name}" if area else ""
     if not len(places):
         return nothing(f"nowhere{here} do flights explain "
                        + ("two of the fly-overs" if need > 1 else "any of the fly-overs"))
     best = places.take(slice(0, 1))
     passes = best.sample[0][best.sample[0] >= 0]
     aircraft = len(np.unique(search.day.plane[search.sky.flight[passes]]))
-    wrong, share = wrong_places(search.sky, places if around is None else around, best), 1.0
+    around, share = places if around is None else around, 1.0
+    among = around.take(is_wrong(search.sky, around, best))
+    wrong = among.value
     if own is not None and len(wrong):
-        inside = (wrong_places(search.sky, own, best) >= wrong.min()).sum()
-        share = min(1.0, float((inside + 1) / (len(wrong) + 1)))
+        among = own.take(is_wrong(search.sky, own, best) & (own.value >= wrong.min()))
+        share = min(1.0, (len(among) + 1) / (len(wrong) + 1))
+    share *= math.exp(-best.extra[0])                  # what a likely area adds in points it takes from the luck
     luck = share * part * by_luck(wrong, best.value[0]) if best.value[0] > 0 else float("inf")
-    lead = float(best.value[0] - places.value[_apart(places, best) > APART].max(initial=0.0))
-    rivals = np.flatnonzero(places.value > best.value[0] - LEAD)
+    lead = float(best.points[0] - places.points[_apart(places, best) > APART].max(initial=0.0))
+    rivals = np.flatnonzero(places.points > best.points[0] - LEAD)
 
     def say(outcome, reason):
-        return Verdict(outcome, reason, luck, lead, rivals[:1] if outcome == LOCATED else rivals, wrong, share)
+        return Verdict(outcome, reason, luck, lead, rivals[:1] if outcome == LOCATED else rivals, wrong, among, share)
 
     heard = f"{len(passes)} fly-overs fit the flights that passed there"
     if luck > MAYBE:
@@ -130,15 +155,16 @@ def decide(search, places: Places, need=2, around: Places = None, part=1.0, own:
     return say(LOCATED, f"{heard}; luck does this well{here} in {_one_in(luck)}")
 
 
-def look_outside(search, v: Verdict, places: Places, country: Places, known: Verdict):
-    """The verdict v on the places of an area, once the rest of the country was looked at too. country: its best places;
-    known: the verdict on those, as if nothing was known about the area."""
+def look_outside(search, v: Verdict, places: Places, anywhere: Judged, area):
+    """The verdict v on the places of an area, once the rest of the country was looked at too. anywhere: what the answer
+    would be if nothing was known."""
+    country, name = anywhere.places, area.name
     if not len(country):
         return v
-    name, outside, best = search.area.name, ~search.area.holds(country.y, country.x), places.take(slice(0, 1))
+    outside, best = ~area.holds(country.y, country.x), places.take(slice(0, 1))
     if len(best):
         outside &= _apart(country, best) > APART
-    if known.outcome == LOCATED and outside[0]:
+    if anywhere.verdict.outcome == LOCATED and outside[0]:
         if v.outcome == NOT_LOCATED:
             return replace(v, reason=f"no place in {name} fits better than luck does, but one outside does",
                            outside=country.take(slice(0, 1)))
@@ -151,6 +177,21 @@ def look_outside(search, v: Verdict, places: Places, country: Places, known: Ver
         return v
     return replace(v, outcome=AMBIGUOUS, reason=f"a place outside {name} explains the same planes better",
                    outside=country.take(np.flatnonzero(better)[:1]))
+
+
+def look_without(v: Verdict, places: Places, before: Judged, likely):
+    """The verdict v that a likely area had a part in, held against the answer before that. A place that the planes were
+    sure of is always named."""
+    if before.verdict.outcome != LOCATED:
+        return v
+    first = before.places.take(slice(0, 1))
+    if _apart(first, places.take(slice(0, 1)))[0] > APART:
+        return replace(v, outcome=AMBIGUOUS, outside=first,
+                       reason=f"without {likely.name} the answer would be another place")
+    if v.outcome == LOCATED:
+        return v
+    return replace(v, outcome=AMBIGUOUS,
+                   reason=f"the best place would be the answer, but {likely.name} speaks against it")
 
 
 def _one_in(luck):

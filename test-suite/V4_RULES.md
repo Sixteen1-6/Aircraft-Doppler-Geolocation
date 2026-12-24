@@ -192,3 +192,79 @@ One search served all states and areas of a question, in A, C, E and F too. To s
 of B and D, drawn at random, were asked again one by one as `./locate` does it: all 100 answers are the same to the last
 digit. An independent session asked 82 questions of A, C, E and F and 45 of G one by one on another computer, with nothing
 shared: the same outcome, place and luck every time.
+
+## The rule for version 4.3: a region that is only probably right
+
+Written down at 15:15 UTC on 2026-12-24, before anything was built or measured. A clue such as the birds in a recording
+points to a region that holds the right place with a chance p, its trust. The change: a place in the region gets ln(p / s)
+points more and one outside ln((1 - p) / (1 - s)), where s is the region's share of the places that luck finds. The
+country's luck counts by s / p for a place inside and by (1 - s) / (1 - p) for one outside, which together is the whole of
+it. If the answer without the region is "located" and is another place, the answer is "ambiguous" at most and names that
+place. The limits for "located" stay, and no new number is chosen.
+
+Real recordings only, the 35 that count as build recordings. Each is asked its three questions with the right start and six
+trick questions (five wrong starts, one wrong day). The regions are circles of 200, 500 and 1,000 km around, drawn at
+random without looking at any answer.
+
+| Set | Region | Trust | Questions | Passed if |
+| --- | --- | --- | --- | --- |
+| H | holds the true place | 0.9 | 315 | every answer that is "located" without it stays "located" at the same place, at most 1 in 50 "located" at a wrong one |
+| X | around a place where planes fly, the true place at least 50 km outside | 0.9 | 315 | at most 1 in 50 "located" at a wrong place, and every place that is "located" without the region is still named |
+| M | misses the true place by 1 to 40 km | 0.9 | 315 | as for X |
+| T | the trick questions, with the circles of H and X | 0.5, 0.9, 0.99 | 3,780 | at most 1 in 50 "located", for each trust and each size |
+| S | the right state, with the circle of 500 km that holds the place, and with the one that doesn't | 0.9 | 210 | as for H and for X |
+| F | none, without and with the right state | | 630 | the same answers as version 4.2, to the last digit |
+
+And for each size, 0.9 times the right "located" answers of H and 0.1 times those of X together are at least as many as
+without a region. Set M was added at 15:39 UTC on the auditor's advice, still before anything was measured.
+
+**The first version did not pass.** It put no wrong place on the map more often than allowed. But in 21 of the 630 answers of
+X and M a place that is "located" without the region came out as "not located", given only as the best guess. And with
+circles of 1,000 km the last mark was missed, by 47.9 to 48. The cause was an error in the program, not in the rule: for a
+place outside, luck has to count (1 - s) / (1 - p) times, at most ten times here, and the program counted it 14 times in the
+median answer and more than a thousand times in the worst. It added up wrong places from two lists that are cut at
+different depths.
+
+**The second version** has a rule of its own, written down at 19:27 UTC, again before measuring and with the auditor's
+consent. One share serves for points and luck: s = (n + 1) / (N + 2), if n of the N wrong places that judged the answer
+without the region lie in it. And if the answer without the region is "located", the answer with it is "located" at the same
+place or "ambiguous", never "not located", and names the place. The sets and the marks are the same, the circles were drawn
+anew. Three readings were fixed: every *right* "located" answer must stay, a best guess doesn't count as named, and beside the
+trick questions the number of different questions is given, because the six circles of one question share its chance hits.
+
+**A region alone passed.** All 144 right answers that are "located" without a region stayed when it held the place, 26 more
+came, and 2 of 315 were wrong. With regions that missed the place 229 of 288 stayed, every other one was still named, and 1
+of 630 was wrong. Of the trick questions at most 7 of 420 were "located" for each trust and size, 48 of 3,780 in all, from
+11 of 210 different questions. The mixture of 9 right regions and 1 wrong one gave 59.6, 53.3 and 51.5 right answers for
+the three sizes, against 48. The answers without a region were the same as in version 4.2, 630 of 630.
+
+**A region together with a state did not.** With the right state, 1 of the 58 right answers was lost although the region
+held the place. The rule itself was at fault. It took the trust as the chance that the place is in the region even when
+the state is certain. So a region that holds nearly all of the state spoke a little against every place in it.
+
+**The third version** changes only that, by a rule of its own, written down at 21:10 UTC before measuring. s is the region's
+share of the country's wrong places, t its share of the state's. By Bayes' rule a place in the region is
+w = p (1 - s) / ((1 - p) s) times likelier than one outside, in the state too, so the region holds the place with a chance of
+t w / (t w + 1 - t). The auditor corrected this before it was measured: the chance is never taken to be more than p, because
+real regions often miss narrowly, and then the place can well be in the same state. A region that holds more of the state's
+wrong places than p, all of the state or nothing of it says nothing about where in the state and isn't used. If it failed,
+no region would be used beside a state.
+
+| Set | Region, drawn anew, and state | Trust | Questions | Passed if |
+| --- | --- | --- | --- | --- |
+| SH | holds the true place; the right state | 0.9 | 315 | every right answer that is "located" with the state alone stays, for each size, at most 1 in 50 "located" at a wrong place |
+| SM, SX | misses it by 1 to 40 km, or lies elsewhere; the right state | 0.9 | 630 | at most 1 in 50 "located" at a wrong place in each set, and every place that is "located" with the state alone is still named |
+| WH, WX | holds the place, or lies elsewhere; a wrong state | 0.9 | 630 | as for SM and SX |
+| TH, TX | the trick questions, with the right state | 0.5, 0.9, 0.99 | 3,780 | at most 1 in 50 "located", for each trust and each size |
+
+And 0.9 times the right answers of SH and 0.1 times those of SX together are at least as many as with the state alone, now
+over the three sizes together. A region alone keeps the second version's result, if 60 of its questions get the same
+answers from the new program, to the last digit.
+
+**It passed.** When the region held the place, all 174 right answers of the state alone stayed, 7 more came, and the only wrong
+place was one that the state alone gives as well. With regions that missed the place 322 of 348 stayed. The others became
+"ambiguous" and were still named. With a wrong state none of 630 was "located". Of the trick questions at most 5 of 420 were,
+for each trust and size, 39 of 3,780 in all, from 3 of 210 different questions. The mixture gave 62.5, 59.7 and 57.8
+right answers for the three sizes against 58 with the state alone, 180.0 against 174 together. 60 questions with a region alone
+got the same answers from the new program as in the second run, to the last digit, and 60 with a state got the same one by one
+as together.

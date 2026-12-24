@@ -28,11 +28,12 @@ OVER, OUT = 5000.0, 25_000.0   # m beyond the outline: into another state, and w
 CELL = 0.01                    # degrees: a spot of the picture in which the states are drawn
 
 
-@dataclass
+@dataclass(eq=False)
 class Area:
     """A part of the country."""
     name: str                  # in words: "New York"
     holds: Callable            # (y, x) of places on the map -> which of them lie in it
+    trust: float = 1.0         # the chance that it holds the right place
 
 
 def box(south, west, north, east):
@@ -67,6 +68,13 @@ def states(text):
         return inside[row, np.clip((lon - WEST) / CELL, 0, inside.shape[1] - 1).astype(int)]
 
     return Area(" or ".join(STATES[code] for code in asked), holds)
+
+
+def part(likely, within):
+    """How much of one area lies in the other, by spots every 0.05 degrees. 0 or 1: its edge doesn't run through it."""
+    y, x = to_map(*(v.ravel() for v in np.meshgrid(np.arange(SOUTH, NORTH, 0.05), np.arange(WEST, EAST, 0.05))))
+    there = within.holds(y, x)
+    return float(likely.holds(y[there], x[there]).mean()) if there.any() else 1.0
 
 
 def _outlines():

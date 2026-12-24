@@ -46,8 +46,8 @@ random plane of that day reach it, on this very line? The points are the logarit
 steep, clear line that no other plane fits is worth a lot. A short flat one that anything fits is worth next to nothing.
 No rule had to be written for either: it follows from the count.
 
-**A plane that should have been heard, but wasn't, takes points away.** Low and close planes are heard more often than
-high and far ones. That was measured on recordings from known places.
+**A plane that should have been heard, but wasn't, takes points away.** Planes that come close and pass high overhead are
+heard more often than those that stay far off or low over the horizon. That was measured on recordings from known places.
 
 **The engine's note adds a little.** Four cylinders, six cylinders and turboprops hum at different pitches.
 
@@ -85,6 +85,24 @@ between two latitudes and two longitudes.
 
 What was given may be wrong. So the program also looks outside. If a place there is clearly the one, or explains the same
 planes better, the answer is not "located", and it names that place.
+
+### If an area is only likely
+
+Some clues point to a region without being certain, the birds in the recording for example. Such a region comes with a
+trust, say 9 in 10, and rules nothing out. It is one more reason for a place, and so it adds points, or takes some away.
+Say 1 in 10 of the wrong places lies in the region, but the right one lies there 9 times in 10. Then a place in it is 9
+times likelier than before and gets 2.2 points more. One outside is 9 times less likely and gets 2.2 points less.
+
+Luck counts the same way: a ninth of it for a place in the region, nine times as much for one outside. Both sides
+together have as much luck as the whole country, so a region that is wrong doesn't make a wrong place "located" more
+often. The answer without the region is always worked out as well, and a place that was "located" there is never kept
+back. If the region puts another place first, or speaks against this one too strongly, the answer is "ambiguous" and
+names it.
+
+If the state is known as well, a place in the region is still as many times likelier than one outside, and both sides
+together have the luck of the state. But within the state the region is never taken to be surer than its trust says,
+because a wrong region often misses narrowly. A region that holds the whole state, or nothing of it, says nothing about
+where in the state. It isn't used then, and the report says so.
 
 ## What it can't do
 
