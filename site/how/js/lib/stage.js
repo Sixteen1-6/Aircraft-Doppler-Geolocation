@@ -52,7 +52,8 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
     draw(g, s.w, s.h, s.t, dt);
     for (const p of grips) {
       p.place();
-      if (now - p.told > 500 && !(s.playing && p.el === document.activeElement)) { p.told = now; p.read(); }   // no chatter while it plays
+      if (s.playing && p.el === document.activeElement) continue;                                              // no chatter while it plays
+      if (now - p.told > 500) { p.told = now; p.read(); } else p.later ||= setTimeout(() => { p.later = 0; p.read(); }, 500);
     }
     if (s.playing && seen && !queued) queued = requestAnimationFrame(frame);
   };
@@ -100,7 +101,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
     b.setAttribute('aria-valuenow', '0');
     let said = '';
     const read = () => { const v = value?.() ?? ''; if (v !== said) { said = v; b.setAttribute('aria-valuetext', v); } };
-    const p = {el: b, held: false, told: 0, read, place() { const [x, y] = at(); b.style.transform = `translate(${x - d / 2}px, ${y - d / 2}px)`; }};
+    const p = {el: b, held: false, told: 0, later: 0, read, place() { const [x, y] = at(); b.style.transform = `translate(${x - d / 2}px, ${y - d / 2}px)`; }};
     let off = [0, 0];
     b.addEventListener('pointerdown', e => {
       if (e.button) return;

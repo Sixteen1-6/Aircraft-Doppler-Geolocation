@@ -10,6 +10,7 @@ const HINT = 'Point at or tap a piece of the line.';
 export default function mount(root) {
   const line = root.querySelector('.line'), rows = [...root.querySelectorAll('.pieces li')], say = says(HINT);
   line.append(say);
+  for (const a of root.querySelectorAll('.pieces a')) a.textContent = document.querySelector(`${a.hash} h2`)?.textContent || a.textContent;       // called what the chapter is called
   const tell = (words, key) => {
     say.set(words);
     for (const e of line.querySelectorAll('[data-s]')) e.classList.toggle('lit', e.dataset.s === key);

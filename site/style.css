@@ -39,21 +39,30 @@ a:hover { text-decoration-thickness: 2px }
 :focus-visible { outline: 3px solid var(--pink); outline-offset: 3px }
 .skip { position: absolute; left: -999px }
 .skip:focus { left: 8px; top: 8px; background: #fff; color: #10264a; padding: 10px; z-index: 9 }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 button { font: inherit; font-size: 15px; min-height: 44px; padding: 8px 18px; border-radius: 22px; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer }
 button:hover { background: color-mix(in srgb, currentColor 12%, transparent) }
 
-header.band { display: flex; flex-wrap: wrap; gap: 0 32px; align-items: center; justify-content: space-between; padding-block: 8px }
-.mark { font-size: 20px; text-decoration: none; line-height: 44px }
-nav { display: flex; gap: 22px; align-items: center }
+/* The header stays in sight with the way to the upload page. The links stand in it too where there is room, or else in a row
+   of their own under it, which scrolls away. */
+:is(section, main)[id] { scroll-margin-top: 57px }
+main :is(a, button, input, canvas, [tabindex]) { scroll-margin-top: 70px }
+header.band { position: sticky; top: 0; z-index: 5; height: 57px; padding-block: 0; background: var(--bg); box-shadow: 0 1px var(--line); display: flex; gap: 14px; align-items: center; justify-content: space-between }
+.mark { font-size: 20px; text-decoration: none; line-height: 44px; white-space: nowrap }
+nav.band { display: flex; gap: 22px; align-items: center; padding-block: 0 }
 nav a { flex: none; text-decoration: none; line-height: 44px; font-size: 15px }
 nav a:hover { text-decoration: underline }
-nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--blue); color: #fff }
+@media (min-width: 1000px) {
+  nav.band { position: sticky; top: 0; z-index: 6; height: 57px; margin-top: -57px; justify-content: end; padding-right: calc(max(5vw, 50vw - 620px) + 226px); pointer-events: none }
+  nav a { pointer-events: auto }
+}
+@media (max-width: 1120px) { .mark span { display: none } }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px 40px; padding-block: 22px 26px }
 .say { display: flex; flex-direction: column; align-items: start }
 .say p { margin: 14px 0 18px }
 .say #uscap { margin: auto 0 0; padding-top: 16px; color: #dbe8fa }
-.steps { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px }
+.steps { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; min-height: 109px }  /* app.js fills it */
 .steps button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; justify-content: start; width: 100%; height: 100%; padding: 8px 12px 10px; border-top: 2px solid #ffffff66; font-size: 14px; line-height: 1.4 }
 .steps button b { font-size: 25px; margin-bottom: 3px; font-variant-numeric: tabular-nums }
 .steps button:hover { background: #ffffff14 }
@@ -61,8 +70,10 @@ nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; backgro
 .steps button[aria-current] { background: #fff; border-color: #fff; color: #10264a }
 .play { border-color: #ffffff99 }
 .say .start { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 0 }
-.own { background: #fff; color: #10264a; text-decoration: none; border-radius: 22px; padding: 9px 20px; font-size: 15px; font-weight: 700 }
-.own:hover { background: #dce9fa }
+.own { flex: none; display: inline-block; background: var(--mag); color: light-dark(#fff, #10264a); text-decoration: none; border-radius: 22px; padding: 9px 20px; font-size: 15px; font-weight: 700; white-space: nowrap }
+.own:hover { background: color-mix(in srgb, var(--mag) 86%, var(--ink)) }
+.blue .own { background: var(--pink); color: #10264a }
+.blue .own:hover { background: #ff8dbd }
 .map { position: relative; aspect-ratio: 975 / 610; justify-self: end; width: min(100%, max(540px, (100svh - 235px) * 1.598)) }   /* the steps stay in the first screen */
 .map > * { position: absolute; inset: 0; width: 100%; height: 100% }
 .map svg path { fill: none; stroke: #fff; vector-effect: non-scaling-stroke }
@@ -70,6 +81,35 @@ nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; backgro
 .map .found { inset: auto; width: max-content; height: auto; transform: translate(-100%, 14px); background: #fff; color: #10264a; padding: 8px 14px; border-radius: 6px; font-size: 14px; line-height: 1.4; display: grid }
 .map .found[hidden] { display: none }
 .found b { font-size: 16px }
+
+/* The way to locate/: a recording, the flights of its day, a place. The pictures light up behind a plane, once they are in view. */
+.lead, .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 36px }
+.lead { align-items: center; justify-items: start; margin-bottom: 26px }
+.lead p { margin: 0; font-size: 18px; line-height: 1.5 }
+.lead .own { justify-self: center; font-size: 18px; padding: 12px 28px; border-radius: 28px }
+.way { position: relative; height: clamp(124px, 16.5vw, 216px); border-radius: 8px; overflow: hidden; background: #0a2850 }
+.way > * { position: absolute; inset: 0 }
+.way .heard { right: 58%; background: url(data/sound.webp) 66% 46% / auto 188%; mask-image: linear-gradient(90deg, #000 60%, #0000) }
+.way .flights { left: 26%; right: 26%; background: url(data/tracks.webp) 88% 38% / 210% auto; mask-image: linear-gradient(90deg, #0000, #000 32% 68%, #0000) }
+.way canvas { left: 62%; width: 38%; height: 100%; mask-image: linear-gradient(90deg, #0000, #000 46%) }
+.way .veil { background: linear-gradient(90deg, #0a285000, #0a2850d9 90px); transform: translateX(100%) }
+.way .pin { inset: auto; left: 84%; top: 60%; width: 34px; margin: -44px 0 0 -17px; overflow: visible; fill: var(--pink); stroke: #fff; stroke-width: 2.5 }
+.way .pin circle { fill: #fff; stroke: none }
+.way .plane { inset: auto; left: 84%; top: 60%; width: 40px; margin: -20px; rotate: 90deg; fill: #fff; stroke: #0a2850; stroke-width: 1.4; paint-order: stroke; opacity: 0 }
+.way .bar { inset: auto 0 0; height: 6px; background: linear-gradient(var(--pink) 0 0) no-repeat 0 / 100% #ffffff38 }
+.way.on .veil { animation: away 5s linear both }
+.way.on .plane { animation: fly 4.2s linear both }
+.way.on .pin { animation: drop .5s 4.1s cubic-bezier(.3, 1.5, .5, 1) both }
+.way.on .bar { animation: fill 5s linear both }
+.way.soon .pin { opacity: 0 } .way.soon .veil { transform: none } .way.soon .bar { background-size: 0 }
+@keyframes away { from { transform: translateX(-90px) } }
+@keyframes fly { from { left: -4%; top: 34%; opacity: 1 } 92% { opacity: 1 } }
+@keyframes drop { from { transform: translateY(-70px); opacity: 0 } }
+@keyframes fill { from { background-size: 0 } }
+.three { list-style: none; counter-reset: n; margin: 18px 0 0; padding: 0 }
+.three li { counter-increment: n; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-content: start }
+.three li::before { content: counter(n); font: 600 21px/28px Jost, "Century Gothic", Futura, sans-serif; width: 28px; height: 28px; border-radius: 50%; text-align: center; background: var(--mag); color: light-dark(#fff, #10264a); margin-top: -2px }
+.three p { grid-column: 2; margin: 0; font-size: 15px; line-height: 1.5 }
 
 /* The way to how/. Its plane flies past the title here too (app.js), and until that is there the title is plain text. */
 .tour { position: relative; height: min(92svh, 760px); min-height: 480px; overflow: hidden; background: #05152d; color: #fff }
@@ -82,56 +122,71 @@ nav .get-code { line-height: 40px; padding: 0 16px; border-radius: 20px; backgro
 
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 48px; margin-bottom: 26px }
 .cols p { margin: 0 }
-.hour { position: relative; min-width: 860px; padding: 54px 0 26px }
-.hour img { display: block; width: 100%; height: clamp(220px, 24vw, 310px); background: #ffffff0d }
-.note { position: absolute; top: 0; font-size: 14px; line-height: 1.35; padding-left: 9px; border-left: 2px solid var(--pink); height: 78px }
-.note { white-space: nowrap }
+.hour { position: relative; min-width: 720px; padding: 54px 0 26px }
+.hour img { display: block; width: 100%; height: clamp(240px, 27vw, 350px); background: #ffffff0a; transition: opacity .5s }
+.hour canvas { position: absolute; inset: 54px 0 26px; width: 100%; height: calc(100% - 80px); opacity: 0; transition: opacity .5s }
+.hour[data-lanes=on] img { opacity: .5 }
+.hour[data-lanes=on] canvas { opacity: 1 }
+.note { position: absolute; top: 0; font-size: 14px; line-height: 1.35; padding-left: 9px; border-left: 2px solid var(--pink); height: 54px; white-space: nowrap }
 .note b { display: block }
 .cmd span { white-space: nowrap }
-.ticks span { position: absolute; bottom: 0; font-size: 13px; transform: translateX(-50%); white-space: nowrap }
+.ticks span { position: absolute; bottom: 0; left: var(--at); font-size: 13px; transform: translateX(-50%); white-space: nowrap }
 .ticks span:first-child { transform: none }
 .ticks span:last-child { transform: translateX(-100%) }
+.swipe { display: none }
 
-.lab { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px }
-.land { aspect-ratio: 64 / 46; border-radius: 6px; overflow: hidden }
-.land canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y pinch-zoom }
-.land canvas:focus-visible { outline-offset: -4px }
-.row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; justify-content: space-between; margin-top: 14px }
+.row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; margin-top: 14px }
+.row .small { margin: 0; flex: 1 1 320px }
 fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
+fieldset[hidden] { visibility: hidden }                       /* keeps its room until app.js shows it */
 legend { padding: 0; margin-bottom: 6px; font-size: 14px }
 fieldset label { cursor: pointer }
 fieldset input { position: absolute; opacity: 0; font-size: 16px }
 fieldset span { display: block; line-height: 41px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 22px; font-size: 15px }
 fieldset input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff }
+.deep fieldset span { border-color: #ffffff73 }
+.deep fieldset input:checked + span { background: #fff; border-color: #fff; color: #10264a }
 fieldset input:focus-visible + span { outline: 3px solid var(--pink); outline-offset: 2px }
-#why { min-height: 1.5em }
-.verdict { font: 600 24px/1.2 Jost, "Century Gothic", Futura, sans-serif; margin: 0 0 14px; min-height: 2.4em }
-.ears figure { margin: 0 0 14px }
-.swipe { display: none }
-.ears figcaption { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin-bottom: 8px }
-.ears figcaption span { color: var(--soft) }
-.ears output { margin-left: auto; font-variant-numeric: tabular-nums }
-.ears svg { display: block; width: 100%; height: 170px }
-.ears .small { color: var(--soft) }
-svg text { font: 13px B612, Verdana, sans-serif; fill: var(--soft) }
 
-.res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 48px }
-.res .wide { grid-column: 1 / -1; border-bottom: 1px solid var(--line); padding-bottom: 30px }
+.lab { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 24px }
+.land { aspect-ratio: 9 / 7; border-radius: 6px; overflow: hidden }
+.land canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y pinch-zoom }
+.land canvas:focus-visible { outline-offset: -4px }
+#why { min-height: 1.5em }
+.ears { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 10px }
+.ear { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 4px; min-height: 0; padding: 9px 12px 8px; border: 0; border-radius: 6px; background: var(--tint); font-size: 14px; line-height: 1.35; text-align: left }
+.ear:hover { background: color-mix(in srgb, var(--plot) 16%, var(--tint)) }
+.ear span { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ear b { color: var(--ink); margin-right: 4px }
+.ear u { text-decoration: none }
+.ear i { font-style: normal; font-weight: 700; color: var(--mag) }
+.ear[data-fits] { box-shadow: inset 0 0 0 2px var(--mag) }
+.ear svg { grid-column: 1 / -1; display: block; width: 100%; height: 100%; min-height: 0; overflow: hidden }
+.ear path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round }
+.ear .heard { stroke: var(--plot); stroke-width: 8; stroke-linecap: round; opacity: .32 }
+.ear .here { stroke: var(--mag); stroke-width: 2.5 }
+.ear .now { stroke: var(--ink); stroke-width: 1.5 }
+.verdict { margin: 0; padding: 12px 14px; border-radius: 6px; background: var(--blue); color: #fff; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; justify-content: center }
+.verdict:empty { visibility: hidden }
+.verdict b { font: 600 34px/1.05 Jost, "Century Gothic", Futura, sans-serif }
+
+.res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(28px, 4vw, 56px) }
+.res article { grid-row: span 3; display: grid; grid-template-rows: subgrid }
 .res p { margin: 0 }
-.res .small { margin-top: 16px }
-.res .big { font-size: clamp(52px, 7vw, 88px); margin: 8px 0 10px }
-.runs { margin-top: 18px }
-.boxes { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 4px }
-.boxes i { height: 40px }
-.runs i { border-radius: 4px; border: 2px solid var(--plot) }
-.runs .on { background: var(--plot) }
-.runs .off { border-color: var(--mag); background:
-  linear-gradient(to top right, transparent calc(50% - 1.5px), var(--mag) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
-  linear-gradient(to bottom right, transparent calc(50% - 1.5px), var(--mag) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)) }
-.runs .half { background: repeating-linear-gradient(135deg, var(--plot) 0 3px, transparent 3px 9px) }
-.runs .key { display: flex; flex-wrap: wrap; gap: 4px 24px; max-width: none; margin: 8px 0 0; font-size: 15px }
+.res .big { font-size: clamp(44px, 5.4vw, 72px); margin: 0 0 10px; white-space: nowrap }
+.marks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-top: 18px; align-content: start }
+.marks i { aspect-ratio: 5 / 4 }
+.marks i, .key i { border-radius: 4px; border: 2px solid var(--plot) }
+.res .on { background: var(--plot) }
+.res .half { background: repeating-linear-gradient(135deg, var(--plot) 0 3px, transparent 3px 8px) }
+.key { grid-column: 1 / 3; grid-row: 4; display: flex; flex-wrap: wrap; gap: 4px 24px; max-width: none; padding-top: 16px; font-size: 15px }
 .key span { display: flex; gap: 8px; align-items: center }
 .key i { flex: none; width: 18px; height: 18px }
+.bars { margin: 14px 0 0; display: grid; gap: 14px; align-content: start }
+.bars div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px }
+.bars dt, .bars dd { margin: 0; font-size: 15px }
+.bars dd { font-weight: 700 }
+.bars div::after { content: ""; box-sizing: border-box; flex: 0 0 100%; height: 22px; border-radius: 4px; border: 2px solid var(--plot); background: linear-gradient(var(--plot) 0 0) no-repeat 0 / var(--part) }
 
 .two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px 56px; margin-top: 24px }
 ul { margin: 0; padding: 0; list-style: none }
@@ -141,7 +196,7 @@ ul { margin: 0; padding: 0; list-style: none }
 
 .get { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px 56px }
 .cmd { display: flex; gap: 10px; align-items: start; background: var(--deep); border-radius: 6px; padding: 12px 12px 12px 18px; margin-bottom: 16px }
-.cmd pre { margin: 0; flex: 1; overflow-x: auto; padding: 8px 0; font: 15px/1.6 ui-monospace, Consolas, Menlo, monospace }
+.cmd pre { margin: 0; flex: 1; padding: 8px 0; font: 15px/1.6 ui-monospace, Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere }
 .links { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center }
 .go { background: #fff; color: #10264a; text-decoration: none; padding: 12px 24px; border-radius: 26px; font-weight: 700 }
 .go:hover { background: #dce9fa }
@@ -149,36 +204,43 @@ footer h2 { font-size: 24px; margin-bottom: 14px }
 footer ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 48px; font-size: 14px }
 
 @media (max-width: 960px) {
-  .hero, .two, .get { grid-template-columns: minmax(0, 1fr) }
-  .swipe { display: inline }
-  .lab { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px }   /* the curves right under the map, to see them while dragging */
-  .lab > div { display: contents }
-  .lab > div > * { grid-column: 1 / -1; margin: 0 }
-  .lab .land, .lab .verdict, .lab figure, #mute { order: -1 }
-  .lab figure { grid-column: auto }
-  .lab .verdict { min-height: 1.2em }
+  .hero, .two, .get, .lab { grid-template-columns: minmax(0, 1fr) }
+  .lab { gap: 12px }                                         /* the curves right under the map, to see them while dragging */
+  .ears { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 120px; min-height: 250px }
   #why:empty { display: none }
   .say { display: contents }
   .map { order: 1; width: 100% } .steps { order: 2 } .say .start { order: 3 } .say p { order: 4; margin: 0 } .say #uscap { order: 5; padding: 0 }
 }
-@media (max-width: 700px) {
-  .cols, .res, .lab, footer ul { grid-template-columns: minmax(0, 1fr) }
-  .steps { grid-template-columns: minmax(0, 1fr); gap: 0 }
-  .steps button { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); gap: 12px; align-items: baseline; border-top: 1px solid #ffffff3d }
-  .steps button b { font-size: 22px; text-align: right; margin: 0 }
-  nav { gap: 11px } nav a { font-size: 14px } nav .get-code { padding: 0 11px }
-  nav a[href="#hour"], nav .get-code span { display: none }
-  nav .get-code { display: block } nav .get-code::first-letter { text-transform: uppercase }
-  .boxes i { height: 30px }
-  .hour { min-width: 740px }
-  .lab .verdict { font-size: 21px; min-height: 2.4em }
-  .ears figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 12px; margin-bottom: 4px }
-  .ears figcaption > b, .ears figcaption > span { grid-column: 1 }
-  .ears output { grid-area: 1 / 2 / 3 } .ears figcaption button { grid-area: 1 / 3 / 3; padding: 8px 14px }
-  .ears svg { height: 126px }
-  .cmd { flex-direction: column; align-items: stretch }
-  .cmd pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px }
+@media (max-width: 1180px) { .ear u { display: none } }
+@media (max-width: 800px) {
+  .strip { margin-inline: calc(-1 * max(5vw, 16px)) }         /* from edge to edge of the screen */
+  .strip:focus-visible { outline-offset: -3px }
+  .note { font-size: 13px; padding-left: 6px }
+  .ticks span:first-child { left: 4px } .ticks span:last-child { left: calc(100% - 4px) }
 }
-@media (max-width: 350px) { nav { gap: 7px } nav a { font-size: 13px } nav .get-code { padding: 0 9px } }
+@media (max-width: 719px) { .swipe { display: inline } }
+@media (max-width: 700px) {
+  .cols, footer ul { grid-template-columns: minmax(0, 1fr) }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 252px }
+  .steps button { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 8px 10px; border-top: 1px solid #ffffff3d }
+  .steps button b { font-size: 21px; text-align: right; margin: 0 }
+  nav.band { gap: 18px } nav a { font-size: 14px }
+  nav a[href="#hour"] { display: none }
+  .mark { font-size: 18px }
+  .lead, .three { grid-template-columns: minmax(0, 1fr) }
+  .lead .own { justify-self: start }
+  .ears { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 92px; gap: 8px; min-height: 292px }
+  .ear { padding: 7px 10px 6px; font-size: 13px }
+  .verdict { padding: 8px 12px; font-size: 14px; line-height: 1.3 } .verdict b { font-size: 26px }
+  .res { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px }
+  .res .big { font-size: min(38px, 10vw) }
+  .res p { font-size: 15px; line-height: 1.45 }
+  .marks { gap: 3px } .marks i { border-width: 1.5px; border-radius: 3px }
+  .key { grid-column: 1 / -1; font-size: 14px }
+  .res article:last-child { grid-column: 1 / -1; grid-row: 5; display: block; margin-top: 34px }
+  .cmd { flex-direction: column; align-items: stretch }
+  .cmd pre { font-size: 14px }
+}
+@media (max-width: 350px) { nav.band { gap: 12px } nav a { font-size: 13px } header .own span { display: none } }
 @media (hover: none) { .keys { display: none } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }

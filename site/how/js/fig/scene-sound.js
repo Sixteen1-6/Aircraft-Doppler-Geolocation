@@ -102,7 +102,7 @@ export default function mount(root) {
 
   // The letters between two rings: white behind the first one, bluer and bluer until the next. full: how much of that time has gone.
   function shade(g, [a, b, r, l], [c, d, e], full) {
-    if (l < .01) return;
+    if (l < .01 || !full) return;
     const grad = g.createRadialGradient(c, d, e, a, b, r);
     for (const [part, v] of SHADE) grad.addColorStop(Math.max(0, 1 - part / full), `rgba(96, 160, 245, ${(mix(GREY, v, clear) * Math.sqrt(l)).toFixed(3)})`);
     g.fillStyle = grad;
