@@ -63,9 +63,10 @@ minutes on average over 39 runs, 2.3 at the longest, with 1 GB of memory. The re
 That is five times as fast as version 3.3. On six questions that both were asked, one at a time with nothing else
 running, version 3.3 took 8.2 minutes on average and version 4 took 1.6.
 
-The first run for a new date takes some minutes longer, because it downloads that day's flights (2 to 4 GB) and sorts
-them, with up to 3 GB of memory. That leaves 5 to 9 GB on the disk. All but about 1 GB of it, the folder `adsb`, can be
-deleted afterwards.
+The first run for a new date also downloads that day's flights (2 to 4 GB) and sorts them. Besides the download, that
+takes 1 to 4 minutes and up to 3 GB of memory. From a fresh clone with nothing prepared, the recording from Oyster Bay
+took 8.4 minutes, with a fast connection. The flights leave 5 to 9 GB on the disk. All but about 1 GB of it, the folder
+`adsb`, can be deleted afterwards.
 
 ## What it needs from a recording
 
