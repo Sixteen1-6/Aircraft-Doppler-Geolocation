@@ -158,8 +158,6 @@ the answers that say "located" are then wrong.
 - **The recording has no gaps.** If a webm or MP4 recording was interrupted, everything after the gap is taken to be
   earlier than it was.
 - **All planes fly on one UTC day.** Those after midnight UTC aren't loaded.
-- **There is something to compare with.** A small area with the whole day open can hold too few wrong places to say how
-  far luck gets. The answer then stays "ambiguous", however well the best place fits.
 
 ## Mistakes found on the way
 
@@ -183,8 +181,7 @@ to prove the program wrong. Each now has a test in `flyby/tests`:
 - **A narrow question had nothing to compare with.** Asked about a few minutes or a small area, the program found hardly
   any wrong places. Then its number for luck rested on theory alone, and called a wrong place "1 in 1,400". Of 360 such
   questions without a right answer, asked by an auditor, five came out as "located". Now the hours around are looked at
-  as well, until there is enough to compare with. The same 360 questions give no wrong "located" any more, and as many
-  right ones as before.
+  as well, until there is enough to compare with, and for a small area the whole country. @@NARROW@@
 - **The approach of a plane counted too much.** What a plane does while it comes closer is heard in quick motion, so its
   4-second samples arrive every 2 or 3 seconds. Each still counted as 4 seconds, and a fast plane could seem to explain a
   line by its approach alone. The report for Oyster Bay showed a curve that plainly didn't fit and had nearly full marks.
@@ -237,6 +234,13 @@ number matched how often luck really did as well, while the right places still s
 **Set by hand on the build clips.** When a line has ended, how clearly a harmonic must stand out (`lines.py`), and what
 a stretch of a line counts for where the plane's flight data has a gap (`UNSEEN` in `match.py`). Each was set by looking
 at the pictures of the build clips, not by trying which value gives the best score.
+
+**Set by hand for narrow questions.** When the start is known to a minute, spots where a single plane fits are looked at
+as well (`FEW` in `run.py`). When a question leaves too few wrong places to judge luck by, the search goes on with 30
+minutes more on either side, then four times as many, and so on (`AROUND`). Each end of the allowed starts counts for 10
+seconds more, because a place that fits best just outside them is found as well (`EDGE`). With fewer than 10 wrong places
+luck isn't judged at all (`FEWEST` in `verdict.py`). The last two were picked after seeing, on questions about the build
+clips that have no right answer, with which values luck does what it says.
 
 **Adjusted on made-up recordings.** The settings of the search that finds a falling line in the first place
 (`templates.py`): which speeds and distances are tried, what a harmonic has to add, how a curve is cut into five pieces.

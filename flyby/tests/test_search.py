@@ -17,7 +17,7 @@ def search(world, land):
 
 @pytest.fixture(scope="module")
 def whole_day(search):
-    return search.places([(0.0, run.MIDNIGHT)], need=2)
+    return search.places(run.WHOLE_DAY, 2, BOX)
 
 
 def away(places, place, i=0):
@@ -33,13 +33,13 @@ def test_whole_day(search, whole_day, place):
 
 
 def test_known_start(search, place):
-    places = search.places([(START - 20, START + 10)], need=1)
+    places = search.places([(START - 20, START + 10)], 1, BOX)
     assert away(places, place) < 60
     assert ((places.start >= START - 23) & (places.start <= START + 13)).all()
 
 
 def test_wrong_start_finds_nothing_clear(search, place):
-    places = search.places([(START + 7200 - 15, START + 7200 + 15)], need=1)
+    places = search.places([(START + 7200 - 15, START + 7200 + 15)], 1, BOX)
     if len(places):
         assert away(places, place) > 2000 or abs(places.start[0] - START) > 60
         assert verdict.decide(search, places).outcome != verdict.LOCATED
@@ -149,17 +149,38 @@ def test_luck_needs_places_to_be_judged_by(search):
     assert enough.outcome == verdict.LOCATED and len(enough.wrong) == verdict.FEWEST
 
 
-def test_a_narrow_question_looks_at_the_hours_around(search, place):
+@pytest.fixture
+def watched(search, monkeypatch):
+    """The search, and a list of what it was asked: (starts, need, area)."""
+    asked, places = [], search.places
+    monkeypatch.setattr(search, "places", lambda *a: asked.append(a) or places(*a))
+    return search, asked
+
+
+def test_a_narrow_question_looks_at_the_hours_around(watched, place):
     """A few minutes in a small area leave too few wrong places. The hours around show what luck does there."""
+    search, asked = watched
     windows = [(START - 300, START + 300)]
-    places, v, wide = search.answer(windows)
-    own = verdict.decide(search, places)
-    assert len(own.wrong) <= verdict.TAIL < len(v.wrong) or wide == run.WHOLE_DAY
-    assert wide[0][0] <= START - 300 - run.AROUND and wide[0][1] >= START + 300 + run.AROUND
-    assert away(places, place) < 60 and (np.abs(places.start - START) < 304).all()       # they are no answers
-    there = verdict.wrong_places(search.sky, search.places(wide, need=2), places.take([0]))
-    part = (600 + 2 * run.EDGE) / (sum(b - a for a, b in wide) + 2 * run.EDGE)
+    places, v, more = search.answer(windows)
+    assert len(verdict.decide(search, places).wrong) <= verdict.TAIL and v.outcome == verdict.LOCATED
+    assert away(places, place) < 60 and (np.abs(places.start - START) < 304).all()       # those around are no answers
+    assert asked[0] == (windows, 2, BOX) and asked[1] == ([(START - 2100, START + 2100)], 2, BOX) and "starts" in more
+    wide = asked[-1][0]
+    there = verdict.wrong_places(search.sky, search.places(wide, 2, BOX), places.take([0]))
+    part = (600 + 2 * run.EDGE) / (wide[0][1] - wide[0][0] + 2 * run.EDGE)
     assert v.luck == pytest.approx(part * verdict.by_luck(there, places.value[0]))
+
+
+def test_an_area_never_makes_the_answer_worse(watched, place, monkeypatch):
+    """A tiny area holds nothing to compare with. The whole country does, and a part of it holds no more luck."""
+    search, asked = watched
+    y, x = place
+    tiny = (y - 1500, x - 2000, y + 1500, x + 2000)
+    monkeypatch.setattr(search, "area", tiny)
+    places, v, more = search.answer(run.WHOLE_DAY)
+    assert asked == [(run.WHOLE_DAY, 2, tiny), (run.WHOLE_DAY, 2, None)] and "whole country" in more
+    assert away(places, place) < 60 and v.outcome == verdict.LOCATED and len(v.wrong) >= verdict.FEWEST
+    assert np.isnan(verdict.decide(search, places).luck)
 
 
 def test_luck_is_counted_before_it_is_scaled(search):

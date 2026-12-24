@@ -10,8 +10,8 @@ below that and would hide how far luck gets with two. They are left out, unless 
 And whatever luck says, one plane alone is never enough for "located", even if it passed twice.
 
 All of this needs wrong places to learn from. A few minutes of allowed starts or a small area may leave less than fifty.
-Then run.Search.answer() asks about the hours around as well, and the allowed part of the luck found there counts. If
-even the whole day leaves only a handful, nobody can tell how far luck gets, and the answer is at most "ambiguous".
+Then run.Search.answer() looks further, at the hours around and at the whole country. If even that leaves only a
+handful, nobody can tell how far luck gets, and the answer is at most "ambiguous".
 """
 from dataclasses import dataclass
 

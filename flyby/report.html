@@ -101,8 +101,7 @@ addEventListener("focusout", () => box.style.display = "none");
 const g = D.guess, sign = {located: ["\u2713", "--good", "Located"], ambiguous: ["?", "--unsure", "Ambiguous"],
   "not located": ["\u2715", "--bad", "Not located"]}[D.outcome];
 const known = [];
-const spans = starts => starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ");
-if (D.starts) known.push(`started ${spans(D.starts)}`);
+if (D.starts) known.push(`started ${D.starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}`);
 if (D.area) known.push(`somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
 add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC). Given besides: ${known.join("; ") || "nothing"}.`);
 const country = D.area ? "the area that was given" : "the country";
@@ -187,7 +186,7 @@ if (D.places.length) {
   add(right, "h3", {}, "Could it be luck?");
   add(right, "p", {class: "small"}, `The search tried every spot of ${country}, so it always finds places that fit a little. At most one is right: `
     + "the others show how far luck gets in this recording. "
-    + (D.around ? `The question left too few of them, so starts from ${spans(D.around)} were tried as well. Only the allowed part of that luck counts. ` : "")
+    + (D.more ? `Here luck was judged by ${D.more}. ` : "")
     + (D.values.length < 100 ? "These are all that were found." : "These are the hundred best."));
   dots(right);
   const rival = D.places.find(p => p.away > 2);

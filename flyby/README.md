@@ -69,10 +69,12 @@ the verdict rests on it:
 The rule is the same whether nothing, a rough start time or an exact one is known. A narrower question leaves luck fewer
 tries, so its best is worse, and the right place stands out more.
 
-A very narrow question, a few minutes or a small area, may leave too few wrong places to learn from. Then the program also
-asks about the hours around the allowed starts, where every place is wrong, and counts the allowed part of the luck it
-finds there: a quarter of it if a quarter of those starts were allowed. If even the whole day gives fewer than ten wrong
-places, nobody can say how likely luck is, and the answer is at most "ambiguous".
+A very narrow question, a few minutes or a small area, may leave too few wrong places to learn from. Then the program
+looks further. First at the hours around the allowed starts, where every place is wrong: it counts the allowed part of
+the luck it finds there, a quarter of it if a quarter of those starts were allowed. If that doesn't settle it for an area,
+it searches the whole country, because a part of the country can't hold more luck than all of it. So an area never makes
+the answer worse. If even that gives fewer than ten wrong places, nobody can say how likely luck is, and the answer is at
+most "ambiguous".
 
 ## What it can't do
 
