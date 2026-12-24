@@ -2,8 +2,8 @@
 
 The pipeline listens to planes. Two other cues proved their worth: the **mains hum** says when a recording was made, and
 the **birds** say in what part of the country. The hum clock is in this folder. The bird detector has
-[its own](../bird-locate/) and is only measured here. The rest of this page says what we learned about every other cue. Nothing in
-the pipeline uses any of this yet.
+[its own](../bird-locate/) and is only measured here. The rest of this page says what we learned about every other cue.
+Nothing in the pipeline uses any of this yet.
 
 ## The hum clock
 
