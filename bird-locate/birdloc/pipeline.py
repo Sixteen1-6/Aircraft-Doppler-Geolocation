@@ -34,7 +34,7 @@ def _input_block(audio_path, date, facts=None):
 
 
 def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False, make_map=True,
-           config_modified=False, log=print, range_source="geomodel", gbif_client=None):
+           config_modified=False, log=print, range_source="geomodel", gbif_client=None, workers=None):
     """Run the whole method on one recording and write the outputs into out_dir. Returns the result dict.
 
     A failure is written as a result with status "failed" and the exact error text, then returned.
@@ -47,7 +47,7 @@ def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False
         if range_source == "gbif" and not date:
             raise ValueError("the gbif range source needs the date: it is not built for date-unknown mode")
         result = _locate(Path(audio_path), date, out_dir, cfg, detections, allow_download, make_map,
-                         config_modified, log, range_source, gbif_client)
+                         config_modified, log, range_source, gbif_client, workers)
     except Exception as exc:
         # no machine path in result.json: the data folder, the home folder and the audio's folder are scrubbed
         # from the message (the full traceback stays in error.txt)
@@ -67,7 +67,7 @@ def locate(audio_path, date, out_dir, cfg, detections=None, allow_download=False
 
 
 def _locate(audio_path, date, out_dir, cfg, detections, allow_download, make_map, config_modified, log,
-            range_source="geomodel", gbif_client=None):
+            range_source="geomodel", gbif_client=None, workers=None):
     t_start = time.time()
     timing = {}
     week = week_of(date) if date else None
@@ -79,7 +79,7 @@ def _locate(audio_path, date, out_dir, cfg, detections, allow_download, make_map
     t0 = time.time()
     det_file = out_dir / "detections.csv"
     if detections is None:
-        facts.update(identify.run(audio_path, out_dir, cfg, allow_download))
+        facts.update(identify.run(audio_path, out_dir, cfg, allow_download, workers))
         reused = False
     else:
         facts.update(identify.audio_facts(audio_path))

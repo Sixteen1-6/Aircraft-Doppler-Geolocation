@@ -57,7 +57,8 @@ folder the rest of the repository uses:
 The two models (the identifier and the range model, 394 MB) are downloaded by the `birdnet` package only when you
 allow it. One command fetches both:
 `python -m birdloc locate AUDIO --date YYYY-MM-DD --allow-download` (any recording and date; without
-`--detections` it loads, and so downloads, both models). `identify AUDIO --out DIR --allow-download` fetches only
+`--detections` it loads, and so downloads, both models; `--workers 4` listens with four processes and gives the same
+detections). `identify AUDIO --out DIR --allow-download` fetches only
 the identifier. Without the flag every command runs offline and stops with an error if a model file is missing;
 `run-cases` checks for both model folders before the first case and stops with one message naming the command
 above.

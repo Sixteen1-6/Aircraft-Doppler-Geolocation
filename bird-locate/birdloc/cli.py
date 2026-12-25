@@ -69,7 +69,7 @@ def cmd_locate(a):
                                      f"{Path(a.audio).stem}_{'nodate' if a.no_date else date}_"
                                      f"{time.strftime('%Y%m%d-%H%M%S')}")
     result = pipeline.locate(a.audio, date, out, cfg, detections=a.detections, allow_download=a.allow_download,
-                             make_map=not a.no_map, config_modified=modified, range_source=a.range)
+                             make_map=not a.no_map, config_modified=modified, range_source=a.range, workers=a.workers)
     print(f"written to {paths.shown(out)}")
     return 0 if result["status"] == "ok" else 1
 
@@ -147,6 +147,7 @@ def build_parser():
     p.add_argument("--detections", help="reuse a detections.csv instead of running the identifier")
     p.add_argument("--out", help="output folder (default: a new folder under $FLYOVER_DATA/work/birdloc/locate)")
     p.add_argument("--no-map", action="store_true", help="skip the map PNG")
+    p.add_argument("--workers", type=int, help="processes that listen side by side (default 1); the result is the same")
     p.add_argument("--allow-download", action="store_true", help="let the model files be downloaded if missing")
     p.add_argument("--dev-override", action="append", metavar="KEY=VALUE",
                    help="development only: change a config value; the result is marked config_modified")

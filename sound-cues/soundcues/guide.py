@@ -12,14 +12,16 @@ import functools
 import json
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 
 import numpy as np
 
-from . import hints                                                # it adds the repository to the path
 from flyby import run
 from flyby.area import Area
 from flyby.units import EAST, NORTH, SOUTH, WEST, to_map
+
+from . import hints
 
 SAME = 2000.0             # m: places closer than this are one
 AT_ONCE = 30.0            # s: starts closer than this are one, as wide as the hum's window
@@ -30,15 +32,20 @@ def locate(audio, date, data, folder, starts=None, area=None, cores=None, state=
     """Like locate() in flyby/run.py, with hints. hum: use the mains hum. birds: the sound to hear birds in, None: don't
     use them."""
     given = run.question(date, starts, area, state)
-    begun, said = time.time(), {}
-    if hum:
-        said["hum"] = hints.from_hum(audio, date, data)
-    if birds:
-        said["birds"] = hints.from_birds(birds, date, data, folder / "birds")
+    with ThreadPoolExecutor() as beside:                           # while the search listens and reads the flights
+        hearing = {}
+        if hum:
+            hearing["hum"] = beside.submit(hints.from_hum, audio, date, data)
+        if birds:
+            hearing["birds"] = beside.submit(hints.from_birds, birds, date, data, folder / "birds")
+        recording = run.Recording(audio, date, data, cores)
+        if recording.lines:
+            recording.prepare(given)
+        waited = time.time()
+        said = {name: hint.result() for name, hint in hearing.items()}
     for hint in said.values():
         print(f"locate: {hint.text}", flush=True)
-    seconds = round(time.time() - begun, 1)
-    recording = run.Recording(audio, date, data, cores)
+    seconds = round(time.time() - waited, 1)
     answer, notes = settle(recording.ask, plan(date, given, said))
     out = recording.write(answer, folder, notes) | facts(said)
     out["seconds"] = {"hints": seconds} | out["seconds"]

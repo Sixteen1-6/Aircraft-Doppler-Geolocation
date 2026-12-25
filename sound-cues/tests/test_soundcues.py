@@ -3,6 +3,7 @@ fine for checking the arithmetic, but says nothing about how often real clips ca
 import json
 import subprocess
 import sys
+import threading
 import wave
 from pathlib import Path
 
@@ -12,8 +13,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from soundcues import guide, hints, hum, humclock, many  # noqa: E402 - found through the path above
-from flyby import run  # noqa: E402 - hints.py adds its folder to the path
+from soundcues import guide, hints, hum, humclock, many  # noqa: E402 - found through the path above, and flyby with it
+
+from flyby import run  # noqa: E402
 from flyby.area import Area  # noqa: E402
 from flyby.units import to_degrees, to_map  # noqa: E402
 
@@ -247,9 +249,17 @@ def test_the_birds_region_is_read_from_a_finished_run(tmp_path):
 
 
 def test_what_the_hints_said_is_in_the_answer(monkeypatch, tmp_path):
+    """And both are heard while the search listens: each of the three waits here until the others have begun."""
+    begun = threading.Barrier(3, timeout=20)
+
     class Recording:
+        lines = ("a plane",)
+
         def __init__(self, *a):
-            pass
+            begun.wait()
+
+        def prepare(self, q):
+            assert q.windows == run.WHOLE_DAY
 
         def ask(self, q):
             return answer("located", ELSEWHERE) if q.windows == run.WHOLE_DAY else (
@@ -259,8 +269,9 @@ def test_what_the_hints_said_is_in_the_answer(monkeypatch, tmp_path):
             return a.outcome | dict(notes=notes, seconds={"search": 1.0})
 
     monkeypatch.setattr(guide.run, "Recording", Recording)
-    monkeypatch.setattr(guide.hints, "from_hum", lambda *a: EAST_HUM)
-    monkeypatch.setattr(guide.hints, "from_birds", lambda *a: hints.Hint(False, "No birds", {"status": "failed"}))
+    monkeypatch.setattr(guide.hints, "from_hum", lambda *a: begun.wait() * 0 or EAST_HUM)
+    monkeypatch.setattr(guide.hints, "from_birds",
+                        lambda *a: begun.wait() * 0 or hints.Hint(False, "No birds", {"status": "failed"}))
     guide.locate(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path, hum=True, birds=Path("high.flac"))
     out = json.loads((tmp_path / "outcome.json").read_text())
     assert (out["outcome"], out["notes"]) == ("ambiguous", ["A cue says so", "No birds"])
