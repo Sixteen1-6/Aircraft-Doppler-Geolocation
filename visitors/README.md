@@ -102,7 +102,7 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   so nobody else reads it.
 - **The hum of the power lines:** ticked from the start, and a visitor can untick it; `"hum"` for `./locate`. It uses
   the sound that is sent anyway, and puts the power grids' records of that day together from public seismometers, which
-  takes 4 to 10 minutes. The data centres see that a computer asks for that day. Don't keep those records in GitHub's
+  takes 2 to 10 minutes. The data centres see that a computer asks for that day. Don't keep those records in GitHub's
   cache: its name and time would show everyone which day a visitor recorded. What the hum changes, for better and worse,
   is in [`sound-cues/`](../sound-cues/README.md#what-they-change). It can't date a recording that runs past midnight
   UTC.

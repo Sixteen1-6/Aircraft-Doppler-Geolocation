@@ -352,6 +352,7 @@ def test_the_visitor_hears_of_each_step(pem, program, tmp_path):
     assert heard and all(n == name and b"heard" not in b for n, b in heard)
     last = node("open", answer=base64.b64encode(heard[-1][1]).decode(), reply=REPLY)
     assert last["done"][0] == ["lines", "9 fly-overs heard", 1.5] and last["open"] == []
+    assert last["clues"] == []                 # neither was ticked, so the page shows no step for them
 
 
 def test_an_example_names_no_plane():

@@ -325,7 +325,7 @@ def search(folder, data, patience=PATIENCE, tell=None):
         else:                                  # the planes matter most: it goes on without the birds
             del known["birds"]
             notes = ["The birds could not be used: the pieces of sound for them can't be read."]
-    clues, logs = [k for k in ("hum", "birds") if k in known], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
+    clues, logs = [k for k in ("hum", "birds") if known.get(k)], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
     (folder / "input.json").write_text(json.dumps(known))
     command = ["uv", "run", "--script", str(program(data)), str(folder / "input.json"), "--data", str(data)]
     log = folder / "log.txt"
