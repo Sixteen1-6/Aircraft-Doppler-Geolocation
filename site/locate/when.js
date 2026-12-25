@@ -10,7 +10,7 @@ export const GIVE_OR_TAKE = [
 ];
 
 // Lengths, in minutes. README.md in visitors/ says where they come from.
-export const SHORTEST = 15, GOOD = 40, LONGEST = 120;
+export const SHORTEST = 15, LONGEST = 120;
 
 // The public flight archive begins on FIRST_DAY and lacks one day (every day was looked up on 24 December 2026). A day
 // appears there some hours after it has ended, UTC.
@@ -90,11 +90,11 @@ export function when({date, time, tol, zone, seconds}, now = Date.now()) {
   return {request: {date: day, start: iso((from + to) / 2), tol: Math.round((to - from) / 2000)}, notes};
 }
 
-// Is the length all right? {problem} or {note}, or {} for the lengths it was tested with.
+// Is the length all right? {problem} or {note}, or {} if it is as long as it can be.
 export function length(seconds) {
   const minutes = seconds / 60;
-  if (minutes < SHORTEST) return {problem: `It is ${minutes < 1 ? "less than a minute" : `only ${Math.floor(minutes)} minute${minutes < 2 ? "" : "s"}`} long. ${SHORTEST} is the least, and ${GOOD} minutes to ${LONGEST / 60} hours work best.`};
+  if (minutes < SHORTEST) return {problem: `It is ${minutes < 1 ? "less than a minute" : `only ${Math.floor(minutes)} minute${minutes < 2 ? "" : "s"}`} long. ${SHORTEST} is the least, and ${LONGEST / 60} hours work best.`};
   if (minutes > LONGEST + 0.5) return {note: `It is ${Math.floor(minutes)} minutes long. Only the first ${LONGEST / 60} hours are used.`};
-  if (minutes < GOOD) return {note: `It is ${Math.floor(minutes)} minutes long. That is found less often than ${GOOD} minutes to ${LONGEST / 60} hours: fewer planes pass.`};
+  if (minutes < LONGEST - 1) return {note: `It is ${Math.floor(minutes)} minutes long. If there is more of it, send up to ${LONGEST / 60} hours. More planes pass then, and it is located more often.`};
   return {};
 }
