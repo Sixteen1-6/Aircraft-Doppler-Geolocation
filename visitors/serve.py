@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["cryptography>=43"]
+# dependencies = ["cryptography>=43", "imageio-ffmpeg>=0.5"]
 # ///
 """The upload page on one computer, without GitHub: this computer searches.
 
@@ -128,7 +128,8 @@ class Page(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/locate/setup.json":
-            return self.answer(200, dict(mailbox="api", answers="api/answers", here=True, key=self.office.public))
+            return self.answer(200, dict(mailbox="api", answers="api/answers", here=True, birds=True,
+                                         key=self.office.public))
         if path == "/locate/api/":
             return self.answer(200, dict(perDay=self.office.per_day, left=self.office.left()))
         if m := re.fullmatch(r"/locate/api/answers/([0-9a-f]{20})\.bin", path):

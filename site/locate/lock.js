@@ -29,8 +29,13 @@ function join(...parts) {
 // scale, so quiet stretches lose nothing, and what a loud one loses is 72 dB below its loudest sample. A block is its
 // scale (0 to 4: how often the samples were halved) and then two samples in every three bytes.
 const BLOCK = 256;
+const squeezed = n => Math.ceil(n / BLOCK) * (1 + BLOCK * 1.5);
+
+// How many bytes are left for the birds beside so many samples: the mailbox takes 25 MB, and a little goes to the locks.
+export const roomBeside = n => 25e6 - 20e3 - squeezed(n);
+
 export function squeeze(samples) {
-  const blocks = Math.ceil(samples.length / BLOCK), out = new Uint8Array(blocks * (1 + BLOCK * 1.5));
+  const blocks = Math.ceil(samples.length / BLOCK), out = new Uint8Array(squeezed(samples.length));
   for (let b = 0, at = 0; b < blocks; b++) {
     const x = samples.subarray(b * BLOCK, (b + 1) * BLOCK);
     let top = 0, halved = 0;
@@ -46,15 +51,17 @@ export function squeeze(samples) {
   return out;
 }
 
-// request: {date, start, tol, reply, ...}; samples: Int16Array; publicKey: a JWK. Returns the locked bytes.
-export async function lock(request, samples, publicKey) {
+// request: {date, start, tol, reply, ...}; samples: Int16Array; publicKey: a JWK; birds: what birds.js cut, as bytes, or
+// null. Returns the locked bytes.
+export async function lock(request, samples, publicKey, birds = null) {
+  if (birds) request = {...request, birds: birds.length};
   const about = text.encode(JSON.stringify(request)), size = new Uint8Array(4);
   new DataView(size.buffer).setUint32(0, about.length, true);
   const once = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
   const aes = await crypto.subtle.importKey("raw", once, "AES-GCM", false, ["encrypt"]);
   const rsa = await crypto.subtle.importKey("jwk", publicKey, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
   const wrapped = await crypto.subtle.encrypt({name: "RSA-OAEP"}, rsa, once);
-  const locked = await crypto.subtle.encrypt({name: "AES-GCM", iv, additionalData: text.encode(MAGIC)}, aes, join(size, about, squeeze(samples)));
+  const locked = await crypto.subtle.encrypt({name: "AES-GCM", iv, additionalData: text.encode(MAGIC)}, aes, join(size, about, ...birds ? [birds] : [], squeeze(samples)));
   return join(text.encode(MAGIC), wrapped, iv, locked);
 }
 

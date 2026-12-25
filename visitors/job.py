@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["cryptography>=43"]
+# dependencies = ["cryptography>=43", "imageio-ffmpeg>=0.5"]
 # ///
 """One visitor's recording, from the locked file to the locked answer.
 
@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -45,6 +46,7 @@ RATE = 2000                                    # Hz, of the samples that the pag
 BLOCK = 256                                    # samples that share a scale (lock.js)
 SHORTEST, LONGEST = 15 * 60, 120 * 60          # s, as on the page (when.js)
 BIGGEST = postman.BIGGEST                      # bytes
+BIRDS = 5_500_000                              # bytes: ten minutes for the birds are 4.9 million
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
 LISTED = 15                                    # places that the answer lists, best first
 STEP = "step: "                                # begins the lines in which the search says how far it is
@@ -63,7 +65,7 @@ class Refused(Exception):
 
 def _checked(about, samples):
     """The request, checked: nothing in it is believed because the page would never send it."""
-    date, start, tol, reply, state = (about.get(k) for k in ("date", "start", "tol", "reply", "state"))
+    date, start, tol, reply, state, hum = (about.get(k) for k in ("date", "start", "tol", "reply", "state", "hum"))
     try:
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", date) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", start):
             raise ValueError
@@ -78,9 +80,11 @@ def _checked(about, samples):
         raise Refused("the key for the answer is missing")
     if state is not None and state not in list(json.loads(STATES.read_text(encoding="utf-8"))):
         raise Refused("the state can't be right")
+    if hum is not None and hum is not True:
+        raise Refused("the choices can't be right")
     if not SHORTEST - 1 <= samples / RATE <= LONGEST + 1:
         raise Refused(f"the recording must be {SHORTEST // 60} minutes to {LONGEST // 3600} hours long")
-    return dict(date=date, start=start, tol=tol, reply=reply) | (dict(state=state) if state else {})
+    return dict(date=date, start=start, tol=tol, reply=reply) | {k: v for k, v in (("state", state), ("hum", hum)) if v}
 
 
 def unsqueeze(sound):
@@ -101,7 +105,8 @@ def unsqueeze(sound):
 
 
 def unlock(blob, private_pem):
-    """The request and the samples (16 bits, little-endian) in a locked file."""
+    """What is in a locked file: the request, the samples (16 bits, little-endian) and the piece for the birds, which is
+    empty unless the visitor asked for them. The request says "birds" if there is one."""
     key = serialization.load_pem_private_key(private_pem, None)
     wrapped = key.key_size // 8
     if blob[:8] != MAGIC or len(blob) < 8 + wrapped + 12 + 16:
@@ -119,8 +124,13 @@ def unlock(blob, private_pem):
             raise ValueError
     except (ValueError, RecursionError):
         raise Refused("this is not a file that the page made") from None
-    sound = unsqueeze(plain[4 + size:])
-    return _checked(about, len(sound)), sound.tobytes()
+    rest, birds = plain[4 + size:], about.get("birds", 0)
+    if type(birds) is not int or not 0 <= birds <= min(len(rest), BIRDS):
+        raise Refused("the piece for the birds can't be right")
+    piece, sound = rest[:birds], unsqueeze(rest[birds:])
+    if piece and piece[:4] != b"OggS":
+        raise Refused("the piece for the birds can't be right")
+    return _checked(about, len(sound)) | (dict(birds=True) if piece else {}), sound.tobytes(), piece
 
 
 def name_of(reply):
@@ -129,14 +139,16 @@ def name_of(reply):
 
 
 def open_blob(blob, folder, private_pem):
-    """Unlocks a request into folder: recording.wav and request.json. Returns the answer's name."""
-    request, sound = unlock(blob, private_pem)
+    """Unlocks a request into folder: recording.wav, request.json and perhaps birds.ogg. Returns the answer's name."""
+    request, sound, birds = unlock(blob, private_pem)
     folder.mkdir(parents=True, exist_ok=True)
     with wave.open(str(folder / "recording.wav"), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(sound)
+    if birds:
+        (folder / "birds.ogg").write_bytes(birds)
     (folder / "request.json").write_text(json.dumps(request))
     return name_of(request["reply"])
 
@@ -178,7 +190,8 @@ def taken_apart(report):
 
 def program(data):
     """The path of a script that is ./locate, but its report lists the best LISTED places, and it says in a line of its
-    own when a step begins and when it ends. Nothing else is different: the search and its verdict don't know of either.
+    own when a step begins and when it ends, also when it listens for the hum and the birds. Nothing else is different:
+    the search and its verdict don't know of either.
     The packages it needs are read from ./locate itself."""
     original = REPO / "locate"
     if not (REPO / "flyby" / "report.py").exists():
@@ -189,25 +202,45 @@ def program(data):
     script.write_text(f"""{needs}import json
 import runpy
 import sys
+import time
 
-sys.path.insert(0, {str(REPO)!r})
+sys.path[:0] = [{str(REPO)!r}, {str(REPO / "sound-cues")!r}]
 from flyby import report, run
 
 report.LISTED = {LISTED}
 
 
+def tell(*step):
+    print("{STEP}" + json.dumps(step), flush=True)
+
+
 class Steps(run.Steps):
     def begin(self, name, does):
         super().begin(name, does)
-        print("{STEP}" + json.dumps([name]), flush=True)
+        tell(name)
 
     def end(self, result):
         super().end(result)
         name, _, words, seconds = self.done[-1]
-        print("{STEP}" + json.dumps([name, words, seconds]), flush=True)
+        tell(name, words, seconds)
+
+
+def told(name, listen):
+    def listened(*about, **more):
+        tell(name)
+        since = time.time()
+        hint = listen(*about, **more)
+        tell(name, hint.text, round(time.time() - since, 1))
+        return hint
+    return listened
 
 
 run.Steps = Steps
+with open(sys.argv[1], encoding="utf-8") as f:
+    known = json.load(f)
+if "hum" in known or "birds" in known:
+    from soundcues import hints
+    hints.from_hum, hints.from_birds = told("hum", hints.from_hum), told("birds", hints.from_birds)
 runpy.run_path({str(original)!r}, run_name="__main__")
 """, encoding="utf-8")
     return script
@@ -225,9 +258,9 @@ def steps(said):
     return dict(done=done, now=now)
 
 
-def follow(command, log, patience, tell):
-    """Runs a command that writes to the file log, and calls tell(steps) whenever it has got further. Returns its exit
-    code and what it said."""
+def follow(command, log, patience, tell, far=steps):
+    """Runs a command that writes to the file log, and calls tell(far(what it said)) whenever that has changed. Returns
+    its exit code and what it said."""
     until, before = time.monotonic() + patience, None
     with open(log, "wb") as out:
         p = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
@@ -237,7 +270,7 @@ def follow(command, log, patience, tell):
         except subprocess.TimeoutExpired:
             code = None
         said = log.read_text(encoding="utf-8", errors="replace")
-        if tell and (now := steps(said)) != before:
+        if tell and (now := far(said)) != before:
             before = now
             tell(now)
         if code is not None:
@@ -256,19 +289,46 @@ def named(place, data):
         return None
 
 
+def birds_as_wav(folder):
+    """birds.ogg as birds.wav, so that ./locate sees only sound files that this program wrote. The Ogg file is a
+    stranger's, and ffmpeg reads it as nothing but Ogg: some other formats can name files to open. False if it can't."""
+    exe = shutil.which("ffmpeg")
+    if exe is None:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+    command = [exe, "-v", "error", "-y", "-protocol_whitelist", "file", "-f", "ogg", "-i", str(folder / "birds.ogg"),
+               "-t", "660", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(folder / "birds.wav")]
+    try:
+        return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=300).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
 def search(folder, data, patience=PATIENCE, tell=None):
     """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows. tell
-    is called with steps() whenever it has got further."""
+    is called with how far it is whenever that has changed: steps(), and which clues were asked for."""
     request = json.loads((folder / "request.json").read_text())
     name, asked = name_of(request["reply"]), {k: v for k, v in request.items() if k != "reply"}
     results = data / "results" / name
-    command = ["uv", "run", "--script", str(program(data)), str(folder / "recording.wav"), request["date"],
-               "--start", request["start"], "--tol", str(request["tol"]), "--name", name, "--data", str(data)]
-    if "state" in request:
-        command += ["--state", request["state"]]
+    known = dict(audio="recording.wav", date=request["date"], start_utc=request["start"], tol_s=request["tol"],
+                 name=name)
+    known |= {k: request[k] for k in ("state", "hum", "birds") if k in request}
+    clues, logs = [k for k in ("hum", "birds") if k in request], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
+    if "birds" in request:
+        if not birds_as_wav(folder):
+            return dict(asked, outcome="failed", reason="the piece for the birds can't be read", log="")
+        known["birds_audio"] = "birds.wav"
+    (folder / "input.json").write_text(json.dumps(known))
+    command = ["uv", "run", "--script", str(program(data)), str(folder / "input.json"), "--data", str(data)]
     log = folder / "log.txt"
+
+    def far(said):
+        now = steps(said) | dict(clues=clues)
+        if now["now"] == "hum":                # most of it is building the records of the three power grids for the day
+            now["part"] = [len(list((data / "gridlog").glob(logs))), 3]
+        return now
     try:
-        (code, said), why = follow(command, log, patience, tell), None
+        (code, said), why = follow(command, log, patience, tell, far), None
     except subprocess.TimeoutExpired:
         code, said = 1, log.read_text(encoding="utf-8", errors="replace")
         why = f"it took longer than {patience // 60} minutes"
@@ -277,8 +337,9 @@ def search(folder, data, patience=PATIENCE, tell=None):
         found = json.loads((results / "outcome.json").read_text())
         shown, report = taken_apart((results / "report" / "index.html").read_text(encoding="utf-8"))
         near = named(found["guess"], data) if found["outcome"] == "located" else None
+        both = found["places"] if "contradict" in found["reason"] else None        # the planes' place, the hum's
         return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
-                    outside=found.get("outside"), luck=found["luck"],
+                    outside=found.get("outside"), notes=found.get("notes", []), both=both, luck=found["luck"],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:
