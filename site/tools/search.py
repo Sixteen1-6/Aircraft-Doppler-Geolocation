@@ -154,7 +154,7 @@ def searched(search):
     """The whole search with nothing but the date, step by step: numbers, candidates, places and the verdict."""
     def make():
         count, lock = {"pairs": 0, "votes": 0}, threading.Lock()
-        meet, vote, keep = sweep._meet, sweep._vote, sweep.KEEP
+        meet, vote = sweep._meet, sweep._vote
 
         def add(name, n):
             with lock:
@@ -169,13 +169,12 @@ def searched(search):
                 add("votes", vote(*a))
                 wanted[:pairs] = some
             return vote(*a)
-        sweep._meet, sweep._vote, sweep.KEEP = lambda *a: add("pairs", meet(*a)), every, 10 ** 7
+        sweep._meet, sweep._vote = lambda *a: add("pairs", meet(*a)), every
         found = sweep.sweep(search.day, search.sky, search.lines, search.tables, search.notes, run.WHOLE_DAY[0],
-                            search.length, 2, CORES, None, search.kept)
-        sweep._meet, sweep._vote, sweep.KEEP = meet, vote, keep
-        best = sweep.Candidates(found.y[:keep], found.x[:keep], found.start[:keep], found.value[:keep], found.found)
-        places = solve.solve(search.sky, search.lines, search.tables, search.notes, best, run.WHOLE_DAY[0],
-                             search.length, CORES, kept=search.kept)
+                            search.length, 2, CORES, kept=search.kept)
+        sweep._meet, sweep._vote = meet, vote
+        places, = solve.solve(search.sky, search.lines, search.tables, search.notes, found, run.WHOLE_DAY[0],
+                              search.length, CORES, kept=search.kept)
         return count, found, places, verdict.decide(search, places)
     return kept("search", make)
 
@@ -429,7 +428,7 @@ def left(search):
     return {
         "counts": {"aircraft": len(day.icao), "planes": len(np.unique(day.plane)), "flights": len(day.first),
                    "positions": len(day.t), "spots": ground.ROWS * ground.COLUMNS, "pairs": count["pairs"],
-                   "votes": count["votes"], "agree": found.found, "kept": min(sweep.KEEP, found.found),
+                   "votes": count["votes"], "agree": len(found.y), "kept": len(found.parts[0]),
                    "places": len(places), "lines": np.bincount((places.sample >= 0).sum(1)).tolist(),
                    "random": match.PLANES, "rain": drops,
                    "within": {str(h): int((np.abs(found.start - START) <= h).sum()) for h in WITHIN}},
@@ -492,13 +491,14 @@ def fewer(search):
     def one(flew, starts):
         stay = [j for j in range(len(everything)) if j not in five or five.index(j) in flew]
         s, h = copy.copy(search), height.copy()
-        s.lines = [everything[j] for j in stay]
+        s.found, s.lines = {}, [everything[j] for j in stay]
         s.tables = match.worth(seconds[:, stay], search.length, search.kept)
         for k in range(5):
             if k not in flew:
                 h[first[k]:end[k]] = 1e6
         s.sky = search.sky._replace(h=h)
-        p, v, _ = s.answer(starts)
+        judged = s.answer(starts)
+        p, v = judged.places, judged.verdict
         away = np.hypot((p.x - X0) * units.cos_lat(Y0), p.y - Y0)
         right = np.flatnonzero(away < 2000)
         n = int(right[0]) if len(right) else -1
