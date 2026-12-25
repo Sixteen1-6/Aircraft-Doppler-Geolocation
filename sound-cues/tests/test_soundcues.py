@@ -5,11 +5,13 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import wave
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -338,6 +340,8 @@ def pack(monkeypatch, tmp_path):
     monkeypatch.setattr(pack, "gh", gh)
     monkeypatch.setattr(pack, "DAYS", tmp_path / "days")
     monkeypatch.setattr(pack, "ProcessPoolExecutor", lambda n: ThreadPoolExecutor(1))
+    monkeypatch.setattr(pack, "time", SimpleNamespace(time=time.time, sleep=lambda s: pack.slept.append(round(s))))
+    pack.slept = []
     monkeypatch.setattr(gridlog.urllib.request, "urlopen", urlopen)
     return pack
 
@@ -376,11 +380,52 @@ def test_a_day_that_is_not_packed_is_built(pack, monkeypatch, tmp_path):
     assert begun == [*gridlog.GRIDS, *gridlog.GRIDS] and not (tmp_path.parent / "elsewhere.json").exists()
 
 
-def test_a_day_with_a_failure_is_not_stored(centre, pack, monkeypatch):
+def test_a_day_with_a_failure_is_not_stored(centre, pack):
     centre.fails = lambda url: True
-    monkeypatch.setattr(pack.time, "sleep", lambda s: None)
-    assert pack.make(["2025-12-31"], True, 1) == ["2025-12-31"] and not pack.stored_here
-    assert pack.make(["2025-12-31"], True, -1) == []               # too late to begin: neither stored nor failed
+    assert pack.make(["2025-12-31"], True, 2) == ["2025-12-31"] and not pack.stored_here
+    assert pack.slept == 2 * [0, 60, 60]                           # three tries, and three more at the end
+    centre.asked.clear()
+    assert pack.make(["2025-12-31"], True, -1) == ["2025-12-31"] and not centre.asked              # too late to begin
+
+
+def test_a_failed_download_costs_no_day(centre, pack, monkeypatch):
+    """One download fails for three of four stations, which is 3 hours without a record. Only these are asked again."""
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    holes = {"N1", "N2", "N3"}
+
+    def fails(url):
+        station = url.split("net=")[1][:2]
+        hole = "T14" in url.split("start=")[1][:13] and station in holes
+        return hole and not holes.remove(station)
+
+    centre.fails = fails
+    assert pack.make(["2025-12-31"], True, 1) == [] and len(pack.stored_here) == 2 and pack.slept == [0, 60]
+    whole = [url for url in centre.asked if "net=N0" in url]
+    assert not holes and len(whole) == len(set(whole)) == 10
+
+
+def test_an_allowance_that_is_used_up_is_waited_for(centre, pack, monkeypatch):
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    centre.fails, centre.how = lambda url: not pack.slept[1:], enf.fdsn.AllowanceUsed("yours is used up")
+    assert pack.make(["2025-12-31"], True, 2) == [] and len(pack.stored_here) == 2
+    assert len(pack.slept) == 2 and 60 <= pack.slept[1] <= 3660
+
+
+@pytest.mark.parametrize("refused, waits, missing", [(1, 1, 0), (3, 2, 0), (100, 6, 3)])
+def test_a_refused_upload_costs_no_day(centre, pack, monkeypatch, refused, waits, missing):
+    """The days that are finished are kept and sent again, and the others are built all the same."""
+    upload, left, dates = pack.gh, iter(range(refused)), ["2025-12-29", "2025-12-30", "2025-12-31"]
+
+    def gh(*args):
+        if next(left, None) is not None:
+            raise subprocess.CalledProcessError(1, "gh", stderr="HTTP 403: secondary rate limit")
+        upload(*args)
+
+    monkeypatch.setattr(pack, "gh", gh)
+    monkeypatch.setattr(pack, "AT_ONCE", 2)
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    assert pack.make(dates, True, 1) == dates[3 - missing:][:missing]
+    assert len(set(pack.stored_here)) == 2 * (3 - missing) and len([s for s in pack.slept if s]) == waits
 
 
 @pytest.fixture

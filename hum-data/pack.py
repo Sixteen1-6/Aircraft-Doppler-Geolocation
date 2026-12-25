@@ -14,6 +14,7 @@ import csv
 import datetime as dt
 import json
 import os
+import subprocess
 import sys
 import time
 import traceback
@@ -54,30 +55,39 @@ def missing(first, last, jobs):
 
 
 def build(grid, date):
-    """Builds the log of one grid. Returns why a data centre stopped answering, or None."""
-    closed = gridlog.enf.fdsn.closed
-    closed.clear()
+    """Builds the log of one grid. Returns why it isn't finished, or None."""
+    fdsn = gridlog.enf.fdsn
+    fdsn.closed.clear()
+    fdsn.failed.clear()
     gridlog.log_for(grid, date, DAYS, log=lambda text: None)
-    return next(iter(closed.values()), None)
+    if not gridlog.settled(gridlog.paths_for(date, DAYS)[grid]):
+        return next(iter([*fdsn.closed.values(), *fdsn.failed]), "a data centre doesn't answer")
+
+
+def full_hour():
+    """Seconds until a minute after the next full hour, when hourly allowances begin anew."""
+    return 3660 - time.time() % 3600
 
 
 def settle(grids, date, until):
-    """Builds the logs of a day in the pool `grids`. Returns whether all are there, or None if it is too late to begin.
-    If the account's hourly allowance is used up, it waits for the next hour."""
-    if time.time() > until:
-        return None
-    paths = gridlog.paths_for(date, DAYS)
+    """Builds the logs of a day in the pool `grids`. Returns whether all are there. What failed is asked for again a
+    minute later, or in the next hour if the account's allowance is used up, but not after `until`. What was loaded is
+    kept, so another try asks only for the rest."""
+    paths, wait = gridlog.paths_for(date, DAYS), 0
     try:
         for _ in range(TRIES):
-            waiting = [grids.submit(build, grid, date) for grid, path in paths.items() if not gridlog.settled(path)]
-            why = next((text for text in [future.result() for future in waiting] if text), None)
-            if not why:
+            if time.time() + wait > until:
                 break
-            print(f"{date}: {why}", flush=True)
-            time.sleep(3660 - time.time() % 3600 if "used up" in why else 60)
+            time.sleep(wait)
+            waiting = [grids.submit(build, grid, date) for grid, path in paths.items() if not gridlog.settled(path)]
+            why = [text for text in [future.result() for future in waiting] if text]
+            if not why:
+                return True
+            print(f"{date}: {why[0]}", flush=True)
+            wait = full_hour() if any("used up" in text for text in why) else 60
     except Exception:                                 # one bad day must not stop the others
         traceback.print_exc()
-    return all(gridlog.settled(path) for path in paths.values())
+    return False
 
 
 def pack(date):
@@ -101,11 +111,20 @@ def pack(date):
 
 def store(files):
     """Uploads the pairs of pack(), and deletes them here. The records go last: a day counts as stored when they are
-    there. Returns an empty list."""
-    for tagged in sorted({tag(records.name) for records, _ in files}):
-        for which in (1, 0):
-            mine = [str(pair[which]) for pair in files if tag(pair[0].name) == tagged]
-            gh("release", "upload", tagged, *mine, "--clobber", "--repo", REPO)
+    there. GitHub takes about 500 uploads an hour. If it refuses, they are sent again after a minute and in the next
+    hour. Returns the pairs that it still refuses, to be sent with the next ones."""
+    for wait in (60, full_hour(), 0):
+        try:
+            for tagged in sorted({tag(records.name) for records, _ in files}):
+                for which in (1, 0):
+                    mine = [str(pair[which]) for pair in files if tag(pair[0].name) == tagged]
+                    gh("release", "upload", tagged, *mine, "--clobber", "--repo", REPO)
+            break
+        except subprocess.CalledProcessError as e:
+            print(f"GitHub refused an upload: {(e.stderr or '').strip()[-300:]}", flush=True)
+            time.sleep(wait)
+    else:
+        return files
     for records, rows in files:
         for path in [records, rows, *DAYS.glob(f"*_{records.stem.replace('-', '')}T0000_*")]:
             path.unlink()
@@ -113,20 +132,24 @@ def store(files):
 
 
 def make(dates, upload, hours):
-    """Builds and stores the days, and begins none after so many hours. Returns those that failed."""
-    until, failed, done = time.time() + hours * 3600, [], []
+    """Builds and stores the days, and begins none after so many hours. What failed is tried once more at the end.
+    Returns the days that are still missing."""
+    until, left, done = time.time() + hours * 3600, dates, []
     DAYS.mkdir(exist_ok=True)
     with ProcessPoolExecutor(os.cpu_count()) as grids, ThreadPoolExecutor(2) as days:      # two at once keep it busy
-        for date, there in zip(dates, days.map(lambda date: settle(grids, date, until), dates), strict=True):
-            if there:
-                done.append(pack(date))
-            elif there is not None:
-                failed.append(date)
-            if upload and len(done) >= AT_ONCE:
-                done = store(done)
+        for _ in range(2):
+            failed = []
+            for date, there in zip(left, days.map(lambda date: settle(grids, date, until), left), strict=True):
+                if there:
+                    done.append(pack(date))
+                else:
+                    failed.append(date)
+                if upload and len(done) >= AT_ONCE:
+                    done = store(done)
+            left = failed
     if upload and done:
-        store(done)
-    return failed
+        left += [records.stem for records, _ in store(done)]
+    return left
 
 
 def index():
@@ -157,8 +180,8 @@ def main():
         print(json.dumps(missing(a.first, a.last, a.jobs)))
     elif a.do == "index":
         index()
-    elif failed := make(a.dates, a.upload, a.hours):
-        sys.exit(f"failed: {' '.join(failed)}")
+    elif left := make(a.dates, a.upload, a.hours):
+        sys.exit(f"still missing: {' '.join(left)}")
 
 
 if __name__ == "__main__":

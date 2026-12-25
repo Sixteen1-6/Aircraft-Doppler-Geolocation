@@ -97,9 +97,9 @@ jobs:
           TRIAL: ${{ needs.plan.outputs.trial }}
         run: |
           for job in $(seq 0 $((JOBS - 1))); do
-            for _ in $(seq 120); do
+            for _ in $(seq 10); do
               gh run download "$GITHUB_RUN_ID" -n "lock-$job" -D "lock-$job" 2> /dev/null && break
-              sleep 5
+              sleep 30
             done
           done
           if [ "$TRIAL" = yes ]; then echo -n none > pass; else es user get-access-token | tr -d '[:space:]' > pass; fi
@@ -140,11 +140,12 @@ jobs:
       - run: pip install numpy scipy
       - name: Wait for the pass
         run: |
-          for _ in $(seq 180); do
+          for _ in $(seq 35); do          # once a minute: all jobs together may ask GitHub 1,000 things an hour
             gh run download "$GITHUB_RUN_ID" -n pass 2> /dev/null && break
-            said=$(gh run view "$GITHUB_RUN_ID" --json jobs -q '.jobs[] | select(.name == "sign-in") | .conclusion')
+            said=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              -q '.jobs[] | select(.name == "sign-in") | .conclusion') || true
             case "$said" in failure | cancelled | skipped) echo "Nobody signed in"; exit 1 ;; esac
-            sleep 10
+            sleep 60
           done
           openssl cms -decrypt -inform DER -in pass.cms -recip lock.pem -inkey "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/pass"
           echo "::add-mask::$(cat "$RUNNER_TEMP/pass")"
@@ -154,4 +155,4 @@ jobs:
           OPENBLAS_NUM_THREADS: 1
         run: |
           pass=$(cat "$RUNNER_TEMP/pass"); [ "$pass" = none ] && pass=
-          SEISMIC_ENF_TOKEN=$pass python hum-data/pack.py make $DAYS --upload --hours 5.4
+          SEISMIC_ENF_TOKEN=$pass python hum-data/pack.py make $DAYS --upload --hours 4.5
