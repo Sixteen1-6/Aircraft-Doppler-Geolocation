@@ -48,8 +48,8 @@ and `local.json`.
 The five steps under the map read their numbers from `day.json`. These are written by hand and have to follow the
 program:
 
-- in `index.html`: the results, the limits, how long a run takes and what it needs, "36 to 850 Hz", and the times in the
-  description of the hour's picture;
+- in `index.html`: the results, the limits, how long a run takes and what it needs, "36 to 850 Hz", the 2,000 Hz in the
+  tip on what to cut, and the times in the description of the hour's picture;
 - in `app.js`: the marks and bars under the results, and the points from which a plane "fits" (`FITS`).
 
 The results come only from recordings that the program was never tuned on. "23 of 67" never stands without "3 of 20"
@@ -97,6 +97,7 @@ Its data files are in `how/data/`:
 | [`tools/names.py`](tools/names.py) | nothing by itself: the aircraft types and towns in words, for `search.py` | |
 | [`tools/how.py`](tools/how.py) `pictures planes day us` | the first three planes up close and the day as a film: `crop1-clean.webp` to `crop3-clean.webp`, `hour-clean.webp` (which only `locate/` shows), `pictures.json`, `planes.json`, `day.json`, `flights.bin`, `us.json` | the recording's spectrogram, and the day's flights from step 1 of [`walkthrough/oyster_bay/us/`](../walkthrough/oyster_bay/us/) |
 | [`tools/hum.py`](tools/hum.py) | `hum.json`, `hum.webp`, `hum-parts.webp`: the three power grids' pitch that day, and the hum in the recording | [`sound-cues/`](../sound-cues/), [`seismic-enf/`](../seismic-enf/) and the recording |
+| [`tools/filter.py`](tools/filter.py) | nothing by itself: what a sound editor's filter leaves of the hour, for the tip in `use` and on the front page | the folder of `./locate --data`, [`sound-cues/`](../sound-cues/) and the recording |
 | [`tools/coast.py`](tools/coast.py) | `coast.json`: the coast from New Jersey to Cape Cod | an npm map package named in the script |
 
 `search.py` keeps what takes long in `DATA/how`. Delete that folder when the program's rules have changed, or it will
@@ -113,5 +114,5 @@ When the program changes, these have to follow:
 - The numbers of this run in the text of `country`, `score`, `quiet`, `luck` and `exact`, and in their panels "Our hour
   so far": 442,466 places, 999, 13.9 points ahead, luck once in 12,700 recordings, 46 m.
 - The results in `tests`, by the same rule as on the front page.
-- `hum`, which says what the hum clock can do. It guides the search in a command of its own
-  (`python -m soundcues.locate`, run from `sound-cues/`); `./locate` doesn't use it.
+- `hum`, which says what the hum clock and the birds can do, and how `./locate --hum --birds` uses them. Its numbers are
+  those of [`sound-cues/README.md`](../sound-cues/README.md#the-hum-and-the-birds-in-locate).
