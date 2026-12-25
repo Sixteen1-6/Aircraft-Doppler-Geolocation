@@ -13,7 +13,8 @@ packed.
 
 In this repository's [Releases](https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases), one release per
 year: `hum-2025` and `hum-2026`. [`index.csv`](index.csv) lists every stored day with its size, its SHA-256 and its
-address.
+address, and for each grid how much of the day its record covers (1 is all of it) and how many stations agreed on it
+most of the time.
 
 - `2025-07-12.zip` holds what `./locate` needs: for each grid a table with one line per second (`.csv.gz`), and a JSON
   file that says how much of the day it covers and which stations it was made from. A grid without any station that
@@ -39,7 +40,8 @@ The workflow [`hum-data.yml`](../.github/workflows/hum-data.yml) does it on GitH
 free account at [EarthScope](https://www.earthscope.org/user), which raises the limit to 1 TiB a day:
 
 1. Under Actions choose *hum-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
-   already, so after a failure just start it again. A day can be loaded an hour after it has ended.
+   already, so after a failure just start it again. It leaves out the last three days, because some stations send their
+   data late.
 2. Open the job *sign-in*. After about a minute it shows a link. Open it, sign in and confirm.
 
 No password and no key is stored. The run gets a pass that ends after a day, hands it to its jobs locked, and gives back

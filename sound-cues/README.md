@@ -97,7 +97,8 @@ If one of them can't say anything, the search goes on without it, and the answer
 fails, if the day's hum isn't there after 12 minutes, or the birds after 20, and if the data centre of the seismometers
 gives nothing more that day: it allows [1 GiB a day](https://docs.earthscope.org/user-limits/) to each internet address,
 about one date that isn't packed. The sound itself never leaves your computer. The data centres of the seismometers see
-which day is asked for. If one of them fails, it is asked again the next time.
+which day is asked for. If one of them fails, it is asked again the next time. A packed day comes from GitHub, which
+shows everybody how often each file was downloaded, but not by whom.
 
 ### How they are used
 

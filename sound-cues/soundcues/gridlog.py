@@ -46,18 +46,19 @@ def _stem(out, grid, day):
     return Path(out) / f"{grid}_{day:%Y%m%dT%H%M}_{day + dt.timedelta(days=1):%Y%m%dT%H%M}"
 
 
-def whole(path):
-    """Whether this log is as good as it gets. If not, because a download failed, it is built again the next time."""
+def whole(path, strict=False):
+    """Whether this log is as good as it gets. If not, because a download failed, it is built again the next time.
+    Unless `strict`, a good log counts as whole though something failed."""
     try:
         meta = json.loads(Path(str(path).removesuffix(".csv.gz") + ".json").read_text())
     except (OSError, ValueError):
         return False
-    return path.exists() and (_good(meta) or meta.get("failed_downloads") == 0)
+    return path.exists() and (meta.get("failed_downloads") == 0 or (not strict and _good(meta)))
 
 
-def settled(path):
+def settled(path, strict=False):
     """Whether asking again would be of no use: the log is there, or no station had anything to give that day."""
-    return whole(path) or (_nothing(path).exists() and not path.exists())
+    return whole(path, strict) or (_nothing(path).exists() and not path.exists())
 
 
 def _nothing(path):
@@ -86,12 +87,13 @@ def _reachable(channels, seen):
     return [c for c in channels if seen[c["dataselect"]]]
 
 
-def log_for(grid, date, out=None, workers=6, log=print):
-    """Path of the grid's log for the UTC date (YYYY-MM-DD), or None when too few stations answer or carry a hum."""
+def log_for(grid, date, out=None, workers=6, log=print, strict=False):
+    """Path of the grid's log for the UTC date (YYYY-MM-DD), or None when too few stations answer or carry a hum. With
+    `strict` a good log that is there is built again if something is missing in it."""
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     path = Path(str(_stem(out, grid, day)) + ".csv.gz")
-    if whole(path):
+    if whole(path, strict):
         return path
     end = day + dt.timedelta(days=1)
     known = set(json.loads(KNOWN.read_text()).get(grid, []))
@@ -135,16 +137,23 @@ def url(date):
 
 
 def fetch(date, out):
-    """Unpacks the day's logs from this repository's Releases. False if it has no such day or can't be reached."""
-    try:
-        with urllib.request.urlopen(url(date), timeout=30) as r:
-            day = zipfile.ZipFile(io.BytesIO(r.read()))
-        if set(day.namelist()) - names(date):
-            return False
-        day.extractall(out)
-        return True
-    except (OSError, HTTPException, zipfile.BadZipFile):
-        return False
+    """Unpacks the day's logs from this repository's Releases. False if it has no such day, or if it can't be reached
+    three times: building the logs instead loads 1 GB."""
+    for wait in (2, 4, 0):
+        try:
+            with urllib.request.urlopen(url(date), timeout=30) as r:
+                day = zipfile.ZipFile(io.BytesIO(r.read()))
+            if set(day.namelist()) - names(date):
+                return False
+            day.extractall(out)
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return False
+        except (OSError, HTTPException, zipfile.BadZipFile):
+            pass
+        time.sleep(wait)
+    return False
 
 
 def names(date):

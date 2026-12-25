@@ -92,9 +92,11 @@ jobs:
           done
           grep "Successful login" login.txt || { cat login.txt; exit 1; }
       - name: Lock the pass for the jobs that load
+        shell: bash                     # which also stops if the first part of a pipe fails
         env:
           JOBS: ${{ needs.plan.outputs.jobs }}
           TRIAL: ${{ needs.plan.outputs.trial }}
+          MINUTE: https://service.earthscope.org/fdsnws/dataselect/1/query?net=TX&sta=MB23&loc=00&cha=HHZ&start=2026-12-22T00:00:00&end=2026-12-22T00:01:00
         run: |
           for job in $(seq 0 $((JOBS - 1))); do
             for _ in $(seq 10); do
@@ -102,10 +104,15 @@ jobs:
               sleep 30
             done
           done
-          if [ "$TRIAL" = yes ]; then echo -n none > pass; else es user get-access-token | tr -d '[:space:]' > pass; fi
-          openssl cms -encrypt -aes256 -binary -outform DER -in pass -out pass.cms lock-*/lock.pem
-          [ "$TRIAL" = yes ] || es user revoke-refresh-token
-          rm -rf pass ~/.earthscope
+          pass=none
+          if [ "$TRIAL" != yes ]; then
+            pass=$(es user get-access-token | tr -d '[:space:]')
+            [ -n "$pass" ]
+            es user revoke-refresh-token
+            curl -sS --fail -o /dev/null -H @- "$MINUTE" <<< "Authorization: Bearer $pass"      # does it still open?
+          fi
+          openssl cms -encrypt -aes256 -binary -outform DER -out pass.cms lock-*/lock.pem <<< "$pass"
+          rm -rf ~/.earthscope
       - uses: actions/upload-artifact@v4
         with:
           name: pass

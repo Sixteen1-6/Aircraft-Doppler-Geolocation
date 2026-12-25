@@ -210,6 +210,8 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
     with ThreadPoolExecutor(workers) as ex:
         tr = list(ex.map(lambda c: station_track(c, t0, n), chosen))
     tracks = {c["sid"]: f for c, (f, _) in zip(chosen, tr) if np.isfinite(f).mean() > 0.02}
+    if not tracks:
+        raise SystemExit("nothing could be had from the stations kept")
     res = consensus.build(tracks, log)
     body = slice(lead_s, lead_s + (s1 - s0))
     f, cnt, spr = res["f"][body], res["n_sources"][body], res["spread_mhz"][body]

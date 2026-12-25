@@ -1,5 +1,8 @@
 """Unit tests without downloads. The hum tests use a real grid log (seismic-enf/results) and noise: a made-up sound is
 fine for checking the arithmetic, but says nothing about how often real clips can be dated."""
+import csv
+import http.client
+import io
 import json
 import shutil
 import subprocess
@@ -10,6 +13,7 @@ import urllib.error
 import wave
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -334,7 +338,10 @@ def pack(monkeypatch, tmp_path):
             shutil.copy(file, tmp_path / "github" / args[2])
 
     def urlopen(url, **k):
-        return open(tmp_path / "github" / "/".join(url.split("/")[-2:]), "rb")
+        file = tmp_path / "github" / "/".join(url.split("/")[-2:])
+        if not file.exists():
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return open(file, "rb")
 
     pack.stored_here = []
     monkeypatch.setattr(pack, "gh", gh)
@@ -383,7 +390,7 @@ def test_a_day_that_is_not_packed_is_built(pack, monkeypatch, tmp_path):
 def test_a_day_with_a_failure_is_not_stored(centre, pack):
     centre.fails = lambda url: True
     assert pack.make(["2025-12-31"], True, 2) == ["2025-12-31"] and not pack.stored_here
-    assert pack.slept == 2 * [0, 60, 60]                           # three tries, and three more at the end
+    assert pack.slept == [0, 0, 60, 60]                            # one try, and three more at the end
     centre.asked.clear()
     assert pack.make(["2025-12-31"], True, -1) == ["2025-12-31"] and not centre.asked              # too late to begin
 
@@ -399,16 +406,74 @@ def test_a_failed_download_costs_no_day(centre, pack, monkeypatch):
         return hole and not holes.remove(station)
 
     centre.fails = fails
-    assert pack.make(["2025-12-31"], True, 1) == [] and len(pack.stored_here) == 2 and pack.slept == [0, 60]
+    assert pack.make(["2025-12-31"], True, 1) == [] and len(pack.stored_here) == 2 and pack.slept == [0, 0]
     whole = [url for url in centre.asked if "net=N0" in url]
     assert not holes and len(whole) == len(set(whole)) == 10
 
 
-def test_an_allowance_that_is_used_up_is_waited_for(centre, pack, monkeypatch):
+@pytest.mark.parametrize("last", ["N3", "N0"])
+def test_an_allowance_that_is_used_up_is_waited_for(centre, pack, monkeypatch, tmp_path, last):
+    """Though a good log could be made of what is there (N3), and though nothing is there but the samples (N0)."""
     monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
-    centre.fails, centre.how = lambda url: not pack.slept[1:], enf.fdsn.AllowanceUsed("yours is used up")
+    centre.fails = lambda url: not pack.slept[1:] and "T00" not in url and url.split("net=")[1][:2] >= last
+    centre.how = enf.fdsn.AllowanceUsed("yours is used up")
     assert pack.make(["2025-12-31"], True, 2) == [] and len(pack.stored_here) == 2
     assert len(pack.slept) == 2 and 60 <= pack.slept[1] <= 3660
+    assert record(tmp_path)["failed_downloads"] == 0
+
+
+def test_a_good_record_with_a_hole_is_stored_only_if_it_cannot_be_mended(centre, pack, monkeypatch, tmp_path):
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    centre.fails = lambda url: "net=N1" in url and "T14" in url
+    assert pack.make(["2025-12-31"], True, 1) == [] and pack.slept == [0, 0, 60, 60]
+    assert record(tmp_path)["failed_downloads"] > 0 and record(tmp_path)["coverage"] > 0.95
+
+
+def record(folder):
+    with zipfile.ZipFile(folder / "github" / "hum-2025" / "2025-12-31.zip") as day:
+        return json.loads(day.read("US-TEXAS_20251231T0000_20260101T0000.json"))
+
+
+def test_the_index_says_how_good_each_day_is(centre, pack, monkeypatch, tmp_path):
+    """A day that is in it already isn't downloaded again."""
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: [] if grid != "US-EAST" else every(grid, *a, **k))
+    monkeypatch.setattr(pack, "HERE", tmp_path)
+    monkeypatch.setattr(pack, "stored", lambda tag: {} if tag != "hum-2025" else
+                        {"2025-12-31.zip": (5, "ab"), "2025-12-31.tracks.zip": (9, "cd")})
+    pack.make(["2025-12-31"], True, 1)
+    pack.index()
+    row, = csv.DictReader(io.StringIO((tmp_path / "index.csv").read_text()))
+    assert row["date"] == "2025-12-31" and row["bytes"] == "5" and row["url"] == gridlog.url("2025-12-31")
+    assert float(row["US-EAST_covered"]) > 0.95 and row["US-EAST_stations"] == "4" and row["US-WEST_stations"] == "0"
+    before = (tmp_path / "index.csv").read_text()
+    shutil.rmtree(tmp_path / "github")
+    pack.index()
+    assert (tmp_path / "index.csv").read_text() == before
+
+
+def test_the_last_days_are_left_out(pack, monkeypatch):
+    monkeypatch.setattr(pack, "stored", lambda tag: {"2025-01-02.zip": (1, "")})
+    assert pack.missing("2025-01-01", "2025-01-05", 2) == ["2025-01-01 2025-01-04", "2025-01-03 2025-01-05"]
+    today = datetime.now(timezone.utc).date()
+    days = " ".join(pack.missing((today - timedelta(days=5)).isoformat(), today.isoformat(), 6)).split()
+    assert days == [(today - timedelta(days=k)).isoformat() for k in (5, 4, 3)]
+
+
+def test_a_lost_connection_is_not_a_missing_day(pack, monkeypatch, tmp_path):
+    """It is tried three times. If GitHub says that it has no such day, once is enough."""
+    said, asked = [ConnectionResetError(), http.client.IncompleteRead(b""), 404], []
+
+    def urlopen(url, **k):
+        asked.append(url)
+        answer = said[(len(asked) - 1) % len(said)]
+        raise urllib.error.HTTPError(url, answer, "", {}, None) if answer == 404 else answer
+
+    monkeypatch.setattr(gridlog.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(gridlog.time, "sleep", lambda s: None)
+    assert not gridlog.fetch("2025-12-31", tmp_path) and len(asked) == 3
+    said[:] = [404]
+    assert not gridlog.fetch("2025-12-31", tmp_path) and len(asked) == 4
 
 
 @pytest.mark.parametrize("refused, waits, missing", [(1, 1, 0), (3, 2, 0), (100, 6, 3)])

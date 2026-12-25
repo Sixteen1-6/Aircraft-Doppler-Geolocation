@@ -12,14 +12,17 @@ program (gh), signed in.
 import argparse
 import csv
 import datetime as dt
+import io
 import json
 import os
 import subprocess
 import sys
 import time
 import traceback
+import urllib.request
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +37,7 @@ DAYS = HERE / "days"
 REPO = packed.HOME.removeprefix("https://github.com/")
 AT_ONCE = 10                                      # days uploaded together: GitHub counts the calls
 TRIES = 3
+SETTLES = 3                                       # days after which a day's data is taken to be complete
 
 
 def tag(date):
@@ -46,8 +50,10 @@ def tracks(date):
 
 
 def missing(first, last, jobs):
-    """The days from first to last that aren't stored, shared out among so many jobs."""
+    """The days from first to last that aren't stored, shared out among so many jobs. Without the last days: a station
+    whose data comes in late would be missing in their records for good."""
     first, last = dt.date.fromisoformat(first), dt.date.fromisoformat(last)
+    last = min(last, dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=SETTLES))
     have = {name for year in range(first.year, last.year + 1) for name in stored(f"hum-{year}")}
     days = [(first + dt.timedelta(days=k)).isoformat() for k in range((last - first).days + 1)]
     days = [d for d in days if f"{d}.zip" not in have]
@@ -55,12 +61,12 @@ def missing(first, last, jobs):
 
 
 def build(grid, date):
-    """Builds the log of one grid. Returns why it isn't finished, or None."""
+    """Builds the log of one grid. Returns why something is missing in it, or None."""
     fdsn = gridlog.enf.fdsn
     fdsn.closed.clear()
     fdsn.failed.clear()
-    gridlog.log_for(grid, date, DAYS, log=lambda text: None)
-    if not gridlog.settled(gridlog.paths_for(date, DAYS)[grid]):
+    gridlog.log_for(grid, date, DAYS, log=lambda text: None, strict=True)
+    if not gridlog.settled(gridlog.paths_for(date, DAYS)[grid], strict=True):
         return next(iter([*fdsn.closed.values(), *fdsn.failed]), "a data centre doesn't answer")
 
 
@@ -69,25 +75,32 @@ def full_hour():
     return 3660 - time.time() % 3600
 
 
-def settle(grids, date, until):
-    """Builds the logs of a day in the pool `grids`. Returns whether all are there. What failed is asked for again a
-    minute later, or in the next hour if the account's allowance is used up, but not after `until`. What was loaded is
-    kept, so another try asks only for the rest."""
+def settle(grids, date, until, last):
+    """Builds the logs of a day in the pool `grids`. Returns whether all are there. If the account's hourly allowance
+    is used up, it goes on in the next hour, but not after `until`. If a download failed, the day has to wait for its
+    `last` turn. Then it is asked for a few times more, and a good log counts though something is still missing in it.
+    What was loaded is kept, so another try asks only for the rest."""
     paths, wait = gridlog.paths_for(date, DAYS), 0
     try:
         for _ in range(TRIES):
             if time.time() + wait > until:
                 break
             time.sleep(wait)
-            waiting = [grids.submit(build, grid, date) for grid, path in paths.items() if not gridlog.settled(path)]
+            waiting = [grids.submit(build, grid, date) for grid, path in paths.items()
+                       if not gridlog.settled(path, strict=True)]
             why = [text for text in [future.result() for future in waiting] if text]
             if not why:
                 return True
             print(f"{date}: {why[0]}", flush=True)
-            wait = full_hour() if any("used up" in text for text in why) else 60
+            if any("used up" in text for text in why):
+                wait = full_hour()
+            elif last:
+                wait = 60
+            else:
+                break
     except Exception:                                 # one bad day must not stop the others
         traceback.print_exc()
-    return False
+    return last and all(gridlog.settled(path) for path in paths.values())
 
 
 def pack(date):
@@ -137,9 +150,9 @@ def make(dates, upload, hours):
     until, left, done = time.time() + hours * 3600, dates, []
     DAYS.mkdir(exist_ok=True)
     with ProcessPoolExecutor(os.cpu_count()) as grids, ThreadPoolExecutor(2) as days:      # two at once keep it busy
-        for _ in range(2):
-            failed = []
-            for date, there in zip(left, days.map(lambda date: settle(grids, date, until), left), strict=True):
+        for last in (False, True):
+            failed, turn = [], partial(settle, grids, until=until, last=last)
+            for date, there in zip(left, days.map(turn, left), strict=True):
                 if there:
                     done.append(pack(date))
                 else:
@@ -152,15 +165,33 @@ def make(dates, upload, hours):
     return left
 
 
+def about(row):
+    """A line of index.csv: what stored() says of a day, and how much of it each record covers (a share) with how many
+    stations (their median)."""
+    with urllib.request.urlopen(row["url"], timeout=60) as r:
+        day = zipfile.ZipFile(io.BytesIO(r.read()))
+    for grid, path in gridlog.paths_for(row["date"], "").items():
+        name = path.name.removesuffix(".csv.gz") + ".json"
+        meta = json.loads(day.read(name)) if name in day.namelist() else dict(coverage=0, median_stations=0)
+        row |= {f"{grid}_covered": f"{meta['coverage']:.3f}", f"{grid}_stations": f"{meta['median_stations']:g}"}
+    return row
+
+
 def index():
-    rows = [(name.removesuffix(".zip"), size, sha, gridlog.url(name.removesuffix(".zip")))
+    file, known = HERE / "index.csv", {}
+    if file.exists():
+        with open(file) as f:
+            known = {row["sha256"]: row for row in csv.DictReader(f)}
+    days = [dict(date=name.removesuffix(".zip"), bytes=size, sha256=sha, url=gridlog.url(name.removesuffix(".zip")))
             for year in (2025, 2026) for name, (size, sha) in sorted(stored(f"hum-{year}").items())
             if not name.endswith(".tracks.zip")]
-    with open(HERE / "index.csv", "w", newline="") as f:
-        out = csv.writer(f, lineterminator="\n")
-        out.writerow(("date", "bytes", "sha256", "url"))
+    with ThreadPoolExecutor(8) as some:
+        rows = list(some.map(lambda day: known.get(day["sha256"]) or about(day), days))
+    with open(file, "w", newline="") as f:
+        out = csv.DictWriter(f, rows[0], lineterminator="\n")
+        out.writeheader()
         out.writerows(rows)
-    print(f"{len(rows)} days, {sum(r[1] for r in rows) / 1e9:.1f} GB")
+    print(f"{len(rows)} days, {sum(int(r['bytes']) for r in rows) / 1e9:.1f} GB")
 
 
 def main():
