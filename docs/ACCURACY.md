@@ -5,6 +5,9 @@ but the sound and its date. It named a place for 23 of them, and all 23 are righ
 that it wasn't sure. Of the 67, 20 are ordinary hours, drawn without looking at the flights. It located 3 of these: that is
 the nearest there is to a number for an ordinary recording, and it is a rough one.
 
+The hum of the power grid and the birds in a recording can help. With both it located 30 of the same 67, still none at a
+wrong place, but of the 20 ordinary hours again 3 ([the whole result](#the-same-67-with-the-state-the-hum-and-the-birds)).
+
 What decides is how many small planes pass near by. With four or more fly-overs that a plane explains the date alone is
 usually enough: it located 21 of 27 such recordings in the blind test. With two or fewer it never was: 0 of 35 in the blind
 test, 0 of 10 that were set aside, 0 of 8 that it was built on.
@@ -50,7 +53,9 @@ the same to the last digit. In the others places far down the list had moved, an
 7 in 100 of itself. Both versions differ about as much from one kind of processor to another. An independent check asked
 both 49 more questions, about TS11 to TS20 and the 13 set aside: again the same verdict and the same first place every
 time. Version 4.2 [can be told the state](#if-the-state-is-known). As long as it isn't, all 198 answers are those of 4.1
-to the last digit. The 67 sealed recordings were not run again.
+to the last digit. The 67 sealed recordings were run once more, with version 4.3, to test
+[the state, the hum and the birds](#the-same-67-with-the-state-the-hum-and-the-birds). From the date alone it gave the same
+answer as version 4.0 for all 67.
 
 **What this can't tell.** Phones and winter are untested, and the West hardly. All clips but Oyster Bay and the 40 sealed
 ones from elsewhere come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who
@@ -118,6 +123,80 @@ How to read this:
 - **Two of the 40 run past midnight UTC,** where version 4.0 can't match planes. Neither was located. Version 4.4
   [can](#past-midnight-utc), but it was not run on them.
 - **Version 3.3 was not run on these 67,** so they say nothing about how much better version 4 is. The 13 below do.
+
+### The same 67, with the state, the hum and the birds
+
+Since versions 4.2 and 4.3 the search can be told [the state](#if-the-state-is-known), and it can use
+[the hum of the power grid and the birds](../sound-cues/#the-hum-and-the-birds-in-locate) in a recording. On 2026-12-25
+version 4.3 (commit `3f71e10`) was asked about the 67 sealed recordings again. The rules were
+[written down the day before](../test-suite/V4_RULES.md#the-second-run-on-the-sealed-recordings). A session that had written
+none of the program ran it, another one counted, and an auditor checked the count. The authors know only the totals on this
+page. Nobody told the run a state: it asked about all 48 states and DC, and only the session that counted knew which was
+right. Whether a recording holds a hum or birds, and what they say, the program had to find out by itself.
+
+"Located", all at the right place:
+
+| Recordings | Number | The date alone | Hum | Birds | **Hum and birds** | Right state | All three |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **all** | **67** | **23** | **29** | **24** | **30** | **26** | **32** |
+| ordinary hours, drawn without looking at the flights | 20 | 3 | 3 | 3 | 3 | 3 | 3 |
+| quiet places | 7 | 7 | 7 | 7 | 7 | 7 | 7 |
+| by a street | 7 | 1 | 2 | 1 | 2 | 2 | 3 |
+| a city park, the coast, the mountains (2 of each) | 6 | 5 | 5 | 5 | 5 | 5 | 5 |
+| **these four together: from other recorders, places and years** | **40** | **16** | **17** | **16** | **17** | **17** | **18** |
+| **made like the build recordings** (TS45 to TS71) | **27** | **7** | **12** | **8** | **13** | **9** | **14** |
+
+No recording that the date alone located was lost, and none was "located" at a wrong place. What was asked for before the
+run, and what came:
+
+| Rule | Needed | Found |
+| --- | --- | --- |
+| 1. It is the same program | from the date alone, the answers of the first run | 67 of 67 |
+| 2. A right clue does no harm | at most 1 of the 67 "located" at a wrong place, with each clue | 0 with each |
+| 3. Nothing is hidden | every place that the date alone rightly names is still named | 23 of 23, with each |
+| 4. A wrong clue does no harm | at most 1 in 50 "located" at a wrong place, for each clue | kept, see below |
+| 5. The hum and the birds are worth switching on for everybody | at least 5 more located, and at least 2 of them among the 40 from other recorders, places and years | **not kept:** 7 more, but only 1 of them among the 40 |
+
+So the state, the hum and the birds stay as options, and the hum and the birds are off unless a person asks for them. By
+themselves neither would have passed rule 5 either: the hum added 6, 1 of them among the 40, and the birds 1, none among
+the 40.
+
+How to read this:
+
+- **Expect little gain on a recording of another kind.** 6 of the 7 that the hum and the birds added were made like the
+  recordings on which both had been developed: the same project, the same kind of recorder, the same week. Of the 40 others
+  they added 1, and of the 20 ordinary hours none. These numbers can't tell why. The hum gave a start for 17 of the 27 and
+  for 18 of the 40.
+- **It is nearly all the hum.** It gave a start for 35 of the 67, on the right power grid each time. The birds gave a region
+  for 48, and all 48 hold the place. But a region seldom makes the difference.
+- **The hum helps where planes are few.** From the date alone none of the 35 recordings with two or fewer explained
+  fly-overs was located. With the hum it was 4 of them.
+- **The hum's start isn't always right.** Of the 35 starts 31 were within 5 s of the true one, 32 within 10 s and 33 within
+  15 s, which is what the search allows for. The other two were less than a minute off, and in at least one of them the
+  hum was wrong, not the recorder's clock. It cost no answer here.
+- **Two of the 67 hold the same sound,** and the hum added both. Without the copy the row "all" reads 23, 28, 24, 29, 26 and
+  31 of 66.
+- **None wrong says the same as in the first run,** for each clue: more than about 1 wrong in 16 is ruled out, and nothing
+  below that.
+- **What was expected beforehand:** 3 to 8 more with the hum and the birds, 0 to 4 with the hum, none or 1 to 2 fewer with
+  the birds, 0 to 3 with the right state, 7 to 15 with all three. The hum (6) and the birds (1) did better than that.
+
+**Wrong clues, on purpose.** The other 48 states of each recording were asked about as well, 6 made-up starts of the hum, and
+the birds of 6 other recordings:
+
+| Clue | Asked | "Located" at a wrong place | Right "located" without it | of those no longer "located" | the right place named nowhere |
+| --- | --- | --- | --- | --- | --- |
+| a wrong state | 3,204 | 6 | 1,099 | 1,096 | 0 |
+| a wrong state, with the hum and the birds | 3,204 | 6 | 1,099 | 1,095 | 0 |
+| a wrong hum | 402 | 0 | 138 | 138 | 0 |
+| wrong birds | 154 | 0 | 45 | 4 | 0 |
+
+12 of the wrong states are left out, because the area searched for them holds the place too. So are 248 of 402 regions of
+other birds. A wrong clue hardly ever leads to a wrong place, about 1 time in 500 for the state. But a wrong state or a
+wrong hum turns nearly every sure answer into "ambiguous", with the right place still among those it names.
+
+These 67 are now used up for the state, the hum and the birds. Nothing is changed because of this result and then tried on
+them again: a better version needs new recordings.
 
 ## The check: 13 recordings that were set aside
 
@@ -395,6 +474,9 @@ said "located" for the right place itself, which lies within 5 km of the state t
 stand out, the program can't know that the state is wrong. It then answered "not located" as a rule, and "located" for a
 wrong place in 8 of 1,296, about 1 in 160. For the 13 it was the same: the right place named in 429 of 432, and a wrong
 one "located" in 10 of 1,440, about 1 in 140.
+
+**In a blind test,** with the date alone, the right state raised the number located from 23 to 26 of 67, none at a wrong
+place ([the result](#the-same-67-with-the-state-the-hum-and-the-birds)).
 
 ### If an area is only likely
 

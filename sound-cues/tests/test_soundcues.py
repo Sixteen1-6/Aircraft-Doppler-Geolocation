@@ -86,15 +86,10 @@ def test_the_decision_needs_a_lead_over_every_grid():
     assert far["grid"] == "US-EAST"
     assert far["start_s"] == 100
     assert far["lead"] == 4
+    assert far["tolerance_s"] == hints.TOLERANCE and far["chance_wrong"] == 0.06       # the blind test's 2 of 35
     close = hum.decide({"US-EAST": m(6, 2), "US-WEST": m(5, 0.2)}, 1_000_000)
     assert close["status"] == "not dated"
     assert "start_s" not in close
-
-
-def test_the_chance_of_a_wrong_date_follows_the_false_alarm_test():
-    assert hum.chance_wrong(0.1) == 1.0
-    assert 0.04 < hum.chance_wrong(1.0) < 0.09
-    assert 0.005 < hum.chance_wrong(1.5) < 0.012
 
 
 HERE = dict(lat=40.0, lon=-90.0, start_utc="2024-04-07 15:00:00")

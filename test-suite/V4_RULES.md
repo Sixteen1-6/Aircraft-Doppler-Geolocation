@@ -98,7 +98,7 @@ and never runs version 4 on them, because every place it named there is now know
 | --- | --- |
 | 22 build recordings: Oyster Bay, TS01 to TS10, 11 of TS21 to TS44 | that it works as meant. Their answers were used to build and correct it, so they are examples, not a test |
 | 13 check clips, set aside | whether it also works on recordings it was not built on. Not a blind test: some facts about them were seen (below) |
-| 67 sealed clips: TS45 to TS71 and the 40 others | the only blind test: run once, by a session without the answers |
+| 67 sealed clips: TS45 to TS71 and the 40 others | the only blind test: run by a session without the answers, once for version 4.0, and once more for the state, the hum and the birds (below) |
 
 ## What happened since
 
@@ -268,6 +268,31 @@ for each trust and size, 39 of 3,780 in all, from 3 of 210 different questions. 
 right answers for the three sizes against 58 with the state alone, 180.0 against 174 together. 60 questions with a region alone
 got the same answers from the new program as in the second run, to the last digit, and 60 with a state got the same one by one
 as together.
+
+## The second run on the sealed recordings
+
+The state, the hum and the birds came after the sealed run of version 4.0. An auditor wrote down at 15:31 UTC on 2026-12-24
+how they would be tested, before anything was run: all three in one commit, once, on the same 67 recordings, by a session
+that had written none of them. The authors get totals only. The rules, shortened (the file has the SHA-256
+`5971a464ae5c42a7`...):
+
+> **The main question:** how many of the 67 are rightly located with the date, the hum and the birds together?
+>
+> 1. The date alone gives the same verdict and the same first place as in the first run, for all 67.
+> 2. Right hints do no harm: at most 1 of the 67 "located" at a wrong place, with each. With 2 to 4 the option is not on by
+>    default, and the number stands beside it. With 5 or more it is taken out.
+> 3. Every place that the date alone rightly calls "located" is still named.
+> 4. Wrong hints do no harm: at most 1 in 50 "located" at a wrong place, with each. Else the option is taken out.
+> 5. Worth being on without being asked for: with the hum and the birds at least 5 more right "located", after taking off
+>    those that are lost, and by the same count at least 2 more among TS72-TS111. Else both stay options that a person has to
+>    ask for. If one of them alone passes this as well and comes within one recording of both, only that one is put on.
+>
+> Afterwards the 67 are used up for these three options.
+
+It was run on 2026-12-25 with commit `3f71e10d7e5fa44b982efa203c80d5255ec5c2b6`, version 4.3. Points 1 to 4 were kept. **Point
+5 was not:** 7 more, but only 1 of them among TS72-TS111. The hum alone added 6, 1 of them there, the birds 1, none there.
+[`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds) has the numbers. The records aren't
+published, because they would give the places away.
 
 ## The rule for version 4.4: a recording that runs past midnight UTC
 

@@ -680,7 +680,8 @@ scores is logged in the run record and its runs are labelled v0.1.1; a change th
 
 v0.1 as frozen, on the test suite's development clips TS21 to TS44 (Eclipse Soundscapes, CC BY 4.0), given the sound
 and the date. The places are few and all recordings are from one week in April 2024, so this says little about other
-regions, seasons or recorders. The 27 sealed clips have not been run.
+regions, seasons or recorders. In [a later blind test](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds)
+on 67 other recordings it gave a 90 % region for 48, and all 48 hold the true place.
 
 | | `--range gbif` | default range model |
 |---|---|---|

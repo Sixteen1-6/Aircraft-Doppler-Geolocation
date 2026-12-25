@@ -39,9 +39,10 @@ place.
 
 Two other sounds in the recording can help as well, if you ask for them: the faint hum of the power grid, which can tell
 the start to within 15 seconds, and the birds, which point to a region. Both need the network and some minutes more, the
-birds also a file with 16,000 samples a second or more. On the 35 recordings this project was built with, the hum raised
-the number located from 15 to 19. The birds have added none so far. [How they work, and what they cost when they are
-wrong](sound-cues/#the-hum-and-the-birds-in-locate).
+birds also a file with 16,000 samples a second or more. In a [blind test](#how-well-it-works) it located 30 of 67
+recordings with both instead of 23, none at a wrong place. Of the 20 ordinary hours among them it was 3, with and without.
+The hum brought nearly all of the gain, and mostly on recordings like those it was developed on. [How they work, and what
+they cost when they are wrong](sound-cues/#the-hum-and-the-birds-in-locate).
 
 ```bash
 ./locate recording.flac 2024-04-06 --hum --birds
@@ -136,6 +137,22 @@ explains it located 21, of the 5 with three it located 2, and of the 35 with two
 
 There is no sign that it learned its own recordings by heart: of those made and picked the same way it located 7 of 22 new
 ones, and 2 of the 9 it was built on.
+
+**The same 67, with more clues.** A day later version 4.3 was asked about them once more, by rules that were again written
+down before. Each number counts recordings "located", all at the right place:
+
+| Known besides the sound and its date | All 67 | The 20 ordinary hours | Made like the ones it was built on (27) | All others (40, with the 20 ordinary ones) |
+| --- | --- | --- | --- | --- |
+| nothing | 23 | 3 | 7 | 16 |
+| the hum | 29 | 3 | 12 | 17 |
+| the birds | 24 | 3 | 8 | 16 |
+| the hum and the birds | 30 | 3 | 13 | 17 |
+| the state | 26 | 3 | 9 | 17 |
+| the hum, the birds and the state | 32 | 3 | 14 | 18 |
+
+For a recording of another kind the last column counts, and there the hum and the birds added 1 of 40. The rule asked for 2
+to switch them on for everybody, so both stay off unless you ask for them
+([more](docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds)).
 
 **On 13 recordings that were set aside while it was built,** each asked in three ways:
 

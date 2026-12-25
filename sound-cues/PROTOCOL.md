@@ -358,3 +358,20 @@ thread holds their places and counted, and I saw nothing but these totals. "Loca
 7 with the hum, 6 with the birds, 7 with both. None were "located" at a wrong place, and no right one was lost. Right
 best guesses: 7, 9, 8 and 9. The hum gave a start for 4 of the 10, the birds a region for 9. Ten are too few to say how
 often an option helps or misleads, and they are not the sealed recordings.
+
+### What came of the blind run, 2026-12-25
+
+The 67 sealed recordings were asked once, with version 4.3 (commit `3f71e10`), by a session that had written none of this.
+Another one counted, and an auditor checked the count. The rules had been written down by the auditor on 2026-12-24,
+before anything was run. I know only the totals. "Located" at the right place: 23 with neither, 29 with the hum, 24 with the
+birds, 30 with both. None was at a wrong place, and no right one was lost. Among the 40 recordings that were not made like
+the clips above it was 16, 17, 16 and 17.
+
+Four of the five rules were kept, so both stay as options. **The fifth was not:** to be switched on for everybody, the two
+had to add at least 5, and at least 2 of them among those 40. They added 7, but only 1 there. The rules, the wrong hums and
+the wrong birds are in [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds).
+
+**The clock by itself** gave a start for 35 of the 67: 31 within 5 s, 32 within 10 s, 33 within 15 s, and two less than a
+minute off, at least one of them by its own fault. So the command now gives a tolerance of 15 s, as the search does, and a
+chance of 0.06 (2 of 35) that the start is farther off. Before, it gave 10 s and a chance of at least 1 in 1,000, which came
+from logs that can't match and was far too good. How the clock finds a start, and when it gives one, has not changed.
