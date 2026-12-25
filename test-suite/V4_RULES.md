@@ -273,8 +273,8 @@ as together.
 
 The state, the hum and the birds came after the sealed run of version 4.0. An auditor wrote down at 15:31 UTC on 2026-12-24
 how they would be tested, before anything was run: all three in one commit, once, on the same 67 recordings, by a session
-that had written none of them. The authors get totals only. The rules, shortened (the file has the SHA-256
-`5971a464ae5c42a7`...):
+that had written none of them. The authors get totals only. Seven small changes to the rules followed until 15:57 UTC, also
+before anything was run. Here they are in their final form, shortened (the file has the SHA-256 `5971a464ae5c42a7`...):
 
 > **The main question:** how many of the 67 are rightly located with the date, the hum and the birds together?
 >
@@ -289,8 +289,12 @@ that had written none of them. The authors get totals only. The rules, shortened
 >
 > Afterwards the 67 are used up for these three options.
 
-It was run on 2026-12-25 with commit `3f71e10d7e5fa44b982efa203c80d5255ec5c2b6`, version 4.3. Points 1 to 4 were kept. **Point
-5 was not:** 7 more, but only 1 of them among TS72-TS111. The hum alone added 6, 1 of them there, the birds 1, none there.
+It was run on 2026-12-25 with commit `3f71e10d7e5fa44b982efa203c80d5255ec5c2b6`, version 4.3. One script was added after the
+start, before the first search: it hands the same program fewer recordings at a time, because the machine stops a command
+after two hours.
+
+Points 1 to 4 were kept. **Point 5 was not:** 7 more, but only 1 of them among TS72-TS111. The hum alone added 6, 1 of them
+there, the birds 1, none there.
 [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds) has the numbers. The records aren't
 published, because they would give the places away.
 

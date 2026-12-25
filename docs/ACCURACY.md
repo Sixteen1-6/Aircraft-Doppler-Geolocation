@@ -192,8 +192,9 @@ the birds of 6 other recordings:
 | wrong birds | 154 | 0 | 45 | 4 | 0 |
 
 12 of the wrong states are left out, because the area searched for them holds the place too. So are 248 of 402 regions of
-other birds. A wrong clue hardly ever leads to a wrong place, about 1 time in 500 for the state. But a wrong state or a
-wrong hum turns nearly every sure answer into "ambiguous", with the right place still among those it names.
+other birds. A wrong clue hardly ever leads to a wrong place, about 1 time in 500 for the state. But it costs: with a wrong
+state nearly every sure answer becomes "not located" or "ambiguous", with a wrong hum every one becomes "ambiguous". The
+right place is still named.
 
 These 67 are now used up for the state, the hum and the birds. Nothing is changed because of this result and then tried on
 them again: a better version needs new recordings.
