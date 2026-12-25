@@ -1,4 +1,4 @@
-"""What the mains hum and the birds in a recording say, as hints for ./locate --hum and ./locate --birds.
+"""What the mains hum and the birds in a recording say, as hints for ./locate.
 
 The hum gives the start and the power grid, the birds a region. Both are right most of the time, not always, so neither
 may hide the true place. PROTOCOL.md has the rules, fixed before they were measured. A hint that can't be had (no hum
@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -28,6 +29,7 @@ TRUST = 0.9               # how often a region from the birds holds the true pla
 LOWEST = 16_000           # samples a second: the birds need the sound up to 8 kHz
 RATE = 48_000             # samples a second that the bird detector works at
 WORKERS = 4               # bird detectors side by side, at most: each needs memory of its own
+PATIENCE = 20 * 60        # s, for the birds: an hour of sound takes 1 minute, and fetching the detector 3, once
 GRIDS = {"US-EAST": "the eastern", "US-WEST": "the western", "US-TEXAS": "the Texas"}
 
 
@@ -45,14 +47,15 @@ def from_hum(audio, date, data):
     """When the recording started, and on which power grid. Builds the logs of the grids when the date is new."""
     try:
         said = hum.date_clip(audio, date, gridlog.logs_for(date, gridlog.folder(data)))
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
+    except Exception as e:                     # whatever it is, the planes can still be searched for
         return Hint(False, f"The mains hum could not be used: {_first_line(e)}.", {"status": "failed"})
+    without = "".join(f" The record of {GRIDS[g]} power grid could not be had." for g in said.get("missing", []))
     if said["status"] != "dated":
         why = said.get("why") or "it is too faint, or it fits several times of the day about as well"
-        return Hint(False, f"The mains hum does not tell the time: {why}.", said)
+        return Hint(False, f"The mains hum does not tell the time: {why}.{without}", said)
     when = said["start_utc"].replace("T", " ").rstrip("Z")
     return dated(said["grid"], said["start_s"], f"The mains hum in the recording says that it began at {when} UTC, on "
-                 f"{GRIDS[said['grid']]} power grid.", said)
+                 f"{GRIDS[said['grid']]} power grid.{without}", said)
 
 
 def dated(grid, start, text, facts):
@@ -89,15 +92,14 @@ def from_birds(audio, date, data, folder):
         command = [uv, "run", "--no-project", "--with-requirements", "requirements.txt", "python", "-m", "birdloc",
                    "locate", str(sound), "--date", date, "--range", "gbif", "--allow-download", "--no-map",
                    "--workers", str(min(os.cpu_count() or 1, WORKERS)), "--out", str(folder)]
-        run = subprocess.run(command, cwd=BIRDS, env=_own_python(data), stdin=subprocess.DEVNULL, capture_output=True,
-                             text=True, errors="replace")
-        if run.returncode:
+        code, errors = _follow(command, BIRDS, _own_python(data))
+        if code:
             result = folder / "result.json"                        # bird-locate writes there what went wrong
             why = json.loads(result.read_text(encoding="utf-8"))["error"] if result.exists() else None
-            said = [why] if why else run.stderr.strip().splitlines() or ["no reason given"]
+            said = [why] if why else errors.strip().splitlines() or ["no reason given"]
             return Hint(False, f"The birds could not be used: {said[-1]}.", {"status": "failed"})
         return read_birds(folder)
-    except (OSError, ValueError) as e:
+    except Exception as e:                     # whatever it is, the planes can still be searched for
         return Hint(False, f"The birds could not be used: {_first_line(e)}.", {"status": "failed"})
     finally:
         sound.unlink(missing_ok=True)
@@ -153,6 +155,26 @@ def _one_channel(audio, out):
     if run.returncode or not rate:
         raise ValueError(f"ffmpeg cannot read {audio.name}")
     return int(rate.group(1))
+
+
+def _follow(command, folder, env):
+    """Runs a command for no longer than PATIENCE. Returns its exit code and what it wrote about errors. That goes to a
+    file, because a pipe would have to be read until the last of its child processes has gone too."""
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=errors)
+        try:
+            code = process.wait(PATIENCE)
+        except subprocess.TimeoutExpired:
+            process.terminate()                                    # uv passes it on to the Python that it started
+            try:
+                process.wait(10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            raise TimeoutError(f"they took more than {PATIENCE / 60:.0f} minutes") from None
+        errors.seek(0)
+        return code, errors.read().decode(errors="replace")
 
 
 def _own_python(data):

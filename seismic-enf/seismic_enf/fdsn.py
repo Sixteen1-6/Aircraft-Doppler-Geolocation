@@ -25,6 +25,10 @@ CHANNELS = "HHZ,HNZ,EHZ"          # broadband, strong-motion and short-period ve
 MIN_RATE = 80.0
 
 
+class DownloadFailed(RuntimeError):
+    """A data centre that can't be reached or is in trouble. It says nothing about whether there is data."""
+
+
 def _headers():
     h = dict(UA)
     tok = os.environ.get("SEISMIC_ENF_TOKEN")
@@ -53,7 +57,8 @@ def _get(url, timeout=120, retries=3):
         except Exception as e:          # timeouts, resets
             err = e
         time.sleep(3 * (k + 1))
-    raise RuntimeError(f"download failed after {retries} tries: {err}")
+    refused = isinstance(err, urllib.error.HTTPError) and 400 <= err.code < 500 and err.code not in (408, 429)
+    raise (RuntimeError if refused else DownloadFailed)(f"download failed after {retries} tries: {err}")
 
 
 def catalogue(t0, t1, box, channels=CHANNELS):
@@ -94,7 +99,7 @@ def catalogue(t0, t1, box, channels=CHANNELS):
 
 
 def fetch(ch, t0, t1, timeout=180):
-    """Raw miniSEED bytes for one channel between t0 and t1 (b'' when there is no data)."""
+    """Raw miniSEED bytes for one channel between t0 and t1 (b'' when there is no data, or the centre won't give it)."""
     net, sta, loc, cha = ch["sid"].split(".")
     if net in EXCLUDED_NETWORKS:
         raise ValueError(f"{net} is excluded (licence)")
@@ -102,6 +107,6 @@ def fetch(ch, t0, t1, timeout=180):
     try:
         return _get(f"{ch['dataselect']}/query?" + urllib.parse.urlencode(q), timeout=timeout)
     except RuntimeError as e:
-        if "account" in str(e):
+        if isinstance(e, DownloadFailed) or "account" in str(e):
             raise
         return b""
