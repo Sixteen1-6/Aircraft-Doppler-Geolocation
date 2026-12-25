@@ -76,7 +76,11 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
   };
   const p = (...words) => h('p', {}, ...words);
   // What the birds' region adds to the best place or takes from it, and how good that place is by the planes alone
-  const birds = D.likely?.used ? D.places[0]?.extra ?? 0 : 0, alone = g0 ? g0.value - birds : 0, within = D.state ?? (typeof D.area === 'string' ? D.area : null);
+  const birds = D.likely?.used ? D.places[0]?.extra ?? 0 : 0, alone = g0 ? g0.value - birds : 0;
+  // The part of the country that counts: the visitor's state, or the power grid that the hum names, or with both the area
+  // "New York, on this power grid"
+  const area = typeof D.area === 'string' ? D.area : null, shared = area?.endsWith(', on this power grid') ? area.slice(0, -', on this power grid'.length) : null;
+  const within = D.state ?? (shared ? `the part of ${shared} on that power grid` : area);
   const beyond = Boolean(D.outside) && D.reason.includes('outside'), against = !beyond && (Boolean(D.outside) || D.reason.includes('contradict'));
   const aircraft = new Set(fits.map(f => f.plane.icao)).size, few = D.luck === null && D.outcome === 'ambiguous';     // few: too few wrong places to tell
 
@@ -283,6 +287,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     steps.push(['Could it be luck?', () => [
       p('The search looks at millions of places and times, so something always fits a little. At most one place is right. All the others are wrong, and they show how far luck gets with this recording on this day.'),
       D.more && p(D.state ? `You said it was made in ${D.state}, so a wrong place elsewhere can\u2019t mislead, and only a part of the luck counts`
+        : shared ? `You said it was made in ${shared}, and the hum names the power grid. A wrong place elsewhere can\u2019t mislead then, and only a part of the luck counts`
         : within ? `The hum says that it was made in ${within}. A wrong place elsewhere can\u2019t mislead then, and only a part of the luck counts` : birds ? 'The birds make some places likelier than others, and that changes how much of the luck counts' : 'The start you gave leaves few wrong places to learn from', '. So here luck was judged by ', D.more, '.'),
       ...formula([mrow(i('L'), par(i('x')), eq, ...D.more ? [i('a'), o('\u00b7')] : [], i('k'), sup(par(n(1), plus, over(mrow(i('x'), minus, i('u')), mrow(i('S'), plus, n(RULE.THEORY)))), mrow(minus, par(i('k'), plus, n(RULE.THEORY)))))],
         `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.${D.more ? ' a is the part of that wider search that was asked for.' : ''}`),

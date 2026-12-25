@@ -31,8 +31,8 @@ export async function show(root, a, {save = null} = {}) {
   const spoken = inWords(a.near, names[0]), count = points.length, reason = `${cap(a.reason)}.`, most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, rivals = points.filter(p => p.value > most - lead).length;
   // What stands against the answer: a place outside the state, or outside the power grid that the hum names, or the place
   // that comes out without the birds. Or the planes are sure of one place, and with the hum it would be another.
-  const beyond = Boolean(a.outside) && a.reason.includes('outside'), against = Boolean(a.both);
-  const doubt = beyond ? a.state ? `A place outside ${a.state} fits better` : 'A place on another power grid fits better' : a.outside || against ? 'The clues contradict each other'
+  const beyond = Boolean(a.outside) && a.reason.includes('outside'), against = Boolean(a.both), shared = a.state && a.reason.includes('on this power grid');
+  const doubt = beyond ? shared ? 'A place elsewhere fits better' : a.state ? `A place outside ${a.state} fits better` : 'A place on another power grid fits better' : a.outside || against ? 'The clues contradict each other'
     : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure';
   words.append(h('p', {class: `verdict ${sure ? 'yes' : 'no'}`}, sure ? 'Located' : a.outcome === 'ambiguous' ? 'Not sure' : 'Not located'),
     h('h1', {id: 'says', tabindex: '-1'}, sure ? spoken.title : doubt));
@@ -53,7 +53,8 @@ export async function show(root, a, {save = null} = {}) {
   } else {
     if (count) words.append(h('p', {class: 'guesses'}, `The ${count} points that fit best. They are guesses, and the real place may be none of them.`));
     rest.append(h('p', {class: 'lead'}, reason));
-    if (beyond && a.state) rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), '. If that may be wrong, look at ', ...await linked(a.outside), ', or send the recording again without a state.'));
+    if (beyond && shared) rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), ', and the hum names the power grid. If one of the two may be wrong, look at ', ...await linked(a.outside), '.'));
+    else if (beyond && a.state) rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), '. If that may be wrong, look at ', ...await linked(a.outside), ', or send the recording again without a state.'));
     else if (a.outside) rest.append(h('p', {}, beyond ? 'That place is ' : 'Without the birds it would be ', ...await linked(a.outside), '.'));
     if (against) rest.append(h('p', {}, a.both.length > 1 ? 'Either of these places may be right:' : 'This place may still be right:'));
     if (against) for (const p of a.both) rest.append(h('p', {}, ...await linked(p), `, with the start at ${p.start_utc.slice(11)} UTC`));

@@ -122,10 +122,13 @@ $('time').addEventListener('input', () => { if (!$('time').value) tol.value = NO
 const CLUES = setup.birds ? ['hum', 'birds'] : ['hum'];
 $('clue-birds').hidden = !setup.birds;
 if (setup.birds) $('h2m').textContent = 'More clues, if you like';
-$('birds').addEventListener('change', () => { $('see-birds').hidden = $('small-birds').hidden = !$('birds').checked; });
+const birdsSaid = () => { $('see-birds').hidden = $('small-birds').hidden = !$('birds').checked; };
+$('birds').addEventListener('change', birdsSaid);
+birdsSaid();                                                   // Firefox keeps a tick when the page is loaded again
 canCut().then(can => {
   if (can) return;
   $('birds').checked = false;
+  birdsSaid();
   $('birds').disabled = true;
   $('birds-note').textContent = 'This browser can\u2019t make the pieces of sound for this. iPhones can from iOS 26 on.';
 });
