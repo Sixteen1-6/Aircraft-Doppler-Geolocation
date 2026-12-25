@@ -42,7 +42,8 @@ free account at [EarthScope](https://www.earthscope.org/user), which raises the 
 1. Under Actions choose *hum-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
    already, so after a failure just start it again. It leaves out the last three days, because some stations send their
    data late.
-2. Open the job *sign-in*. After about a minute it shows a link. Open it, sign in and confirm.
+2. Open the job *sign-in*. After about a minute it shows a link. Open it within 15 minutes, sign in and
+   confirm.
 
 No password and no key is stored. The run gets a pass that ends after a day, hands it to its jobs locked, and gives back
 the right to renew it. The link is public like everything a workflow shows, but it is no danger: somebody else who opens

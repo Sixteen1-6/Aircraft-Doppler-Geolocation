@@ -108,8 +108,12 @@ jobs:
           if [ "$TRIAL" != yes ]; then
             pass=$(es user get-access-token | tr -d '[:space:]')
             [ -n "$pass" ]
-            es user revoke-refresh-token
-            curl -sS --fail -o /dev/null -H @- "$MINUTE" <<< "Authorization: Bearer $pass"      # does it still open?
+            for _ in 1 2 3; do             # if it can't be given back, it is only deleted, below
+              timeout 60 es user revoke-refresh-token && break
+              sleep 10
+            done
+            curl -sS --fail --retry 2 --retry-all-errors --retry-delay 10 --max-time 60 -o /dev/null -H @- "$MINUTE" \
+              <<< "Authorization: Bearer $pass"                       # does it still open?
           fi
           openssl cms -encrypt -aes256 -binary -outform DER -out pass.cms lock-*/lock.pem <<< "$pass"
           rm -rf ~/.earthscope
@@ -125,6 +129,7 @@ jobs:
             -f target_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID" > /dev/null
 
   pack:
+    name: pack ${{ matrix.group.job }}      # without it the name holds all the days
     needs: plan
     if: needs.plan.outputs.jobs != '0'
     runs-on: ubuntu-latest
