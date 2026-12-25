@@ -306,7 +306,7 @@ function status(title, words, at = null) {
 function draw() {
   if (location.hash !== `#answer=${own.key}`) return;
   const at = stand(own, null, null, {ticked: own.ticked});
-  if (!own.failed) return status(at.title, at.words, at), document.title = own.doing === 'send' ? `${Math.floor(at.part * 100)}% sent` : at.title;
+  if (!own.failed) return status(at.title, at.words, at), document.title = own.doing === 'send' ? `${Math.floor(at.part.send * 100)}% sent` : at.title;
   status('It wasn\u2019t sent', own.failed);
   $('retry').hidden = false;
 }

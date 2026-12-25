@@ -324,10 +324,20 @@ run.locate()
         assert said.startswith(f"{job.LISTED} ['{tmp_path / 'a b.json'}', '--c'] __main__\n")
         return said
     said, own = says({}), [["lines", "9 fly-overs heard", 1.5], ["report", "", 1.5]]
-    assert job.steps(said) == dict(done=own, now=None)
-    assert job.steps(says(dict(hum=True))) == dict(done=[["hum", "c says noon.", 0.0], *own], now=None)
+    assert job.steps(said) == dict(done=own, open={})
+    assert job.steps(says(dict(hum=True))) == dict(done=[["hum", "c says noon.", 0.0], *own], open={})
     half = said[:said.index("a secret") + 3]                                       # as the log is while it runs
-    assert job.steps(half) == dict(done=[], now="lines")
+    half = job.steps(half)
+    assert half["done"] == [] and list(half["open"]) == ["lines"] and 0 <= time.time() - half["open"]["lines"] < 60
+
+
+def test_steps_can_go_on_beside_each_other():
+    lines = [["hum", 100.0], ["listen", 100.5], ["listen", "an hour", 4], ["search 2", 105.0], ["hum", "noon", 6]]
+    said = "\n\n".join(["Listening ...", *(job.STEP + json.dumps(x) for x in lines), ""])
+    now = [job.steps(said[:m.end() + 1])["open"] for m in re.finditer(r"step: .*", said)]
+    assert now == [{"hum": 100}, {"hum": 100, "listen": 100.5}, {"hum": 100}, {"hum": 100, "search 2": 105},
+                   {"search 2": 105}]
+    assert job.steps(said)["done"] == [["listen", "an hour", 4], ["hum", "noon", 6]]
 
 
 def test_the_visitor_hears_of_each_step(pem, program, tmp_path):
@@ -340,7 +350,7 @@ def test_the_visitor_hears_of_each_step(pem, program, tmp_path):
     assert node("open", answer=base64.b64encode(box).decode(), reply=REPLY)["outcome"] == "located"
     assert heard and all(n == name and b"heard" not in b for n, b in heard)
     last = node("open", answer=base64.b64encode(heard[-1][1]).decode(), reply=REPLY)
-    assert last["done"][0] == ["lines", "9 fly-overs heard", 1.5]
+    assert last["done"][0] == ["lines", "9 fly-overs heard", 1.5] and last["open"] == []
 
 
 def test_an_example_names_no_plane():
@@ -555,7 +565,7 @@ def test_the_report_lists_the_points_that_the_page_promises(tmp_path):
     assert ["hum", "birds", *re.findall(r"steps\.begin\(\"(\w+)", run)] == re.findall(r"(\w+):", told)    # all of them
     hints = (job.REPO / "sound-cues" / "soundcues" / "hints.py").read_text(encoding="utf-8")
     guide = (job.REPO / "sound-cues" / "soundcues" / "guide.py").read_text(encoding="utf-8")
-    assert all(f"\ndef from_{x}(" in hints and f"hints.from_{x}(" in guide for x in ("hum", "birds"))
+    assert all(f"\ndef from_{x}(" in hints and re.search(rf"\bhints\.from_{x}\b", guide) for x in ("hum", "birds"))
     logs = (job.REPO / "sound-cues" / "soundcues" / "gridlog.py").read_text(encoding="utf-8")
     assert '"{grid}_{day:%Y%m%dT%H%M}_' in logs and '".csv.gz"' in logs and 'd = Path(root) / "gridlog"' in logs
     assert f"report.LISTED = {job.LISTED}\n" in script and script.startswith("# /// script\n")
