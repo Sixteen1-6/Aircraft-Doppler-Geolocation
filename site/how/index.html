@@ -1017,7 +1017,7 @@
   <figure class="fig" data-fig="hearing" style="margin-top:20px"><p class="wait">Loading the picture…</p></figure>
   <div class="under flow">
     <p>At 278 of the 999 places the recording lacks at least one plane that would be heard more often than not. The most that a place loses by its silent planes is 9.5 points.</p>
-    <p>There is a catch. The recorders of the 119 planes mostly stood in quiet places. A phone in a loud city hears less, and then the planes it missed count against the right place too.</p>
+    <p>There is a catch. The recorders of the 119 planes mostly stood in quiet places. A phone in a crowd hears only about a quarter as many, and the planes that it missed then count against the right place too.</p>
     <p>With this every bill is complete: what the lines earn, less what the silent planes cost. The place with the most points is the program’s answer. How far one can trust it is the next question.</p>
   </div>
   <figure class="fig left" data-fig="left" data-step="quiet">
@@ -1345,7 +1345,7 @@
     <li><b>It needs the right date, in UTC.</b> That is world time, in which a new day begins in the American afternoon or evening. With the date alone, planes heard after midnight UTC can’t be matched, because only that day’s flights are loaded. If you also say when the recording began, to within six hours, the next day’s are used too.</li>
     <li><b>It covers the lower 48 states of the US,</b> and there only the planes that <a href="#sky">broadcast their position</a>. The others leave a line that nothing explains.</li>
     <li><b>It listens to low notes,</b> from 36 to 850&nbsp;hertz. When a filter has taken those out, <a href="#use">no plane is left to find</a>.</li>
-    <li><b>It hasn’t been tried with a phone.</b> None of the 67 recordings was made with one. A phone in a city hears less, and the planes it misses count against the right place.</li>
+    <li><b>It needs some quiet.</b> Crowds and music drown the planes. We tried 43 recordings that other people had made, 36 of them with phones in crowds. None was put at the right place, and one was put at a wrong one. Phones in quiet places have hardly been tried, and none of the 67 is known to come from a phone. Winter hasn’t been tried at all.</li>
   </ul>
 
   <div class="ours">
@@ -1565,7 +1565,7 @@
     <summary>In the program <span>two switches, and what they can’t do</span></summary>
     <div class="flow">
       <p>By itself <code>./locate</code> listens to the planes and to the hum. Two switches change that: <code>--no-hum</code> leaves the hum out, and <code>--birds</code> adds the birds. If the hum or the birds can’t say anything, the search goes on without them, and the answer says why. Your sound stays on your computer.</p>
-      <p><b>The hum.</b> For a new date the lines of the three grids are built first, from the data of earthquake stations. That takes up to 10&nbsp;minutes, once for each date. Then the hum clock needs about 15&nbsp;seconds. If you give the start to within 15&nbsp;seconds yourself, the hum isn’t asked, because it couldn’t tell more. If it finds a start, the search answers two questions: the usual one about the whole day and the whole country, and one about the starts within 15&nbsp;seconds of the hum’s, in the area of its grid. If both name the same place, the surer answer counts. If the first is sure of another place, the answer is “ambiguous” and names both. In all other cases the second one counts, with the best guess of the first beside it. So a wrong hum turns a sure answer into an “ambiguous” one: <a href="#wrong">what that costs</a>.</p>
+      <p><b>The hum.</b> For a new date the lines of the three grids are built first, from about 1.2&nbsp;GB of data that earthquake stations have recorded. That takes up to 10&nbsp;minutes, once for each date. Then the hum clock needs about 15&nbsp;seconds. If you give the start to within 15&nbsp;seconds yourself, the hum isn’t asked, because it can’t tell the time any better. If it finds a start, the search answers two questions: the usual one about the whole day and the whole country, and one about the starts within 15&nbsp;seconds of the hum’s, in the area of its grid. If both name the same place, the surer answer counts. If the first is sure of another place, the answer is “ambiguous” and names both. In all other cases the second one counts, with the best guess of the first beside it. So a wrong hum turns a sure answer into an “ambiguous” one: <a href="#wrong">what that costs</a>.</p>
       <p>For our hour the hum clock says 20:17:29 and a lead of 12.2, while this page gets 9.9. A recorder’s own clock runs a little fast or slow, which moves the whole line up or down. The hum clock tries 25 such errors for every start. The page takes the clock as right. To date a recording and nothing more, there is <code>python -m soundcues.hum recording.flac 2026-09-08</code>, called from the folder <code>sound-cues</code>.</p>
       <p>The hum can’t help if nothing electric is near the microphone, or if a phone has filtered the low sounds out. It needs the right date in UTC, and a recording that begins and ends on that day. Alaska, Hawaii and Quebec have grids of their own, which it doesn’t know.</p>
       <p><b>The birds.</b> The detector in the folder <code>bird-locate</code> names them with BirdNET. Then it asks for every place in the lower 48 states how often bird watchers report these birds there in that month. The answer is a region that holds the place about 9 times in 10. It rules nothing out. Say 1 in 10 of the wrong places lies in the region. Then a place inside is 9 times likelier than before, which is worth 2.2 <a href="#score">points</a>, and a place outside loses as much.</p>
@@ -1740,7 +1740,7 @@
     <div class="cols run">
       <div>
         <p><a href="../locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC, and a few minutes.</p>
-        <p>The first run for a date takes longer. It downloads the flights of that day. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB. It also works out how the hum of the power grids went that day, which takes up to 10&nbsp;minutes.</p>
+        <p>The first run for a date takes longer. It downloads the flights of that day. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB. For the hum of the power grids it fetches about 1.2&nbsp;GB more from earthquake stations, which takes up to 10&nbsp;minutes.</p>
         <p>At least two different propeller planes must have passed within a few kilometres, better four. So <a href="#long">record two hours or more</a> if you can. The recording must come from the lower 48 states of the US.</p>
         <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 7&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
         <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
@@ -1758,10 +1758,10 @@ cd Aircraft-Doppler-Geolocation
         <p id="switches">Whatever else is known leaves <a href="#luck">luck</a> fewer chances. The hum is on from the start. Switch on what else you have:</p>
         <fieldset class="extras">
           <legend class="sr">What else is known</legend>
-          <label class="toggle"><input type="checkbox" autocomplete="off" value="--start 2026-09-08T20:17:30 --tol 15"><span><b>When it began,</b> in UTC, and by how many seconds that may be off. To within 15, the hum isn’t needed</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" value="--start 2026-09-08T20:17:30 --tol 15"><span><b>When it began,</b> in UTC, and by how many seconds that may be off. To within 15, the hum isn’t asked</span></label>
           <label class="toggle"><input type="checkbox" autocomplete="off" checked value="--state NY"><span><b>The state</b> it was made in</span></label>
-          <label class="toggle"><input type="checkbox" autocomplete="off" checked data-off="--no-hum"><span><b>The hum</b> of the power grid, if the sound holds one. Without it, a new date is ready up to 10&nbsp;minutes sooner</span></label>
-          <label class="toggle"><input type="checkbox" autocomplete="off" value="--birds"><span><b>The birds,</b> if the file has 16,000 samples a second or more. Hearing them takes about a minute longer, and a few more the first time</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" checked data-off="--no-hum"><span><b>The hum</b> of the power grid, if the sound holds one. For a new date that is about 1.2&nbsp;GB to download and up to 10&nbsp;minutes to wait</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" value="--birds"><span><b>The birds,</b> if the file has 16,000 samples a second or more. That takes about a minute longer. The first time it also fetches about 400&nbsp;MB, in some 3&nbsp;minutes</span></label>
         </fieldset>
         <div class="cmd"><pre aria-live="polite"><code>./locate recording.flac 2026-09-08 <span>--state NY</span></code></pre></div>
         <p>What <a href="#hum">the hum</a> and <a href="#h-else">the birds</a> can tell, <a href="#clues">how much they help</a> and what happens when they are wrong, stands in the chapter about them.</p>
