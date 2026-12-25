@@ -82,7 +82,7 @@ with the planes was made smaller, that is `"birds_audio"`.
 | Takes | up to 10 minutes for a new date, then 15 s | 40 s for an hour of sound with four processor cores; 3 minutes more to set up the first time |
 
 Both are heard while the search listens for planes, so an hour of sound with both takes about 3 minutes in all, once
-the log of the day and the bird model are there. Plan for 6 GB of free memory: the birds take about 1.5 of it.
+the log of the day and the bird model are there. Plan for 7 GB of free memory: the birds take almost 2 of it.
 
 If one of them can't say anything, the search goes on without it, and the answer says why. The sound itself never leaves
 your computer.
