@@ -3,6 +3,7 @@ before, and read back with the points left on disk."""
 import gzip
 import io
 import json
+import os
 import tarfile
 from concurrent.futures import Future
 
@@ -81,6 +82,21 @@ def test_no_aircraft_in_the_box_leaves_nothing_behind(day):
     with pytest.raises(RuntimeError, match="no aircraft"):
         adsb.extract(DATE, BOX, workers=2)
     assert sorted(p.name for p in day.iterdir()) == ["day.tar.aa", "day.tar.ab"]
+
+
+def test_unfinished_files_are_named_after_the_process(day, monkeypatch):
+    """Two runs don't write into the same file, and flyby/ahead.py finds what a process that it stopped has left."""
+    def breaks_off(path, *_):
+        path.touch()
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(adsb, "_write_cache", breaks_off)
+    archive(day, [trace("abcdef", 9)])
+    with pytest.raises(OSError, match="full"):
+        adsb.extract(DATE, BOX, workers=2)
+    stem = adsb.cache_path(DATE, BOX).stem
+    assert sorted(p.name for p in day.iterdir()) == ["day.tar.aa", "day.tar.ab", f"{stem}.{os.getpid()}_pts.tmp",
+                                                     f"{stem}.{os.getpid()}_tmp.npz"]
 
 
 @pytest.mark.parametrize("save", [np.savez, np.savez_compressed])

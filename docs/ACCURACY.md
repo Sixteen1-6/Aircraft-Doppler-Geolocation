@@ -115,7 +115,8 @@ How to read this:
 - **Eight of the 40 are three hours long,** and 6 of the 23 come from them. The other 17 are an hour long or less.
 - **Two of the 22 hold the same sound,** 37 minutes of it, because one recorder had been taken for two. Neither was located.
   Without the copy it is 7 of 21.
-- **Two of the 40 run past midnight UTC,** where version 4 can't match planes. Neither was located.
+- **Two of the 40 run past midnight UTC,** where version 4.0 can't match planes. Neither was located. Version 4.4
+  [can](#past-midnight-utc), but it was not run on them.
 - **Version 3.3 was not run on these 67,** so they say nothing about how much better version 4 is. The 13 below do.
 
 ## The check: 13 recordings that were set aside
@@ -446,6 +447,32 @@ same recordings were asked again with the right state and other circles, by a ru
   to half an hour. With a wrong state none of 630 questions was "located". The 39 in the last row come from 3 of 210 different
   questions; with the state alone it was 2 of the 210.
 
+## Past midnight UTC
+
+The flight archive holds every UTC day by itself, and a UTC day ends at 7 or 8 pm in New York and at 4 or 5 pm in Los
+Angeles. Up to version 4.3 only the flights of the day on which a recording began were used. Every plane heard after
+midnight UTC then counted as one that fits nowhere. Since version 4.4 the first flights of the next day are used too, if the
+recording may run past midnight and its start is known to six hours or better. A flight that is under way at midnight is in
+both days, half of it in each, and is [put together again](../flyby/midnight.py).
+
+None of the build recordings runs past midnight. So for the test midnight was moved into the middle of each of them: the
+real day was cut in two there, and both parts were prepared like two days of the archive. The answers must be those that
+the same flights give without a cut. This rule was written down before anything was measured.
+
+| The 22 recordings it was built on, 44 questions | "Located" at the right place | At a wrong one |
+| --- | --- | --- |
+| the day without a cut | 26 | 0 |
+| cut in two and joined, as version 4.4 does it | 27 | 0 |
+| the first part alone, as versions 4.0 to 4.3 did it | 7 | 0 |
+
+All 26 places found without a cut were found again, less than 100 m from there. The 27th question is at the edge: without a
+cut the luck of its place is 0.022, just above the limit of 0.02, and 0.016 with other random planes. The rule counts such a
+question as "at the edge", not as passed, so 43 of 44 passed. This is a check that the change works, not a success rate.
+
+Beside it a real midnight, that between 6 and 7 April 2024. 674 flights were under way then, and 647 of them are whole
+again. The other 27 stay in two parts; all but one have a hole of 26 to 75 seconds in the data just then. In the two
+minutes before and after midnight, 99 of 100 positions are within 8 m of those made from both days at once.
+
 ## What it takes for granted
 
 - **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
@@ -457,7 +484,9 @@ same recordings were asked again with the right state and other circles, by a ru
   minutes flies much the same path. The one wrong "located" on the unused days got most of its points that way.
 - **The recording has no gaps.** If a webm or MP4 recording was interrupted, everything after the gap is taken to be
   earlier than it was.
-- **All planes fly on one UTC day.** Those after midnight UTC aren't loaded.
+- **With the date alone, all planes fly on one UTC day.** Those after midnight UTC are left out, because the next day is
+  another download. If the start is known to six hours or better, they are used
+  [as soon as the recording may run past midnight](#past-midnight-utc).
 
 ## Mistakes found on the way
 

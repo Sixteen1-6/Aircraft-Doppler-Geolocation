@@ -220,8 +220,10 @@ def read(file, workers=4):
 
         def column(c):
             name, steps = list(POINTS.items())[c]
-            k = whole.pop(name)
-            points[:, c] = (k.astype(np.int64) + (midnight * steps if name == "time" else 0)) / steps
+            points[:, c] = whole.pop(name)                     # in place: a copy of each column would need 1 GB more
+            if name == "time":
+                points[:, c] += midnight * steps
+            points[:, c] /= steps
             if name in UNKNOWN:
                 points[(gaps >> UNKNOWN.index(name)) & 1 == 1, c] = np.nan
 

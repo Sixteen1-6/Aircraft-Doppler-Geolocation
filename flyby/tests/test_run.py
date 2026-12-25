@@ -1,11 +1,12 @@
 """The whole run on the made-up world: outcome.json, the line, and the report page."""
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from conftest import LENGTH, PLACE, START, heard, points
+from conftest import LATE, LENGTH, PLACE, START, heard, points
 
-from flyby import area, engines, flights, ground, lines, listen, run, verdict
+from flyby import ahead, area, engines, flights, ground, lines, listen, run, verdict
 from flyby.units import to_map
 
 
@@ -26,6 +27,7 @@ def stand_in(monkeypatch, world, land):
     monkeypatch.setattr(lines, "find", lambda picture: made)
     monkeypatch.setattr(ground, "load", lambda data: land)
     monkeypatch.setattr(flights, "load", lambda data, date, ground: day)
+    monkeypatch.setattr(ahead, "start", lambda data, date, cores: None)
     return made
 
 
@@ -119,6 +121,75 @@ def test_planes_that_are_not_in_the_flights(stand_in, monkeypatch, tmp_path):
     out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run", None, AREA, cores=2)
     assert out["outcome"] != verdict.LOCATED
     assert bool(out["places"]) == (out["outcome"] == verdict.AMBIGUOUS)
+
+
+def test_past_midnight(stand_in, two_days, monkeypatch, tmp_path, capsys):
+    """A recording that runs into the next day is located by the planes of both."""
+    monkeypatch.setattr(flights, "load", lambda data, date, ground: two_days[int(date == "2023-11-15")])
+    out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run", [(LATE - 15, LATE + 15)], AREA, 2)
+    assert "those of 2023-11-15 until 00:35:00 among them" in capsys.readouterr().out
+    assert out["outcome"] == verdict.LOCATED and out["guess"]["planes"] == 4
+    assert out["guess"]["start_utc"] == "2023-11-14 23:42:28"
+
+
+def test_when_the_next_day_is_read(stand_in, two_days, monkeypatch, tmp_path, capsys):
+    """If the recording may run into it, but not with half a day of starts or more, whatever was asked before. If it
+    can't be had, the first day has to do."""
+    first, second, _ = two_days
+    date, after, read = "2023-11-14", "2023-11-15", []
+    days = {date: first, after: second}
+
+    def load(data, day, ground):
+        read.append(day)
+        if isinstance(days[day], Exception):
+            raise days[day]
+        return days[day]
+
+    monkeypatch.setattr(flights, "load", load)
+    monkeypatch.setattr(run, "Search", lambda day, *_: SimpleNamespace(day=day))
+    recording = run.Recording(tmp_path / "a.flac", date, tmp_path, 2)
+    assert not read
+
+    def look(starts, dates):
+        read.clear()
+        recording.prepare(run.question(date, starts))
+        assert read == dates
+        return recording.search.day, capsys.readouterr().out
+
+    late = [(LATE - 15, LATE + 15)]
+    day, said = look(None, [date])
+    assert day is first and "began after 23:30:00, say so with --start" in said
+    look([(40_000, 86_400)], [])
+    look([(50_000, 86_400)], [date, after])
+    look([(40_000, 80_000)], [date])
+    day, said = look(late, [date, after])
+    assert len(day.first) > len(first.first) and f"those of {after} until 00:35:00 among them" in said
+    look(late, [])
+    day, said = look([(40_000, 80_000)], [date])
+    assert day is first and after not in said and "--start" not in said
+    for error in FileNotFoundError(f"no archive for {after}"), RuntimeError("no aircraft inside the region"):
+        days[after] = error
+        day, said = look(late, [date, after])
+        assert day is first and f"the flights of {after} can't be had: {error}" in said
+        look(None, [date])
+    assert [name for name, *_ in recording.steps.done][2:6] == ["flights", "luck", "flights 2", "luck 2"]
+
+
+def test_the_flights_are_got_ready_during_the_listening(stand_in, monkeypatch, tmp_path):
+    done, date = [], "2023-11-14"
+
+    def note(name, gives=None):
+        return lambda *a: done.append(name) or gives
+
+    monkeypatch.setattr(ahead, "start", note("begin", SimpleNamespace(wait=note("wait"))))
+    monkeypatch.setattr(lines, "find", note("listen", stand_in))
+    monkeypatch.setattr(flights, "load", note("load", SimpleNamespace(first=[])))
+    monkeypatch.setattr(run, "Search", note("luck"))
+    recording = run.Recording(tmp_path / "a.flac", date, tmp_path, 2)
+    for _ in range(2):
+        recording.search = None
+        recording.prepare(run.question(date))
+    assert done == ["begin", "listen", "wait", "load", "luck", "load", "luck"]
 
 
 def test_wrong_day(tmp_path):

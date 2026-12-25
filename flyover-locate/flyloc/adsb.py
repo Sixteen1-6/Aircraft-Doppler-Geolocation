@@ -259,7 +259,7 @@ def extract(date, box, variant="prod", workers=None, archive=False):
     tf = tarfile.open(fileobj=stream, mode="r|")  # noqa: SIM115 - one streaming pass; _Concat closes the parts
     flights, pending, batch = [], [], []               # flights: every column but the points, and their number
     t0, n = time.time(), 0
-    raw = dst.with_name(dst.stem + "_pts.tmp")
+    raw = dst.with_name(f"{dst.stem}.{os.getpid()}_pts.tmp")
     print(f"  scanning {day_dir(date, variant).name} for region {box} with {workers} workers")
     with ProcessPoolExecutor(workers) as ex, open(raw, "wb") as points:
         def drain(limit):
@@ -285,7 +285,7 @@ def extract(date, box, variant="prod", workers=None, archive=False):
         raw.unlink()
         raise RuntimeError("no aircraft inside the region")
     lens = np.array([f[5] for f in flights])
-    tmp = dst.with_name(dst.stem + "_tmp.npz")
+    tmp = dst.with_name(f"{dst.stem}.{os.getpid()}_tmp.npz")
     # stored, not compressed: compressing about 4 GB took 182 s on one core, and read_cache could not map it
     _write_cache(tmp, {
         "box": np.array(box), "icao": np.array([f[0] for f in flights]), "reg": np.array([f[1] for f in flights]),
