@@ -153,7 +153,7 @@
     </ul>
     <div class="care">
       <h3>If you post recordings</h3>
-      <p>Low hums in the background can place a recording, even an hour of what sounds like nothing. This program only listens between 36 and 850&nbsp;Hz, so cutting everything below 850&nbsp;Hz removes what it uses. Leaving out the date makes any search like this one far harder.</p>
+      <p>Low hums in the background can place a recording, even an hour of what sounds like nothing. The safest way is to replace the sound. To keep it, cut everything below 2,000&nbsp;Hz with the steepest filter your sound editor has. After that, the program no longer found the place of the hour above. What stays can still tell the time and the region, through the hum of the power grid and the birds. Leaving out the date makes any search like this one far harder.</p>
       <p>We built this for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
     </div>
   </div>
@@ -171,10 +171,11 @@ cd Aircraft-Doppler-Geolocation
 ./locate recording.flac 2026-09-08</code></pre><button type="button" data-copy="cmd1">Copy</button></div>
       <p>If you know when it started, add the time and how many seconds it may be off:</p>
       <div class="cmd"><pre id="cmd2"><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre><button type="button" data-copy="cmd2">Copy</button></div>
+      <p>The program can also use the state, the hum of the power grid and the birds. <a href="how/#switches">Put your command together</a></p>
     </div>
     <div>
       <p class="links"><a class="go" href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/archive/refs/heads/main.zip">Download the code</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation">See it on GitHub</a></p>
-      <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 4&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
+      <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 5&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
     </div>
   </div>
 </section>

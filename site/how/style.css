@@ -174,11 +174,12 @@ figcaption { color: var(--soft); margin-top: 12px }
 .more summary:hover { text-decoration: underline; text-underline-offset: 4px }
 .more > div { padding: 6px 0 34px }
 /* It opens with a short movement: what is in it stands in a grid row that grows from nothing to all of it. Older browsers
-   don't know ::details-content and open it at once, and so do the switch for all the maths (main.js) and less motion. */
+   don't know ::details-content and open it at once, and so do the switch for all the maths (main.js), less motion, and a
+   link to something in it: otherwise the browser scrolls along while it grows, and stops too far down. */
 @media (prefers-reduced-motion: no-preference) {
   .more::details-content { display: grid; grid-template: minmax(0, 0fr) / minmax(0, 1fr); align-items: start; overflow-y: clip; opacity: 0; transition: grid-template-rows .2s ease-out, opacity .2s, content-visibility .2s allow-discrete }
   .more[open]::details-content { grid-template-rows: minmax(0, 1fr); opacity: 1 }
-  .atonce .more::details-content { transition: none }
+  .atonce .more::details-content, .more:has(:target)::details-content { transition: none }
 }
 .more h4 { margin: 26px 0 8px }
 .more > div > h4:first-child { margin-top: 6px }
