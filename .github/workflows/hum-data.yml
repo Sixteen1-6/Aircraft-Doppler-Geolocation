@@ -74,7 +74,8 @@ jobs:
         run: |
           nohup es login > login.txt 2>&1 &
           for _ in $(seq 60); do
-            link=$(grep -o 'https://login.earthscope.org/activate[^ ]*' login.txt | head -1) && break
+            link=$(grep -o 'https://login.earthscope.org/activate[^ ]*' login.txt | head -1)
+            [ -n "$link" ] && break
             sleep 1
           done
           [ -n "$link" ] || { cat login.txt; exit 1; }
@@ -96,7 +97,10 @@ jobs:
           TRIAL: ${{ needs.plan.outputs.trial }}
         run: |
           for job in $(seq 0 $((JOBS - 1))); do
-            for _ in $(seq 120); do gh run download "$GITHUB_RUN_ID" -n "lock-$job" -D "lock-$job" 2> /dev/null && break; sleep 5; done
+            for _ in $(seq 120); do
+              gh run download "$GITHUB_RUN_ID" -n "lock-$job" -D "lock-$job" 2> /dev/null && break
+              sleep 5
+            done
           done
           if [ "$TRIAL" = yes ]; then echo -n none > pass; else es user get-access-token | tr -d '[:space:]' > pass; fi
           openssl cms -encrypt -aes256 -binary -outform DER -in pass -out pass.cms lock-*/lock.pem
@@ -136,7 +140,12 @@ jobs:
       - run: pip install numpy scipy
       - name: Wait for the pass
         run: |
-          for _ in $(seq 180); do gh run download "$GITHUB_RUN_ID" -n pass 2> /dev/null && break; sleep 10; done
+          for _ in $(seq 180); do
+            gh run download "$GITHUB_RUN_ID" -n pass 2> /dev/null && break
+            said=$(gh run view "$GITHUB_RUN_ID" --json jobs -q '.jobs[] | select(.name == "sign-in") | .conclusion')
+            case "$said" in failure | cancelled | skipped) echo "Nobody signed in"; exit 1 ;; esac
+            sleep 10
+          done
           openssl cms -decrypt -inform DER -in pass.cms -recip lock.pem -inkey "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/pass"
           echo "::add-mask::$(cat "$RUNNER_TEMP/pass")"
       - name: Load, build and store
