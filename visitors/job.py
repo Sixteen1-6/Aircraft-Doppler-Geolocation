@@ -239,7 +239,7 @@ def told(name, listen):
 run.Steps = Steps
 with open(sys.argv[1], encoding="utf-8") as f:
     known = json.load(f)
-if "hum" in known or "birds" in known:
+if known.get("hum") or "birds" in known:
     from soundcues import hints
     hints.from_hum, hints.from_birds = told("hum", hints.from_hum), told("birds", hints.from_birds)
 runpy.run_path({str(original)!r}, run_name="__main__")
@@ -317,7 +317,8 @@ def search(folder, data, patience=PATIENCE, tell=None):
     results = data / "results" / name
     known = dict(audio="recording.wav", date=request["date"], start_utc=request["start"], tol_s=request["tol"],
                  name=name)
-    known |= {k: request[k] for k in ("state", "hum", "birds") if k in request}
+    known |= {k: request[k] for k in ("state", "birds") if k in request}
+    known["hum"] = "hum" in request            # ./locate would use it if nothing were said, but the visitor decides
     clues, logs = [k for k in ("hum", "birds") if k in request], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
     if "birds" in request:
         if not birds_as_wav(folder):

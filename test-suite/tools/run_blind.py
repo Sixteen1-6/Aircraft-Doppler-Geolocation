@@ -9,10 +9,11 @@
     python test-suite/tools/run_blind.py --jobs 2 --threads 4     fix the sizing yourself
     python test-suite/tools/run_blind.py --engine v3.3            the search before flyby/
 
-Each clip runs once as `./locate CLIP DATE --name CLIP_TAG` (the audio and its UTC date, nothing else), so the run is
-exactly what a single ./locate run would do. Only the speed settings differ between machines: how many clips run at
-once (jobs) and how many cores each clip uses (threads: ./locate's --cores, or v3.3's STEP4_WORKERS), which changes
-no result.
+Each clip runs once as `./locate CLIP DATE --no-hum --name CLIP_TAG` (the audio and its UTC date, nothing else), so the
+run is exactly what that single ./locate run would do. --no-hum, because the blind tests ask about the date alone, and
+because the clips of one date would all work out the pitch of the power grid at once. Only the speed settings differ
+between machines: how many clips run at once (jobs) and how many cores each clip uses (threads: ./locate's --cores, or
+v3.3's STEP4_WORKERS), which changes no result.
 
 What it does, in order:
   1. refuses to start if the environment holds an answer key, a start time or a frozen setting (the names ./locate
@@ -419,7 +420,7 @@ def check_clip(clip, folder):
 def locate_cmd(uv, clip, folder, name, data, engine=DEFAULT_ENGINE, threads=None):
     audio = str(folder / clip["file"])
     base = [uv, "run", "--script", str(REPO / "locate")] if uv else [str(REPO / "locate")]
-    how = ["--engine", OLD] if engine == OLD else ["--cores", str(threads)] if threads else []
+    how = ["--engine", OLD] if engine == OLD else [*(["--cores", str(threads)] if threads else []), "--no-hum"]
     return base + [audio, clip["date_utc"], "--name", name, "--data", str(data), *how]
 
 

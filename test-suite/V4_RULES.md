@@ -294,7 +294,7 @@ start, before the first search: it hands the same program fewer recordings at a 
 after two hours.
 
 Points 1 to 4 were kept. **Point 5 was not:** 7 more, but only 1 of them among TS72-TS111. The hum alone added 6, 1 of them
-there, the birds 1, none there.
+there, the birds 1, none there. The owner of the project then decided that the hum is on from the start all the same.
 [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds) has the numbers. The records aren't
 published, because they would give the places away.
 
@@ -374,3 +374,10 @@ together and 7 by at least one file alone, so 3 gained and none lost, and none w
 asked again, and none of their answers turned. With everything cut 5.25 seconds later 11 were located together and 7 by
 at least one file alone, so 4 gained and none lost, and none wrong. Of the places located together 2 came in and 1 went
 out. These are the same 20 recordings, so it's a second draw and not 20 new ones.
+
+## Version 4.6: the hum is on from the start
+
+Version 4.6 uses the hum of the power grid unless it is turned off. The search is that of 4.5, and with `--no-hum` every
+answer is the same. It has no rule of its own: the owner of the project decided it on 2026-12-25, although the hum alone
+didn't pass [point 5 above](#the-second-run-on-the-sealed-recordings). `run_blind.py` runs every clip with `--no-hum`, so
+that a later blind test from the date alone asks the same question as the first one.

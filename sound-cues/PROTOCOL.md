@@ -375,3 +375,19 @@ the wrong birds are in [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with
 minute off, at least one of them by its own fault. So the command now gives a tolerance of 15 s, as the search does, and a
 chance of 0.06 (2 of 35) that the start is farther off. Before, it gave 10 s and a chance of at least 1 in 1,000, which came
 from logs that can't match and was far too good. How the clock finds a start, and when it gives one, has not changed.
+
+### The hum is on from the start, 2026-12-25
+
+The fifth rule was not kept, by the hum alone neither: 6 more, but 1 where 2 were needed. After hearing this result the
+owner of the project decided that the hum is used all the same unless `--no-hum` turns it off, and the birds only with
+`--birds`. This is a choice, not the outcome of a rule, and no recordings are left on which it could be tested. How the
+hum and the birds are used has not changed. New is only when the hum isn't asked by itself: if the start is given to
+within 15 s, which is all that it could tell, and with several files. And each of them has a time limit now, 12 minutes
+for the log of the day and 20 for the birds, after which the search goes on without it. The logs are made as before,
+with two changes. More stations than the known ones are looked for only if these cover less than half of the day.
+Before, that was done below 95 % or three stations, which on most days meant to listen to 200 more in Texas. On 16 days,
+3 of them days of practice recordings, that brought neither more of the day nor more stations that agree. The other
+change is what happens when a data centre fails: until now a failed download counted as "no sound there" for good, and
+so could spoil the log of a day. Now it is tried again the next time, unless the log is good without it (95 % of the
+day, by three stations or more). A centre that fails 12 times in a row, or says that the day's allowance is used up,
+isn't asked any more. None of the logs that the results above rest on was built again.
