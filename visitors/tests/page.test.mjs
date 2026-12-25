@@ -65,8 +65,10 @@ test("times when the flight records have almost nothing", () => {
   for (const time of ["06:30", "14:10"]) assert.equal(ask({date: "2026-08-09", time, tol: 300}).notes.length, 0);
 });
 
-test("a recording that runs past the end of the flight day gets a note", () => {
-  assert.match(ask({time: "19:45", tol: 60}).notes[0], /can't be matched/);
+test("a recording that runs past the end of the flight day gets a note only if the next day's flights aren't there", () => {
+  assert.deepEqual(ask({time: "19:45", tol: 60}).notes, []);
+  assert.match(ask({date: "2026-12-22", time: "18:45", tol: 60}).notes[0], /can't be matched yet/);
+  assert.match(ask({date: "2026-05-05", time: "19:45", tol: 60}).problem, /almost nothing/);        // the next day is missing
 });
 
 test("lengths", () => {
