@@ -47,6 +47,7 @@ BLOCK = 256                                    # samples that share a scale (loc
 SHORTEST, LONGEST = 15 * 60, 120 * 60          # s, as on the page (when.js)
 BIGGEST = postman.BIGGEST                      # bytes
 BIRDS = 5_500_000                              # bytes: ten minutes for the birds are 4.9 million
+HUM = 15                                       # s: who knows the start so well needs no hum (TOL in ./locate)
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
 LISTED = 15                                    # places that the answer lists, best first
 STEP = "step: "                                # begins the lines in which the search says how far it is
@@ -247,6 +248,11 @@ runpy.run_path({str(original)!r}, run_name="__main__")
     return script
 
 
+def for_visitors(text):
+    """What ./locate says, without the parts that name one of its options: a visitor has no command line."""
+    return " ".join(s for s in re.split(r"(?<=[.;]) ", text) if not re.search(r"--\w", s)).removesuffix(";")
+
+
 def steps(said):
     """What the search has said about its steps: dict(done=[[name, what came out of it, seconds], ...], open={name: when
     it began}). More than one can be open: the hum and the birds are heard beside the others."""
@@ -258,7 +264,7 @@ def steps(said):
                 now[name] = more[0]
             else:
                 now.pop(name, None)
-                done.append([name, more[0] if name != "report" else "", more[1]])
+                done.append([name, for_visitors(more[0]) if name != "report" else "", more[1]])
     return dict(done=done, open=now)
 
 
@@ -318,12 +324,17 @@ def search(folder, data, patience=PATIENCE, tell=None):
     known = dict(audio="recording.wav", date=request["date"], start_utc=request["start"], tol_s=request["tol"],
                  name=name)
     known |= {k: request[k] for k in ("state", "birds") if k in request}
-    known["hum"] = "hum" in request            # ./locate would use it if nothing were said, but the visitor decides
-    clues, logs = [k for k in ("hum", "birds") if k in request], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
+    known["hum"], notes = "hum" in request, []  # ./locate would use it if nothing were said, but the visitor decides
+    if known["hum"] and request["tol"] <= HUM:
+        known["hum"] = False
+        notes.append("The mains hum was not asked: it can't tell the start any better than you did.")
     if "birds" in request:
-        if not birds_as_wav(folder):
-            return dict(asked, outcome="failed", reason="the piece for the birds can't be read", log="")
-        known["birds_audio"] = "birds.wav"
+        if birds_as_wav(folder):
+            known["birds_audio"] = "birds.wav"
+        else:                                  # the planes matter most: it goes on without the birds
+            del known["birds"]
+            notes.append("The birds could not be used: the pieces of sound for them can't be read.")
+    clues, logs = [k for k in ("hum", "birds") if known.get(k)], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
     (folder / "input.json").write_text(json.dumps(known))
     command = ["uv", "run", "--script", str(program(data)), str(folder / "input.json"), "--data", str(data)]
     log = folder / "log.txt"
@@ -348,7 +359,8 @@ def search(folder, data, patience=PATIENCE, tell=None):
         near = named(found["guess"], data) if found["outcome"] == "located" else None
         both = found["places"] if "contradict" in found["reason"] else None        # the planes' place, the hum's
         return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
-                    outside=found.get("outside"), notes=found.get("notes", []), both=both, luck=found["luck"],
+                    outside=found.get("outside"), both=both, luck=found["luck"],
+                    notes=notes + [for_visitors(x) for x in found.get("notes", [])],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:

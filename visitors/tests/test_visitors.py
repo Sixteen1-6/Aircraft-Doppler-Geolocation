@@ -263,7 +263,7 @@ def test_what_else_is_known_is_passed_on(pem, program, tmp_path):
     chirp = tmp_path / "chirp.ogg"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=4000:duration=3", "-c:a", "libopus", chirp],
                    check=True)
-    job.open_blob(locked(pem, state="New York", hum=True, piece=chirp.read_bytes()), tmp_path / "r", pem)
+    job.open_blob(locked(pem, state="New York", tol=60, hum=True, piece=chirp.read_bytes()), tmp_path / "r", pem)
     a = job.search(tmp_path / "r", tmp_path / "data")
     with wave.open(str(tmp_path / "r" / "birds.wav")) as w:
         assert (w.getframerate(), w.getnchannels()) == (16000, 1) and w.getnframes() == pytest.approx(48000, abs=400)
@@ -272,12 +272,14 @@ def test_what_else_is_known_is_passed_on(pem, program, tmp_path):
     assert a["notes"] == ["The hum fits 19:17:31 UTC.", "No birds."] and a["both"] is None and "reply" not in a
 
 
-def test_a_damaged_piece_for_the_birds_is_answered(pem, program, tmp_path):
+def test_a_damaged_piece_for_the_birds_leaves_the_planes(pem, program, tmp_path):
     if not shutil.which("ffmpeg"):
         pytest.skip("ffmpeg is not installed")
-    job.open_blob(locked(pem, piece=b"OggS and nothing else"), tmp_path / "r", pem)
+    job.open_blob(locked(pem, tol=60, hum=True, piece=b"OggS and nothing else"), tmp_path / "r", pem)
     a = job.search(tmp_path / "r", tmp_path / "data")
-    assert a["outcome"] == "failed" and a["reason"] == "the piece for the birds can't be read"
+    asked = a["run"]["asked"]
+    assert a["outcome"] == "located" and asked["hum"] and not {"birds", "birds_audio"} & set(asked)
+    assert a["notes"][0] == "The birds could not be used: the pieces of sound for them can't be read."
 
 
 RUN = '''class Steps:
@@ -330,6 +332,25 @@ run.locate()
     assert half["done"] == [] and list(half["open"]) == ["lines"] and 0 <= time.time() - half["open"]["lines"] < 60
 
 
+def test_who_knows_the_start_needs_no_hum(pem, program, tmp_path):
+    assert f"\nTOL = {job.HUM}.0 " in (Path(__file__).parents[2] / "locate").read_text()
+    for tol, asked, notes in ((15, False, "The mains hum was not asked"), (16, True, "The hum fits 19:17:31 UTC.")):
+        shutil.rmtree(tmp_path / "data" / "results", ignore_errors=True)
+        job.open_blob(locked(pem, tol=tol, hum=True), tmp_path / "r", pem)
+        a = job.search(tmp_path / "r", tmp_path / "data")
+        assert a["run"]["asked"]["hum"] is asked and a["notes"][0].startswith(notes)
+
+
+def test_a_visitor_reads_nothing_about_options():
+    text = "The mains hum could not be used: it took more than 12.5 minutes."
+    assert job.for_visitors(text + " The next run goes on, and --no-hum does without it.") == text
+    assert job.for_visitors(text) == text and job.for_visitors("It fits -- twice.") == "It fits -- twice."
+    assert job.for_visitors("9 flights; if it began after 11 PM, say so with --start, and more are used") == "9 flights"
+    assert job.for_visitors("9 fly-overs heard") == "9 fly-overs heard" and job.for_visitors("") == ""
+    said = f'\n{job.STEP}["hum", "No. Use --birds.", 3]\n'
+    assert job.steps(said)["done"] == [["hum", "No.", 3]]
+
+
 def test_steps_can_go_on_beside_each_other():
     lines = [["hum", 100.0], ["listen", 100.5], ["listen", "an hour", 4], ["search 2", 105.0], ["hum", "noon", 6]]
     said = "\n\n".join(["Listening ...", *(job.STEP + json.dumps(x) for x in lines), ""])
@@ -350,6 +371,7 @@ def test_the_visitor_hears_of_each_step(pem, program, tmp_path):
     assert heard and all(n == name and b"heard" not in b for n, b in heard)
     last = node("open", answer=base64.b64encode(heard[-1][1]).decode(), reply=REPLY)
     assert last["done"][0] == ["lines", "9 fly-overs heard", 1.5] and last["open"] == []
+    assert last["clues"] == []                 # neither was ticked, so the page shows no step for them
 
 
 def test_an_example_names_no_plane():

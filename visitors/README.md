@@ -100,20 +100,23 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   wrong state the answer is never the right place. If the right one stands out in the whole country, or explains the
   same planes better, the page shows it; otherwise it only says "not located". The state is locked with the recording,
   so nobody else reads it.
-- **The hum of the power lines:** optional, `"hum"` for `./locate`, which would use it if nothing were said, so `job.py`
-  always says yes or no. It uses the sound that is sent anyway, and puts the
-  power grids' records of that day together from public seismometers, which takes 4 to 10 minutes. The data centres see
-  that a computer asks for that day. Don't keep those records in GitHub's cache: its name and time would show everyone
-  which day a visitor recorded. What the hum changes, for better and worse, is in
+- **The hum of the power lines:** ticked from the start, and a visitor can untick it; `"hum"` for `./locate`, which
+  would use it if nothing were said, so `job.py` always says yes or no. It says no if the start is known to 15 seconds,
+  because the hum tells it no better. It uses the sound that is sent anyway, and puts the power grids' records of that
+  day together from public seismometers, which takes 2 to 10 minutes. The data centre gives each internet address a
+  limited amount a day, and GitHub's computers may share theirs. After 12 minutes the search goes on with the records
+  that are there, or without the hum if there are none, and the answer says so. The data centres see that a computer
+  asks for that day. Don't keep those records in GitHub's cache: its name and time would show everyone which day a
+  visitor recorded. What the hum changes, for better and worse, is in
   [`sound-cues/`](../sound-cues/README.md#what-they-change). It can't date a recording that runs past midnight UTC.
-- **The birds:** optional, `"birds"` for `./locate`. They sing above what is sent for the planes, so the page adds up to
-  ten pieces of one minute, spread evenly over the recording, at 16,000 samples a second (`birds.js`; Opus at 64 kbit/s,
-  4.9 MB). Beside a recording of two hours there is room for six. **Speech in them can be understood,** so this is off
-  unless it is ticked, and the page says it there. `job.py` turns the pieces into a wav file with ffmpeg, which may read
-  them only as Ogg, because they come from a stranger. The search asks [GBIF](https://www.gbif.org/) where and when in the
-  year the kinds of birds that it heard are seen; that names neither the day nor a place. **The website doesn't offer
-  this tick for now,** because the birds help little: in the blind test they added 1 recording to 23 of 67. `"birds": true`
-  in `setup.json` shows it. On one computer (below) it is always there.
+- **The birds:** only if a visitor ticks them; `"birds"` for `./locate`. They sing above what is sent for the planes, so
+  the page adds up to ten pieces of one minute, spread evenly over the recording, at 16,000 samples a second
+  (`birds.js`; Opus at 64 kbit/s, 4.9 MB). Beside a recording of two hours there is room for six. **Speech in them can
+  be understood,** so this is off unless it is ticked, and the page says it there and once more above the button that
+  sends. In the blind test the birds added 1 recording to 23 of 67. If the pieces can't be made or read, the search goes
+  on without them, and the answer says so. `job.py` turns the pieces into a wav file with ffmpeg, which may read them
+  only as Ogg, because they come from a stranger. The search asks [GBIF](https://www.gbif.org/) where and when in the
+  year the kinds of birds that it heard are seen; that names neither the day nor a place.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
 - **Start time:** optional, with a give or take. Only then does the page ask for the time zone, because the flights are
