@@ -15,7 +15,7 @@ import numpy as np
 from . import VERSION, match, solve
 from .ground import ear_height
 from .lines import LONG, SHIFTS, SIDE
-from .listen import FREQUENCY
+from .listen import FREQUENCY, HOP
 from .units import SOUND, cos_lat, to_degrees
 
 AROUND = 10_000.0              # m: the map shows the planes this close to the place
@@ -29,7 +29,8 @@ LISTED = 12                    # places in the table
 class Evidence:
     """What the search found, for the report."""
     search: object             # run.Search
-    picture: np.ndarray
+    pictures: list             # of what was listened to in one piece, search.sound says when
+    files: list                # [(name, s after the first one), ...]
     places: solve.Places
     heard: int                 # fly-overs, also those beyond the ones that were compared
     wrong: np.ndarray          # the points of the places that luck was judged by
@@ -46,12 +47,16 @@ def _png(ink):
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
 
 
-def _recording(picture):
-    """The whole recording, low pitches at the bottom: each cell the mean of a few columns, in standard deviations."""
-    n = max(1, math.ceil(len(picture) / WIDEST))
-    p = picture[:len(picture) // n * n].reshape(-1, n, picture.shape[1]).mean(1) * math.sqrt(n)
-    p = (p[:, :p.shape[1] // 2 * 2].reshape(len(p), -1, 2).sum(2)) / math.sqrt(2)
-    return _png((p.T[::-1] - 1.0) / 6)
+def _recording(pictures, begun):
+    """The whole recording, low pitches at the bottom: each cell the mean of a few columns, in standard deviations.
+    Where nothing was recorded it stays empty. begun: when each picture begins, s"""
+    first, half = [round(s / HOP) for s in begun], pictures[0].shape[1] // 2
+    columns = first[-1] + len(pictures[-1])
+    n = math.ceil(columns / WIDEST)
+    page = np.zeros((math.ceil(columns / n), half), np.float32)
+    for k, p in zip(first, pictures):
+        np.add.at(page, (k + np.arange(len(p))) // n, p[:, :2 * half].reshape(-1, half, 2).sum(2) / math.sqrt(2 * n))
+    return _png((page.T[::-1] - 1.0) / 6)
 
 
 def _name(day, flight):
@@ -105,7 +110,9 @@ def _data(out, evidence, steps):
         return data
     search, places = evidence.search, evidence.places
     points = [*places.value[:1], *np.sort(evidence.wrong)[::-1]] if evidence.more else places.value
-    data.update(length=search.length, picture=_recording(evidence.picture), heard=evidence.heard,
+    sound = match.stretches(search.length)
+    data.update(length=float(sound[-1, 1]), picture=_recording(evidence.pictures, sound[:, 0]), heard=evidence.heard,
+                files=evidence.files if len(evidence.files) > 1 or evidence.files[0][1] else [],
                 low=float(FREQUENCY[0]), high=float(FREQUENCY[-1]), more=evidence.more,
                 values=[round(float(x), 2) for x in points[:100]])
     if not len(places):

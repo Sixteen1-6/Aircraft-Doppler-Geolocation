@@ -12,7 +12,22 @@ from dataclasses import dataclass, replace
 import numba
 import numpy as np
 
-from . import VERSION, ahead, engines, flights, ground, lines, listen, match, midnight, report, solve, sweep, verdict
+from . import (
+    VERSION,
+    ahead,
+    engines,
+    files,
+    flights,
+    ground,
+    lines,
+    listen,
+    match,
+    midnight,
+    report,
+    solve,
+    sweep,
+    verdict,
+)
 from . import area as areas
 from .flights import MIDNIGHT
 from .units import to_degrees
@@ -109,7 +124,8 @@ class Search:
         self.sky = match.Sky(day.flight, day.t, day.y, day.x, day.h, day.vy, day.vx, day.vz, day.order, day.cell_start,
                              day.cell_t, land, kind)
         self.notes = match.engine_worth(day, kind)
-        self.tables = match.worth(match.luck(day, self.sky, match.as_arrays(self.lines)), length, self.kept)
+        self.tables = match.worth(match.luck(day, self.sky, match.as_arrays(self.lines)),
+                                  np.diff(match.stretches(length)).sum(), self.kept)
 
     def places(self, windows, need, parts):
         """The best places for the starts in the windows, best first, in each of these _parts(): {name: Places}. need:
@@ -228,31 +244,56 @@ class Answer:
 
 class Recording:
     """A recording that was listened to. The flights are read for the first question; those of a new date are got ready
-    during the listening. cores: how many to use, None: all."""
+    during the listening. audio: the file, or a list of files from one device in one place, which are one recording with
+    holes; the date and every start are those of the first one. began: when each of these files began by the device's
+    clock, datetimes, None: the files say it. cores: how many to use, None: all."""
 
-    def __init__(self, audio, date, data, cores=None):
+    def __init__(self, audio, date, data, cores=None, began=None):
         all_cores, self.steps = numba.config.NUMBA_NUM_THREADS, Steps()
         self.cores = min(cores or all_cores, all_cores)
         numba.set_num_threads(self.cores)
-        self.audio, self.date, self.data, self.search, self.late, self.also = audio, date, data, None, False, {}
+        self.date, self.data, self.search, self.late, self.also = date, data, None, False, {}
         self.ahead = ahead.start(data, date, self.cores)
 
         self.steps.begin("listen", "Listening")
-        sound = listen.read(audio)
-        self.length = len(sound) / listen.RATE
-        self.picture = listen.picture(sound)
-        del sound
-        self.steps.end(f"{self.length / 60:.0f} minutes of sound drawn as a picture: {listen.PITCHES} pitches, two "
-                       "columns a second")
+        paths = audio if isinstance(audio, list) else [audio]
+        line, says = files.line_up(paths, [listen.read(path) for path in paths], began)
+        pieces = files.pieces(line)
+        self.sound = [(begun, begun + len(x) / listen.RATE) for begun, x in pieces]      # what is listened to, s
+        self.files = [(path.name, after) for path, after, _ in line if any(a <= after < b for a, b in self.sound)]
+        self.audio = ", ".join(path.name + ("" if (path.name, after) in self.files else " (too short, left out)")
+                               for path, after, _ in line)
+        if len(line) > 1:
+            self._tell(line, says)
+        self.pictures = [listen.picture(x) for _, x in pieces]
+        heard, self.end = sum(b - a for a, b in self.sound), self.sound[-1][1]
+        self.steps.end(f"{heard / 60:.0f} minutes of sound"
+                       + (f" within {self.end / 60:.0f} minutes" if len(line) > 1 else "")
+                       + f" drawn as a picture: {listen.PITCHES} pitches, two columns a second")
+        del line, pieces
 
         self.steps.begin("lines", "Looking for planes that pass: lines in the picture that fall")
-        self.lines = lines.find(self.picture)
+        self.lines = lines.together([(lines.find(p), a, b - a) for p, (a, b) in zip(self.pictures, self.sound)])
         self.steps.end(f"{len(self.lines)} fly-overs heard"
                        + (f", the {lines.MOST} clearest are used" if len(self.lines) > lines.MOST else ""))
         for n, x in enumerate(self.lines[:lines.MOST], 1):
             s = np.flatnonzero(x.strength)
             note = f", note {x.spacing:.0f} Hz" if x.spacing > 0 else ""
-            print(f"    {n:2d}. at {int(x.t) // 60}:{int(x.t) % 60:02d}, followed for {s[-1] - s[0]} s{note}")
+            print(f"    {n:2d}. at {self._when(x.t)}, followed for {s[-1] - s[0]} s{note}")
+
+    def _tell(self, line, says):
+        """Prints when each file began, so that a wrong time can be seen. line, says: from files.line_up()"""
+        for n, (path, after, sound) in enumerate(line, 1):
+            print(f"    {n:2d}. {path.name}, {len(sound) / listen.RATE / 60:.0f} min"
+                  + (f", began {clock(after)} after the first" if n > 1 else "")
+                  + ("" if (path.name, after) in self.files else ", too short and left out"))
+        if says:
+            print(f"    {says} when they began. If that is wrong, give --began")
+
+    def _when(self, t):
+        """A moment of the recording, in words. t: s after its start"""
+        name, after = [f for f in self.files if f[1] <= t or f is self.files[0]][-1]
+        return f"{int(t - after) // 60}:{int(t - after) % 60:02d}" + (f" in {name}" if len(self.files) > 1 else "")
 
     def together(self, questions):
         """From now on each sweep looks for the areas of all these Questions at once. ask() gives the same answers, but
@@ -265,7 +306,7 @@ class Recording:
         only the allowed starts matter. If the recording may run past midnight UTC, the first flights of the next day
         are used as well. With the date alone, or half a day of allowed starts, that is unlikely, and it takes another
         download, so then they are left out."""
-        may_be_late = q.windows[-1][1] + self.length > MIDNIGHT
+        may_be_late = q.windows[-1][1] + self.end > MIDNIGHT
         late = may_be_late and _room(q.windows) < HALF_DAY
         if self.search and late == self.late:
             return
@@ -278,23 +319,23 @@ class Recording:
         if late:
             day, more = self._and_the_next(day, land)
         elif may_be_late:
-            more = (f"; if the recording began after {clock(MIDNIGHT - self.length)}, say so with --start, and the "
+            more = (f"; if the recording began after {clock(MIDNIGHT - self.end)}, say so with --start, and the "
                     "next day's are used too")
         self.steps.end(f"{len(day.first):,} flights of propeller planes, helicopters and planes of unknown type{more}")
 
         self.steps.begin("luck", "Measuring luck: random planes of the day against every fly-over")
-        self.search, self.late = Search(day, land, self.lines, self.length, self.cores), late
+        self.search, self.late = Search(day, land, self.lines, self.sound, self.cores), late
         self.steps.end(f"{match.PLANES:,} random planes tried")
 
     def _and_the_next(self, day, land):
         """The day and as much of the next one as the recording may hold, and in words what to know about that."""
         after = (dt.date.fromisoformat(self.date) + dt.timedelta(days=1)).isoformat()
         try:
-            both = midnight.join(day, flights.load(self.data, after, land), MIDNIGHT + self.length + LATER)
+            both = midnight.join(day, flights.load(self.data, after, land), MIDNIGHT + self.end + LATER)
         except (OSError, RuntimeError) as e:            # no archive, or one without a single plane
             return day, (f"; planes heard after midnight stay unexplained, because the flights of {after} can't be "
                          f"had: {e}")
-        return both, f", those of {after} until {clock(self.length + LATER)} among them"
+        return both, f", those of {after} until {clock(self.end + LATER)} among them"
 
     def ask(self, q: Question):
         """The Answer. A second question costs only its own search, unless one of the two needs the next day too."""
@@ -309,12 +350,12 @@ class Recording:
                        + (f"; luck judged by {found.more}" if found.more else "")
                        + (f"; {q.likely.name} isn't used, because it says nothing about where in {q.area.name}"
                           if q.likely and q.area and not found.points else ""))
-        evidence = report.Evidence(self.search, self.picture, found.places, len(self.lines), found.verdict.wrong,
-                                   found.more)
+        evidence = report.Evidence(self.search, self.pictures, self.files, found.places, len(self.lines),
+                                   found.verdict.wrong, found.more)
         return Answer(self._outcome(q, found.verdict, found), evidence)
 
     def _outcome(self, q, v, found=None):
-        out = dict(engine=f"flyby {VERSION}", audio=self.audio.name, date=self.date, **q.asked, outcome=v.outcome,
+        out = dict(engine=f"flyby {VERSION}", audio=self.audio, date=self.date, **q.asked, outcome=v.outcome,
                    reason=v.reason, luck=v.luck if math.isfinite(v.luck) else None, compared_with=len(v.wrong),
                    share=v.share, lead=v.lead, places=[], guess=None, outside=None)
         if found:
@@ -333,19 +374,24 @@ class Recording:
         outcome. notes: sentences for the reader, such as where a clue came from."""
         folder.mkdir(parents=True, exist_ok=True)
         out = dict(answer.outcome, notes=list(notes), line=line(answer.outcome))
+
+        def keep():
+            out["seconds"] = {name: s for name, _, _, s in self.steps.done}
+            (folder / "outcome.json").write_text(json.dumps(out, indent=1) + "\n")
+
+        keep()                                         # first of all: nothing in the page shall cost the answer
         self.steps.begin("report", "Writing the report")
         page = report.write(folder / "report", out, answer.evidence, self.steps.done[:-1])
         self.steps.end(str(page))
-        out["seconds"] = {name: s for name, _, _, s in self.steps.done}
-        (folder / "outcome.json").write_text(json.dumps(out, indent=1) + "\n")
+        keep()                                         # now with the time that the page took
         return out
 
 
-def locate(audio, date, data, folder, starts=None, area=None, cores=None, state=None):
+def locate(audio, date, data, folder, starts=None, area=None, cores=None, state=None, began=None):
     """Finds where and when a recording was made, writes outcome.json and the report into `folder`, and returns the
-    outcome. starts, area, state: see question(). cores: how many to use, None: all."""
+    outcome. audio, began, cores: see Recording. starts, area, state: see question()."""
     q = question(date, starts, area, state)
-    recording = Recording(audio, date, data, cores)
+    recording = Recording(audio, date, data, cores, began)
     return recording.write(recording.ask(q), folder)
 
 

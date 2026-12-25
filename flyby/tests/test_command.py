@@ -28,15 +28,16 @@ def locate(monkeypatch, tmp_path):
     (tmp_path / "park 1.flac").write_bytes(b"sound")
     seen = []
 
-    def search(audio, date, data, folder, starts, area, cores, state):
+    def search(audio, date, data, folder, starts, area, cores, state, began):
         seen.append((folder.name, starts, area or state, cores))
-        return {"line": "not located: no plane can be heard passing"}
+        go.files.append((audio, began))
+        return {"outcome": go.outcome, "line": f"{go.outcome}: no plane can be heard passing"}
 
     monkeypatch.setattr(run, "locate", search)
 
-    def go(*args, spec=None):
+    def go(*args, spec=None, audio=("park 1.flac",)):
         """Runs ./locate; returns the run's name, the starts, the area or state and the cores it asks for."""
-        first = [str(tmp_path / "park 1.flac"), "2024-04-06"]
+        first = [*(str(tmp_path / name) for name in audio), "2024-04-06"]
         if spec is not None:
             (tmp_path / "in.json").write_text(json.dumps(spec))
             first = [str(tmp_path / "in.json")]
@@ -44,7 +45,7 @@ def locate(monkeypatch, tmp_path):
         module.main()
         return seen[-1]
 
-    go.module = module
+    go.module, go.files, go.outcome = module, [], "not located"
     return go
 
 
@@ -52,6 +53,18 @@ def test_nothing_known(locate, capsys):
     name, starts, area, cores = locate()
     assert name.startswith("park_1_2024-04-06_") and (starts, area, cores) == (None, None, None)
     assert capsys.readouterr().out.rstrip().endswith("\nRESULT: not located: no plane can be heard passing")
+
+
+def test_what_would_help(locate, capsys):
+    locate()
+    said = capsys.readouterr().out
+    assert "two hours of sound" in said and all(f"({x})" in said for x in ("--state", "--start", "--hum"))
+    locate("--state", "NY", "--start", "2024-04-06T12:00:00")
+    said = capsys.readouterr().out
+    assert "two hours of sound" in said and not any(f"({x})" in said for x in ("--state", "--start", "--hum"))
+    locate.outcome = "located"
+    locate()
+    assert "two hours of sound" not in capsys.readouterr().out
 
 
 def test_a_start(locate):
@@ -78,7 +91,7 @@ def test_the_hum_and_the_birds(locate, monkeypatch, tmp_path):
     """They are asked only when they are asked for. Then sound-cues/ takes over with the same facts."""
     plain, seen = locate()[0], []
     guide = types.SimpleNamespace(locate=lambda *a, hum, birds: seen.append((a[3].name, a[4], a[7], hum, birds)) or
-                                  {"line": "not located: no plane can be heard passing"})
+                                  {"outcome": "not located", "line": "not located: no plane can be heard passing"})
     monkeypatch.setitem(sys.modules, "soundcues", types.SimpleNamespace(guide=guide))
     sound = tmp_path / "park 1.flac"
     locate("--hum")
@@ -101,6 +114,26 @@ def test_input_file(locate):
     assert starts == [(NOON - 5, NOON + 5), (NOON - 3605, NOON - 3595), (NOON + 30, NOON + 90)]
 
 
+def test_several_files(locate, tmp_path, capsys):
+    """They go to the search as a list, and the run is named after the first one and the sound of all."""
+    for name in ("a.wav", "b.wav"):
+        (tmp_path / name).write_bytes(name.encode())
+    both, times = ("a.wav", "b.wav"), ["2024-04-06T08:00:00-04:00", "2024-04-06T13:10:00Z"]
+    name, starts, *_ = locate("--start", "2024-04-06T12:00:00", audio=both)
+    assert name.startswith("a_2024-04-06_") and name != locate("--start", "2024-04-06T12:00:00", audio=both[:1])[0]
+    assert starts == [(NOON - 15, NOON + 15)] and "a.wav, b.wav, 2024-04-06, started" in capsys.readouterr().out
+    assert locate.files[0] == ([tmp_path / "a.wav", tmp_path / "b.wav"], None)
+    assert locate.files[1] == (tmp_path / "a.wav", None)
+    named = locate(audio=both)[0]
+    assert locate("--began", *times, audio=both)[0].startswith(named + "_")
+    first, second = locate.files[-1][1]
+    assert (second - first).total_seconds() == 4200
+    assert locate(spec={"audio": list(both), "date": "2024-04-06"})[0] == named and locate.files[-1] == locate.files[2]
+    for said, says in (["--hum"], "one file"), (["--birds"], "one file"), (["--began", times[0]], "2 file"):
+        with pytest.raises(SystemExit, match=says):
+            locate(*said, audio=both)
+
+
 @pytest.mark.parametrize("args, spec, says", [
     (["--tol", "5"], None, "needs a start"),
     (["--start", "noon"], None, "must look like"),
@@ -111,6 +144,12 @@ def test_input_file(locate):
     ([], {"audio": "park 1.flac"}, 'needs "date"'),
     ([], {"audio": "park 1.flac", "date": "6 April"}, "YYYY-MM-DD"),
     ([], {"audio": "none.flac", "date": "2024-04-06"}, "no audio file"),
+    ([], {"audio": ["park 1.flac", "none.flac"], "date": "2024-04-06"}, "no audio file"),
+    ([], {"audio": ["park 1.flac", 5], "date": "2024-04-06"}, "lists of texts"),
+    ([], {"audio": ["park 1.flac"] * 2, "date": "2024-04-06", "began": ["8:00", "9:00"]}, "a file's time must"),
+    ([], {"audio": ["park 1.flac"] * 2, "date": "2024-04-06",
+          "began": ["2024-04-06T08:00:00", "2024-04-06T09:00:00Z"]}, "have a time zone, or none"),
+    ([], {"audio": "park 1.flac", "date": "2024-04-06", "began": ["2024-04-06T08:00:00"]}, "each of several files"),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "when": 5}, "unknown key"),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "tol_s": "5"}, "can't be"),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "tol_s": True}, "can't be"),
@@ -128,7 +167,7 @@ def test_mistakes_are_named(locate, args, spec, says):
 
 
 def test_a_search_that_cannot_be_made(locate, monkeypatch):
-    def refuse(*_):
+    def refuse(*_, began):
         raise ValueError("the start time is not on 2024-04-06 (UTC)")
     monkeypatch.setattr(run, "locate", refuse)
     with pytest.raises(SystemExit, match="not on 2024-04-06"):

@@ -6,7 +6,7 @@ are laid on top of each other, and the smooth path that collects the most is the
 it is blanked, so that each plane is found once, and the search goes on for the next.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numba as nb
 import numpy as np
@@ -43,6 +43,7 @@ class Line:
     spacing: float             # Hz between harmonics at level SHIFTS, 0 if unclear (engines.py)
     false_finds: float         # finds this good that luck would make in this recording
     stack: np.ndarray          # all harmonics on top of each other [second, row], for the report
+    score: float = 0.0         # how clearly it was found; the clearest come first
 
 
 @nb.njit(cache=True)
@@ -185,7 +186,7 @@ def _measure(line, find, false_finds):
     return Line(t=line["middle"] + s - SIDE, fall=float(fall[s]), middle=line["middle"], near=find["t"], level=level,
                 strength=uniform_filter1d(line["w"].astype(np.float32), 5).astype(float) ** 2 * heard,
                 harmonics=line["harmonics"], spacing=engines.spacing(line["harmonics"]), false_finds=false_finds,
-                stack=line["cells"])
+                stack=line["cells"], score=float(find["first_score"]))
 
 
 def _new_finds(search, picture, scores, level_of_luck):
@@ -251,3 +252,15 @@ def find(picture):
         if f["sign"] > 0 and f["line"] and false_finds < FALSE_FINDS and v0 <= f["v"] <= v1 and d0 <= f["d"] <= d1:
             out.append(_measure(f["line"], f, false_finds))
     return [line for line in out if line]
+
+
+def together(files):
+    """The fly-overs of several files from one device as those of one recording with holes: on one time line, clearest
+    first. files: [(its fly-overs, when it began, s after the first one, its length, s), ...]. What luck may find is for
+    all of them together, as in one long recording. So some that a file alone would just keep are left out."""
+    sound, out = sum(length for *_, length in files), []
+    for heard, begun, length in files:
+        more = sound / length                          # luck gets so many times the chances it has in this file
+        out += [replace(x, t=x.t + begun, middle=x.middle + begun, near=x.near + begun,
+                        false_finds=x.false_finds * more) for x in heard if x.false_finds * more < FALSE_FINDS]
+    return sorted(out, key=lambda x: -x.score)

@@ -17,7 +17,6 @@ from scipy import signal
 from .units import BIN
 
 RATE = 2000                    # Hz, the sound is brought down to this: nothing above 850 Hz is used
-SHORTEST = 30.0                # s: shorter recordings are refused
 HOP = 0.5                      # s between columns
 LOW, HIGH = 36.0, 850.0        # Hz, from the slowest engine's note to where the harmonics drown
 PITCHES = int(math.log(HIGH / LOW) / BIN) + 1
@@ -29,13 +28,17 @@ AROUND = 0.20                  # and what sounds in all rows within 20 % is a gu
 LOUDEST = 4.6                  # a cell counts at most this many times the background's power (its 99th percentile)
 
 
+def ffmpeg():
+    """The program that opens sound files: the computer's own, or the one that came with a Python package."""
+    if exe := shutil.which("ffmpeg"):
+        return exe
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
 def read(path):
     """The sound as one channel at RATE, whatever the file's format (ffmpeg reads it)."""
-    exe = shutil.which("ffmpeg")
-    if exe is None:
-        import imageio_ffmpeg
-        exe = imageio_ffmpeg.get_ffmpeg_exe()
-    command = [exe, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(4 * RATE), "-f", "f32le", "-"]
+    command = [ffmpeg(), "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(4 * RATE), "-f", "f32le", "-"]
     r = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True)
     if r.returncode or not r.stdout:
         with open(path, "rb") as f:
@@ -43,10 +46,7 @@ def read(path):
                 raise ValueError(f"{path} is only a Git LFS pointer: `git lfs pull` fetches the recording itself")
         said = r.stderr.decode(errors="replace").strip().splitlines() or ["there is no sound in it"]
         raise ValueError(f"ffmpeg cannot read {path}: {said[-1]}")
-    sound = signal.resample_poly(np.frombuffer(r.stdout, np.float32), 1, 4).astype(np.float32)
-    if len(sound) < SHORTEST * RATE:
-        raise ValueError(f"{path} is only {len(sound) / RATE:.0f} s long: a plane takes a minute or more to pass")
-    return sound
+    return signal.resample_poly(np.frombuffer(r.stdout, np.float32), 1, 4).astype(np.float32)
 
 
 @nb.njit(parallel=True, cache=True)
