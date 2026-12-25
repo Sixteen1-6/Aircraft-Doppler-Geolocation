@@ -109,6 +109,7 @@ const typed = () => when({date: $('date').value, time: $('time').value, tol: Num
 function checkWhen(full) {
   const w = typed(), known = {date: $('date').value, zone: $('zone').value, time: $('time').value, seconds, search: null};
   if (w.request) { const s = Date.parse(w.request.start); known.search = [s - w.request.tol * 1000, s + w.request.tol * 1000]; }
+  $('zone-box').hidden = !$('time').value;                     // it says where the clock hung that the time was read from
   day.set(known);
   if (!$('date').value && !full) say('when-note', '');
   else say('when-note', w.problem ?? w.notes.join(' '), Boolean(w.problem));

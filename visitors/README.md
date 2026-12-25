@@ -115,6 +115,9 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   it. On one computer (below) it is always there.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
+- **Start time:** optional, with a give or take. Only then does the page ask for the time zone, because the flights are
+  stored by UTC. With a date alone every start is searched from midnight Eastern time, the first midnight in the lower 48
+  states, to the end of that date in UTC. The page says until when that is.
 - **Length:** 15 minutes to 2 hours, best 40 minutes or more: the longer it runs, the more planes pass. This was measured
   on ten development recordings of 40 minutes, with the start known to 30 minutes: whole, and then only their first or
   their last part.

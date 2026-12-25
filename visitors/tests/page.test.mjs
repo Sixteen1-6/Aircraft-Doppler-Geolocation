@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {length, toUtc, when} from "../../site/locate/when.js";
+import {length, toUtc, when, ZONES} from "../../site/locate/when.js";
 import {RATE, Reducer, readWavHeader, reduce, SoundError, toSixteenBits} from "../../site/locate/sound.js";
 import {standalone} from "../../site/locate/keep.js";
 import {inWords} from "../../site/locate/place.js";
@@ -41,11 +41,13 @@ test("a give or take across the change of the UTC day is cut, and the page says 
   assert.match(w.notes[0], /after 8:00\sPM/);
 });
 
-test("without a time: from local midnight to the end of the UTC day", () => {
-  const w = ask({});
-  assert.deepEqual(w.request, {date: "2026-09-08", start: "2026-09-08T14:00:00Z", tol: 36000});
-  assert.match(w.notes[0], /midnight to 8:00\sPM/);
-  assert.equal(ask({zone: "UTC"}).notes.length, 0);
+test("without a time: from the first midnight in the country to the end of the UTC day, whatever the zone", () => {
+  for (const {zone} of [...ZONES.map(([zone]) => ({zone})), {zone: undefined}]) {
+    const w = ask({zone});
+    assert.deepEqual(w.request, {date: "2026-09-08", start: "2026-09-08T14:00:00Z", tol: 36000});
+    assert.match(w.notes[0], /until 8:00\sPM Eastern or 5:00\sPM Pacific time/);
+  }
+  assert.deepEqual(ask({date: "2026-01-15"}).request, {date: "2026-01-15", start: "2026-01-15T14:30:00Z", tol: 34200});
 });
 
 test("days without flight records are refused before anything is sent", () => {
@@ -55,7 +57,7 @@ test("days without flight records are refused before anything is sent", () => {
 });
 
 test("times when the flight records have almost nothing", () => {
-  assert.match(ask({date: "2026-05-05"}).problem, /almost nothing from May 4.* 6:40\sPM to May 7.* 2:10\sPM/);
+  assert.match(ask({date: "2026-05-05"}).problem, /almost nothing from May 4.* 6:40\sPM to May 7.* 2:10\sPM Eastern time/);
   assert.match(ask({date: "2026-08-09", time: "09:00", tol: 300}).problem, /almost nothing/);
   for (const o of [{date: "2026-05-07"}, {date: "2026-08-09", time: "07:45", tol: 300}, {date: "2026-08-09", time: "13:30", tol: 3600}]) {
     const w = ask(o);
