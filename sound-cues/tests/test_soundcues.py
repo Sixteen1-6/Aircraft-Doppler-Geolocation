@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+import urllib.error
 import wave
 from pathlib import Path
 
@@ -13,7 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from soundcues import guide, hints, hum, humclock, many  # noqa: E402 - found through the path above, and flyby with it
+from soundcues import gridlog, guide, hints, hum, humclock, many  # noqa: E402 - found through the path above, and flyby with it
+from soundcues.gridlog import enf  # noqa: E402
 
 from flyby import run  # noqa: E402
 from flyby.area import Area  # noqa: E402
@@ -206,9 +208,151 @@ def test_a_hint_that_fails_is_left_out(monkeypatch, tmp_path):
     assert not hint.told and "missing.flac" in hint.text
 
 
+def test_a_hint_that_takes_too_long_is_left_out(monkeypatch, tmp_path):
+    """The search goes on, and what was still running is stopped. A log that was finished stays."""
+    begun, start = [], subprocess.Popen
+
+    def slow(command, **k):
+        done = "US-EAST" in command
+        for grid in set(command) & set(gridlog.GRIDS):
+            path = tmp_path / "gridlog" / f"{grid}_20240407T0000_20240408T0000.csv.gz"
+            path.write_bytes(b"whole" if done else b"cut o")
+        begun.append(start([sys.executable, "-c", "" if done else "import time; time.sleep(60)"], **k))
+        return begun[-1]
+
+    monkeypatch.setattr(gridlog.subprocess, "Popen", slow)
+    monkeypatch.setattr(gridlog, "PATIENCE", 2)
+    hint = hints.from_hum(Path("clip.flac"), "2024-04-07", tmp_path)
+    assert not hint.told and "could not be used: working out the pitch" in hint.text and len(begun) == 3
+    assert "--no-hum" in hint.text
+    assert [p.name[:7] for p in (tmp_path / "gridlog").iterdir()] == ["US-EAST"]
+    monkeypatch.setattr(hints, "_one_channel", lambda audio, out: 48_000)
+    monkeypatch.setattr(hints, "PATIENCE", 0.5)
+    hint = hints.from_birds(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path / "birds")
+    assert not hint.told and "took more than" in hint.text and all(p.poll() is not None for p in begun)
+
+
+@pytest.fixture
+def centre(monkeypatch, tmp_path, log):
+    """A data centre with four stations that carry the hum of a real log, and a list of the downloads it was asked for.
+    A test says which of them fail."""
+    wander = np.tile(np.nan_to_num(log[1]), 8)
+    asked = []
+
+    def get(url, **k):
+        asked.append(url)
+        if centre.fails(url):
+            raise centre.how
+        return b"sound"
+
+    centre.fails, centre.asked, centre.how = lambda url: False, asked, enf.fdsn.DownloadFailed("HTTP 503")
+    stations = [dict(sid=f"N{k}.STA..HHZ", lat=31.0, lon=-99.0, fs=100.0, centre="X", dataselect="http://x/1")
+                for k in range(4)]
+    monkeypatch.setenv("SEISMIC_ENF_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(enf, "channels_for", lambda *a, **k: stations)
+    monkeypatch.setattr(enf.fdsn, "_get", get)
+    monkeypatch.setattr(enf.fdsn, "closed", {})
+    monkeypatch.setattr(enf.fdsn, "_failures", {})
+    monkeypatch.setattr(enf.mseed, "read_segments", lambda raw: [raw])
+    monkeypatch.setattr(enf, "track_on_grid", lambda segs, t0, n, *a: (60 + wander[t0 % 86400 % 9000:][:n], None))
+    monkeypatch.setattr(gridlog, "_answers", lambda service: True)
+    monkeypatch.setattr(gridlog, "KNOWN", tmp_path / "stations.json")
+    gridlog.KNOWN.write_text("{}")
+    return centre
+
+
+def test_a_failed_download_is_tried_again_the_next_time(centre, tmp_path):
+    def built():
+        path = gridlog.log_for("US-TEXAS", "2024-04-07", tmp_path, log=lambda text: None)
+        return path and json.loads((tmp_path / path.name.replace("csv.gz", "json")).read_text())
+
+    centre.fails = lambda url: True                                # nothing can be had: nothing is remembered
+    assert built() is None
+    centre.fails = lambda url: "T1" in url.split("start=")[1][:12] and "N3" not in url     # three have holes
+    holes = built()
+    assert holes["failed_downloads"] > 0 and holes["coverage"] < 0.95
+    centre.fails = lambda url: False
+    whole = built()
+    assert whole["failed_downloads"] == 0 and whole["coverage"] > 0.95 and whole["kept"] == 4
+    centre.asked.clear()
+    assert built() == whole and not centre.asked                   # and a whole one isn't built again
+
+
+def test_an_allowance_that_is_used_up_ends_the_day(centre, tmp_path):
+    """One request tells it. No other station is looked for, and the next day it works."""
+    gridlog.KNOWN.write_text(json.dumps({"US-TEXAS": ["N0.STA..HHZ", "N1.STA..HHZ", "N2.STA..HHZ"]}))
+    centre.fails, centre.how = lambda url: True, enf.fdsn.AllowanceUsed("used up")
+    said = []
+    assert gridlog.log_for("US-TEXAS", "2024-04-07", tmp_path, workers=1, log=said.append) is None
+    assert len(centre.asked) == 1 and not any("looking for more" in text for text in said)
+    centre.fails = lambda url: False
+    enf.fdsn.closed.clear()
+    path = gridlog.log_for("US-TEXAS", "2024-04-07", tmp_path, log=said.append)
+    assert gridlog.whole(path) and not any("N3" in url for url in centre.asked)
+
+
+def test_a_good_log_is_kept_though_a_station_failed(centre, tmp_path):
+    centre.fails = lambda url: "net=N1" in url and "T1" in url.split("start=")[1][:12]
+    path = gridlog.log_for("US-TEXAS", "2024-04-07", tmp_path, log=lambda text: None)
+    centre.asked.clear()
+    assert gridlog.log_for("US-TEXAS", "2024-04-07", tmp_path, log=lambda text: None) == path and not centre.asked
+    assert not list((tmp_path / "cache").glob("hum_N1*")) and len(list((tmp_path / "cache").glob("hum_*"))) == 3
+
+
+@pytest.fixture
+def busy(monkeypatch):
+    """A data centre that answers every request with an HTTP error, and a list of the requests."""
+    asked = []
+
+    def urlopen(request, **k):
+        asked.append(request.full_url)
+        raise urllib.error.HTTPError(request.full_url, busy.code, "", {"Retry-After": busy.after}, None)
+
+    busy.asked = asked
+    monkeypatch.setattr(enf.fdsn, "closed", {})
+    monkeypatch.setattr(enf.fdsn, "_failures", {})
+    monkeypatch.setattr(enf.fdsn.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(enf.fdsn.time, "sleep", lambda s: None)
+    return busy
+
+
+@pytest.mark.parametrize("code, after, asked, why", [
+    (429, "20000", 1, "used up until 00:00 UTC"), (429, "60", 36, "429"), (503, None, 36, "503")])
+def test_a_data_centre_that_gives_nothing_more_is_left_alone(busy, code, after, asked, why):
+    busy.code, busy.after = code, after
+    for _ in range(20):
+        with pytest.raises(enf.fdsn.DownloadFailed):
+            enf.fdsn.fetch(dict(sid="KY.BAKY.10.EHZ", dataselect="http://service.example.org/1"), 0, 600)
+    assert len(busy.asked) == asked and why in enf.fdsn.closed["http://service.example.org/1"]
+
+
+def test_the_answer_says_which_record_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(hints.gridlog, "logs_for", lambda date, out: {"US-EAST": LOG, "US-TEXAS": None})
+    monkeypatch.setattr(hum.humclock, "load_audio", lambda audio: np.random.default_rng(3).normal(0, 1, 2_000_000))
+    hint = hints.from_hum(Path("clip.flac"), "2026-09-08", tmp_path)
+    assert not hint.told and hint.text.endswith("The record of the Texas power grid could not be had in full.")
+    assert "eastern" not in hint.text
+
+
+def test_a_log_that_cannot_be_had_gives_one_plain_line(monkeypatch, tmp_path, capfd):
+    for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")                                    # nobody answers there
+    monkeypatch.setenv("no_proxy", "")
+    monkeypatch.setenv("NO_PROXY", "")
+    monkeypatch.setenv("SEISMIC_ENF_CACHE", str(tmp_path / "cache"))
+    hint = hints.from_hum(Path("clip.flac"), "2024-04-07", tmp_path)
+    assert not hint.told and "no record of the power grid could be had (" in hint.text and "\n" not in hint.text
+    assert "Traceback" not in "".join(capfd.readouterr())
+
+
+def test_the_birds_error_is_told(tmp_path):
+    code, errors = hints._follow([sys.executable, "-c", "import sys; sys.exit('no birds today')"], tmp_path, None)
+    assert code == 1 and errors.strip() == "no birds today"
+
+
 def test_birds_need_a_high_enough_sound(monkeypatch, tmp_path):
     monkeypatch.setattr(hints, "_one_channel", lambda audio, out: 4000)
-    monkeypatch.setattr(hints.subprocess, "run", lambda *a, **k: pytest.fail("bird-locate was started"))
+    monkeypatch.setattr(hints, "_follow", lambda *a, **k: pytest.fail("bird-locate was started"))
     hint = hints.from_birds(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path / "birds")
     assert not hint.told and "16,000" in hint.text and "4,000" not in hint.text
 

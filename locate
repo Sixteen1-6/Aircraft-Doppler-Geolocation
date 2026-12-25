@@ -17,7 +17,7 @@
     ./locate AUDIO DATE --start 2024-04-06T15:40 --tol 1800          ... or only within half an hour
     ./locate AUDIO DATE --state NY                                   it was made in this state; one of several: NY,CT
     ./locate AUDIO DATE --area 38 -80 42 -73                         it was made between these: south west north east
-    ./locate AUDIO DATE --hum                                        let the mains hum in it say when it was made
+    ./locate AUDIO DATE --no-hum                                     don't let the mains hum in it say when it was made
     ./locate AUDIO DATE --birds                                      let the birds in it say in which region
     ./locate FIRST SECOND THIRD DATE                                 several files, one device, one place
     ./locate INPUT.json                                              the same as a file (below)
@@ -28,17 +28,22 @@ explains it. The lower 48 states are searched every time, all of the day unless 
 to be set or looked at in between. A state or an area makes the answer surer, because luck gets fewer tries there. What
 was given may be wrong. That shows only if the right place stands out in the whole country: then the program names it.
 
---hum and --birds let other sounds in the recording help. The faint hum of the power grid can give the start to within
-15 s, the kinds of birds a region. The answer names what they said. They are off unless asked for: they need the network
-and some minutes more, the birds also a file with sound up to 8 kHz (16,000 samples a second), and both can be wrong. So
-a place that the planes are sure of is named even if they contradict it. See sound-cues/ and bird-locate/.
+Two other sounds in the recording can help. The faint hum of the power grid can give the start to within 15 s. It is
+used unless --no-hum turns it off. A new date takes up to 10 minutes longer for it and downloads 1.2 GB more, because the
+pitch of the grid on that day has to be worked out from public seismometers, once. Their data centre gives about one new
+date a day to each internet address. If it gives no more, if that takes more than 12 minutes, or if the recording holds
+no hum that can be read, the search goes on without it. The kinds of birds give a region, but
+only if --birds asks for them: they need a file with sound up to 8 kHz (16,000 samples a second) and a bird detector of
+394 MB. The answer names what the two said.
+Both can be wrong, so a place that the planes are sure of is named even if they contradict it. See sound-cues/ and
+bird-locate/.
 
 Several files that one device recorded in one place count as one recording with holes, so more planes help. The time
 between them is known even if the clock of the device is wrong, and so only one start has to be found. When each file
 began must stand in its name, such as 20240406_153000.WAV, or in the file, as phones and field recorders write it, but
 files that were trimmed may say something else. The program lists when each one began. If that is wrong, or nothing says
 it, give --began and a time for each file. DATE and --start are those of the file that began first, even if it is too
-short to be used. A few long files are better than many short ones. The hum and the birds work with a single file.
+short to be used. A few long files are better than many short ones. The hum and the birds work with a single file only.
 
 It needs a recording of some ten minutes or more in which propeller planes can be heard passing, two of them at the
 least and better four, and the UTC date on which it started. Jets don't help. Two hours of sound or more, in one file or
@@ -56,7 +61,7 @@ INPUT.json holds "audio" and "date", and whatever else is known:
      "start_utc": "2024-04-06T15:42:50Z", "tol_s": 15,                    or the start in seconds since 1970
      "alternatives": [{"offset_s": -3600, "tol_s": 15, "why": "the clock may be on summer time"}],
      "state": "NY",                                                       or "region": [38, -80, 42, -73]
-     "hum": true, "birds": true, "birds_audio": "park-high.flac",         the last: other sound to hear the birds in
+     "hum": false, "birds": true, "birds_audio": "park-high.flac",        the last: other sound to hear the birds in
      "audio": ["park1.wav", "park2.wav"],                                 several files from one device
      "began": ["2024-04-06T11:30:00", "2024-04-06T13:10:00"],             when they began, if the files don't say it
      "name": "park", "source": "the file's time stamp"}
@@ -99,7 +104,7 @@ def read_input(path):
         fail(f'{path.name} must hold one JSON object, like {{"audio": ..., "date": ...}}')
     if extra := sorted(set(spec) - set(KEYS)):
         fail(f"{path.name}: unknown key(s) {', '.join(extra)}; allowed: {', '.join(KEYS)}")
-    spec = {k: v for k, v in spec.items() if v is not None and v is not False}
+    spec = said(spec)
     for k, v in spec.items():
         if not isinstance(v, KEYS[k]) or isinstance(v, bool) != (KEYS[k] is bool):
             fail(f'{path.name}: "{k}" can\'t be {json.dumps(v)}')
@@ -116,6 +121,11 @@ def read_input(path):
         whole = [str((path.parent / v).resolve()) for v in listed(spec[k])]
         spec[k] = whole if isinstance(spec[k], list) else whole[0]
     return spec
+
+
+def said(spec):
+    """What was said of all that can be. The hum is the only thing that is on when nobody says anything."""
+    return {k: v for k, v in spec.items() if v is not None and (v is not False or k == "hum")}
 
 
 def listed(v):
@@ -162,7 +172,7 @@ def check(spec):
     files = listed(spec["audio"])
     if missing := [path for path in files if not Path(path).is_file()]:
         fail(f"no audio file {missing[0]}")
-    if len(files) > 1 and ("hum" in spec or "birds" in spec):
+    if len(files) > 1 and (spec.get("hum") or "birds" in spec):
         fail("the hum and the birds work with one file, not with several")
     if "began" in spec:
         if len(spec["began"]) != len(files) or len(files) < 2:
@@ -190,9 +200,20 @@ def check(spec):
         fail(f"the run's name may hold only letters, digits, - and _, not {spec['name']!r}")
 
 
+def use_hum(spec, starts):
+    """Whether to use the hum, and why not if nobody has decided that."""
+    if "hum" in spec:
+        return spec["hum"], None
+    if len(listed(spec["audio"])) > 1:
+        return False, "it works with one file only"
+    if starts and len(starts) == 1 and starts[0][1] - starts[0][0] <= 2 * TOL:
+        return False, "it can't tell the start any better than you did"
+    return True, None
+
+
 def default_name(spec):
     """The audio file's name, the date, and short hashes of the audio and of what is known: another recording, or the
-    same with other facts, never overwrites this run."""
+    same with other facts, never overwrites this run. "hum" in spec: whether it is used, whoever decided that."""
     h, files = hashlib.sha256(), listed(spec["audio"])
     for path in files:
         with open(path, "rb") as f:
@@ -200,7 +221,7 @@ def default_name(spec):
                 h.update(block)
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(files[0]).stem).strip("_") or "recording"
     name = f"{stem}_{spec['date']}_{h.hexdigest()[:8]}"
-    known = {k: spec[k] for k in KNOWN if k in spec}
+    known = {k: spec[k] for k in KNOWN if spec.get(k, False) is not False}
     known = json.dumps(known, sort_keys=True, default=str) if known else ""
     return name + (f"_{hashlib.sha256(known.encode()).hexdigest()[:6]}" if known else "")
 
@@ -209,12 +230,12 @@ def advice(spec):
     """What would help if the recording wasn't located, in words, the best first."""
     more = [] if {"state", "region"} & set(spec) else ["the state it was made in (--state)"]
     more += [] if "start_utc" in spec else ["when it began (--start)"]
-    text = ("What helps most is more small planes: two hours of sound or more, in one file or in several from the same "
-            "device and place.")
+    text = ("What helps most is more small planes: two hours of sound or more, away from people and music, in one "
+            "file or in several from the same device and place.")
     if more:
         text += f" It also helps to say {' and '.join(more)}, if you know it."
-    if "hum" not in spec and "start_utc" not in spec and len(listed(spec["audio"])) == 1:
-        text += " The hum of the power grid may tell the start (--hum)."
+    if spec.get("hum") is False and "start_utc" not in spec:
+        text += " The hum of the power grid may tell the start, if you leave out --no-hum."
     return text
 
 
@@ -230,7 +251,8 @@ def command_line():
     ap.add_argument("--state", help="the state it was made in, NY or 'New York'; with commas: one of these")
     ap.add_argument("--area", type=float, nargs=4, metavar=("SOUTH", "WEST", "NORTH", "EAST"),
                     help="the latitudes and longitudes it was made between, degrees")
-    ap.add_argument("--hum", action="store_true", help="let the mains hum in the recording say when it was made")
+    ap.add_argument("--hum", action=argparse.BooleanOptionalAction, help="let the mains hum in the recording say when "
+                    "it was made (default: yes, unless --start says it to within 15 s or there are several files)")
     ap.add_argument("--birds", action="store_true", help="let the birds in the recording say in which region")
     ap.add_argument("--name", help="the run's name (default: from the audio file, the date and what is known)")
     ap.add_argument("--data", help="the data folder (default: $WALK_DATA, $FLYOVER_DATA or ~/flyover-data)")
@@ -240,14 +262,14 @@ def command_line():
     if len(a.audio) == 1:
         if not a.audio[0].lower().endswith(".json"):
             fail("give AUDIO DATE, or one INPUT.json (see ./locate --help)")
-        if a.start or a.tol is not None or a.state or a.area or a.name or a.hum or a.birds or a.began:
+        if a.start or a.tol is not None or a.state or a.area or a.name or a.hum is not None or a.birds or a.began:
             fail("with an INPUT.json, what is known goes into the file")
         return a, read_input(Path(a.audio[0]).resolve())
     *audio, date = a.audio
     audio = [str(Path(path).resolve()) for path in audio]
     spec = {"audio": audio if len(audio) > 1 else audio[0], "date": date, "name": a.name, "start_utc": a.start,
             "tol_s": a.tol, "state": a.state, "region": a.area, "hum": a.hum, "birds": a.birds, "began": a.began}
-    return a, {k: v for k, v in spec.items() if v is not None and v is not False}
+    return a, said(spec)
 
 
 def main():
@@ -261,17 +283,19 @@ def main():
     starts = allowed_starts(spec)
     data = Path(a.data or os.environ.get("WALK_DATA") or os.environ.get("FLYOVER_DATA")
                 or Path.home() / "flyover-data").expanduser().resolve()
-    name = spec.get("name") or default_name(spec)
+    hum, why_not = use_hum(spec, starts)
+    name = spec.get("name") or default_name(spec | {"hum": hum})
     known = [f"started {spec['start_utc']}, give or take {spec.get('tol_s', TOL):g} s"] if starts else []
     known += [f"{len(spec['alternatives'])} other start(s)"] if spec.get("alternatives") else []
     known += [f"in {spec['state']}"] if "state" in spec else []
     known += ["within {:g}, {:g} and {:g}, {:g}".format(*spec["region"])] if "region" in spec else []
-    cues = [k for k in ("hum", "birds") if k in spec]
-    known += [f"with the {' and the '.join(cues)}"] if cues else []
+    known += ["with the birds"] if "birds" in spec else []
     files = [Path(path) for path in listed(spec["audio"])]
     print(f"locate: {name}: {', '.join(path.name for path in files)}, {spec['date']}, "
           f"{'; '.join(known) or 'audio and date only'}\n"
-          f"locate: data in {data}", flush=True)
+          f"locate: data in {data}\n"
+          f"locate: the hum of the power grid is {'used too, unless you say --no-hum' if hum else 'not used'}"
+          f"{f': {why_not}' if why_not else ''}", flush=True)
     sys.path.insert(0, str(REPO))
     os.environ["FLYLOC_DATA"] = str(data)              # the downloads go there too
     from flyby import run
@@ -280,10 +304,10 @@ def main():
         net.require()                                  # aria2c, before the work begins
         asked = (files if len(files) > 1 else files[0], spec["date"], data, data / "results" / name, starts,
                  spec.get("region"), a.cores, spec.get("state"))
-        if cues:
+        if hum or "birds" in spec:
             sys.path.insert(0, str(REPO / "sound-cues"))
             from soundcues import guide
-            out = guide.locate(*asked, hum="hum" in spec,
+            out = guide.locate(*asked, hum=hum,
                                birds=Path(spec.get("birds_audio", files[0])) if "birds" in spec else None)
         else:
             out = run.locate(*asked, began=spec.get("began"))

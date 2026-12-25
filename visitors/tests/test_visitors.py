@@ -151,7 +151,7 @@ text = json.dumps(D).replace("<", "\\\\u003c")
 (folder / "report" / "index.html").write_text("<script>\\nconst D = " + text + ";\\n</script>")
 (folder / "outcome.json").write_text(json.dumps(dict(outcome="located", reason="5 fly-overs fit", luck=0.01, lead=5.0,
     guess=dict(lat=39.5, lon=-84.2, start_utc="2026-09-08 19:17:31"), seconds=dict(a=1.4, b=2),
-    places=["A", "B"], notes=["The hum fits 19:17:31 UTC.", "No birds."] if "hum" in known else [])))
+    places=["A", "B"], notes=["The hum fits 19:17:31 UTC.", "No birds."] if known["hum"] else [])))
 '''
 
 
@@ -247,7 +247,7 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     a = node("open", answer=base64.b64encode(path.read_bytes()).decode(), reply=REPLY)
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
     assert a["run"]["asked"] == dict(audio="recording.wav", date="2026-09-08", start_utc="2026-09-08T19:17:30Z",
-                                     tol_s=15, name=job.name_of(REPLY)) and a["notes"] == []
+                                     tol_s=15, name=job.name_of(REPLY), hum=False) and a["notes"] == []
     assert a["rules"] == {"SURE": 0.02, "PLANES": 100_000} and a["lead"] == 5.0
     assert a["near"] == dict(town="Lake \u00c9lan", km=0, county="Test County", state="Ohio", code="OH",
                              street="Main St", zip="45002")
@@ -263,7 +263,7 @@ def test_what_else_is_known_is_passed_on(pem, program, tmp_path):
     chirp = tmp_path / "chirp.ogg"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=4000:duration=3", "-c:a", "libopus", chirp],
                    check=True)
-    job.open_blob(locked(pem, state="New York", hum=True, piece=chirp.read_bytes()), tmp_path / "r", pem)
+    job.open_blob(locked(pem, state="New York", tol=60, hum=True, piece=chirp.read_bytes()), tmp_path / "r", pem)
     a = job.search(tmp_path / "r", tmp_path / "data")
     with wave.open(str(tmp_path / "r" / "birds.wav")) as w:
         assert (w.getframerate(), w.getnchannels()) == (16000, 1) and w.getnframes() == pytest.approx(48000, abs=400)
@@ -275,7 +275,7 @@ def test_what_else_is_known_is_passed_on(pem, program, tmp_path):
 def test_a_damaged_piece_for_the_birds_leaves_the_planes(pem, program, tmp_path):
     if not shutil.which("ffmpeg"):
         pytest.skip("ffmpeg is not installed")
-    job.open_blob(locked(pem, hum=True, piece=b"OggS and nothing else"), tmp_path / "r", pem)
+    job.open_blob(locked(pem, tol=60, hum=True, piece=b"OggS and nothing else"), tmp_path / "r", pem)
     a = job.search(tmp_path / "r", tmp_path / "data")
     asked = a["run"]["asked"]
     assert a["outcome"] == "located" and asked["hum"] and not {"birds", "birds_audio"} & set(asked)
@@ -330,6 +330,15 @@ run.locate()
     half = said[:said.index("a secret") + 3]                                       # as the log is while it runs
     half = job.steps(half)
     assert half["done"] == [] and list(half["open"]) == ["lines"] and 0 <= time.time() - half["open"]["lines"] < 60
+
+
+def test_who_knows_the_start_needs_no_hum(pem, program, tmp_path):
+    assert f"\nTOL = {job.HUM}.0 " in (Path(__file__).parents[2] / "locate").read_text()
+    for tol, asked, notes in ((15, False, "The mains hum was not asked"), (16, True, "The hum fits 19:17:31 UTC.")):
+        shutil.rmtree(tmp_path / "data" / "results", ignore_errors=True)
+        job.open_blob(locked(pem, tol=tol, hum=True), tmp_path / "r", pem)
+        a = job.search(tmp_path / "r", tmp_path / "data")
+        assert a["run"]["asked"]["hum"] is asked and a["notes"][0].startswith(notes)
 
 
 def test_a_visitor_reads_nothing_about_options():

@@ -83,8 +83,8 @@ python test-suite/tools/run_blind.py --suite FOLDER --allow-known-history   # cl
 
 It refuses an environment that holds a start time, an answer key or a frozen setting, and a machine without uv,
 aria2c or bash; runs the guard; checks every clip's SHA-256; then runs each clip once as
-`./locate CLIP DATE --name CLIP_v41` (the version in the name). `--engine v3.3` runs the version before instead, as
-`CLIP_v33`. Clips are taken one date after another. One clip runs alone until the day's flights are on disk (the clips
+`./locate CLIP DATE --no-hum --name CLIP_v41` (the version in the name), so the hum of the power grid doesn't count, as
+in the blind test from the date alone. `--engine v3.3` runs the version before instead, as `CLIP_v33`. Clips are taken one date after another. One clip runs alone until the day's flights are on disk (the clips
 of a date share them); then the rest of that date run, several at once, each started only when the free memory holds one
 more. If two clips in a row end before that, the batch stops rather than fail every clip. Logs, `summary.json` (exit
 codes, wall times, peak memory of each clip's whole process tree, verdicts) and `results.json` (grade.py's format) go to

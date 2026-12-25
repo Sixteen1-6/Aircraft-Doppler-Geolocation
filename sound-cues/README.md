@@ -3,7 +3,8 @@
 The pipeline listens to planes. Two other cues proved their worth: the **mains hum** says when a recording was made, and
 the **birds** say in what part of the country. The hum clock is in this folder. The bird detector has
 [its own](../bird-locate/) and is only measured here. The rest of this page says what we learned about every other cue.
-`./locate` uses both if you ask it to: [`--hum` and `--birds`](#the-hum-and-the-birds-in-locate).
+`./locate` uses the hum unless you turn it off, and the birds if you ask it to:
+[`--no-hum` and `--birds`](#the-hum-and-the-birds-in-locate).
 
 ## The hum clock
 
@@ -72,27 +73,31 @@ September 2026, and TS01 to TS10. It dated 5 of them, all within 5 s of the true
 recording can tell it where to look:
 
 ```bash
-./locate recording.flac 2024-04-06 --hum
-./locate recording.flac 2024-04-06 --birds
-./locate recording.flac 2024-04-06 --hum --birds
+./locate recording.flac 2024-04-06                       with the hum
+./locate recording.flac 2024-04-06 --birds               with the hum and the birds
+./locate recording.flac 2024-04-06 --no-hum              with neither
 ```
 
-Both are off unless you ask for them, and both work together with a start, a state or an area that you know. In an
-INPUT.json they are `"hum": true` and `"birds": true`. If the birds should be heard in another file, because the one
-with the planes was made smaller, that is `"birds_audio"`.
+The hum is used unless you turn it off, the birds only if you ask for them. Both work together with a start, a state or an
+area that you know. If you give the start to within 15 s, the hum isn't asked, because it can't tell more (`--hum` asks it
+all the same). Neither works with several files. In an INPUT.json they are `"hum": false` and `"birds": true`. If the birds
+should be heard in another file, because the one with the planes was made smaller, that is `"birds_audio"`.
 
-| | `--hum` | `--birds` |
+| | the hum | `--birds` |
 | --- | --- | --- |
 | Says | when the recording began, to 15 s, and on which of the three power grids | a region that holds the place 9 times in 10 |
 | Needs | something electric near by | a file with 16,000 samples a second or more, and birds |
-| Asks the network for | the day's ground motion at some 40 public seismometers | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
+| Asks the network for | the day's ground motion at some 40 public seismometers (about 1.2 GB, once for each date) | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
 | Takes | up to 10 minutes for a new date, then 15 s | 40 s for an hour of sound with four processor cores; 3 minutes more to set up the first time |
 
 Both are heard while the search listens for planes, so an hour of sound with both takes about 3 minutes in all, once
 the log of the day and the bird model are there. Plan for 7 GB of free memory: the birds take almost 2 of it.
 
-If one of them can't say anything, the search goes on without it, and the answer says why. The sound itself never leaves
-your computer.
+If one of them can't say anything, the search goes on without it, and the answer says why. The same holds if the network
+fails, if the day's hum isn't there after 12 minutes, or the birds after 20, and if the data centre of the seismometers
+gives nothing more that day: it allows [1 GiB a day](https://docs.earthscope.org/user-limits/) to each internet address,
+about one new date. The sound itself never leaves your computer. The data centres of the seismometers see which day is
+asked for. If one of them fails, it is asked again the next time.
 
 ### How they are used
 
@@ -120,8 +125,9 @@ measured. Two faults in the code came to light during the measurement. What they
 | the 40 from other recorders, places and years | 16 | 17 | 16 | **17** |
 
 None was "located" at a wrong place, and none that was located without the two was lost. **Expect the gain of the last row,
-1 of 40, unless your recording is like the ones they were developed on.** Before the test it was written down that both
-would be switched on for everybody only with at least 2 more in that row. So they stay off unless you ask for them.
+1 of 40, unless your recording is like the ones they were developed on.** Before the test it was written down that they
+would be switched on for everybody only with at least 2 more in that row, so neither passed. That the hum is on from the
+start all the same is the choice of this project's owner.
 [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds) has the rules and all results.
 
 **The hum helps when it can be read**, which was so in 35 of the 67, and mostly where few planes passed. **The birds help
@@ -158,7 +164,7 @@ ordinary computer.
 
 | Cue | Can give | Open data to match | Tried here | Verdict |
 | --- | --- | --- | --- | --- |
-| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | in the blind test 35 of 67 recordings dated, 33 of them within 15 s; 29 located instead of 23 | use it: `./locate --hum` |
+| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | in the blind test 35 of 67 recordings dated, 33 of them within 15 s; 29 located instead of 23 | used by `./locate`, unless `--no-hum` turns it off |
 | Birds | the region | eBird checklists through GBIF (CC BY 4.0) | in the blind test 48 of 67 got a region, and all 48 hold the true place; 24 located instead of 23. The region covers 12 % of the country (24 development clips) | `./locate --birds`, on sound of 16 kHz or more |
 | Rain | places where it rained at that minute | NOAA weather radar, public domain | heard in 2 clips, and the radar agrees; adds at most 1 bit | not worth a step |
 | Thunder | places with lightning near by | NOAA GOES lightning maps, public domain | the tagger hears thunder where the nearest lightning was 1,400 km away | don't use |

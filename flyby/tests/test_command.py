@@ -34,6 +34,8 @@ def locate(monkeypatch, tmp_path):
         return {"outcome": go.outcome, "line": f"{go.outcome}: no plane can be heard passing"}
 
     monkeypatch.setattr(run, "locate", search)
+    guide = types.SimpleNamespace(locate=lambda *a, hum, birds: go.clues.append((hum, birds)) or search(*a, began=None))
+    monkeypatch.setitem(sys.modules, "soundcues", types.SimpleNamespace(guide=guide))
 
     def go(*args, spec=None, audio=("park 1.flac",)):
         """Runs ./locate; returns the run's name, the starts, the area or state and the cores it asks for."""
@@ -42,10 +44,12 @@ def locate(monkeypatch, tmp_path):
             (tmp_path / "in.json").write_text(json.dumps(spec))
             first = [str(tmp_path / "in.json")]
         monkeypatch.setattr("sys.argv", ["locate", *first, "--data", str(tmp_path), *args])
+        before = len(go.clues)
         module.main()
+        go.clues += [(False, None)] * (len(go.clues) == before)
         return seen[-1]
 
-    go.module, go.files, go.outcome = module, [], "not located"
+    go.module, go.files, go.clues, go.outcome = module, [], [], "not located"
     return go
 
 
@@ -58,17 +62,20 @@ def test_nothing_known(locate, capsys):
 def test_what_would_help(locate, capsys):
     locate()
     said = capsys.readouterr().out
-    assert "two hours of sound" in said and all(f"({x})" in said for x in ("--state", "--start", "--hum"))
-    locate("--state", "NY", "--start", "2024-04-06T12:00:00")
+    assert "two hours of sound" in said and all(f"({x})" in said for x in ("--state", "--start"))
+    assert "leave out --no-hum" not in said
+    locate("--no-hum")
+    assert "leave out --no-hum" in capsys.readouterr().out
+    locate("--state", "NY", "--start", "2024-04-06T12:00:00", "--no-hum")
     said = capsys.readouterr().out
-    assert "two hours of sound" in said and not any(f"({x})" in said for x in ("--state", "--start", "--hum"))
+    assert "two hours of sound" in said and not any(x in said for x in ("(--state)", "(--start)", "leave out --no-hum"))
     locate.outcome = "located"
     locate()
     assert "two hours of sound" not in capsys.readouterr().out
 
 
 def test_a_start(locate):
-    plain = locate()[0]
+    plain = locate("--no-hum")[0]
     name, starts, *_ = locate("--start", "2024-04-06T12:00:00")
     assert starts == [(NOON - 15, NOON + 15)] and name.startswith(plain + "_")         # never the first run's folder
     other, starts, *_ = locate("--start", "2024-04-06T12:00", "--tol", "1800", "--cores", "2")
@@ -81,28 +88,34 @@ def test_an_area(locate):
 
 
 def test_a_state(locate, capsys):
-    plain, (name, _, state, _) = locate()[0], locate("--state", "NY")
-    assert state == "NY" and name.startswith(plain + "_") and name != locate("--state", "NJ")[0]
+    plain, (name, _, state, _) = locate("--no-hum")[0], locate("--state", "NY")
+    assert state == "NY" and name.startswith(plain + "_") and name not in (locate()[0], locate("--state", "NJ")[0])
     assert "2024-04-06, in NY\n" in capsys.readouterr().out
     assert locate(spec={"audio": "park 1.flac", "date": "2024-04-06", "state": "NY"})[:3] == (name, None, "NY")
 
 
-def test_the_hum_and_the_birds(locate, monkeypatch, tmp_path):
-    """They are asked only when they are asked for. Then sound-cues/ takes over with the same facts."""
-    plain, seen = locate()[0], []
-    guide = types.SimpleNamespace(locate=lambda *a, hum, birds: seen.append((a[3].name, a[4], a[7], hum, birds)) or
-                                  {"outcome": "not located", "line": "not located: no plane can be heard passing"})
-    monkeypatch.setitem(sys.modules, "soundcues", types.SimpleNamespace(guide=guide))
-    sound = tmp_path / "park 1.flac"
-    locate("--hum")
-    locate("--birds", "--state", "NY", "--start", "2024-04-06T12:00:00")
-    assert seen[0][1:] == (None, None, True, None) and seen[0][0].startswith(plain + "_")
-    assert seen[1][1:] == ([(NOON - 15, NOON + 15)], "NY", False, sound)
-    spec = {"audio": "park 1.flac", "date": "2024-04-06", "hum": True, "birds": True, "birds_audio": "high.flac"}
-    (tmp_path / "high.flac").write_bytes(b"high sound")
-    locate(spec=spec)
-    assert seen[2][3:] == (True, tmp_path / "high.flac")
-    assert locate(spec=spec | {"hum": False, "birds": False, "birds_audio": None})[0] == plain and len(seen) == 3
+def test_the_hum_and_the_birds(locate, tmp_path, capsys):
+    """The hum is used unless it is turned off or can't tell anything new, the birds only if they are asked for."""
+    noon, both, sound = "2024-04-06T12:00:00", ("park 1.flac", "b.flac"), tmp_path / "park 1.flac"
+    for name in ("b.flac", "high.flac"):
+        (tmp_path / name).write_bytes(name.encode())
+    on, off = locate()[0], locate("--no-hum")[0]
+    assert locate.clues == [(True, None), (False, None)] and on.startswith(off + "_")          # never in one folder
+    assert locate("--hum")[0] == on
+    for args, clues, says in ((["--state", "NY"], (True, None), "used too, unless you say --no-hum"),
+                              (["--start", noon], (False, None), "not used: it can't tell the start any better"),
+                              (["--start", noon, "--tol", "60"], (True, None), "used too"),
+                              (["--start", noon, "--hum"], (True, None), "used too"),
+                              (["--no-hum", "--birds"], (False, sound), "not used\n"),
+                              (["--birds"], (True, sound), "used too")):
+        locate(*args)
+        assert locate.clues[-1] == clues and says in capsys.readouterr().out
+    locate(audio=both)
+    assert locate.clues[-1] == (False, None) and "not used: it works with one file only" in capsys.readouterr().out
+    spec = {"audio": "park 1.flac", "date": "2024-04-06"}
+    assert locate(spec=spec)[0] == on and locate(spec=spec | {"hum": False, "birds": False})[0] == off
+    locate(spec=spec | {"birds": True, "birds_audio": "high.flac"})
+    assert locate.clues[-3:] == [(True, None), (False, None), (True, tmp_path / "high.flac")]
 
 
 def test_input_file(locate):

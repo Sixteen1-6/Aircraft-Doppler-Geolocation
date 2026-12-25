@@ -47,6 +47,7 @@ BLOCK = 256                                    # samples that share a scale (loc
 SHORTEST, LONGEST = 15 * 60, 120 * 60          # s, as on the page (when.js)
 BIGGEST = postman.BIGGEST                      # bytes
 BIRDS = 5_500_000                              # bytes: ten minutes for the birds are 4.9 million
+HUM = 15                                       # s: who knows the start so well needs no hum (TOL in ./locate)
 PATIENCE = 45 * 60                             # s: a search that takes longer is stopped
 LISTED = 15                                    # places that the answer lists, best first
 STEP = "step: "                                # begins the lines in which the search says how far it is
@@ -239,7 +240,7 @@ def told(name, listen):
 run.Steps = Steps
 with open(sys.argv[1], encoding="utf-8") as f:
     known = json.load(f)
-if "hum" in known or "birds" in known:
+if known.get("hum") or "birds" in known:
     from soundcues import hints
     hints.from_hum, hints.from_birds = told("hum", hints.from_hum), told("birds", hints.from_birds)
 runpy.run_path({str(original)!r}, run_name="__main__")
@@ -322,14 +323,17 @@ def search(folder, data, patience=PATIENCE, tell=None):
     results = data / "results" / name
     known = dict(audio="recording.wav", date=request["date"], start_utc=request["start"], tol_s=request["tol"],
                  name=name)
-    known |= {k: request[k] for k in ("state", "hum", "birds") if k in request}
-    notes = []
+    known |= {k: request[k] for k in ("state", "birds") if k in request}
+    known["hum"], notes = "hum" in request, []  # ./locate would use it if nothing were said, but the visitor decides
+    if known["hum"] and request["tol"] <= HUM:
+        known["hum"] = False
+        notes.append("The mains hum was not asked: it can't tell the start any better than you did.")
     if "birds" in request:
         if birds_as_wav(folder):
             known["birds_audio"] = "birds.wav"
         else:                                  # the planes matter most: it goes on without the birds
             del known["birds"]
-            notes = ["The birds could not be used: the pieces of sound for them can't be read."]
+            notes.append("The birds could not be used: the pieces of sound for them can't be read.")
     clues, logs = [k for k in ("hum", "birds") if known.get(k)], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
     (folder / "input.json").write_text(json.dumps(known))
     command = ["uv", "run", "--script", str(program(data)), str(folder / "input.json"), "--data", str(data)]

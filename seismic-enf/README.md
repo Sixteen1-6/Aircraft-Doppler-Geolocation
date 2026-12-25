@@ -98,8 +98,9 @@ python -m seismic_enf compare out/US-WEST_20240620T1800_20240620T2000.csv.gz "ze
 
 `recheck RECORD.tracks.npz RECORD.csv.gz` rebuilds a record from its saved tracks with no network.
 `discover --grid US-WEST --at 2024-06-20T18:00` runs only the scan and lists the hum-carrying channels.
-Downloads and per-station tracks are cached in `~/.cache/seismic-enf` (or `$SEISMIC_ENF_CACHE`), so a rerun
-of the same span takes seconds. Keep `--workers` at 6 or lower: these are shared public services.
+What each station gave is cached in `~/.cache/seismic-enf` (or `$SEISMIC_ENF_CACHE`), so a rerun of the same span
+takes seconds. A station is asked again if one of its downloads failed; `failed_downloads` in a record's JSON counts
+them. Keep `--workers` at 6 or lower: these are shared public services.
 
 ## What `match` reports
 
