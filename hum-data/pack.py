@@ -1,0 +1,165 @@
+"""Make the packed records of the power grids and store them in this repository's Releases. The workflow hum-data.yml
+runs this on GitHub's machines; the days that are stored already are left alone, so it can be stopped and started again.
+
+    python hum-data/pack.py missing 2025-01-01 2025-12-31 [--jobs 6]    the days not stored yet, as JSON, shared out
+    python hum-data/pack.py make 2025-07-12 ... [--upload] [--hours 5]  build days, and store them
+    python hum-data/pack.py index                                       write index.csv from what is stored
+
+A day loads about 1 GB and takes 6 minutes of one core. EarthScope gives 1 GiB a day without an account and 1 TiB with
+one: SEISMIC_ENF_TOKEN holds the account's access token. `missing`, `index` and --upload need GitHub's command line
+program (gh), signed in.
+"""
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import sys
+import time
+import traceback
+import zipfile
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "flight-data"), str(HERE.parent / "sound-cues")]
+
+from build import gh, stored  # noqa: E402 - flight-data/build.py
+from soundcues import gridlog  # noqa: E402
+
+from flyloc import packed  # noqa: E402
+
+DAYS = HERE / "days"
+REPO = packed.HOME.removeprefix("https://github.com/")
+AT_ONCE = 10                                      # days uploaded together: GitHub counts the calls
+TRIES = 3
+
+
+def tag(date):
+    return f"hum-{date[:4]}"
+
+
+def tracks(date):
+    """What each station heard, from which the records can be made again without loading 1 GB."""
+    return f"{date}.tracks.zip"
+
+
+def missing(first, last, jobs):
+    """The days from first to last that aren't stored, shared out among so many jobs."""
+    first, last = dt.date.fromisoformat(first), dt.date.fromisoformat(last)
+    have = {name for year in range(first.year, last.year + 1) for name in stored(f"hum-{year}")}
+    days = [(first + dt.timedelta(days=k)).isoformat() for k in range((last - first).days + 1)]
+    days = [d for d in days if f"{d}.zip" not in have]
+    return [" ".join(days[k::jobs]) for k in range(min(jobs, len(days)))]
+
+
+def build(grid, date):
+    """Builds the log of one grid. Returns why a data centre stopped answering, or None."""
+    closed = gridlog.enf.fdsn.closed
+    closed.clear()
+    gridlog.log_for(grid, date, DAYS, log=lambda text: None)
+    return next(iter(closed.values()), None)
+
+
+def settle(grids, date, until):
+    """Builds the logs of a day in the pool `grids`. Returns whether all are there, or None if it is too late to begin.
+    If the account's hourly allowance is used up, it waits for the next hour."""
+    if time.time() > until:
+        return None
+    paths = gridlog.paths_for(date, DAYS)
+    try:
+        for _ in range(TRIES):
+            waiting = [grids.submit(build, grid, date) for grid, path in paths.items() if not gridlog.settled(path)]
+            why = next((text for text in [future.result() for future in waiting] if text), None)
+            if not why:
+                break
+            print(f"{date}: {why}", flush=True)
+            time.sleep(3660 - time.time() % 3600 if "used up" in why else 60)
+    except Exception:                                 # one bad day must not stop the others
+        traceback.print_exc()
+    return all(gridlog.settled(path) for path in paths.values())
+
+
+def pack(date):
+    """The day's two files: the records, and what they were made of."""
+    paths = gridlog.paths_for(date, DAYS)
+    files = [DAYS / f"{date}.zip", DAYS / tracks(date)]
+    with zipfile.ZipFile(files[0], "w", zipfile.ZIP_DEFLATED) as records, zipfile.ZipFile(files[1], "w") as rows:
+        for path in paths.values():
+            stem = str(path).removesuffix(".csv.gz")
+            for end in (".csv.gz", ".json", ".none"):                 # the JSON file last, as gridlog.fetch wants it
+                if Path(stem + end).exists():
+                    records.write(stem + end, Path(stem + end).name)
+            if Path(stem + ".tracks.npz").exists():
+                rows.write(stem + ".tracks.npz", Path(stem + ".tracks.npz").name)
+    covered = [json.loads(Path(str(p).removesuffix(".csv.gz") + ".json").read_text())["coverage"] if p.exists() else 0
+               for p in paths.values()]
+    print(f"{date}: {files[0].stat().st_size / 1e6:.1f} MB; of the day " + ", ".join(
+        f"{grid} {100 * c:.0f} %" for grid, c in zip(paths, covered)), flush=True)
+    return files
+
+
+def store(files):
+    """Uploads the pairs of pack(), and deletes them here. The records go last: a day counts as stored when they are
+    there. Returns an empty list."""
+    for tagged in sorted({tag(records.name) for records, _ in files}):
+        for which in (1, 0):
+            mine = [str(pair[which]) for pair in files if tag(pair[0].name) == tagged]
+            gh("release", "upload", tagged, *mine, "--clobber", "--repo", REPO)
+    for records, rows in files:
+        for path in [records, rows, *DAYS.glob(f"*_{records.stem.replace('-', '')}T0000_*")]:
+            path.unlink()
+    return []
+
+
+def make(dates, upload, hours):
+    """Builds and stores the days, and begins none after so many hours. Returns those that failed."""
+    until, failed, done = time.time() + hours * 3600, [], []
+    DAYS.mkdir(exist_ok=True)
+    with ProcessPoolExecutor(os.cpu_count()) as grids, ThreadPoolExecutor(2) as days:      # two at once keep it busy
+        for date, there in zip(dates, days.map(lambda date: settle(grids, date, until), dates), strict=True):
+            if there:
+                done.append(pack(date))
+            elif there is not None:
+                failed.append(date)
+            if upload and len(done) >= AT_ONCE:
+                done = store(done)
+    if upload and done:
+        store(done)
+    return failed
+
+
+def index():
+    rows = [(name.removesuffix(".zip"), size, sha, gridlog.url(name.removesuffix(".zip")))
+            for year in (2025, 2026) for name, (size, sha) in sorted(stored(f"hum-{year}").items())
+            if not name.endswith(".tracks.zip")]
+    with open(HERE / "index.csv", "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(("date", "bytes", "sha256", "url"))
+        out.writerows(rows)
+    print(f"{len(rows)} days, {sum(r[1] for r in rows) / 1e9:.1f} GB")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="do", required=True)
+    p = sub.add_parser("missing")
+    p.add_argument("first")
+    p.add_argument("last")
+    p.add_argument("--jobs", type=int, default=6)
+    p = sub.add_parser("make")
+    p.add_argument("dates", nargs="+")
+    p.add_argument("--upload", action="store_true")
+    p.add_argument("--hours", type=float, default=1e6, help="begin no day after so many hours")
+    sub.add_parser("index")
+    a = ap.parse_args()
+    if a.do == "missing":
+        print(json.dumps(missing(a.first, a.last, a.jobs)))
+    elif a.do == "index":
+        index()
+    elif failed := make(a.dates, a.upload, a.hours):
+        sys.exit(f"failed: {' '.join(failed)}")
+
+
+if __name__ == "__main__":
+    main()

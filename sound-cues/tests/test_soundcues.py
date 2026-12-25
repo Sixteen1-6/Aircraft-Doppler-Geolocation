@@ -1,11 +1,14 @@
 """Unit tests without downloads. The hum tests use a real grid log (seismic-enf/results) and noise: a made-up sound is
 fine for checking the arithmetic, but says nothing about how often real clips can be dated."""
 import json
+import shutil
 import subprocess
 import sys
 import threading
 import urllib.error
 import wave
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -211,6 +214,7 @@ def test_a_hint_that_fails_is_left_out(monkeypatch, tmp_path):
 def test_a_hint_that_takes_too_long_is_left_out(monkeypatch, tmp_path):
     """The search goes on, and what was still running is stopped. A log that was finished is used, and stays."""
     begun, start, finished = [], subprocess.Popen, set()
+    monkeypatch.setattr(gridlog, "fetch", lambda date, out: False)
 
     def slow(command, **k):
         for grid in set(command) & set(gridlog.GRIDS):
@@ -315,6 +319,71 @@ def test_a_good_log_is_kept_though_a_station_failed(centre, tmp_path):
 
 
 @pytest.fixture
+def pack(monkeypatch, tmp_path):
+    """hum-data/pack.py, with a stand-in for GitHub: what is uploaded lands in a folder and is downloaded from there."""
+    monkeypatch.setattr(sys, "path", [str(ROOT.parent / "hum-data"), *sys.path])
+    import pack
+
+    def gh(*args):
+        assert args[:2] == ("release", "upload")
+        for file in args[3:args.index("--clobber")]:
+            pack.stored_here.append(f"{args[2]}/{Path(file).name}")
+            (tmp_path / "github" / args[2]).mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, tmp_path / "github" / args[2])
+
+    def urlopen(url, **k):
+        return open(tmp_path / "github" / "/".join(url.split("/")[-2:]), "rb")
+
+    pack.stored_here = []
+    monkeypatch.setattr(pack, "gh", gh)
+    monkeypatch.setattr(pack, "DAYS", tmp_path / "days")
+    monkeypatch.setattr(pack, "ProcessPoolExecutor", lambda n: ThreadPoolExecutor(1))
+    monkeypatch.setattr(gridlog.urllib.request, "urlopen", urlopen)
+    return pack
+
+
+def test_a_packed_day_gives_the_logs_that_were_packed(centre, pack, monkeypatch, tmp_path):
+    """Two grids have a record, on the third no station carries a hum. Nothing is asked for a second time."""
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: [] if grid == "US-TEXAS" else every(grid, *a, **k))
+    assert pack.make(["2025-12-31", "2026-01-01"], True, 1) == []
+    assert pack.stored_here == [f"hum-{d[:4]}/{d}{end}" for d in ("2025-12-31", "2026-01-01")
+                                for end in (".tracks.zip", ".zip")]
+    assert not list((tmp_path / "days").iterdir())                 # deleted once it is stored
+    centre.asked.clear()
+    monkeypatch.setattr(gridlog.subprocess, "Popen", lambda *a, **k: pytest.fail("a log was built"))
+    out = tmp_path / "data"
+    out.mkdir()
+    for _ in range(2):
+        logs = gridlog.logs_for("2025-12-31", out)
+        assert logs["US-TEXAS"] is None and all(gridlog.whole(logs[g]) for g in ("US-EAST", "US-WEST"))
+    assert not centre.asked and not list(out.glob("*.zip"))
+
+
+def test_a_day_that_is_not_packed_is_built(pack, monkeypatch, tmp_path):
+    begun, start = [], subprocess.Popen
+
+    def built(command, **k):
+        begun.append(command[3])
+        return start([sys.executable, "-c", ""], **k)
+
+    monkeypatch.setattr(gridlog.subprocess, "Popen", built)
+    (tmp_path / "github" / "hum-2025").mkdir(parents=True)
+    with zipfile.ZipFile(tmp_path / "github" / "hum-2025" / "2025-01-02.zip", "w") as z:
+        z.writestr("../elsewhere.json", "{}")                      # not a file of ours
+    for date in ("2025-01-01", "2025-01-02"):
+        gridlog.logs_for(date, tmp_path)
+    assert begun == [*gridlog.GRIDS, *gridlog.GRIDS] and not (tmp_path.parent / "elsewhere.json").exists()
+
+
+def test_a_day_with_a_failure_is_not_stored(centre, pack, monkeypatch):
+    centre.fails = lambda url: True
+    monkeypatch.setattr(pack.time, "sleep", lambda s: None)
+    assert pack.make(["2025-12-31"], True, 1) == ["2025-12-31"] and not pack.stored_here
+    assert pack.make(["2025-12-31"], True, -1) == []               # too late to begin: neither stored nor failed
+
+
+@pytest.fixture
 def busy(monkeypatch):
     """A data centre that answers every request with an HTTP error, and a list of the requests."""
     asked = []
@@ -332,7 +401,7 @@ def busy(monkeypatch):
 
 
 @pytest.mark.parametrize("code, after, asked, why", [
-    (429, "20000", 1, "used up until 00:00 UTC"), (429, "60", 36, "429"), (503, None, 36, "503")])
+    (429, "20000", 1, "yours is used up until"), (429, "60", 36, "429"), (503, None, 36, "503")])
 def test_a_data_centre_that_gives_nothing_more_is_left_alone(busy, code, after, asked, why):
     busy.code, busy.after = code, after
     for _ in range(20):

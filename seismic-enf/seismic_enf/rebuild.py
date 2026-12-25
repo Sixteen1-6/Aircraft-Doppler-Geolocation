@@ -161,9 +161,10 @@ def station_track(ch, t0, n):
             continue
         if segs:
             f[a - t0:b - t0], _ = track_on_grid(segs, a, b - a, ch["harmonic"], NOMINAL_HZ)
+    f = f.astype(np.float32)                 # as in the cache, so that a second run gives the same record
     if not failed:
-        np.savez_compressed(p, f=f.astype(np.float32))
-    return f, failed
+        np.savez_compressed(p, f=f)
+    return f.astype(float), failed
 
 
 def save_tracks(path, t0, ids, rows, lat, lon):
