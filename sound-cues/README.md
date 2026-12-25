@@ -79,7 +79,10 @@ with the planes was made smaller, that is `"birds_audio"`.
 | Says | when the recording began, to 15 s, and on which of the three power grids | a region that holds the place 9 times in 10 |
 | Needs | something electric near by | a file with 16,000 samples a second or more, and birds |
 | Asks the network for | the day's ground motion at some 40 public seismometers | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
-| Takes | up to 10 minutes for a new date, then 15 s | 3 minutes for 40 minutes of sound, and as long again to set up the first time |
+| Takes | up to 10 minutes for a new date, then 15 s | 40 s for an hour of sound with four processor cores; 3 minutes more to set up the first time |
+
+Both are heard while the search listens for planes, so an hour of sound with both takes about 3 minutes in all, once
+the log of the day and the bird model are there. Plan for 7 GB of free memory: the birds take almost 2 of it.
 
 If one of them can't say anything, the search goes on without it, and the answer says why. The sound itself never leaves
 your computer.

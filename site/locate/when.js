@@ -74,11 +74,13 @@ export function when({date, time, tol, zone, seconds}, now = Date.now()) {
     const edge = from < begins ? begins : ends;
     notes.push(`Only starts ${from < begins ? "after" : "before"} ${clockIn(edge, zone)} can be searched: the flight records change to another day then.`);
   }
-  if (time && seconds && to <= ends && from + seconds * 1000 > ends - 600e3) {
-    notes.push(`Planes after ${clockIn(ends, zone)} can't be matched: the flight records of the day end then.`);
+  // with a time the search uses the next day's flights too (flyby/run.py), once they are published
+  const goesOn = time && ends + DAY + LATE <= now;
+  if (time && !goesOn && seconds && to <= ends && from + seconds * 1000 > ends - 600e3) {
+    notes.push(`Planes after ${clockIn(ends, zone)} can't be matched yet: their flights are published about a day later.`);
   }
   from = Math.max(from, begins), to = Math.min(to, ends);
-  const over = Math.min(to + (seconds ?? 0) * 1000, ends);     // when the recording has ended in any case
+  const over = Math.min(to + (seconds ?? 0) * 1000, goesOn ? ends + DAY : ends);   // when the recording has ended in any case
   for (const [a, b] of HOLES) {
     if (a >= over || b <= from) continue;
     const span = `from ${moment(a, zone)} to ${moment(b, zone)}${time ? "" : " Eastern time"}`;

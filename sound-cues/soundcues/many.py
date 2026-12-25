@@ -20,8 +20,9 @@ import json
 import os
 from pathlib import Path
 
-from . import guide, hints
 from flyby import run
+
+from . import guide, hints
 
 
 def answers(recording, plans):

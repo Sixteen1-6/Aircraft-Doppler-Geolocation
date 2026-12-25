@@ -67,8 +67,10 @@ test("times when the flight records have almost nothing", () => {
   for (const time of ["06:30", "14:10"]) assert.equal(ask({date: "2026-08-09", time, tol: 300}).notes.length, 0);
 });
 
-test("a recording that runs past the end of the flight day gets a note", () => {
-  assert.match(ask({time: "19:45", tol: 60}).notes[0], /can't be matched/);
+test("a recording that runs past the end of the flight day gets a note only if the next day's flights aren't there", () => {
+  assert.deepEqual(ask({time: "19:45", tol: 60}).notes, []);
+  assert.match(ask({date: "2026-12-22", time: "18:45", tol: 60}).notes[0], /can't be matched yet/);
+  assert.match(ask({date: "2026-05-05", time: "19:45", tol: 60}).problem, /almost nothing/);        // the next day is missing
 });
 
 test("lengths", () => {
@@ -183,38 +185,43 @@ test("a recording is sent in pieces, and a lost piece is sent again", async () =
 });
 
 test("the page shows a step only when something has said so", () => {
-  const at = (...x) => { const {now, part, title, notes, took} = stand(...x); return {now, part, title, notes, took}; };
-  assert.deepEqual([at({doing: "lock"}).now, at({doing: "lock"}).part], ["lock", null]);
-  assert.deepEqual([at({doing: "lock", part: .3}).part, at({doing: "lock", part: .3}).notes.lock], [.3, "It cuts out the pieces for the birds first."]);
+  const at = (...x) => { const s = stand(...x); return {...s, now: s.now.join(" and ")}; };
+  assert.deepEqual([at({doing: "lock"}).now, at({doing: "lock"}).part], ["lock", {}]);
+  assert.deepEqual([at({doing: "lock", part: .3}).part, at({doing: "lock", part: .3}).notes.lock], [{lock: .3}, "It cuts out the pieces for the birds first."]);
   const half = at({doing: "send", sent: 5e6, size: 1e7});
-  assert.deepEqual([half.now, half.part, half.notes.send], ["send", .5, "5.0 of 10.0 MB"]);
+  assert.deepEqual([half.now, half.part, half.notes.send], ["send", {send: .5}, "5.0 of 10.0 MB"]);
   assert.match(stand({doing: "send", sent: 0, size: 1, stuck: true}).words, /no connection/);
   assert.deepEqual([at(null, {state: "waiting", ahead: 2, seconds: 1}).now, at(null, {state: "waiting", ahead: 2}).notes.line], ["line", "2 ahead of yours. "]);
   assert.match(at(null, {state: "waiting", ahead: 0, opens: Date.parse("2026-12-25T00:00:00Z")}).notes.line, /^Today.s searches are used up. Yours starts by itself \w+day at /);
   assert.equal(at(null, {state: "starting", seconds: 3}).now, "computer");
   assert.equal(at(null, {state: "searching", seconds: 3}, null).now, "computer");
-  const told = {done: [["listen", "60 minutes", 4], ["lines", "9 fly-overs heard", 2]], now: "flights"}, s = at(null, {state: "searching", seconds: 3}, told);
-  assert.deepEqual([s.now, s.notes, s.took, s.part], ["flights", {listen: "9 fly-overs heard."}, {listen: 6}, null]);
-  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["flights", "x", 1], ["luck", "y", 1]], now: "search"}).now, "search");
-  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["report", "", 1]], now: null}).now, "answer");
+  const told = {done: [["listen", "60 minutes", 4], ["lines", "9 fly-overs heard", 2]], open: [["flights", 5]]}, s = at(null, {state: "searching", seconds: 3}, told);
+  assert.deepEqual([s.now, s.notes, s.took, s.part, s.since], ["flights", {listen: "9 fly-overs heard."}, {listen: 6}, {}, {flights: 8}]);
+  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["flights", "x", 1], ["luck", "y", 1]], open: [["search", 0]]}).now, "search");
+  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["report", "", 1]], open: []}).now, "answer");
   assert.equal(at(null, {state: "done"}, null).now, "answer");
   assert.equal(at(null, {state: "searching", seconds: 3}, null, {here: true}).now, "listen");
   // the hum: its records come one by one, then up to three searches, and the clues that this browser remembers count until
   // the search names its own
   const said = {state: "searching", seconds: 3}, clues = ["hum", "birds"];
-  assert.deepEqual([stand(null, said, null, {ticked: ["hum"]}).clues, stand(null, said, null).clues, stand(null, said, {done: [], now: "hum", clues}).clues], [["hum"], [], clues]);
-  assert.equal(stand(null, said, null, {here: true, ticked: clues}).now, "hum");
-  const between = (done, clues) => at(null, said, {done: done.map(name => [name, "x", 1]), now: null, clues}).now;
-  assert.deepEqual([[], ["hum"], ["hum", "birds"], ["hum", "birds", "listen", "lines"], ["search 2"], ["report"]].map(done => between(done, clues)),
+  assert.deepEqual([stand(null, said, null, {ticked: ["hum"]}).clues, stand(null, said, null).clues, stand(null, said, {done: [], open: [["hum", 0]], clues}).clues], [["hum"], [], clues]);
+  assert.equal(at(null, said, null, {here: true, ticked: clues}).now, "hum");
+  const between = (done, clues) => at(null, said, {done: done.map(name => [name, "x", 1]), open: [], clues}).now;
+  assert.deepEqual([[], ["hum"], ["hum", "birds"], ["hum", "birds", "listen", "lines"], ["hum", "birds", "lines", "luck", "search 2"], ["report"]].map(done => between(done, clues)),
     ["hum", "birds", "listen", "flights", "search", "answer"]);
-  assert.deepEqual([[], ["listen"]].map(done => between(done, [])), ["listen", "listen"]);
-  const reading = at(null, said, {done: [], now: "hum", clues, part: [2, 3]}), three = [["search", "x", 5], ["search 2", "y", 6], ["search 3", "z; luck judged by the whole country", 7]];
-  assert.deepEqual([reading.now, reading.part], ["hum", .5]);
+  assert.deepEqual([[], ["listen", "lines"]].map(done => between(done, [])), ["listen", "flights"]);
+  const reading = at(null, said, {done: [], open: [["hum", 9]], clues, part: [2, 3]}), three = [["search", "x", 5], ["search 2", "y", 6], ["search 3", "z; luck judged by the whole country", 7]];
+  assert.deepEqual([reading.now, reading.part], ["hum", {hum: .5}]);
   assert.match(reading.notes.hum, /2 of 3 are done\.$/);
-  const late = at(null, said, {done: [["hum", "It began at noon.", 300], ["birds", "No birds.", 60], ...three], now: "report", clues});
+  const late = at(null, said, {done: [["hum", "It began at noon.", 300], ["birds", "No birds.", 60], ...three], open: [["report", 0]], clues});
   assert.deepEqual([late.now, late.notes, late.took], ["answer", {hum: "It began at noon.", birds: "No birds.", search: "z."}, {hum: 300, birds: 60, search: 18}]);
-  const again = at(null, said, {done: three.slice(0, 1), now: "search 2", clues});
-  assert.deepEqual([again.now, again.notes.search], ["search", "It searches again with other clues, to compare."]);
+  const again = at(null, said, {done: three.slice(0, 1), open: [["search 2", 2]], clues});
+  assert.deepEqual([again.now, again.notes.search, again.since], ["search", "It searches again with other clues, to compare.", {search: 10}]);
+  // the hum is read while the planes are heard and the flights are read
+  const both = at(null, said, {done: [["listen", "x", 4]], open: [["hum", 6], ["lines", 1]], clues: ["hum"], part: [0, 3]});
+  assert.deepEqual([both.now, both.since, both.part], ["hum and listen", {hum: 9, listen: 8}, {hum: 0}]);
+  const luck = at(null, said, {done: [["listen", "x", 4], ["lines", "y", 1], ["flights", "9 flights", 20]], open: [["hum", 6], ["luck", 1]], clues: ["hum"], part: [3, 3]});
+  assert.deepEqual([luck.now, luck.notes.flights], ["hum and flights", "9 flights. Random planes of that day show what luck can do."]);
   assert.deepEqual([lasted(7.4), lasted(65), lasted(600)], ["7 s", "1 min 05 s", "10 min 00 s"]);
 });
 

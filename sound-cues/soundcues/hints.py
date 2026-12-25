@@ -14,22 +14,20 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
-from . import gridlog, hum, humclock
+from flyby.area import Area
+from flyby.units import to_degrees
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO))                              # flyby/, the search
-from flyby.area import Area  # noqa: E402 - found through the path above
-from flyby.units import to_degrees  # noqa: E402
+from . import REPO, gridlog, hum, humclock
 
 BIRDS = REPO / "bird-locate"
 TOLERANCE = 15.0          # s: twice the hum clock's largest error on the development clips
 TRUST = 0.9               # how often a region from the birds holds the true place, by its own claim
 LOWEST = 16_000           # samples a second: the birds need the sound up to 8 kHz
 RATE = 48_000             # samples a second that the bird detector works at
+WORKERS = 4               # bird detectors side by side, at most: each needs memory of its own
 GRIDS = {"US-EAST": "the eastern", "US-WEST": "the western", "US-TEXAS": "the Texas"}
 
 
@@ -89,12 +87,14 @@ def from_birds(audio, date, data, folder):
         if not uv:
             return Hint(False, "The birds could not be used: uv is missing.", {"status": "failed"})
         command = [uv, "run", "--no-project", "--with-requirements", "requirements.txt", "python", "-m", "birdloc",
-                   "locate", str(sound), "--date", date, "--range", "gbif", "--allow-download", "--no-map", "--out",
-                   str(folder)]
+                   "locate", str(sound), "--date", date, "--range", "gbif", "--allow-download", "--no-map",
+                   "--workers", str(min(os.cpu_count() or 1, WORKERS)), "--out", str(folder)]
         run = subprocess.run(command, cwd=BIRDS, env=_own_python(data), stdin=subprocess.DEVNULL, capture_output=True,
                              text=True, errors="replace")
         if run.returncode:
-            said = (run.stderr or run.stdout).strip().splitlines() or ["no reason given"]
+            result = folder / "result.json"                        # bird-locate writes there what went wrong
+            why = json.loads(result.read_text(encoding="utf-8"))["error"] if result.exists() else None
+            said = [why] if why else run.stderr.strip().splitlines() or ["no reason given"]
             return Hint(False, f"The birds could not be used: {said[-1]}.", {"status": "failed"})
         return read_birds(folder)
     except (OSError, ValueError) as e:
@@ -121,9 +121,10 @@ def region(folder):
     """The part of the country that holds the place with a chance of 90 %."""
     if str(BIRDS) not in sys.path:
         sys.path.insert(0, str(BIRDS))
+    from scipy.ndimage import distance_transform_edt
+
     from birdloc import grid, score
     from birdloc.config import DEFAULT
-    from scipy.ndimage import distance_transform_edt
 
     g = grid.grid_for(DEFAULT)
     cells = score.region(np.load(folder / "posterior.npy"), g.area_km2, TRUST, DEFAULT)[0]

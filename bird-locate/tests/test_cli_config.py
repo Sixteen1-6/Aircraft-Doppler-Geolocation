@@ -53,7 +53,7 @@ def test_locate_takes_no_place():
     sub = next(a for a in parser._actions if a.dest == "cmd").choices["locate"]
     options = {o for a in sub._actions for o in a.option_strings}
     assert options == {"-h", "--help", "--date", "--no-date", "--range", "--detections", "--out", "--no-map",
-                       "--allow-download", "--dev-override"}
+                       "--allow-download", "--dev-override", "--workers"}
     assert next(a for a in sub._actions if a.dest == "range").choices == ("geomodel", "gbif")   # a source, not a place
     run_cases = next(a for a in parser._actions if a.dest == "cmd").choices["run-cases"]
     assert "--dev-override" not in {o for a in run_cases._actions for o in a.option_strings}

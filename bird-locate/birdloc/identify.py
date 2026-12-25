@@ -50,8 +50,9 @@ def audio_facts(audio_path):
             "channels": int(info.channels)}
 
 
-def run(audio_path, out_dir, cfg, allow_download=False):
-    """Run the identifier on one file and write detections.csv. Returns a dict of facts about the run."""
+def run(audio_path, out_dir, cfg, allow_download=False, workers=None):
+    """Run the identifier on one file and write detections.csv. Returns a dict of facts about the run. workers: how many
+    processes share the work, None: as the configuration says. The detections are the same with any number."""
     paths.set_model_env(allow_download)
     import birdnet  # lazy: heavy, and it reads the environment set above
 
@@ -63,7 +64,7 @@ def run(audio_path, out_dir, cfg, allow_download=False):
     groups = _taxon_groups(model.model_path)
     res = model.predict(
         str(audio_path),
-        n_workers=cfg.identify_workers,
+        n_workers=workers or cfg.identify_workers,
         top_k=cfg.top_k,
         default_confidence_threshold=cfg.keep_conf,
         overlap_duration_s=cfg.overlap_s,

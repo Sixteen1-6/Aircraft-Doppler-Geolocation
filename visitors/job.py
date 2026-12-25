@@ -210,14 +210,15 @@ from flyby import report, run
 report.LISTED = {LISTED}
 
 
-def tell(*step):
-    print("{STEP}" + json.dumps(step), flush=True)
+def tell(*step):                               # in one piece: several steps can speak at the same time
+    sys.stdout.write("\\n{STEP}" + json.dumps(step) + "\\n")
+    sys.stdout.flush()
 
 
 class Steps(run.Steps):
     def begin(self, name, does):
         super().begin(name, does)
-        tell(name)
+        tell(self.done[-1][0], time.time())
 
     def end(self, result):
         super().end(result)
@@ -227,8 +228,8 @@ class Steps(run.Steps):
 
 def told(name, listen):
     def listened(*about, **more):
-        tell(name)
         since = time.time()
+        tell(name, since)
         hint = listen(*about, **more)
         tell(name, hint.text, round(time.time() - since, 1))
         return hint
@@ -247,15 +248,18 @@ runpy.run_path({str(original)!r}, run_name="__main__")
 
 
 def steps(said):
-    """What the search has said about its steps: dict(done=[[name, what came out of it, seconds], ...], now=name)."""
-    done, now = [], None
+    """What the search has said about its steps: dict(done=[[name, what came out of it, seconds], ...], open={name: when
+    it began}). More than one can be open: the hum and the birds are heard beside the others."""
+    done, now = [], {}
     for text in said[:said.rfind("\n") + 1].splitlines():
         if text.startswith(STEP):
             name, *more = json.loads(text[len(STEP):])
-            now = None if more else name
-            if more:
+            if len(more) == 1:
+                now[name] = more[0]
+            else:
+                now.pop(name, None)
                 done.append([name, more[0] if name != "report" else "", more[1]])
-    return dict(done=done, now=now)
+    return dict(done=done, open=now)
 
 
 def follow(command, log, patience, tell, far=steps):
@@ -306,7 +310,8 @@ def birds_as_wav(folder):
 
 def search(folder, data, patience=PATIENCE, tell=None):
     """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows. tell
-    is called with how far it is whenever that has changed: steps(), and which clues were asked for."""
+    is called with how far it is whenever that has changed: steps(), but with how many seconds each open one has taken,
+    and which clues were asked for."""
     request = json.loads((folder / "request.json").read_text())
     name, asked = name_of(request["reply"]), {k: v for k, v in request.items() if k != "reply"}
     results = data / "results" / name
@@ -324,11 +329,14 @@ def search(folder, data, patience=PATIENCE, tell=None):
 
     def far(said):
         now = steps(said) | dict(clues=clues)
-        if now["now"] == "hum":                # most of it is building the records of the three power grids for the day
+        if "hum" in now["open"]:               # most of it is building the records of the three power grids for the day
             now["part"] = [len(list((data / "gridlog").glob(logs))), 3]
         return now
+
+    def news(now):
+        tell(now | dict(open=[[name, round(time.time() - began)] for name, began in now["open"].items()]))
     try:
-        (code, said), why = follow(command, log, patience, tell, far), None
+        (code, said), why = follow(command, log, patience, tell and news, far), None
     except subprocess.TimeoutExpired:
         code, said = 1, log.read_text(encoding="utf-8", errors="replace")
         why = f"it took longer than {patience // 60} minutes"
