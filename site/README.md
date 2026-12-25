@@ -48,8 +48,8 @@ and `local.json`.
 The five steps under the map read their numbers from `day.json`. These are written by hand and have to follow the
 program:
 
-- in `index.html`: the results, the limits, how long a run takes and what it needs, "36 to 850 Hz", the 2,000 Hz in the
-  tip on what to cut, and the times in the description of the hour's picture;
+- in `index.html`: the results, the limits, how long a run takes, what it needs and what a new date downloads, "36 to 850
+  Hz", the 2,000 Hz in the tip on what to cut, and the times in the description of the hour's picture;
 - in `app.js`: the marks and bars under the results, and the points from which a plane "fits" (`FITS`).
 
 The results come only from recordings that the program was never tuned on. "23 of 67" never stands without "3 of 20"
