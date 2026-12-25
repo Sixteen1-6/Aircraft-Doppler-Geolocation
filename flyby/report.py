@@ -97,7 +97,8 @@ def _track(search, place, i, **about):
 
 def _data(out, evidence, steps):
     """Everything the page shows."""
-    known = ("audio", "date", "starts", "area", "state", "outcome", "reason", "guess", "outside", "luck")
+    known = ("audio", "date", "starts", "area", "state", "likely", "outcome", "reason", "guess", "outside", "luck",
+             "notes")
     data = dict(version=VERSION, **{k: out[k] for k in known}, steps=[s[1:] for s in steps], heard=0, fly_overs=[],
                 tracks=[], places=[], values=[], more="")
     if evidence is None:
@@ -118,11 +119,12 @@ def _data(out, evidence, steps):
     data["tracks"] += [_track(search, best, int(i), line=None, chance=round(search.kept / (1 + math.exp(-c)), 2))
                        for i, c in zip(who, chance)]
     for p in (places.take(slice(i, i + 1)) for i in range(min(LISTED, len(places)))):
-        y, x, start, value = (float(v[0]) for v in (p.y, p.x, p.start, p.value))
+        y, x, start, value, extra = (float(v[0]) for v in (p.y, p.x, p.start, p.points, p.extra))
         lat, lon = to_degrees(y, x)
         away = math.hypot((x - best.x[0]) * cos_lat(y), y - best.y[0])
         data["places"].append(dict(lat=round(lat, 5), lon=round(lon, 5), start=round(start), value=round(value, 1),
-                                   away=round(away / 1000, 1), lines=(np.flatnonzero(p.sample[0] >= 0) + 1).tolist()))
+                                   extra=round(extra, 1), away=round(away / 1000, 1),
+                                   lines=(np.flatnonzero(p.sample[0] >= 0) + 1).tolist()))
     return data
 
 

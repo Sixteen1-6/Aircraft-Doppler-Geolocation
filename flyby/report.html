@@ -102,8 +102,11 @@ const g = D.guess, sign = {located: ["\u2713", "--good", "Located"], ambiguous: 
   "not located": ["\u2715", "--bad", "Not located"]}[D.outcome];
 const known = [];
 if (D.starts) known.push(`started ${D.starts.map(w => clock(w[0]) + " to " + clock(w[1])).join(" or ")}`);
-if (D.area) known.push(`somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
+if (D.area) known.push(typeof D.area === "string" ? `somewhere in ${D.area}` : `somewhere between ${D.area[0]}, ${D.area[1]} and ${D.area[2]}, ${D.area[3]}`);
 if (D.state) known.push(`somewhere in ${D.state}`);
+const used = D.likely && D.likely.used;
+if (D.likely) known.push(`probably in ${D.likely.name}, with a chance of ${Math.round(100 * D.likely.trust)} %`
+  + (used || !g ? "" : ` (not used, because it says nothing about where in ${D.state || (typeof D.area === "string" ? D.area : "the area that was given")})`));
 add(page, "p", {class: "small soft"}, `${D.audio}, recorded on ${D.date} (UTC). Given besides: ${known.join("; ") || "nothing"}.`);
 const chip = add(page, "div", {class: "chip"});
 add(chip, "span", {style: `background: var(${sign[1]})`}, sign[0]);
@@ -116,9 +119,12 @@ if (g) {
     + ` The recording would have started at ${g.start_utc.slice(11)} UTC. `), g);
 } else add(page, "p", {}, said);
 if (D.outside) {
-  mapOf(add(page, "p", {}, `The place outside: ${fixed(D.outside.lat, 5)}, ${fixed(D.outside.lon, 5)}, with the recording started at `
-    + `${D.outside.start_utc.slice(11)} UTC. If it is right, the recording wasn't made in ${D.state || "the area that was given"}. `), D.outside);
+  const beyond = D.reason.includes("outside");       // of the state or the area, else it is the answer without a clue
+  mapOf(add(page, "p", {}, `The ${beyond ? "place outside" : "other place"}: ${fixed(D.outside.lat, 5)}, ${fixed(D.outside.lon, 5)}, `
+    + `with the recording started at ${D.outside.start_utc.slice(11)} UTC. `
+    + (beyond ? `If it is right, the recording wasn't made in ${D.state || "the area that was given"}. ` : "")), D.outside);
 }
+for (const note of D.notes) add(page, "p", {}, note);
 
 // ---- the planes around the place
 function map(card) {
@@ -196,10 +202,11 @@ if (D.places.length) {
   const rival = D.places.find(p => p.away > 2);
   add(right, "p", {class: "small", style: "margin-top: 12px"}, (D.luck === null ? D.outcome === "ambiguous" ? "They are too few to say how likely luck is. " : "" : D.luck < 0.001 ? "A wrong place this good turns up in less than 1 recording in 1000. "
     : D.luck < 0.5 ? `A wrong place this good turns up in about 1 recording in ${Number((1 / D.luck).toPrecision(2))}. ` : "Wrong places this good turn up in most recordings. ")
-    + (rival ? `${D.more ? "The next best place within what was given" : "The best place anywhere else"} has `
-      + `${fixed(rival.value, 1)} points.` : ""));
+    + (rival ? `${D.more ? "The next best place within what was given" : "The best place anywhere else"} is `
+      + `${fixed(D.places[0].value - rival.value, 1)} points behind${used ? `, with ${D.likely.name} counted in` : ""}.` : ""));
   add(right, "p", {class: "small soft", style: "margin: 0"}, "Points count how much likelier it is that the planes there made the fly-overs than that random planes did: "
-    + "3 points more is about ten times likelier. Planes that should have been heard but weren't take points away.");
+    + "3 points more is about ten times likelier. Planes that should have been heard but weren't take points away."
+    + (used ? ` In the picture they are the planes' alone.` : ""));
 }
 
 // ---- the recording
@@ -264,11 +271,14 @@ if (D.fly_overs.length) {
 if (D.places.length) {
   add(page, "h2", {}, "The other places");
   const t = add(add(page, "div", {class: "card wide"}), "table"), head = add(add(t, "thead"), "tr"), body = add(t, "tbody");
-  for (const h of ["", "Place", "Start (UTC)", "Points", "Fly-overs explained", "Away from the first"]) add(head, "th", {}, h);
+  const signed = v => (v < 0 ? "\u2212" : "+") + fixed(Math.abs(v), 1), more = p => used ? [signed(p.extra)] : [];
+  for (const h of ["", "Place", "Start (UTC)", "Points", ...(used ? ["Of these, for where it lies"] : []), "Fly-overs explained", "Away from the first"]) add(head, "th", {}, h);
   D.places.forEach((p, i) => {
     const r = add(body, "tr");
-    for (const v of [i + 1, `${fixed(p.lat, 4)}, ${fixed(p.lon, 4)}`, clock(p.start), fixed(p.value, 1), p.lines.join(", "), i ? `${Math.round(p.away)} km` : ""]) add(r, "td", {}, String(v));
+    for (const v of [i + 1, `${fixed(p.lat, 4)}, ${fixed(p.lon, 4)}`, clock(p.start), fixed(p.value, 1), ...more(p), p.lines.join(", "), i ? `${Math.round(p.away)} km` : ""]) add(r, "td", {}, String(v));
   });
+  if (used) add(page, "p", {class: "small soft", style: "margin-top: 8px"}, `${D.likely.name[0].toUpperCase() + D.likely.name.slice(1)} holds the right place with a chance of ${Math.round(100 * D.likely.trust)} %. `
+    + `So places in it get ${signed(D.likely.points_inside)} points besides those for their planes, and places outside ${signed(D.likely.points_outside)}.`);
 }
 add(page, "h2", {}, "What the program did");
 const steps = add(add(page, "div", {class: "card wide"}), "table"), rows = add(steps, "tbody");

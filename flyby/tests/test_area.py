@@ -52,6 +52,14 @@ def test_every_state_is_drawn_where_it_is():
     assert not area.states("FL,WA,ME").holds(*edge).any()
 
 
+def test_how_much_of_an_area_lies_in_another():
+    kansas, middle = area.states("KS"), to_map(38.5, -98.4)[1]
+    west = area.Area("the west", lambda y, x: x < middle, 0.9)
+    assert area.part(west, kansas) == pytest.approx(0.5, abs=0.03)
+    assert area.part(west, area.states("CO")) == 1 and area.part(west, area.states("ME")) == 0
+    assert area.part(kansas, kansas) == 1 and 0 < area.part(kansas, area.states("NE")) < 0.1          # the border
+
+
 def test_a_box():
     box = area.box(38.95, -95.05, 39.05, -94.95)
     assert holds(box, (39.0, -95.0), (39.053, -95.0), (39.0, -95.055)) == [True] * 3                 # and one spot more

@@ -14,9 +14,10 @@ real recordings is in "Results" at the end: the cue names a part of the country,
 are wider than they claim. Problems found after the run, left unfixed in the frozen v0.1, are in "Known issues
 in v0.1".
 
-In December 2026 this same version was run on 24 more recordings, with nothing changed: "Later check" in "Results".
-They come from one project and one week in April, so v0.1 stays an optional step, outside `./locate`, until it has
-been tested on recordings nobody has worked with.
+In December 2026 this same version was run on 24 more recordings, with nothing changed: "Later check" in "Results". They
+come from one project and one week in April. So v0.1 is an optional step: `./locate` asks it only with `--birds`, until
+it has been tested on recordings nobody has worked with. [`sound-cues/`](../sound-cues/#the-hum-and-the-birds-in-locate)
+says how its region is used.
 
 There is a second, optional range source, `--range gbif`: eBird checklist frequencies fetched from GBIF instead of
 the range model. The default is unchanged by it. It is described in "Second range source" below.

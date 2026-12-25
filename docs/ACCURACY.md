@@ -395,6 +395,57 @@ stand out, the program can't know that the state is wrong. It then answered "not
 wrong place in 8 of 1,296, about 1 in 160. For the 13 it was the same: the right place named in 429 of 432, and a wrong
 one "located" in 10 of 1,440, about 1 in 140.
 
+### If an area is only likely
+
+Since version 4.3 a program can hand over [a region with a trust](../flyby/README.md#if-an-area-is-only-likely), such as
+the one the birds in the recording point to. `./locate --birds` does that, and [what it
+brings](../sound-cues/#what-they-change) was measured with real birds. Before that, the region itself was tested by a
+rule of its own, again written down before measuring, on all 35 recordings that the program was built on or has been
+changed after. The regions were circles drawn at random, with a trust of 9 in 10 unless the table says something else.
+Each recording was asked with the date alone, with the start known to half an hour, and with the start known to 15
+seconds.
+
+| Region | Questions | "Located" at the right place | At a wrong one |
+| --- | --- | --- | --- |
+| none | 105 | 48 | 0 |
+| a circle with a radius of 200 km that holds the true place | 105 | 62 | 1 |
+| one of 500 km that holds it | 105 | 55 | 1 |
+| one of 1,000 km that holds it | 105 | 53 | 0 |
+| any of these sizes, missing the place by 1 to 40 km | 315 (144 of them "located" without it) | 115 | 1 |
+| any of these sizes, somewhere else | 315 (144 of them "located" without it) | 114 | 0 |
+| any, with a wrong start or day, trusted 5 in 10, 9 in 10 or 99 in 100 | 3,780 | | 48 |
+
+- **A region that holds the place helps if the start is roughly known**: 123 right answers instead of 99. With the date
+  alone there is hardly a gain, 47 instead of 45. Every right answer that is "located" without the region stays.
+- **A region that is wrong costs about one right answer in five.** These become "ambiguous". The place is still named, and
+  none became "not located".
+- **Wrong places stay rare.** With a wrong start or day the program may be "located" at most 1 time in 50. It was 1 time
+  in 79, and at most 1 in 60 for each trust and size. The 48 come from 11 of 210 different questions, because the 18
+  regions of a question share its chance hits. Without a region it was 1 of the 210.
+
+**If the state is known as well**, the region only says where in the state the place probably is. It isn't used if it says
+nothing about that: if it holds the whole state, or nothing of it, or more of the state's wrong places than its trust. The
+same recordings were asked again with the right state and other circles, by a rule of its own:
+
+| Region, beside the right state | Questions | "Located" at the right place | At a wrong one |
+| --- | --- | --- | --- |
+| none | 105 | 58 | 1 |
+| a circle with a radius of 200 km that holds the true place | 105 | 63 | 0 |
+| one of 500 km that holds it | 105 | 60 | 1 |
+| one of 1,000 km that holds it | 105 | 58 | 1 |
+| any of these sizes, missing the place by 1 to 40 km | 315 (174 of them right without it) | 152 | 2 |
+| any of these sizes, somewhere else | 315 (174 of them right without it) | 171 | 3 |
+| any, with a wrong start or day, trusted 5 in 10, 9 in 10 or 99 in 100 | 3,780 | | 39 |
+
+- **It helps only a little, because the state already says most of it**: 7 more right answers in 315 questions if the region
+  holds the place, 5 of them with the smallest circles. In 180 of the 315 the region wasn't used, because it held the whole
+  state or more than 9 in 10 of its wrong places. Every right answer that the state alone gives stays.
+- **It costs little too.** A region somewhere else seldom cuts the state, so it cost 3 right answers of 174. One that just
+  misses the place cost 23. All of these became "ambiguous", with the place still named.
+- **The wrong place in the first six rows is always the same one**, which the state alone already gives if the start is known
+  to half an hour. With a wrong state none of 630 questions was "located". The 39 in the last row come from 3 of 210 different
+  questions; with the state alone it was 2 of the 210.
+
 ## What it takes for granted
 
 - **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
@@ -455,6 +506,15 @@ to prove the program wrong. Each now has a test in `flyby/tests`:
 - **The right place could miss its best fit.** The way from a rough spot to the exact place sometimes ended a little
   beside the best one, and a point or two were lost by chance. The best thousand places are now worked out once more from
   eight sides.
+- **Two lists of different depth.** The first version of the [likely areas](#if-an-area-is-only-likely) added up the wrong
+  places inside and outside the area from two lists, and one of them went deeper than the other. For a place outside, luck
+  then counted more than a thousand times at worst instead of ten, and some right places came out as "not located". The
+  rule for that change caught it before it was merged. Now one share from one list serves for both sides.
+- **A trust that didn't fit the question.** With a state given besides, the second version of the likely areas still took
+  the trust as the chance that the place is in the area. So an area that holds nearly the whole state spoke a little
+  against every place in it, and that cost a right answer. The rule caught this too. The first correction, by Bayes' rule
+  alone, went too far the other way: for a place outside, luck could count hundreds of times instead of ten. An auditor
+  saw that before anything was measured. Now a likely area is never taken to be surer than its trust.
 
 ## Tried and left out
 

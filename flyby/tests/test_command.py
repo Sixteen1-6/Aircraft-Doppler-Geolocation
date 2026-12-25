@@ -4,6 +4,8 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
+import types
 from pathlib import Path
 
 import numba
@@ -72,6 +74,24 @@ def test_a_state(locate, capsys):
     assert locate(spec={"audio": "park 1.flac", "date": "2024-04-06", "state": "NY"})[:3] == (name, None, "NY")
 
 
+def test_the_hum_and_the_birds(locate, monkeypatch, tmp_path):
+    """They are asked only when they are asked for. Then sound-cues/ takes over with the same facts."""
+    plain, seen = locate()[0], []
+    guide = types.SimpleNamespace(locate=lambda *a, hum, birds: seen.append((a[3].name, a[4], a[7], hum, birds)) or
+                                  {"line": "not located: no plane can be heard passing"})
+    monkeypatch.setitem(sys.modules, "soundcues", types.SimpleNamespace(guide=guide))
+    sound = tmp_path / "park 1.flac"
+    locate("--hum")
+    locate("--birds", "--state", "NY", "--start", "2024-04-06T12:00:00")
+    assert seen[0][1:] == (None, None, True, None) and seen[0][0].startswith(plain + "_")
+    assert seen[1][1:] == ([(NOON - 15, NOON + 15)], "NY", False, sound)
+    spec = {"audio": "park 1.flac", "date": "2024-04-06", "hum": True, "birds": True, "birds_audio": "high.flac"}
+    (tmp_path / "high.flac").write_bytes(b"high sound")
+    locate(spec=spec)
+    assert seen[2][3:] == (True, tmp_path / "high.flac")
+    assert locate(spec=spec | {"hum": False, "birds": False, "birds_audio": None})[0] == plain and len(seen) == 3
+
+
 def test_input_file(locate):
     spec = {"audio": "park 1.flac", "date": "2024-04-06", "start_utc": 1712404800, "tol_s": 5, "name": "mine",
             "alternatives": [{"offset_s": -3600, "why": "summer time"}, {"offset_s": 60, "tol_s": 30}],
@@ -93,6 +113,10 @@ def test_input_file(locate):
     ([], {"audio": "none.flac", "date": "2024-04-06"}, "no audio file"),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "when": 5}, "unknown key"),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "tol_s": "5"}, "can't be"),
+    ([], {"audio": "park 1.flac", "date": "2024-04-06", "tol_s": True}, "can't be"),
+    ([], {"audio": "park 1.flac", "date": "2024-04-06", "hum": "yes"}, "can't be"),
+    ([], {"audio": "park 1.flac", "date": "2024-04-06", "birds": True, "birds_audio": "none.flac"}, "no sound to hear"),
+    ([], {"audio": "park 1.flac", "date": "2024-04-06", "birds_audio": "park 1.flac"}, 'needs "birds"'),
     ([], {"audio": "park 1.flac", "date": "2024-04-06", "start_utc": 0, "alternatives": [5]}, "an alternative is"),
     (["--name", "x"], {"audio": "park 1.flac", "date": "2024-04-06"}, "goes into the file"),
     (["--state", "NY"], {"audio": "park 1.flac", "date": "2024-04-06"}, "goes into the file"),

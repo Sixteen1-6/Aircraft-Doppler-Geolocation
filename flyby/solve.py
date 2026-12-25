@@ -54,9 +54,14 @@ class Places:
     share: np.ndarray          # [place, line] share of the line that lies on the plane's curve
     worth: np.ndarray          # [place, line] what the match adds to the value
     note: np.ndarray           # [place, line] the engine's own note, in rows of the line
+    extra: np.ndarray          # points the place has besides, because it lies in a likely area or not (run.py)
 
     def __len__(self):
         return len(self.value)
+
+    @property
+    def points(self):
+        return self.value + self.extra
 
     def take(self, k):
         return Places(**{f.name: getattr(self, f.name)[k] for f in fields(self)})
@@ -362,7 +367,7 @@ def unheard(sky, y, x, start, length, samples, kept=1.0):
     return who[:n], chance[:n], cost, likely
 
 
-def _distinct(places, most):
+def distinct(places, most=1000):
     """The places that differ from all better ones, best first."""
     places, keep = join([places]), []
     cosine = np.array([cos_lat(v) for v in places.y])
@@ -378,33 +383,50 @@ def _distinct(places, most):
 
 
 def solve(sky, lines, tables, notes, candidates, starts, length, cores=1, most=1000, kept=1.0):
-    """The best distinct places. starts: the earliest and latest start; length: of the recording, s; kept: see
-    match.silence()."""
+    """The best distinct places in each part of the country that was asked for: [Places, ...]. candidates: from the
+    sweep; one that lies in several parts is solved once. starts: the earliest and latest start; length: of the
+    recording, s; kept: see match.silence()."""
     heard = match.as_arrays(lines)
 
     def solved(y, x, start):
+        """Each of these spots moved to where the curves fit best. The planes that were not heard aren't counted yet."""
         n = len(y)
         place = np.column_stack([np.zeros(n), y, x, start]).astype(float)
         sample = np.full((n, len(lines)), -1, np.int64)
         shares, worth, note = (np.zeros((n, len(lines))) for _ in range(3))
         list(ex.map(lambda a: _solve(sky, heard, tables, notes, a, min(n, a + 500), place, sample, shares, worth, note),
                     range(0, n, 500)))
-        good = np.flatnonzero((place[:, 0] > 0) & (place[:, 3] >= starts[0] - 3) & (place[:, 3] <= starts[1] + 3))
-        good = good[np.argsort(-place[good, 0], kind="stable")][:CHECKED]
-        missed = ex.map(lambda i: unheard(sky, *place[i, 1:], length, sample[i], kept)[2:], good)
+        return Places(*place.T, np.zeros(n), np.zeros(n, int), sample, shares, worth, note, np.zeros(n))
+
+    def good(places, parts):
+        """Of the places in each part, given by their positions, the good ones, best first. Now the planes that were not
+        heard count as well."""
+        found = []
+        for k in parts:
+            k = k[(places.value[k] > 0) & (places.start[k] >= starts[0] - 3) & (places.start[k] <= starts[1] + 3)]
+            found.append(k[np.argsort(-places.value[k], kind="stable")][:CHECKED])
+        every = np.unique(np.concatenate(found))
+        missed = ex.map(lambda i: unheard(sky, places.y[i], places.x[i], places.start[i], length, places.sample[i],
+                                          kept)[2:], every)
         missed = np.array(list(missed)).reshape(-1, 2)
-        return Places(place[good, 0] + missed[:, 0], place[good, 1], place[good, 2], place[good, 3], missed[:, 0],
-                      missed[:, 1].astype(int), sample[good], shares[good], worth[good], note[good])
+        places.unheard[every], places.passes[every] = missed.T
+        places.value[every] += missed[:, 0]
+        return [places.take(k) for k in found]
 
     with ThreadPoolExecutor(cores) as ex:
-        places = _distinct(solved(candidates.y, candidates.x, candidates.start), most)
-        east = AROUND / np.array([cos_lat(v) for v in places.y])
-        around = [solved(places.y + a * AROUND, places.x + b * east, places.start + c * AROUND_START)
+        every = np.unique(np.concatenate(candidates.parts))
+        first = solved(candidates.y[every], candidates.x[every], candidates.start[every])
+        best = [distinct(p, most) for p in good(first, [np.searchsorted(every, k) for k in candidates.parts])]
+        at, which = np.unique(np.concatenate([np.column_stack([p.y, p.x, p.start]) for p in best]), axis=0,
+                              return_inverse=True)
+        parts = np.split(which.reshape(-1), np.cumsum([len(p) for p in best])[:-1])
+        east = AROUND / np.array([cos_lat(v) for v in at[:, 0]])
+        around = [good(solved(at[:, 0] + a * AROUND, at[:, 1] + b * east, at[:, 2] + c * AROUND_START), parts)
                   for a, b, c in product((-1, 1), repeat=3)]
-    return _distinct(join([places, *around]), most)
+    return [distinct(join([p, *sides]), most) for p, *sides in zip(best, *around)]
 
 
 def join(found):
     """Places of several searches as one list, best first."""
     joined = Places(**{f.name: np.concatenate([getattr(p, f.name) for p in found]) for f in fields(Places)})
-    return joined.take(np.argsort(-joined.value, kind="stable"))
+    return joined.take(np.argsort(-joined.points, kind="stable"))

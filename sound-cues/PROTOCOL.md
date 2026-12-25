@@ -178,3 +178,183 @@ faster than before, so compare times only within one commit.
 **Why there are no results clip by clip.** The recordings, the search and this page are public, and most recorders stood
 at volunteers' homes. A line that says which recording's best guess is right would give a home away. So this page has
 totals only.
+
+## Added on 2026-12-24: the hum and the birds as options of ./locate, before building or measuring it
+
+What had been measured before, and so shaped this: the hum on TS21 to TS44 (it dates 16 of 24) and in the search on the
+11 build clips (2 located without it, 5 with it; a wrong hum led to a wrong "located" once in 11 and once in 198); the
+birds on TS21 to TS44 (the true place in the 90 % region 24 of 24 times). The birds were never used in the search.
+
+### The options
+
+`./locate AUDIO DATE --hum`, `--birds`, or both; `"hum": true` and `"birds": true` in INPUT.json. Off unless asked for.
+Without them nothing changes.
+
+- **Hum:** `sound-cues/soundcues/hum.py` as it is. "Dated" gives a start and a power grid. "Not dated": the run goes on
+  without it.
+- **Birds:** `bird-locate` v0.1 as it is, with the eBird checklists (`--range gbif`). Verdict "region" gives the 90 %
+  region. "No usable bird cue", or a sound file with fewer than 16,000 samples a second: the run goes on without them.
+- **What the birds hear** (*added 15:57 UTC, before anything was measured*): every file is brought to one form first,
+  whatever its rate and channels: one channel, the mean of all (`ffmpeg -ac 1`), at 48,000 samples a second. The search,
+  the hum clock and bird-locate's 14 cases, seven of them with two channels, were always mixed that way. So it is not a new
+  choice, and nothing in the results tells one recorder from another.
+- If a cue can't be made (no network, a package missing), the run goes on without it and says so.
+
+### How they are used
+
+One run listens once, and asks up to two questions of the same search:
+
+1. **The plain question:** the starts and the state or area that the person gave, or the whole day and the whole
+   country.
+2. **The hum's question,** if it is dated: only starts within 15 s of the hum's, in the box of its grid. These are the
+   numbers of pull request 51. New: the plain question is always asked too, also if this one says "located". It costs
+   less now that nothing is heard twice, and it shows when a wrong hum and the planes contradict each other.
+
+**The birds' region** is an area in both questions, by the rule of the state field: luck counts by the region's share,
+(n + 1) / (N + 1), and the whole country is searched all the same. The one difference: a region is right 9 times in 10
+by its own claim, and not certain like a state. So the 1 in 50 that luck is allowed is divided in the same way: 9 parts
+of 10 for places inside, 1 for places outside.
+
+    inside:   luck * share / 0.9          outside:   luck * (1 - share) / 0.1          "located" at 0.02 or less, as always
+
+*Added 15:31 UTC, before anything was measured, after an audit of the rule:* the shares are counted on each
+side with its own places and one more, `(n + 1) / (N + 1)` inside and `(N - n + 1) / (N + 1)` outside. So neither side
+ever counts as nothing, and that formula is the one that holds.
+
+The search itself does this, in its own points: a place inside gets ln(0.9 / share) points, one outside ln(0.1 / (1 -
+share)). Then the usual verdict is made on one list, with the lead and the luck measured on the same points. A place
+outside that is good enough even so is "located" against the birds. One that would be "located" without the birds, but
+isn't the answer with them, leaves the answer at "ambiguous" and is named. What a person says (state, area) stays
+certain; the birds only count within it.
+
+**The 0.9** is what the region claims. It is checked on recordings that nothing was adjusted on, before the search sees
+any region. If fewer than 90 in 100 of those regions hold the true place, the measured number is used instead. If more
+do, it stays at 0.9.
+
+**The two questions together** (as in pull request 51):
+
+- both name the same place, within 2 km, and starts at most 30 s apart (*the starts were added 15:31 UTC, before
+  anything was measured*): the surer of the two verdicts. The same place at another time of the day is another answer;
+- the plain question is "located" elsewhere: "ambiguous", both places named;
+- otherwise: what the hum's question says, with the other's best guess beside it.
+
+If the hum's start lies outside the starts that the person gave, one of the two is wrong, and the program can't tell
+which. Then the plain question answers. If the hum's question is "located" elsewhere, the answer is "ambiguous" and both
+places are named.
+
+*Added 15:21 UTC, still before anything was measured:* the same holds if the hum's grid lies wholly outside the state or
+area that the person gave. If no part of the birds' region lies in that state or area, the birds are left out and the
+answer says so, because what the person says is certain and the birds then tell nothing about where in it.
+
+No other number is new: 15 s, the boxes, 2 km, 0.02 and 3 points are as they were, and 9 in 10 is what the region says
+of itself.
+
+### What I expect
+
+Little from one cue alone. On the 13 recordings set aside for version 4, the audit worked out from right hints: 3
+located by the date alone, 3 with the start, 3 with a region of 12 %, 5 with both. On the 11 build clips the hum took 2
+to 5. So:
+
+| | Expected change in right "located" |
+| --- | --- |
+| hum | 0 to +3 in 24 recordings |
+| birds | 0 to +1 in 24; *corrected 15:31 UTC, before anything was measured:* 0, or 1 fewer |
+| both | +2 to +5 in 24 |
+
+### The test before the sealed recordings
+
+Real recordings only: the 35 that count as build recordings (Oyster Bay, TS01 to TS10, TS21 to TS44), the date alone.
+For the birds the same minutes at 16 kHz or more, where they exist.
+
+| Set | Questions |
+| --- | --- |
+| A | every recording: no option, hum, birds, both |
+| B | a wrong hum: 18 for each recording, 1 to 6 hours off, 6 on each grid (drawn as above) |
+| C | wrong birds: the regions of 10 other recordings, drawn at random; those that hold the true place are left out when counting |
+| D | a right hum with the wrong birds of C, and the wrong hums of B with the right birds |
+| E | both wrong at once: 10 wrong hums of B, each with one of the wrong regions of C (*added 16:16 UTC on the audit's advice*) |
+
+*Changed 15:57 UTC, before the first answer:* C and D first asked for the regions of all 33 others. That would have
+taken five hours; 10 of them, drawn at random, are enough to see 1 in 50. Of the answers, only one had been seen when
+this and set E were written: a trial run of one recording with both options, to check that the program works.
+
+Passed if all of this holds:
+
+1. Without the options every answer is the same as before, to the last digit.
+2. A: with the hum, with the birds and with both, no right "located" is lost, and at most 1 of 35 is "located" at a
+   wrong place.
+3. B, C, D and E: at most 1 in 50 is "located" at a wrong place, in each set. A place that is rightly "located" without the
+   options is still named in every answer.
+4. A run with both options stays under 25 minutes and 8 GB on 4 cores, once the day's grid logs and the bird models are
+   there.
+
+If an option fails, it isn't offered, and the numbers are reported. If one passes but adds nothing, that is reported
+too, and the person decides whether to keep it. Nothing in the rule is changed because of the results; a repair would be
+a new rule with new recordings.
+
+After that: TS11 to TS20, counted by someone who holds their answers, then the one joint blind run on the 67 sealed
+ones. Both options stay off by default until then.
+
+### What came of it, 2026-12-24
+
+**Three runs, because the likely areas had two faults.** The first run, all 2,292 questions, ended at 18:57 UTC. At
+19:13 the thread that wrote the likely areas (in `flyby/`) found that they counted luck wrongly for places outside a
+region, far more strictly than the rule says. Some places that are "located" without the birds had come out as "not
+located" with the birds of another recording, which the rule forbids. So all answers with a region were void. The birds
+alone were asked again with the corrected code from 19:46 UTC. At 20:57 the same thread found that a region was also
+taken wrongly beside a certain area, such as the hum's grid. A place in the region is now at most as many times likelier
+than one outside it as in the whole country, and within a grid the region is never trusted more than 9 in 10. And the
+region isn't used if the whole grid lies on one side of its edge ([rules of the likely
+areas](../test-suite/V4_RULES.md)). So the hum and the birds together were asked again from 21:14 UTC. In all, the birds
+alone (A, C) were asked twice, and both together (A, D, E) three times. The questions, the wrong hums, the regions and
+the marks stayed the same, but by then I had seen the totals of the first run. Every number below is from the last code.
+In it the share of a region is s = (n + 1) / (N + 2) for places inside and 1 - s for places outside, instead of the two
+shares given above.
+
+The audit thread counted TS01 to TS10 with its own key; I never saw the places. I counted the other 25. It counted those
+again and got the same numbers. It also asked 444 of the questions on another computer, from its own listening, and all
+came out the same.
+
+| A: the date alone | neither | hum | birds | both |
+| --- | --- | --- | --- | --- |
+| right "located" | 15 | 19 | 15 | 19 |
+| wrong "located" | 0 | 0 | 0 | 0 |
+| right best guess | 18 | 24 | 18 | 25 |
+| right "located" lost | | 0 | 0 | 0 |
+
+| Set | Asked | Wrong "located" | Right "located" without the options | of those no longer "located" | the right place named nowhere |
+| --- | --- | --- | --- | --- | --- |
+| B: a wrong hum | 630 | 2 | 270 | 270 | 0 |
+| C: wrong birds (144 left out) | 206 | 4 | 87 | 24 | 0 |
+| D: right hum, wrong birds (97 left out) | 113 | 0 | 39 | 0 | 0 |
+| D: wrong hum, right birds | 612 | 2 | 252 | 252 | 0 |
+| E: both wrong (144 left out) | 206 | 0 | 87 | 87 | 0 |
+
+| Condition | |
+| --- | --- |
+| 1. without the options the same answers as before | met: all 35 are the same to the last digit as those of version 4.1 |
+| 2. no right "located" lost, at most 1 of 35 wrong | met: none lost, none wrong |
+| 3. at most 1 in 50 wrong in each set, a right place still named | met, but only just for wrong birds (C): 4 of 206 are wrong, and more than 4 would have failed. Right places were named every time |
+| 4. under 25 minutes and 8 GB | met: 4.6 minutes and 3.1 GB for an hour of sound, with nothing else running |
+
+**The hum does what was hoped, the birds don't.** Right "located" rose by 4 with the hum (expected: 0 to 3), by 0 with
+the birds (0, or 1 fewer) and by 4 with both (2 to 5). So all of the gain is the hum's. The birds added 1 right best
+guess on top of it, and nothing by themselves. By the rule above the birds pass and add nothing, so the person decides
+whether to keep them. The four that the hum adds are all among TS21 to TS44, on which the hum clock was built. Of the
+other 11, the date alone had already located nearly all.
+
+**What a wrong hum costs:** the 2 wrong answers in B and in D are the same two questions. It never hid the right place,
+but each of the 270 right answers turned from "located" to "ambiguous". The rule wants that, because the program can't
+know whether the hum or the planes are wrong. How often it happens depends on how often the hum clock is wrong: of the
+21 starts it gave on these recordings, 20 were within 5 s and one was 7 s off, all on the right grid.
+
+**What wrong birds cost:** the 4 wrong answers are 2 chance places in 2 recordings, one of them found with three
+regions. And 24 of 87 right answers turned from "located" to "ambiguous". The birds are rarely wrong: 32 of the 34
+regions hold the true place, checked before the search saw any of them, and with the 14 older cases of bird-locate 46 of
+48. That is more than 9 in 10, so the trust stays at 0.9.
+
+**Ten older blind recordings, TS11 to TS20,** were asked afterwards, once, with the finished code and only the date. One
+thread holds their places and counted, and I saw nothing but these totals. "Located" at the right place: 6 with neither,
+7 with the hum, 6 with the birds, 7 with both. None were "located" at a wrong place, and no right one was lost. Right
+best guesses: 7, 9, 8 and 9. The hum gave a start for 4 of the 10, the birds a region for 9. Ten are too few to say how
+often an option helps or misleads, and they are not the sealed recordings.

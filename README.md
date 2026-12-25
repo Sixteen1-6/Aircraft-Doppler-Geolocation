@@ -37,6 +37,16 @@ fine. The state helps too, or an area (south, west, north, east). Two states nex
 If the state is wrong, the program notices it only if the right place stands out in the whole country. Then it names that
 place.
 
+Two other sounds in the recording can help as well, if you ask for them: the faint hum of the power grid, which can tell
+the start to within 15 seconds, and the birds, which point to a region. Both need the network and some minutes more, the
+birds also a file with 16,000 samples a second or more. On the 35 recordings this project was built with, the hum raised
+the number located from 15 to 19. The birds have added none so far. [How they work, and what they cost when they are
+wrong](sound-cues/#the-hum-and-the-birds-in-locate).
+
+```bash
+./locate recording.flac 2024-04-06 --hum --birds
+```
+
 `./locate --help` lists the rest, such as putting it all in one input file.
 
 ## What you get back
@@ -155,7 +165,7 @@ each hears it at another moment.](flyby/how.svg)
 | [`walkthrough/oyster_bay/us/`](walkthrough/oyster_bay/us/) | version 3.3, the search before it (`./locate --engine v3.3`) |
 | [`walkthrough/oyster_bay/`](walkthrough/oyster_bay/) | the sound analysis explained step by step on the Oyster Bay recording |
 | [`audio-flyover-geolocation/`](audio-flyover-geolocation/), [`flyover-locate/`](flyover-locate/) | the two packages version 3.3 is built on: sound, and flight data and maps |
-| [`bird-locate/`](bird-locate/) | a separate cue: which part of the country a recording is from, by the birds in it. `./locate` does not use it |
+| [`bird-locate/`](bird-locate/) | which part of the country a recording is from, by the birds in it: what `./locate --birds` asks |
 | [`site/`](site/) | the project's website, with a [walkthrough](site/how/) of the whole project for newcomers |
 | [`test-suite/`](test-suite/) | 71 real recordings for blind tests, with the tools to run and grade them | <!-- private -->
 | [`evaluations/`](evaluations/) | how other open projects did on the same recording: start with the [summary](evaluations/SUMMARY.md) |
