@@ -513,6 +513,62 @@ anything was measured, and an auditor counted the results too:
 So nothing was changed. Where enough planes pass, the right place stands out by far more than this number could take away,
 and where they don't, no number helps.
 
+## Several files from one device
+
+Several recordings of one place are hardly better than the best one of them, as long as each has a start of its own that
+nobody knows ([tried and left out](#tried-and-left-out)). But the time between files from one phone or recorder is
+known, even if its clock is wrong. Then only one start has to be found, and the files are one long recording with holes.
+Since version 4.5 `./locate` takes them like that. A plane that passes while nothing was recorded doesn't count as one
+that should have been heard. Nothing else in the search was changed, and a single file gets the same answer as from
+version 4.4, to the last digit.
+
+For the test three files of 40 minutes were cut from each of the 20 recordings of three hours, as a recorder would write
+them: minutes 0 to 40, 70 to 110 and 140 to 180. Then the program was asked with the date alone:
+
+| From each of the 20 recordings | "Located" at the right place | At a wrong one |
+| --- | --- | --- |
+| one file at a time: at least one of the three is enough | 7 of 20 | 0 |
+| the three files together | 10 of 20 | 0 |
+
+The [rule](../test-suite/V4_RULES.md) was written down first. It asked for 3 more than with one file alone, and it was
+exactly 3 more, with none lost. Nine of the ten are beyond doubt: luck does as well in less than one recording in a
+million. One is closer to the limits, with one in 230. These are the same places as above, so this shows what tying
+files together adds, not how often it helps at a new place.
+
+**Small things can turn an answer.** When the same files were cut 5 seconds later, 11 of the 20 places were located
+instead of 10, none wrong, but not the same ones: 2 came in and 1 went out, the one that was closer to the limits. One
+file at a time was enough at 7 places again. So a place that isn't located may be located from almost the same sound.
+Single files are steadier. None of these 60 turned between the two cuts, and when 35 practice recordings of 40 minutes
+lost their first 5 seconds, 1 answer turned, from located to not located.
+
+Before that, the test had been run with pieces that were cut within the program, after the sound had been resampled.
+Only their first and last second differ from those of real files. With them it was 11 places from three files and 7 from
+one alone. That was enough to turn 1 of the 20 answers, so all were asked again with real files, and those are the ones
+that count.
+
+With the pieces of that first run more was tried:
+
+| From each of the 20 recordings | "Located" at the right place | At a wrong one |
+| --- | --- | --- |
+| three files of 40 minutes, the times between them off by 2 to 5 seconds | 10 | 0 |
+| twelve files of 10 minutes, one every quarter of an hour | 9 | 1 |
+| to compare: the first two hours in one piece | 11 | 0 |
+
+**Many short files are weaker.** Twelve files of 10 minutes hold as much sound as three of 40, but they locate fewer
+places, and once a wrong one, where five planes fit by chance. A plane takes one to three minutes to pass, and in short
+files more of them are cut.
+
+**If the time between the files is wrong,** it helps less, but it named no wrong place. One file was moved by an hour or
+by twelve, all of them were put at random distances, or one was replaced by a file from another place and day. In these
+40 questions the right place was located 16 times. With the flights of another day none of 20 questions was located.
+None wrong of 60 still allows for a true rate of up to 4.9 % (with 95 % certainty).
+
+**Many recorders begin a new file every few minutes** and lose a moment in between. Files that follow each other within
+10 seconds are joined before anything is listened to, because a plane that passes just then may be lost in both. 35
+practice recordings were cut every 10 minutes, with 2 seconds lost at each cut. Joined, 17 of them are located, and
+uncut 18, none at a wrong place. Of the fly-overs heard in the uncut recordings 91 % are found again in the joined ones,
+but 78 % if each piece is listened to by itself.
+
 ## What it takes for granted
 
 - **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
@@ -522,6 +578,13 @@ and where they don't, no number helps.
   the right place stands out in the whole country.
 - **Two passes of one plane are two pieces of evidence.** They aren't quite: a plane that comes round again after a few
   minutes flies much the same path. The one wrong "located" on the unused days got most of its points that way.
+- **Several files are untrimmed, from one device in one place, and say truly when they began.** A time in a file's name
+  is taken for its beginning. If one name has none, what the devices wrote inside the files counts instead, for all of
+  them, because names hold local time and phones write UTC inside. There Android's time is taken for the end, because
+  its software writes it when the recording is saved, and all others for the beginning. Trimmed files and old phones may
+  say something else. No original phone files were at hand to try this on. The program lists when each file began, and
+  `--began` overrules it. With wrong times the right place is found less often, but no wrong one was named in the test
+  ([see above](#several-files-from-one-device)).
 - **The recording has no gaps.** If a webm or MP4 recording was interrupted, everything after the gap is taken to be
   earlier than it was.
 - **With the date alone, all planes fly on one UTC day.** Those after midnight UTC are left out, because the next day is
@@ -596,6 +659,12 @@ measured on practice recordings with known places.
 - **A margin for each place, "give or take 100 m".** The equations that find the place also give a margin. It was three
   times too small, and it didn't tell the exact places from the others. The right places on the build recordings are 28 to
   329 m off, half of them within 141 m, whatever the margin said.
+- **How loud it gets when jets pass.** Jets have no steady note, so the program leaves them out. But the flights say
+  when each of them should have been loudest. In 20 recordings of three hours the loudness was compared with what the
+  jets should have made of it at the right place and start, and at 30,000 random ones. In 7 of the 20 the right place
+  was among the best one in a thousand (the bar was 3), so jets do say something. But 6 of these 7 were located by their
+  small planes anyway. Of the 8 that weren't, jets could bring 1 at most, and the flight files would have to hold every
+  jet. So it ended there, and no question was asked with jets in the search.
 - **Expecting more planes in a longer recording.** There are more, but telling the program so brought hardly any more right
   answers: see [How long should a recording be?](#how-long-should-a-recording-be)
 - **Harmonics as the sign of a plane.** A piston engine near by is mostly heard with five to eight harmonics, most other
@@ -605,7 +674,8 @@ measured on practice recordings with known places.
 - **Several recordings from one place, asked together.** If only their dates are known, this hardly helps. Each further
   recording brings its planes, but also a start of its own that nobody knows, and at some time of the day it fits any place
   a little. At 14 places with two or three recordings of 25 to 60 minutes, one recording alone was enough at 4, and all
-  together at 5. The bar was 3 more.
+  together at 5. The bar was 3 more. If the time between them is known, it's
+  [another matter](#several-files-from-one-device).
 
 The last three were counted again by an auditor. They say the same thing: to know better which lines are planes, or to add
 up recordings that hold one plane each, hardly changes an answer. What decides is how many planes pass near by within one

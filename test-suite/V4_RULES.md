@@ -299,3 +299,49 @@ is "located": "not located" with a luck of 0.23 for *whole* (0.21 with other ran
 One thing was changed after the test: with half a day of allowed starts or more, the next day is left out, as with the date
 alone. The website asks like that if no time is known, and would have fetched a second day every time. The test's questions
 allow an hour at most, so their answers stay the same.
+
+## The rule for version 4.5: several files from one device
+
+Written down at 08:35 UTC on 2026-12-25 and corrected at 08:38 after an auditor's look, before anything was asked. Files
+from one phone or recorder have a known time between them, even if its clock is wrong. So they are one recording with
+holes and one unknown start. The change: the length of a recording becomes the list of the stretches that were listened
+to. Planes that pass in a hole don't count as unheard, and luck is measured over the time that was listened to. Three
+false finds are allowed for all files together, as for one long recording. No number that decides a verdict changes.
+
+Real recordings only: the 20 practice recordings of three hours, and 15 others for the last point. All questions give
+the date alone. From each of the 20, three files are cut: minutes 0 to 40, 70 to 110 and 140 to 180.
+
+Passed if
+
+1. the three files together are located at 3 recordings more than those of which one file alone is located, gained minus
+lost, and every loss is looked at,
+2. they are never located at a wrong place, also not with the times between them off by 2 to 5 seconds, or if the same
+minutes are taken from the listening to all three hours,
+3. at most 1 in 50 of 60 trick questions is located at a wrong place: one file moved by an hour or by twelve, random
+distances, one file from another place and day, or the flights of another day,
+4. a single file gets the answer of version 4.4 to the last digit,
+5. a recording that is cut every 10 minutes, with 2 seconds lost at each cut, and joined again is located at most at one
+place fewer than uncut, and never at a wrong one.
+
+Before the three files were asked together it was noted that one file alone is enough at 7 of the 20 places, and that 5
+of the other 13 are located from all three hours. So about 5 was the most to be gained.
+
+**Passed.** 1. 11 located, 4 more than one file alone and none lost. 2. None wrong: 11 and 10 right with the times as
+they are and a little wrong, 10 with the minutes from the whole listening. 3. None of 60 wrong, 16 of the 40 with a
+wrong time or file located at the right place. If 3 of 100 such questions were located wrongly, this mark would still be
+passed in 46 of 100 cases. 4. Six recordings, the same to the last digit. 5. 17 of the 35 are located joined and 18
+uncut, none wrong. Told beside it, not judged: twelve files of 10 minutes, one every quarter of an hour, are located at
+9 of the 20 and once at a wrong place (luck 0.005). An auditor asked points 3 and 4, the wrong times of point 2, the
+twelve short files and 4 of the 20 questions of point 1 on another computer.
+
+**Asked again with the finished program.** The pieces above were cut after the sound had been resampled. When the
+finished program was given files that were cut out of the recordings themselves, one of the first two answers was
+another one, though the sound differs only in the first and last second. So at 12:00 UTC, before a third recording was
+asked, it was written down that all 20 are asked once more as a user would, and that the same bar holds. At 12:08, when
+these runs had begun but no answer was there yet, an auditor's points were added: the result counts whatever comes out,
+a single file is asked again if its fly-overs differ or its luck had been between 0.002 and 0.2, and if only 3 or 4 are
+gained, everything is cut once more, 5.25 seconds later, and told beside it. **Passed, exactly at the mark:** 10 located
+together and 7 by at least one file alone, so 3 gained and none lost, and none wrong. 13 of the 60 single files were
+asked again, and none of their answers turned. With everything cut 5.25 seconds later 11 were located together and 7 by
+at least one file alone, so 4 gained and none lost, and none wrong. Of the places located together 2 came in and 1 went
+out. These are the same 20 recordings, so it's a second draw and not 20 new ones.
