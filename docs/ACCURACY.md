@@ -473,6 +473,46 @@ Beside it a real midnight, that between 6 and 7 April 2024. 674 flights were und
 again. The other 27 stay in two parts; all but one have a hole of 26 to 75 seconds in the data just then. In the two
 minutes before and after midnight, 99 of 100 positions are within 8 m of those made from both days at once.
 
+## How long should a recording be?
+
+Two or three hours, if you can. Nothing longer was tried. What decides is how many small planes pass near by, and more of
+them pass in a longer recording. 20 practice recordings of three hours show how much that matters. They begin at random
+hours by day, at places the program was built on, and nobody looked for planes in them first. Version 4.4 was asked about
+each of them four times: about its first 40 minutes, its first hour, its first two hours and all of it.
+
+| The 20 recordings, cut to | Planes near by, in all 20 | "Located" with the date alone | Start known to half an hour | Start known to 15 seconds | At a wrong place |
+| --- | --- | --- | --- | --- | --- |
+| 40 minutes | 32 | 3 | 3 | 5 | 0 |
+| 1 hour | 46 | 7 | 7 | 8 | 0 |
+| 2 hours | 90 | 11 | 11 | 13 | 0 |
+| 3 hours | 131 | 12 | 12 | 13 | 0 |
+
+These are 20 recordings begun at random by day, at places the program was built on, 12 located with the date alone, none
+wrong. At a new place expect less: of the 20 ordinary hours in the blind test it located 3. What the table shows is how
+much a longer recording helps. A place that was found from a part of a recording was also found from every longer part. All
+12 places found from three hours had three or more planes near by, the other 8 had two at most. In 4 of the 20 lies a
+shorter clip that the program was built on. Without these 4, the date alone gives 2, 4, 8 and 9 of 16.
+
+More sound gives luck more chances too. So 120 questions without a right answer were asked as well, on three hours of
+sound each: with a start that is wrong by an hour and a half or more, or about the flights of another day. The rule
+allowed at most 1 in 50 to be "located". 1 was, 109 were "not located" and 10 "ambiguous". After 120 questions the true
+share may still lie anywhere from 0.04 to 3.9 % (90 % range).
+
+**Is the program itself made for 40 minutes?** One number in it is. `from_near` in `match.py` says how likely the
+clearest fly-over is a plane near by, the second clearest and so on, and it was counted on recordings of 25 to 60 minutes.
+So the program expects about four planes near by in every recording, however long it is. Real pieces of 10 minutes have a
+third of what it expects, and the three-hour recordings 1.6 times as many. The rules for a repair were written down before
+anything was measured, and an auditor counted the results too:
+
+- A curve that grows with the length, and one that also compares up to 64 fly-overs instead of the 16 clearest, on the
+  three-hour recordings: the same 12 of 20 places with the date alone, and 12 instead of 13 with the start known to 15
+  seconds.
+- The growing curve on pieces of 20 minutes and four more lengths, 146 questions: 24 right answers instead of 23, and 2
+  wrong ones instead of 1. The bar was 3 more.
+
+So nothing was changed. Where enough planes pass, the right place stands out by far more than this number could take away,
+and where they don't, no number helps.
+
 ## What it takes for granted
 
 - **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
@@ -547,9 +587,29 @@ to prove the program wrong. Each now has a test in `flyby/tests`:
 
 ## Tried and left out
 
-A plane that passed a place but fits no line may still be there, too faint to be found by itself. Adding up the sound
-along its exact curve does find some of these. On the build clips that gave 2 more right answers to 66 questions. The bar,
-set before measuring, was 3, so the program stays the simpler one.
+These ideas sounded good and didn't help enough. For each of them the bar was set before anything was measured, and it was
+measured on practice recordings with known places.
+
+- **Listening along a plane's curve.** A plane that passed a place but fits no line may still be there, too faint to be
+  found by itself. Adding up the sound along its exact curve does find some of these. On the build clips that gave 2 more
+  right answers to 66 questions. The bar was 3.
+- **A margin for each place, "give or take 100 m".** The equations that find the place also give a margin. It was three
+  times too small, and it didn't tell the exact places from the others. The right places on the build recordings are 28 to
+  329 m off, half of them within 141 m, whatever the margin said.
+- **Expecting more planes in a longer recording.** There are more, but telling the program so brought hardly any more right
+  answers: see [How long should a recording be?](#how-long-should-a-recording-be)
+- **Harmonics as the sign of a plane.** A piston engine near by is mostly heard with five to eight harmonics, most other
+  lines have one or two. That tells planes near by from the rest much better than how clear a line is. So the program was
+  told, for piston engines and turboprops apart, and asked 165 questions about 55 recordings with it and without: 57 and 59
+  right, none wrong either way. The bar was 3 more.
+- **Several recordings from one place, asked together.** If only their dates are known, this hardly helps. Each further
+  recording brings its planes, but also a start of its own that nobody knows, and at some time of the day it fits any place
+  a little. At 14 places with two or three recordings of 25 to 60 minutes, one recording alone was enough at 4, and all
+  together at 5. The bar was 3 more.
+
+The last three were counted again by an auditor. They say the same thing: to know better which lines are planes, or to add
+up recordings that hold one plane each, hardly changes an answer. What decides is how many planes pass near by within one
+recording. When it can't be placed, a second or third plane is mostly what it lacks.
 
 ## Where every number in the code comes from
 
@@ -572,7 +632,7 @@ them, each says something general, and none is about a single clip:
 | --- | --- | --- | --- |
 | How much of a line lies on the curve of the plane that made it | 68 fly-overs whose planes are known; two fits, and the numbers were set by hand between them | 2 for each of 6 tolerances | `match.py`, `RIGHT` |
 | Which passing planes are heard, by distance, height above the horizon and speed | 119 planes that passed the microphones | 4 | `match.py`, `ODDS` |
-| How often the strongest line, the second strongest and so on is a plane near by | the same clips; a smooth curve drawn through the counts | 4 | `match.py`, `from_near` |
+| How often the strongest line, the second strongest and so on is a plane near by | the same clips; a smooth curve drawn through the counts. It fits recordings of 40 minutes; [one that fits other lengths too brought hardly any more right answers](#how-long-should-a-recording-be) | 4 | `match.py`, `from_near` |
 | Which engine hums at which pitch | 64 fly-overs whose planes are known, smoothed by hand | a table of 3 by 4 | `engines.py`, `CHANCE` |
 
 **Picked after comparing several on the build clips.** How far luck gets is read off the 50 best wrong places that explain
