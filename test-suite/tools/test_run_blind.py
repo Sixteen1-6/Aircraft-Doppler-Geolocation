@@ -426,7 +426,7 @@ def test_dry_run_prints_plan(capsys, monkeypatch):
     assert rb.main(["TS11-TS12", "--cores", "8", "--mem-gb", "32", "--dry-run", "--data", "/tmp/fd"]) == 0
     out = capsys.readouterr().out
     assert "2 clip(s) TS11, TS12; engine v4, 2 at once, 3 cores each" in out
-    assert f"--name TS11_{NOW} --data /tmp/fd --cores 3" in out
+    assert f"--name TS11_{NOW} --data /tmp/fd --cores 3 --no-hum" in out
     assert rb.main(["TS11", "--engine", "v3.3", "--dry-run", "--data", "/tmp/fd"]) == 0
     assert "--name TS11_v33 --data /tmp/fd --engine v3.3" in capsys.readouterr().out
     with pytest.raises(SystemExit):

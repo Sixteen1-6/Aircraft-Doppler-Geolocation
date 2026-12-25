@@ -37,16 +37,20 @@ fine. The state helps too, or an area (south, west, north, east). Two states nex
 If the state is wrong, the program notices it only if the right place stands out in the whole country. Then it names that
 place.
 
-Two other sounds in the recording can help as well, if you ask for them: the faint hum of the power grid, which can tell
-the start to within 15 seconds, and the birds, which point to a region. Both need the network and some minutes more, the
-birds also a file with 16,000 samples a second or more. In a [blind test](#how-well-it-works) it located 30 of 67
-recordings with both instead of 23, none at a wrong place. Of the 20 ordinary hours among them it was 3, with and without.
-The hum brought nearly all of the gain, and mostly on recordings like those it was developed on. [How they work, and what
-they cost when they are wrong](sound-cues/#the-hum-and-the-birds-in-locate).
+**Two other sounds in the recording can help.** The faint hum of the power grid can tell the start to within 15 seconds.
+It is used unless you turn it off, and makes the first run for a date
+[up to 10 minutes and 1.2 GB longer](#how-long-it-takes). The birds point to a region, and are used only if you ask for
+them. They need a file with 16,000 samples a second or more, and the first time a download of 394 MB. If one of them can't
+say anything, the search goes on without it.
 
 ```bash
-./locate recording.flac 2024-04-06 --hum --birds
+./locate recording.flac 2024-04-06 --no-hum
+./locate recording.flac 2024-04-06 --birds
 ```
+
+In a [blind test](#how-well-it-works) of 67 recordings it located 29 with the hum instead of 23, and 30 with both, none at a
+wrong place. Of the 20 ordinary hours among them it was 3 every time. [How they work, and what they cost when they are
+wrong](sound-cues/#the-hum-and-the-birds-in-locate).
 
 **Several files that one phone or recorder made in one place** count as one recording with holes, so more planes help.
 Give them all, and the UTC date on which the first one began:
@@ -101,6 +105,12 @@ flights leave 3 GB on the disk, or 5 to 9 from an archive. All but about 1 GB of
 afterwards. If you give a start and the recording may run past midnight UTC, the next day is fetched as well, and every
 such run takes up to 3 GB of memory.
 
+**The hum makes the first run for a date up to 10 minutes longer.** The pitch of the three power grids on that day is
+worked out from the public records of some 40 seismometers. **That downloads about 1.2 GB for each new date,** beside the
+flights, and leaves 7 MB on the disk. Over a very fast connection it took 2 minutes. Over one with less than about 15
+Mbit/s it isn't done after 12, and then the search goes on without the hum. Once a date has its record, the hum adds a
+quarter of a minute. The data centres see which day is asked for, never the sound. `--no-hum` avoids all of this.
+
 ## What it needs from a recording
 
 - At least two different propeller planes passing within a few kilometres, better four or more. Jets roar without a
@@ -143,16 +153,17 @@ down before. Each number counts recordings "located", all at the right place:
 
 | Known besides the sound and its date | All 67 | The 20 ordinary hours | Made like the ones it was built on (27) | All others (40, with the 20 ordinary ones) |
 | --- | --- | --- | --- | --- |
-| nothing | 23 | 3 | 7 | 16 |
+| nothing (`--no-hum`) | 23 | 3 | 7 | 16 |
 | the hum | 29 | 3 | 12 | 17 |
 | the birds | 24 | 3 | 8 | 16 |
 | the hum and the birds | 30 | 3 | 13 | 17 |
 | the state | 26 | 3 | 9 | 17 |
 | the hum, the birds and the state | 32 | 3 | 14 | 18 |
 
-For a recording of another kind the last column counts, and there the hum and the birds added 1 of 40. The rule asked for 2
-to switch them on for everybody, so both stay off unless you ask for them
-([more](docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds)).
+For a recording of another kind the last column counts, and there the hum added 1 of 40 and the birds none. The rule asked
+for at least 2 there to switch a clue on for everybody, so neither passed. **That the hum is on from the start all the same
+is the choice of this project's owner,** made after the test. A hum that is read wrongly costs something, too: it turns a
+right "located" into "ambiguous" ([more](docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds)).
 
 **On 13 recordings that were set aside while it was built,** each asked in three ways:
 
