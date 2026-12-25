@@ -124,7 +124,7 @@
   <div class="res">
     <article>
       <h3 class="big">23 of 67</h3>
-      <p>With nothing but the sound and the date, it named the place of 23 recordings it had never heard. All 23 were right, within 750&nbsp;m. For the other 44 it said that it wasn’t sure.</p>
+      <p>From the planes and the date alone, it named the place of 23 recordings it had never heard. All 23 were right, within 750&nbsp;m. For the other 44 it said that it wasn’t sure.</p>
       <div id="all" class="marks" role="img" aria-label="All 67 recordings: 23 located, all right, 5 ambiguous, 39 not located. The 20 ordinary hours among them: 3 located, all right, 1 ambiguous, 16 not located."></div>
     </article>
     <article>
@@ -133,10 +133,10 @@
       <div id="ordinary" class="marks" role="img" aria-label="The 20 ordinary hours: 3 located, all right, 1 ambiguous, 16 not located."></div>
     </article>
     <p id="key" class="key"></p>
-    <p class="clues">Given the state as well, and listening to the hum of the power grid and the birds, it found 32 of the 67, all of them right, but still 3 of the 20. <a href="how/#clues">See what each clue adds</a></p>
+    <p class="clues">Listening to the hum of the power grid too, as it does now, it found 29 of the 67. With the birds and the state as well it was 32. All were right, and of the 20 it was always 3. <a href="how/#clues">See what each clue adds</a></p>
     <article>
       <h3 class="big">21 of 27</h3>
-      <p>Planes decide. Where they explain four or more of the fly-overs, it usually finds the place. With two or fewer it never did from the date alone.</p>
+      <p>Planes decide. Where they explain four or more of the fly-overs, it usually finds the place. With two or fewer it never did from the planes alone.</p>
       <dl id="planes" class="bars"></dl>
     </article>
   </div>
@@ -163,7 +163,7 @@
 <section id="code" class="blue band" aria-labelledby="h2e">
   <div class="cols">
     <h2 id="h2e">Run it on your own computer</h2>
-    <p>You don’t have to: <a href="locate/">this website</a> does it for you. If you’d like to, it is one command, a sound file and its date in UTC. That takes a few minutes on an ordinary computer. The first run for a date also downloads that day’s flights: 80 to 170&nbsp;MB for nearly every day of 2025 and 2026, 2 to 4&nbsp;GB for any other.</p>
+    <p>You don’t have to: <a href="locate/">this website</a> does it for you. If you’d like to, it is one command, a sound file and its date in UTC. That takes a few minutes on an ordinary computer. The first run for a date takes longer. It downloads that day’s flights: 80 to 170&nbsp;MB for nearly every day of 2025 and 2026, 2 to 4&nbsp;GB for any other. It also works out how the hum of the power grids went, which takes up to 10&nbsp;minutes.</p>
   </div>
   <div class="get">
     <div>
@@ -172,7 +172,7 @@ cd Aircraft-Doppler-Geolocation
 ./locate recording.flac 2026-09-08</code></pre><button type="button" data-copy="cmd1">Copy</button></div>
       <p>If you know when it started, add the time and how many seconds it may be off:</p>
       <div class="cmd"><pre id="cmd2"><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre><button type="button" data-copy="cmd2">Copy</button></div>
-      <p>The program can also use the state, the hum of the power grid and the birds. <a href="how/#switches">Put your command together</a></p>
+      <p>It can use the state and the birds too, and you can turn the hum off. <a href="how/#switches">Put your command together</a></p>
     </div>
     <div>
       <p class="links"><a class="go" href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/archive/refs/heads/main.zip">Download the code</a><a href="https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation">See it on GitHub</a></p>

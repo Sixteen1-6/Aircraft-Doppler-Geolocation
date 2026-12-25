@@ -46,7 +46,7 @@ def main():
     path = Path(a.data) / "how" / f"filter-{a.hz}-{a.slope}.flac"
     path.parent.mkdir(exist_ok=True)
     filtered(a.hz, a.slope, path)
-    subprocess.run([REPO / "locate", path, DATE, "--hum", "--data", a.data], check=True)
+    subprocess.run([REPO / "locate", path, DATE, "--data", a.data], check=True)
     logs = gridlog.logs_for(DATE, gridlog.folder(a.data))
     for name, multiples in (("up to 960 Hz", humclock.HARMONICS), ("1,080 to 1,920 Hz", HIGHER)):
         humclock.HARMONICS = multiples
