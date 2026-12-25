@@ -94,7 +94,10 @@ such run takes up to 3 GB of memory.
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
-- Longer is better. Our tests use 25 minutes to 3 hours.
+- Longer is much better, up to the three hours that were tried. Of 20 recordings begun at random by day, at places the
+  program was built on, it located 3 from the first 40 minutes, 7 from the first hour, 11 from two hours and 12 from
+  three, with the date alone and none wrong ([more](docs/ACCURACY.md#how-long-should-a-recording-be)). At a new place
+  expect less: in the blind test below it located 3 of 20 ordinary hours.
 
 ## How well it works
 
