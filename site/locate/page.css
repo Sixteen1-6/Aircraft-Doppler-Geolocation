@@ -72,6 +72,10 @@ progress { width: min(100%, 460px); height: 10px; accent-color: var(--you); marg
 .tick input { width: 26px; height: 26px; margin: 0; accent-color: #ff6aa9 }
 .clue small { font-size: 14px; color: var(--soft) } .clue small b { color: var(--ink) }
 @media (max-width: 760px) { .clues { grid-template-columns: minmax(0, 1fr) } }
+@media (min-width: 761px) {                                  /* one clue alone: its picture beside its words */
+  .clues:has(> [hidden]) > .clue { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px }
+  .clues:has(> [hidden]) svg { grid-row: 1 / 4 }
+}
 .link { display: flex; gap: 10px }
 .link input { font: 14px ui-monospace, Consolas, Menlo, monospace; background: #ffffff14 }
 #list { margin: 0; padding: 0; list-style: none; max-width: none }

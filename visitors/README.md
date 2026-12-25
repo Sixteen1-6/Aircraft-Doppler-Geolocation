@@ -110,8 +110,9 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   4.9 MB). Beside a recording of two hours there is room for six. **Speech in them can be understood,** so this is off
   unless it is ticked, and the page says it there. `job.py` turns the pieces into a wav file with ffmpeg, which may read
   them only as Ogg, because they come from a stranger. The search asks [GBIF](https://www.gbif.org/) where and when in the
-  year the kinds of birds that it heard are seen; that names neither the day nor a place. The page has this tick only
-  while `"birds"` is `true` in `setup.json`.
+  year the kinds of birds that it heard are seen; that names neither the day nor a place. **The website doesn't offer
+  this tick for now,** because the birds haven't helped to locate a recording yet. `"birds": true` in `setup.json` shows
+  it. On one computer (below) it is always there.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
 - **Length:** 15 minutes to 2 hours, best 40 minutes or more: the longer it runs, the more planes pass. This was measured

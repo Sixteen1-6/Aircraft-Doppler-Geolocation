@@ -121,6 +121,7 @@ $('time').addEventListener('input', () => { if (!$('time').value) tol.value = NO
 // ---- the clues that nobody has to give. setup.json can leave the birds out
 const CLUES = setup.birds ? ['hum', 'birds'] : ['hum'];
 $('clue-birds').hidden = !setup.birds;
+if (setup.birds) $('h2m').textContent = 'More clues, if you like';
 $('birds').addEventListener('change', () => { $('see-birds').hidden = $('small-birds').hidden = !$('birds').checked; });
 canCut().then(can => {
   if (can) return;
