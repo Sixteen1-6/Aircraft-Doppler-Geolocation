@@ -129,10 +129,9 @@ def test_files_that_cannot_be_opened_are_refused(pem):
 
 def test_the_page_names_the_same_lengths():
     page = job.REPO / "site" / "locate"
-    least, good, most = map(int, re.search(r"SHORTEST = (\d+), GOOD = (\d+), LONGEST = (\d+)",
-                                           (page / "when.js").read_text()).groups())
+    least, most = map(int, re.search(r"SHORTEST = (\d+), LONGEST = (\d+)", (page / "when.js").read_text()).groups())
     assert (least * 60, most * 60) == (job.SHORTEST, job.LONGEST)
-    words = f"<b>{good} minutes to {most // 60} hours</b> {least} minutes is the least"
+    words = f"<b>Best with {most // 60} hours</b> {least} minutes is the least"
     assert words in (page / "index.html").read_text()
 
 

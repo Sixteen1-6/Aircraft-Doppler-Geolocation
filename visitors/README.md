@@ -118,9 +118,11 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 - **Start time:** optional, with a give or take. Only then does the page ask for the time zone, because the flights are
   stored by UTC. With a date alone every start is searched from midnight Eastern time, the first midnight in the lower 48
   states, to the end of that date in UTC. The page says until when that is.
-- **Length:** 15 minutes to 2 hours, best 40 minutes or more: the longer it runs, the more planes pass. This was measured
-  on ten development recordings of 40 minutes, with the start known to 30 minutes: whole, and then only their first or
-  their last part.
+- **Length:** 15 minutes to 2 hours, best the full 2 hours: the longer it runs, the more planes pass. Of 20 practice
+  recordings, cut to 40 minutes, 1 hour and 2 hours, 3, 7 and 11 were located with the date alone, none at a wrong place
+  ([more](../docs/ACCURACY.md#how-long-should-a-recording-be)). Shorter ones were measured on ten other development
+  recordings of 40 minutes, with the start known to 30 minutes: whole, and then only their first or their last part. More
+  of these are located, because they were picked for the planes that pass in them. The 20 begin at random.
 
   | Length | Located | Of these, at a wrong place |
   | --- | --- | --- |
@@ -129,8 +131,8 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   | 15 minutes | 5 of 20 | none |
 
   So a short recording gets an answer less often, but it wasn't given a wrong one. The search was developed on these
-  recordings, so the table compares lengths; it doesn't say how many recordings of strangers will be located. Of longer
-  ones only the first two hours are used, because the mailbox takes 25 MB.
+  recordings or at their places, so the numbers compare lengths; they don't say how many recordings of strangers will be
+  located. Of longer ones only the first two hours are used, because the mailbox takes 25 MB.
   With its date alone, a file of two hours took 1 minute to be made small in the browser and 8.5 minutes to be
   searched, on 4 cores with no flights stored before, and at most 6 GB of memory.
 

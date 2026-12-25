@@ -76,8 +76,7 @@ test("a recording that runs past the end of the flight day gets a note only if t
 test("lengths", () => {
   assert.match(length(30).problem, /less than a minute/);
   assert.match(length(9 * 60).problem, /only 9 minutes long.*15 is the least/);
-  assert.match(length(25 * 60).note, /found less often than 40 minutes to 2 hours/);
-  assert.deepEqual(length(40 * 60), {});
+  for (const minutes of [15, 60, 118]) assert.match(length(minutes * 60).note, /send up to 2 hours\. More planes pass/);
   assert.deepEqual(length(120 * 60 + 5), {});
   assert.match(length(150 * 60).note, /first 2 hours/);
 });
