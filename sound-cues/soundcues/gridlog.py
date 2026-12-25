@@ -25,8 +25,8 @@ from seismic_enf import rebuild as enf  # noqa: E402 - found through the path ab
 GRIDS = ("US-EAST", "US-WEST", "US-TEXAS")
 KNOWN = HERE / "stations.json"
 GOOD = {"coverage": 0.95, "median_stations": 3}
-ENOUGH = 0.5               # of the day, from the known stations. Others are looked for only below: in Texas, where often
-                           # fewer than three agree, listening to 200 more never made the log better
+ENOUGH = 0.5               # of the day, from the known stations. Others are looked for only below. In Texas often fewer
+                           # than three agree, but listening to 200 more never made the log better
 PATIENCE = 12 * 60         # s: a day takes 4 to 10 minutes; a data centre that hangs must not hold up the search
 
 
