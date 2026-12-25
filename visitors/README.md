@@ -51,8 +51,13 @@ Two real answers are on the page to look at: [`#example`](../site/locate/example
 | | Everyone | You, with the secret key | The visitor |
 | --- | --- | --- | --- |
 | That a search ran, and when | yes | yes | yes |
-| The recording, its date and its time | no | yes, if you unlock the file while the mailbox has it | yes |
+| The date of the recording | can be worked out (below) | yes | yes |
+| The recording and its time | no | yes, if you unlock the file while the mailbox has it | yes |
 | Where it was made | no | no, but you could search again | yes, with the private link |
+
+**The date is not a secret.** Each search downloads the flights of its day, for most days from this repository's
+Releases, and GitHub shows everyone how often each file there was downloaded. Who watches these numbers and the list of
+searches can tell which day a recording is from. They say nothing about who sent it, the time of day or the place.
 
 Cloudflare carries the locked file and sees the address that it comes from. The mailbox keeps no address: to count each
 visitor's recordings it keeps a fingerprint that can't be followed beyond the day. It deletes a recording when its search
