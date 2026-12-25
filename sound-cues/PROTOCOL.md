@@ -302,13 +302,18 @@ ones. Both options stay off by default until then.
 region, far more strictly than the rule says. Some places that are "located" without the birds had come out as "not
 located" with the birds of another recording, which the rule forbids. So all answers with a region were void. The birds
 alone were asked again with the corrected code from 19:46 UTC. At 20:57 the same thread found that a region was also
-taken wrongly beside a certain area, such as the hum's grid. A place in the region now stays as many times likelier than
-one outside it as in the whole country, and the region isn't used if the whole grid lies on one side of its edge ([rules
-of the likely areas](../test-suite/V4_RULES.md)). So the hum and the birds together were asked again from 21:14 UTC. The
-questions, the wrong hums, the regions and the rule on this page stayed the same, but by then I had seen the totals of
-the first run. Every number below is from the last code.
+taken wrongly beside a certain area, such as the hum's grid. A place in the region is now at most as many times likelier
+than one outside it as in the whole country, and within a grid the region is never trusted more than 9 in 10. And the
+region isn't used if the whole grid lies on one side of its edge ([rules of the likely
+areas](../test-suite/V4_RULES.md)). So the hum and the birds together were asked again from 21:14 UTC. In all, the birds
+alone (A, C) were asked twice, and both together (A, D, E) three times. The questions, the wrong hums, the regions and
+the marks stayed the same, but by then I had seen the totals of the first run. Every number below is from the last code.
+In it the share of a region is s = (n + 1) / (N + 2) for places inside and 1 - s for places outside, instead of the two
+shares given above.
 
-The audit thread counted TS01 to TS10 with its own key; I never saw the places. I counted the other 25.
+The audit thread counted TS01 to TS10 with its own key; I never saw the places. I counted the other 25. It counted those
+again and got the same numbers. It also asked 444 of the questions on another computer, from its own listening, and all
+came out the same.
 
 | A: the date alone | neither | hum | birds | both |
 | --- | --- | --- | --- | --- |
@@ -327,7 +332,7 @@ The audit thread counted TS01 to TS10 with its own key; I never saw the places. 
 
 | Condition | |
 | --- | --- |
-| 1. without the options the same answers as before | so far met: the first 18 of 35 are the same to the last digit, the others are being compared |
+| 1. without the options the same answers as before | met: all 35 are the same to the last digit as those of version 4.1 |
 | 2. no right "located" lost, at most 1 of 35 wrong | met: none lost, none wrong |
 | 3. at most 1 in 50 wrong in each set, a right place still named | met, but only just for wrong birds (C): 4 of 206 are wrong, and more than 4 would have failed. Right places were named every time |
 | 4. under 25 minutes and 8 GB | met: 4.6 minutes and 3.1 GB for an hour of sound, with nothing else running |
@@ -338,12 +343,18 @@ guess on top of it, and nothing by themselves. By the rule above the birds pass 
 whether to keep them. The four that the hum adds are all among TS21 to TS44, on which the hum clock was built. Of the
 other 11, the date alone had already located nearly all.
 
-**What a wrong hum costs:** it never hid the right place, but each of the 270 right answers turned from "located" to
-"ambiguous". The rule wants that, because the program can't know whether the hum or the planes are wrong. How often it
-happens depends on how often the hum clock is wrong: of the 21 starts it gave on these recordings, 20 were within 5 s
-and one was 7 s off, all on the right grid.
+**What a wrong hum costs:** the 2 wrong answers in B and in D are the same two questions. It never hid the right place,
+but each of the 270 right answers turned from "located" to "ambiguous". The rule wants that, because the program can't
+know whether the hum or the planes are wrong. How often it happens depends on how often the hum clock is wrong: of the
+21 starts it gave on these recordings, 20 were within 5 s and one was 7 s off, all on the right grid.
 
 **What wrong birds cost:** the 4 wrong answers are 2 chance places in 2 recordings, one of them found with three
-regions. And 24 of 87 right answers turned from "located" to "ambiguous". The birds are rarely wrong: 33 of the 34
-regions hold the true place, checked before the search saw any of them, and with the 14 older cases of bird-locate 47 of
+regions. And 24 of 87 right answers turned from "located" to "ambiguous". The birds are rarely wrong: 32 of the 34
+regions hold the true place, checked before the search saw any of them, and with the 14 older cases of bird-locate 46 of
 48. That is more than 9 in 10, so the trust stays at 0.9.
+
+**Ten older blind recordings, TS11 to TS20,** were asked afterwards, once, with the finished code and only the date. One
+thread holds their places and counted, and I saw nothing but these totals. "Located" at the right place: 6 with neither,
+7 with the hum, 6 with the birds, 7 with both. None were "located" at a wrong place, and no right one was lost. Right
+best guesses: 7, 9, 8 and 9. The hum gave a start for 4 of the 10, the birds a region for 9. Ten are too few to say how
+often an option helps or misleads, and they are not the sealed recordings.
