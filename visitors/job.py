@@ -318,11 +318,14 @@ def search(folder, data, patience=PATIENCE, tell=None):
     known = dict(audio="recording.wav", date=request["date"], start_utc=request["start"], tol_s=request["tol"],
                  name=name)
     known |= {k: request[k] for k in ("state", "hum", "birds") if k in request}
-    clues, logs = [k for k in ("hum", "birds") if k in request], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
+    notes = []
     if "birds" in request:
-        if not birds_as_wav(folder):
-            return dict(asked, outcome="failed", reason="the piece for the birds can't be read", log="")
-        known["birds_audio"] = "birds.wav"
+        if birds_as_wav(folder):
+            known["birds_audio"] = "birds.wav"
+        else:                                  # the planes matter most: it goes on without the birds
+            del known["birds"]
+            notes = ["The birds could not be used: the pieces of sound for them can't be read."]
+    clues, logs = [k for k in ("hum", "birds") if k in known], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
     (folder / "input.json").write_text(json.dumps(known))
     command = ["uv", "run", "--script", str(program(data)), str(folder / "input.json"), "--data", str(data)]
     log = folder / "log.txt"
@@ -347,7 +350,7 @@ def search(folder, data, patience=PATIENCE, tell=None):
         near = named(found["guess"], data) if found["outcome"] == "located" else None
         both = found["places"] if "contradict" in found["reason"] else None        # the planes' place, the hum's
         return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
-                    outside=found.get("outside"), notes=found.get("notes", []), both=both, luck=found["luck"],
+                    outside=found.get("outside"), notes=notes + found.get("notes", []), both=both, luck=found["luck"],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:

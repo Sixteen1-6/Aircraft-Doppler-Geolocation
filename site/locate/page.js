@@ -119,11 +119,10 @@ function checkWhen(full) {
 for (const id of ['date', 'zone']) $(id).addEventListener('input', () => checkWhen(false));
 $('time').addEventListener('input', () => { if (!$('time').value) tol.value = NONE; else if (tol.value === NONE) tol.value = '300'; checkWhen(false); });
 
-// ---- the clues that nobody has to give. setup.json can leave the birds out
-const CLUES = setup.birds ? ['hum', 'birds'] : ['hum'];
-$('clue-birds').hidden = !setup.birds;
-if (setup.birds) $('h2m').textContent = 'More clues, if you like';
-const birdsSaid = () => { $('see-birds').hidden = $('small-birds').hidden = !$('birds').checked; };
+// ---- the clues that nobody has to give: the hum is ticked from the start, the birds aren't, because speech can be
+// understood in what is sent for them
+const CLUES = ['hum', 'birds'];
+const birdsSaid = () => { for (const id of ['see-birds', 'small-birds', 'send-birds']) $(id).hidden = !$('birds').checked; };
 $('birds').addEventListener('change', birdsSaid);
 birdsSaid();                                                   // Firefox keeps a tick when the page is loaded again
 canCut().then(can => {
@@ -347,12 +346,13 @@ async function look(key, mine) {
     const answer = !said || said.state === 'done' ? await fetchAnswer(name, key) : null;
     const told = said?.progress ? await openAnswer(toBytes(said.progress), key) : null;
     if (mine !== waiting) return;
-    if (answer) return present(answer);
+    const birds = kept?.birds && `The search went without the birds: ${kept.birds}.`;
+    if (answer) return present(birds ? {...answer, notes: [...answer.notes ?? [], birds]} : answer);
     if (said?.state === 'failed') return status('The search didn\u2019t finish', 'Something went wrong on the computer that searched. Please send the recording again.');
     if (said?.state === 'sending') return status('It hasn\u2019t arrived', 'The page was closed before all of it had been sent. Please send the recording again.');
     if (said) {
       const at = stand(null, said, told, {here, ticked: kept?.ticked});
-      if (kept?.birds) at.notes.send = `It went without the birds: ${kept.birds}.`;
+      if (birds) at.notes.send = birds;
       status(at.title, at.words, at);
       if (said.state === 'waiting') rest = said.opens ? 60 : 15;
     } else {

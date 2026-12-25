@@ -272,12 +272,14 @@ def test_what_else_is_known_is_passed_on(pem, program, tmp_path):
     assert a["notes"] == ["The hum fits 19:17:31 UTC.", "No birds."] and a["both"] is None and "reply" not in a
 
 
-def test_a_damaged_piece_for_the_birds_is_answered(pem, program, tmp_path):
+def test_a_damaged_piece_for_the_birds_leaves_the_planes(pem, program, tmp_path):
     if not shutil.which("ffmpeg"):
         pytest.skip("ffmpeg is not installed")
-    job.open_blob(locked(pem, piece=b"OggS and nothing else"), tmp_path / "r", pem)
+    job.open_blob(locked(pem, hum=True, piece=b"OggS and nothing else"), tmp_path / "r", pem)
     a = job.search(tmp_path / "r", tmp_path / "data")
-    assert a["outcome"] == "failed" and a["reason"] == "the piece for the birds can't be read"
+    asked = a["run"]["asked"]
+    assert a["outcome"] == "located" and asked["hum"] and not {"birds", "birds_audio"} & set(asked)
+    assert a["notes"][0] == "The birds could not be used: the pieces of sound for them can't be read."
 
 
 RUN = '''class Steps:

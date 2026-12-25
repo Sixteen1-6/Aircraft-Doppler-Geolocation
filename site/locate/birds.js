@@ -38,7 +38,10 @@ export async function cut(file, seconds, room, progress = () => {}) {
       let mono = null, rate = 0;
       for await (const sample of sink.samples(from, from + PIECE)) {
         rate ||= sample.sampleRate;
-        if (rate < RATE) throw new SoundError(`it holds only ${rate} samples a second, and the birds need ${RATE} or more`);
+        if (rate < RATE) {
+          sample.close();
+          throw new SoundError(`the recording holds only ${rate} samples a second, and the birds need ${RATE} or more`);
+        }
         mono ??= new Float32Array(PIECE * rate);
         const n = sample.numberOfFrames, x = new Float32Array(n), first = Math.round((sample.timestamp - from) * rate);
         for (let c = 0; c < sample.numberOfChannels; c++) {
