@@ -81,7 +81,7 @@ slower hour of the same computer. A state doesn't make it faster, because the wh
 
 The first run for a new date also gets that day's flights and sorts them. A day of 2025 or 2026 comes as one packed file
 of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. For any other day it is the whole
-archive, 2 to 4 GB. Besides the download, that takes 1 to 4 minutes and up to 3 GB of memory. A second process does it
+archive, 2 to 4 GB. Besides the download, that takes 1 to 4 minutes and up to 4 GB of memory. A second process does it
 while the first one listens, so a packed day costs no time if the recording is an hour long and the connection fast.
 From a fresh clone with nothing prepared, the recording from Oyster Bay took 3 minutes over such a connection. The
 flights leave 3 GB on the disk, or 5 to 9 from an archive. All but about 1 GB of it, the folder `adsb`, can be deleted
