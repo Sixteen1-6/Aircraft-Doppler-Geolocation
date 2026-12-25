@@ -323,7 +323,7 @@ def _company(tests, pair_open):
 
 
 @nb.njit(cache=True, nogil=True)
-def _add_up(order, cell, start, line, passed, value, lines, need, quiet, length, enough, out_cell, out_t, out_value):
+def _add_up(order, cell, start, line, passed, value, lines, need, quiet, sound, enough, out_cell, out_t, out_value):
     """At each cell, starts where the best votes of at least `need` lines and as many planes agree within AGREE seconds,
     less the planes not heard there and then. order: the votes by cell and start. Returns how many are listed."""
     n, k, a = len(order), 0, 0
@@ -357,9 +357,11 @@ def _add_up(order, cell, start, line, passed, value, lines, need, quiet, length,
                 continue
             t += AGREE / 2
             missed = 0.0
-            for block in range(max(0, int(t / QUIET)), min(len(quiet) - 1, int((t + length) / QUIET)) + 1):
-                part = min((t + length) / QUIET, block + 1.0) - max(t / QUIET, float(block))
-                missed += part * quiet[block, c]
+            for s in range(len(sound)):
+                since, until = (t + sound[s, 0]) / QUIET, (t + sound[s, 1]) / QUIET
+                for block in range(max(0, int(since)), min(len(quiet) - 1, int(until)) + 1):
+                    part = min(until, block + 1.0) - max(since, float(block))
+                    missed += part * quiet[block, c]
             total -= UNHEARD * missed / 20
             if total < enough:
                 continue
@@ -391,7 +393,8 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=
     """The Candidates of the whole country, and which of them lie in each of these parts of it. starts: the earliest and
     latest start, s since midnight; length: of the recording, s; need: lines that must fit at a spot; parts: what says
     of places (y, x) which of them lie in that part, None: all; kept: see match.silence()."""
-    enough = ENOUGH if starts[1] - starts[0] > SHORT else 0.0
+    enough, sound = ENOUGH if starts[1] - starts[0] > SHORT else 0.0, match.stretches(length)
+    length = sound[-1, 1]
     heard, shapes = match.as_arrays(lines), _shapes(lines)
     table = table[0]                                   # what a share is worth at the widest tolerance
     top = max(0.0, float(notes.max()))
@@ -433,7 +436,7 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=
             order = np.argsort(cell.astype(np.int64) << 32 | ((start.astype(float) + 5000) * 4096).astype(np.int64),
                                kind="stable")          # so that every computer comes to the same order
             passed = day.flight[i].astype(np.int64) * 4096 + (day.t[i] / 60).astype(np.int64)
-            k = _add_up(order, cell, start, line, passed, value, len(lines), need, room.quiet, length, enough,
+            k = _add_up(order, cell, start, line, passed, value, len(lines), need, room.quiet, sound, enough,
                         *room.spots)
             cell, start, value = (v[:k].copy() for v in room.spots)
         finally:

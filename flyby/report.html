@@ -213,6 +213,7 @@ if (D.places.length) {
 if (D.picture) {
   add(page, "h2", {}, "What was heard");
   add(page, "p", {}, `The whole recording as a picture: time runs to the right, pitch upwards, and dark means louder than its surroundings. `
+    + (D.files.length ? "Its files lie where they were recorded, and where the picture is empty, there was nothing to listen to. " : "")
     + (D.heard ? `A plane that passes draws falling lines, one for each harmonic of its engine. The program found ${D.heard} fly-over${D.heard > 1 ? "s" : ""}`
       + (D.heard > D.fly_overs.length ? ` and compared the ${D.fly_overs.length} clearest with the flights.` : ".") : "No line falls the way a passing plane's does."));
   const L = 44, W = 1080, H = 380, card = add(page, "div", {class: "card wide"}), x = t => L + t / D.length * (W - L);
@@ -231,6 +232,7 @@ if (D.picture) {
   for (const f of [50, 100, 200, 400, 800]) draw(s, "text", {x: L - 6, y: y(f) + 4, "text-anchor": "end"}, f + (f === 800 ? " Hz" : ""));
   const every = [60, 120, 300, 600, 900, 1800, 3600].find(v => D.length / v <= 14) || 7200;
   for (let t = 0; t <= D.length; t += every) draw(s, "text", {x: x(t), y: H + 18, "text-anchor": t ? "middle" : "start"}, Math.round(t / 60) + (t ? "" : " min"));
+  D.files.forEach(([name, after]) => tip(draw(s, "path", {d: `M${x(after)} ${H - 14}v14h14`, fill: "none", stroke: "var(--soft)", "stroke-width": 2}), name, `begins at ${minutes(after)}`));
   D.fly_overs.forEach((f, i) => {
     const up = 12 + 24 * level[i], m = draw(s, "g", {transform: `translate(${x(f.t)} ${-up})`});
     draw(m, "line", {x1: 0, x2: 0, y1: 10, y2: H + up, stroke: f.plane ? "var(--plane)" : "var(--quiet)", "stroke-opacity": 0.45});

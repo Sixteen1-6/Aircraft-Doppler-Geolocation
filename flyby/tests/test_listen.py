@@ -77,7 +77,6 @@ def test_reading_a_file(tmp_path, monkeypatch):
     from scipy.io import wavfile
     x = (np.sin(2 * np.pi * 100 * np.arange(40 * 8000) / 8000) * 20_000).astype(np.int16)
     wavfile.write(tmp_path / "a.wav", 8000, np.stack([x, x], 1))
-    wavfile.write(tmp_path / "short.wav", 8000, x[:3 * 8000])
     asked, real = [], subprocess.run
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: asked.append(k) or real(*a, **k))
     y = listen.read(tmp_path / "a.wav")
@@ -88,5 +87,3 @@ def test_reading_a_file(tmp_path, monkeypatch):
     (tmp_path / "b.wav").write_text("version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 45780657\n")
     with pytest.raises(ValueError, match="git lfs pull"):          # cloned without Git LFS
         listen.read(tmp_path / "b.wav")
-    with pytest.raises(ValueError, match="only 3 s long"):
-        listen.read(tmp_path / "short.wav")

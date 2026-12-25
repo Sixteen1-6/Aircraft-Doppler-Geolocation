@@ -304,7 +304,7 @@ def _solve(sky, heard, tables, notes, first, last, place, sample, shares, worth,
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
-def _unheard(sky, y, x, start, length, samples, kept, who, chance):
+def _unheard(sky, y, x, start, sound, samples, kept, who, chance):
     """Planes that passed the place during the recording and match no line: who (their closest samples) and chance, the
     ln(odds) that they are heard. A plane that circles counts once per AGAIN seconds, at its best moment. Returns how
     many there are, what they cost (the sum of ln(chance to miss them)), and how many should have been heard."""
@@ -318,7 +318,7 @@ def _unheard(sky, y, x, start, length, samples, kept, who, chance):
             if a == b:
                 continue
             q = a + np.searchsorted(sky.cell_t[a:b], start - FARTHEST / SOUND - 4)
-            while q < b and sky.cell_t[q] < start + length + 4:
+            while q < b and sky.cell_t[q] < start + sound[-1, 1] + 4:
                 i = sky.order[q]
                 q += 1
                 if i == 0 or i == n_all - 1 or sky.flight[i - 1] != sky.flight[i] or sky.flight[i + 1] != sky.flight[i]:
@@ -329,7 +329,10 @@ def _unheard(sky, y, x, start, length, samples, kept, who, chance):
                         or d2 >= _apart2(sky, i + 1, y, x, ear, cl)):
                     continue                           # too far, or not at its closest
                 heard_at = sky.t[i] + math.sqrt(d2) / SOUND - start
-                if heard_at < 10 or heard_at > length - 10 or n == len(who):
+                inside = False                         # there was sound then, and 10 s before and after
+                for s in range(len(sound)):
+                    inside |= sound[s, 0] + 10 <= heard_at <= sound[s, 1] - 10
+                if not inside or n == len(who):
                     continue
                 matched = False
                 for k in samples:
@@ -363,7 +366,7 @@ def _unheard(sky, y, x, start, length, samples, kept, who, chance):
 def unheard(sky, y, x, start, length, samples, kept=1.0):
     """_unheard for one place: samples, ln(odds), and the sum."""
     who, chance = np.empty(ROOM, np.int64), np.empty(ROOM)
-    n, cost, likely = _unheard(sky, y, x, start, length, samples, kept, who, chance)
+    n, cost, likely = _unheard(sky, y, x, start, match.stretches(length), samples, kept, who, chance)
     return who[:n], chance[:n], cost, likely
 
 

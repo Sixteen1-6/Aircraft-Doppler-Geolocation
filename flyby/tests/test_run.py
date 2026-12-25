@@ -1,12 +1,13 @@
 """The whole run on the made-up world: outcome.json, the line, and the report page."""
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from conftest import LATE, LENGTH, PLACE, START, heard, points
 
-from flyby import ahead, area, engines, flights, ground, lines, listen, run, verdict
+from flyby import ahead, area, engines, flights, ground, lines, listen, report, run, verdict
 from flyby.units import to_map
 
 
@@ -105,12 +106,45 @@ def test_one_recording_and_several_questions(stand_in, monkeypatch, tmp_path):
             run.question(date, likely=area.Area("", kansas.holds, trust))
 
 
+def test_several_files(stand_in, monkeypatch, tmp_path, capsys):
+    """The same four planes in three files from a recorder whose clock is an hour slow: the same place. Before them it
+    was tried for some seconds, 200 s earlier. That file is too short to be used, but every start is the first one's."""
+    begun, length = {"125320": 0, "130820": 900, "131640": 1400}, {"125320": 800, "130820": 300, "131640": 300}
+    held = iter([[replace(x, t=x.t - a, middle=x.middle - a, near=x.near - a) for x in stand_in if a < x.t < a + n]
+                 for a, n in zip(begun.values(), length.values())])
+    monkeypatch.setattr(listen, "read",
+                        lambda path: np.zeros(length.get(path.stem[-6:], 9) * listen.RATE, np.float32))
+    monkeypatch.setattr(listen, "picture", lambda sound: np.zeros((len(sound) // listen.RATE * 2, listen.PITCHES)))
+    monkeypatch.setattr(lines, "find", lambda picture: next(held))
+    recorded = [tmp_path / f"20231114_{name}.WAV" for name in ("131640", "125320", "125000", "130820")]
+    out = run.locate(recorded, "2023-11-14", tmp_path, tmp_path / "run", [(START - 215, START - 185)], AREA, cores=2)
+    assert out["outcome"] == verdict.LOCATED and out["guess"]["planes"] == 4
+    assert abs(out["guess"]["lat"] - PLACE[0]) < 0.001 and abs(out["guess"]["lon"] - PLACE[1]) < 0.001
+    assert out["guess"]["start_utc"] == "2023-11-14 13:50:00"           # that of the file left out, so it is named
+    assert out["audio"].startswith("20231114_125000.WAV (too short, left out), 20231114_125320.WAV, ")
+    said = capsys.readouterr().out
+    assert "23 minutes of sound within 32 minutes" in said and " in 20231114_131640.WAV, followed" in said
+    assert "1. 20231114_125000.WAV, 0 min, too short and left out\n" in said
+    assert "3. 20231114_130820.WAV, 5 min, began 00:18:20 after the first\n" in said
+    assert "Their names say when they began" in said
+    page = json.loads((tmp_path / "run" / "report" / "index.html").read_text().split("const D = ")[1].split(";\n")[0])
+    assert page["length"] == 1900 and [after for _, after in page["files"]] == [200, 1100, 1600]
+
+
 def test_nothing_heard(stand_in, monkeypatch, tmp_path):
     monkeypatch.setattr(lines, "find", lambda picture: [])
     out = run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run")
     assert out["outcome"] == verdict.NOT_LOCATED and out["guess"] is out["starts"] is out["area"] is None
     assert out["line"] == "not located: no plane can be heard passing"
     assert (tmp_path / "run" / "report" / "index.html").exists()
+
+
+def test_a_page_that_fails_does_not_cost_the_answer(stand_in, monkeypatch, tmp_path):
+    monkeypatch.setattr(lines, "find", lambda picture: [])
+    monkeypatch.setattr(report, "write", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        run.locate(tmp_path / "a.flac", "2023-11-14", tmp_path, tmp_path / "run")
+    assert json.loads((tmp_path / "run" / "outcome.json").read_text())["line"].startswith("not located: ")
 
 
 def test_planes_that_are_not_in_the_flights(stand_in, monkeypatch, tmp_path):

@@ -47,6 +47,12 @@ RAREST = 0.002                 # s of start time per plane (some 50 planes in 10
 PLANES = 100_000               # random planes that show what luck does. With 20,000 luck hung on which ones were drawn
 
 
+def stretches(length):
+    """When there was sound: [[from, to], ...] in s since the start of the recording. length: that of a recording in one
+    piece, or these stretches themselves, if it has holes."""
+    return np.array([(0.0, length)] if np.ndim(length) == 0 else length, float)
+
+
 def as_arrays(lines):
     """The heard lines as one Heard: arrays [line] or [line, second]."""
     strength = np.stack([x.strength for x in lines])

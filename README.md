@@ -47,6 +47,18 @@ wrong](sound-cues/#the-hum-and-the-birds-in-locate).
 ./locate recording.flac 2024-04-06 --hum --birds
 ```
 
+**Several files that one phone or recorder made in one place** count as one recording with holes, so more planes help.
+Give them all, and the UTC date on which the first one began:
+
+```bash
+./locate first.wav second.wav third.wav 2024-04-06
+```
+
+When each file began is read from its name or from the file itself, and the program lists it. If that is wrong, or
+nothing says it, add `--began` and a time for each file. The clock of the device may be wrong, because only the time
+between the files matters. Files that run past midnight UTC (7 or 8 pm in the East) need `--start` as well, even a rough
+one, because with the date alone the flights end there. The hum and the birds work with one file only.
+
 `./locate --help` lists the rest, such as putting it all in one input file.
 
 ## What you get back
@@ -98,6 +110,9 @@ such run takes up to 3 GB of memory.
   program was built on, it located 3 from the first 40 minutes, 7 from the first hour, 11 from two hours and 12 from
   three, with the date alone and none wrong ([more](docs/ACCURACY.md#how-long-should-a-recording-be)). At a new place
   expect less: in the blind test below it located 3 of 20 ordinary hours.
+- Several files from one device and place count together. From three files of 40 minutes together it located 10 of the
+  same 20 places. Each file by itself located 3, and at 7 places at least one of the three was enough
+  ([more](docs/ACCURACY.md#several-files-from-one-device)). Long files are better than many short ones.
 
 ## How well it works
 
