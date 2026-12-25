@@ -247,6 +247,11 @@ runpy.run_path({str(original)!r}, run_name="__main__")
     return script
 
 
+def for_visitors(text):
+    """What ./locate says, without the parts that name one of its options: a visitor has no command line."""
+    return " ".join(s for s in re.split(r"(?<=[.;]) ", text) if not re.search(r"--\w", s)).removesuffix(";")
+
+
 def steps(said):
     """What the search has said about its steps: dict(done=[[name, what came out of it, seconds], ...], open={name: when
     it began}). More than one can be open: the hum and the birds are heard beside the others."""
@@ -258,7 +263,7 @@ def steps(said):
                 now[name] = more[0]
             else:
                 now.pop(name, None)
-                done.append([name, more[0] if name != "report" else "", more[1]])
+                done.append([name, for_visitors(more[0]) if name != "report" else "", more[1]])
     return dict(done=done, open=now)
 
 
@@ -350,7 +355,8 @@ def search(folder, data, patience=PATIENCE, tell=None):
         near = named(found["guess"], data) if found["outcome"] == "located" else None
         both = found["places"] if "contradict" in found["reason"] else None        # the planes' place, the hum's
         return dict(asked, outcome=found["outcome"], reason=found["reason"], place=found["guess"], near=near,
-                    outside=found.get("outside"), notes=notes + found.get("notes", []), both=both, luck=found["luck"],
+                    outside=found.get("outside"), both=both, luck=found["luck"],
+                    notes=notes + [for_visitors(x) for x in found.get("notes", [])],
                     lead=found["lead"], seconds=round(sum(found["seconds"].values())), run=shown, code=code_shown(),
                     rules=rules(), report=report)
     if not why:

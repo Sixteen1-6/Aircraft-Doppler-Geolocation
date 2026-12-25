@@ -332,6 +332,16 @@ run.locate()
     assert half["done"] == [] and list(half["open"]) == ["lines"] and 0 <= time.time() - half["open"]["lines"] < 60
 
 
+def test_a_visitor_reads_nothing_about_options():
+    text = "The mains hum could not be used: it took more than 12.5 minutes."
+    assert job.for_visitors(text + " The next run goes on, and --no-hum does without it.") == text
+    assert job.for_visitors(text) == text and job.for_visitors("It fits -- twice.") == "It fits -- twice."
+    assert job.for_visitors("9 flights; if it began after 11 PM, say so with --start, and more are used") == "9 flights"
+    assert job.for_visitors("9 fly-overs heard") == "9 fly-overs heard" and job.for_visitors("") == ""
+    said = f'\n{job.STEP}["hum", "No. Use --birds.", 3]\n'
+    assert job.steps(said)["done"] == [["hum", "No.", 3]]
+
+
 def test_steps_can_go_on_beside_each_other():
     lines = [["hum", 100.0], ["listen", 100.5], ["listen", "an hour", 4], ["search 2", 105.0], ["hum", "noon", 6]]
     said = "\n\n".join(["Listening ...", *(job.STEP + json.dumps(x) for x in lines), ""])
