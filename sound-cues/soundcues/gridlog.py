@@ -25,6 +25,8 @@ from seismic_enf import rebuild as enf  # noqa: E402 - found through the path ab
 GRIDS = ("US-EAST", "US-WEST", "US-TEXAS")
 KNOWN = HERE / "stations.json"
 GOOD = {"coverage": 0.95, "median_stations": 3}
+ENOUGH = 0.5               # of the day, from the known stations. Others are looked for only below: in Texas, where often
+                           # fewer than three agree, listening to 200 more never made the log better
 PATIENCE = 12 * 60         # s: a day takes 4 to 10 minutes; a data centre that hangs must not hold up the search
 
 
@@ -91,7 +93,7 @@ def log_for(grid, date, out=None, workers=6, log=print):
                 if silent:                  # their stations were left out, which is a failed download too
                     meta.update(failed_downloads=meta["failed_downloads"] + len(silent), silent_centres=silent)
                     Path(stem + ".json").write_text(json.dumps(meta, indent=1))
-                if _good(meta):
+                if meta["coverage"] >= ENOUGH:
                     break
             except SystemExit as e:         # seismic-enf's way of saying: too few stations
                 log(f"{grid}: {e}")
@@ -106,8 +108,8 @@ def log_for(grid, date, out=None, workers=6, log=print):
 
 def logs_for(date, out=None):
     """{grid: path of its log for the date, or None}. Logs that are missing are built side by side, each by a Python of
-    its own, because most of the time goes into waiting for the data centres. An OSError if that takes too long, or if
-    none could be built. What was finished stays, and the next time goes on from there."""
+    its own, because most of the time goes into waiting for the data centres, and stopped after PATIENCE. An OSError if
+    none could be had. What was finished stays, and the next time goes on from there."""
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     paths = {g: Path(str(_stem(out, g, day)) + ".csv.gz") for g in GRIDS}
@@ -126,7 +128,7 @@ def logs_for(date, out=None):
                 process.wait()
                 paths[g].unlink(missing_ok=True)       # it may have been stopped while writing
                 late = True
-        if late:
+        if late and not any(path.exists() for path in paths.values()):
             raise TimeoutError(f"working out the pitch of the power grid on that day took more than {PATIENCE // 60} "
                                "minutes. The next run goes on from there, and --no-hum does without it")
         if any(process.returncode for process in running) and not any(path.exists() for path in paths.values()):

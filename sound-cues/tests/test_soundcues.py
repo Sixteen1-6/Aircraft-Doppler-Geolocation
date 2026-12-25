@@ -209,26 +209,31 @@ def test_a_hint_that_fails_is_left_out(monkeypatch, tmp_path):
 
 
 def test_a_hint_that_takes_too_long_is_left_out(monkeypatch, tmp_path):
-    """The search goes on, and what was still running is stopped. A log that was finished stays."""
-    begun, start = [], subprocess.Popen
+    """The search goes on, and what was still running is stopped. A log that was finished is used, and stays."""
+    begun, start, finished = [], subprocess.Popen, set()
 
     def slow(command, **k):
-        done = "US-EAST" in command
         for grid in set(command) & set(gridlog.GRIDS):
-            path = tmp_path / "gridlog" / f"{grid}_20240407T0000_20240408T0000.csv.gz"
-            path.write_bytes(b"whole" if done else b"cut o")
-        begun.append(start([sys.executable, "-c", "" if done else "import time; time.sleep(60)"], **k))
+            path = tmp_path / "gridlog" / f"{grid}_20260908T0000_20260909T0000.csv.gz"
+            path.write_bytes(LOG.read_bytes() if grid in finished else b"cut o")
+        wait = 0 if finished & set(command) else 60
+        begun.append(start([sys.executable, "-c", f"import time; time.sleep({wait})"], **k))
         return begun[-1]
 
     monkeypatch.setattr(gridlog.subprocess, "Popen", slow)
     monkeypatch.setattr(gridlog, "PATIENCE", 2)
-    hint = hints.from_hum(Path("clip.flac"), "2024-04-07", tmp_path)
+    monkeypatch.setattr(hum.humclock, "load_audio", lambda audio: np.random.default_rng(3).normal(0, 1, 2_000_000))
+    hint = hints.from_hum(Path("clip.flac"), "2026-09-08", tmp_path)
     assert not hint.told and "could not be used: working out the pitch" in hint.text and len(begun) == 3
-    assert "--no-hum" in hint.text
+    assert "--no-hum" in hint.text and not list((tmp_path / "gridlog").iterdir())
+    finished.add("US-EAST")
+    hint = hints.from_hum(Path("clip.flac"), "2026-09-08", tmp_path)
+    assert "too faint" in hint.text and "the western power grid could not be had in full" in hint.text
     assert [p.name[:7] for p in (tmp_path / "gridlog").iterdir()] == ["US-EAST"]
+    monkeypatch.setenv("UV", "uv")
     monkeypatch.setattr(hints, "_one_channel", lambda audio, out: 48_000)
     monkeypatch.setattr(hints, "PATIENCE", 0.5)
-    hint = hints.from_birds(Path("clip.flac"), "2024-04-07", tmp_path, tmp_path / "birds")
+    hint = hints.from_birds(Path("clip.flac"), "2026-09-08", tmp_path, tmp_path / "birds")
     assert not hint.told and "took more than" in hint.text and all(p.poll() is not None for p in begun)
 
 
@@ -289,6 +294,16 @@ def test_an_allowance_that_is_used_up_ends_the_day(centre, tmp_path):
     enf.fdsn.closed.clear()
     path = gridlog.log_for("US-TEXAS", "2024-04-07", tmp_path, log=said.append)
     assert gridlog.whole(path) and not any("N3" in url for url in centre.asked)
+
+
+def test_more_stations_are_looked_for_only_if_the_known_ones_give_too_little(centre, tmp_path):
+    def asked(known):
+        centre.asked.clear()
+        gridlog.KNOWN.write_text(json.dumps({"US-TEXAS": [f"N{k}.STA..HHZ" for k in known]}))
+        gridlog.log_for("US-TEXAS", f"2024-04-0{len(known)}", tmp_path, log=lambda text: None)
+        return {url.split("net=")[1][:2] for url in centre.asked}
+
+    assert asked([0, 1]) == {"N0", "N1"} and asked([0]) == {"N0", "N1", "N2", "N3"}
 
 
 def test_a_good_log_is_kept_though_a_station_failed(centre, tmp_path):
