@@ -7,6 +7,7 @@ the curves that the recording would hold, and look whether it holds them.
 The steps, one module each, in the order they run:
 
     flights   the day's flights over the lower 48 states: where each propeller plane was, every 4 seconds
+    ahead     gets the flights of a new date ready in a second process, while the first one listens
     midnight  the flights of two days as one, for a recording that runs past midnight UTC
     ground    the height of the ground, every 500 m
     listen    the recording as a picture: how loud each pitch is at each moment

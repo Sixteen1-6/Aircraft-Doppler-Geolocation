@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 import numba
 import numpy as np
 
-from . import VERSION, engines, flights, ground, lines, listen, match, midnight, report, solve, sweep, verdict
+from . import VERSION, ahead, engines, flights, ground, lines, listen, match, midnight, report, solve, sweep, verdict
 from . import area as areas
 from .flights import MIDNIGHT
 from .units import to_degrees
@@ -227,14 +227,15 @@ class Answer:
 
 
 class Recording:
-    """A recording that was listened to. The flights are read for the first question. cores: how many to use, None:
-    all."""
+    """A recording that was listened to. The flights are read for the first question; those of a new date are got ready
+    during the listening. cores: how many to use, None: all."""
 
     def __init__(self, audio, date, data, cores=None):
         all_cores, self.steps = numba.config.NUMBA_NUM_THREADS, Steps()
         self.cores = min(cores or all_cores, all_cores)
         numba.set_num_threads(self.cores)
         self.audio, self.date, self.data, self.search, self.late, self.also = audio, date, data, None, False, {}
+        self.ahead = ahead.start(data, date, self.cores)
 
         self.steps.begin("listen", "Listening")
         sound = listen.read(audio)
@@ -258,15 +259,20 @@ class Recording:
         many questions about the same starts then take hardly longer than one."""
         self.also = {k: v for q in questions for k, v in _parts(q.area, q.likely).items()}
 
-    def _read_flights(self, q):
-        """Makes the Search for a Question, unless the last one will do. If the recording may run past midnight UTC, it
-        holds the first flights of the next day as well. With the date alone, or half a day of allowed starts, that is
-        unlikely, and it takes another download, so then they are left out."""
+    def prepare(self, q):
+        """Reads the flights for a Question and measures luck among them, unless that was done for the last one and will
+        do. ask() begins with it. A program that waits for another clue can call it before, with what it knows by then:
+        only the allowed starts matter. If the recording may run past midnight UTC, the first flights of the next day
+        are used as well. With the date alone, or half a day of allowed starts, that is unlikely, and it takes another
+        download, so then they are left out."""
         may_be_late = q.windows[-1][1] + self.length > MIDNIGHT
         late = may_be_late and _room(q.windows) < HALF_DAY
         if self.search and late == self.late:
             return
         self.steps.begin("flights", f"Reading every flight of {self.date} over the lower 48 states")
+        if self.ahead:
+            self.ahead.wait()
+            self.ahead = None
         land = ground.load(self.data)
         day, more = flights.load(self.data, self.date, land), ""
         if late:
@@ -294,7 +300,7 @@ class Recording:
         """The Answer. A second question costs only its own search, unless one of the two needs the next day too."""
         if not self.lines:
             return Answer(self._outcome(q, verdict.nothing("no plane can be heard passing")), None)
-        self._read_flights(q)
+        self.prepare(q)
         self.search.also = self.also
         between = "" if q.windows == WHOLE_DAY else ", " + _text(q.windows)
         self.steps.begin("search", f"Trying every plane at every spot of the country, one spot every 500 m{between}")

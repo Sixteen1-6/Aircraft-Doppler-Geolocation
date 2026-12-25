@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from conftest import LATE, LENGTH, PLACE, START, heard, points
 
-from flyby import area, engines, flights, ground, lines, listen, run, verdict
+from flyby import ahead, area, engines, flights, ground, lines, listen, run, verdict
 from flyby.units import to_map
 
 
@@ -27,6 +27,7 @@ def stand_in(monkeypatch, world, land):
     monkeypatch.setattr(lines, "find", lambda picture: made)
     monkeypatch.setattr(ground, "load", lambda data: land)
     monkeypatch.setattr(flights, "load", lambda data, date, ground: day)
+    monkeypatch.setattr(ahead, "start", lambda data, date, cores: None)
     return made
 
 
@@ -151,7 +152,7 @@ def test_when_the_next_day_is_read(stand_in, two_days, monkeypatch, tmp_path, ca
 
     def look(starts, dates):
         read.clear()
-        recording._read_flights(run.question(date, starts))
+        recording.prepare(run.question(date, starts))
         assert read == dates
         return recording.search.day, capsys.readouterr().out
 
@@ -172,6 +173,23 @@ def test_when_the_next_day_is_read(stand_in, two_days, monkeypatch, tmp_path, ca
         assert day is first and f"the flights of {after} can't be had: {error}" in said
         look(None, [date])
     assert [name for name, *_ in recording.steps.done][2:6] == ["flights", "luck", "flights 2", "luck 2"]
+
+
+def test_the_flights_are_got_ready_during_the_listening(stand_in, monkeypatch, tmp_path):
+    done, date = [], "2023-11-14"
+
+    def note(name, gives=None):
+        return lambda *a: done.append(name) or gives
+
+    monkeypatch.setattr(ahead, "start", note("begin", SimpleNamespace(wait=note("wait"))))
+    monkeypatch.setattr(lines, "find", note("listen", stand_in))
+    monkeypatch.setattr(flights, "load", note("load", SimpleNamespace(first=[])))
+    monkeypatch.setattr(run, "Search", note("luck"))
+    recording = run.Recording(tmp_path / "a.flac", date, tmp_path, 2)
+    for _ in range(2):
+        recording.search = None
+        recording.prepare(run.question(date))
+    assert done == ["begin", "listen", "wait", "load", "luck", "load", "luck"]
 
 
 def test_wrong_day(tmp_path):
