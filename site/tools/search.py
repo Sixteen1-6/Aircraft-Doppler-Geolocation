@@ -12,6 +12,7 @@ page repeats some of it live (how/js/lib/flyby.js). No aircraft is named by more
 import copy
 import json
 import math
+import os
 import pickle
 import sys
 import threading
@@ -521,6 +522,7 @@ def fewer(search):
 def main():
     global WORK
     data, parts = Path(sys.argv[1]).resolve(), sys.argv[2:]
+    os.environ["FLYLOC_DATA"] = str(data)
     WORK = data / "how"
     WORK.mkdir(exist_ok=True)
     wanted = lambda name: not parts or name in parts
