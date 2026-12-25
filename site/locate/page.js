@@ -2,8 +2,9 @@
 // where recordings go: to the project's mailbox, or, when visitors/serve.py shows this page, to that computer itself.
 // Without a key or a mailbox there, everything can be tried and nothing can be sent.
 import {GIVE_OR_TAKE, length, LONGEST, SHORTEST, when, ZONES} from './when.js';
-import {lengthOf, reduce, SoundError} from './sound.js';
-import {lock, nameOf, newReplyKey, openAnswer, toBytes} from './lock.js';
+import {lengthOf, RATE, reduce, SoundError} from './sound.js';
+import {canCut, cut} from './birds.js';
+import {lock, nameOf, newReplyKey, openAnswer, roomBeside, toBytes} from './lock.js';
 import {Refused, send, today, where} from './post.js';
 import {stand, way} from './way.js';
 import {country, sky} from './sky.js';
@@ -117,6 +118,21 @@ function checkWhen(full) {
 for (const id of ['date', 'zone']) $(id).addEventListener('input', () => checkWhen(false));
 $('time').addEventListener('input', () => { if (!$('time').value) tol.value = NONE; else if (tol.value === NONE) tol.value = '300'; checkWhen(false); });
 
+// ---- the clues that nobody has to give. setup.json can leave the birds out
+const CLUES = setup.birds ? ['hum', 'birds'] : ['hum'];
+$('clue-birds').hidden = !setup.birds;
+if (setup.birds) $('h2m').textContent = 'More clues, if you like';
+const birdsSaid = () => { $('see-birds').hidden = $('small-birds').hidden = !$('birds').checked; };
+$('birds').addEventListener('change', birdsSaid);
+birdsSaid();                                                   // Firefox keeps a tick when the page is loaded again
+canCut().then(can => {
+  if (can) return;
+  $('birds').checked = false;
+  birdsSaid();
+  $('birds').disabled = true;
+  $('birds-note').textContent = 'This browser can\u2019t make the pieces of sound for this. iPhones can from iOS 26 on.';
+});
+
 // ---- the recording
 function checkFile() {
   if (!file) return say('file-note', 'Choose a recording first.', true), false;
@@ -223,7 +239,17 @@ async function post() {
   busy(true);
   draw();
   try {
-    const locked = await lock({...me.request, reply: me.key}, me.samples, setup.key);
+    if (me.ticked.includes('birds') && !me.pieces) {
+      me.pieces = await cut(me.file, me.samples.length / RATE, roomBeside(me.samples.length), part => { me.part = part; draw(); }).catch(error => {
+        console.error(error);                                  // the planes matter most: it goes without the birds then
+        me.ticked = me.ticked.filter(x => x !== 'birds');
+        remember(remembered().map(x => x.key === me.key ? {...x, ticked: me.ticked, birds: error instanceof SoundError ? error.message : 'this browser couldn\u2019t cut out the pieces'} : x));
+        return null;
+      });
+      delete me.part;
+      draw();
+    }
+    const locked = await lock({...me.request, reply: me.key}, me.samples, setup.key, me.pieces);
     Object.assign(me, {doing: 'send', sent: 0, size: locked.length});
     draw();
     await send(setup.mailbox, await nameOf(me.key), locked, {moved(n) { me.sent = n; draw(); }, stuck(is) { me.stuck = is; draw(); }});
@@ -245,8 +271,9 @@ $('form').addEventListener('submit', e => {
   if (w.problem) return $('when').scrollIntoView(), $('date').focus({preventScroll: true});
   if (box) return say('lock-note', box === 'us' ? 'It only works for recordings from the lower 48 states.' : 'Please confirm this too.', true), $(box).focus();
   if (!open) return say('lock-note', 'Everything is ready, but sending isn\u2019t open yet. Nothing has left your device.');
-  own = {key: newReplyKey(), request: {...w.request, ...$('state').value && {state: $('state').value}}, samples};
-  remember([{key: own.key, about: `Recording of ${$('date').value}, sent on ${new Date().toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})}`}, ...remembered()]);
+  const ticked = CLUES.filter(name => $(name).checked);
+  own = {key: newReplyKey(), request: {...w.request, ...$('state').value && {state: $('state').value}, ...$('hum').checked && {hum: true}}, samples, file, ticked, pieces: null};
+  remember([{key: own.key, ticked, about: `Recording of ${$('date').value}, sent on ${new Date().toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})}`}, ...remembered()]);
   location.hash = `answer=${own.key}`;
   post();
 });
@@ -273,12 +300,12 @@ function status(title, words, at = null) {
   if ($('wait-p').textContent !== words) $('wait-p').textContent = words;
   $('way').hidden = $('keep').hidden = !at;
   $('retry').hidden = true;
-  if (at) path.show(at);
+  if (at) path.show(at); else path.forget();
 }
 /** What this page itself is doing with the recording. */
 function draw() {
   if (location.hash !== `#answer=${own.key}`) return;
-  const at = stand(own);
+  const at = stand(own, null, null, {ticked: own.ticked});
   if (!own.failed) return status(at.title, at.words, at), document.title = own.doing === 'send' ? `${Math.floor(at.part * 100)}% sent` : at.title;
   status('It wasn\u2019t sent', own.failed);
   $('retry').hidden = false;
@@ -313,6 +340,7 @@ async function present(a, isExample) {
 /** Asks where the recording is until its answer is there. */
 async function look(key, mine) {
   let rest = 4;                                                // s until it asks again
+  const kept = remembered().find(x => x.key === key);
   try {
     const name = await nameOf(key), said = open ? await where(setup.mailbox, name) : null;
     const answer = !said || said.state === 'done' ? await fetchAnswer(name, key) : null;
@@ -322,7 +350,8 @@ async function look(key, mine) {
     if (said?.state === 'failed') return status('The search didn\u2019t finish', 'Something went wrong on the computer that searched. Please send the recording again.');
     if (said?.state === 'sending') return status('It hasn\u2019t arrived', 'The page was closed before all of it had been sent. Please send the recording again.');
     if (said) {
-      const at = stand(null, said, told, here);
+      const at = stand(null, said, told, {here, ticked: kept?.ticked});
+      if (kept?.birds) at.notes.send = `It went without the birds: ${kept.birds}.`;
       status(at.title, at.words, at);
       if (said.state === 'waiting') rest = said.opens ? 60 : 15;
     } else {

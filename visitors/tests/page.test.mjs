@@ -7,7 +7,8 @@ import {length, toUtc, when} from "../../site/locate/when.js";
 import {RATE, Reducer, readWavHeader, reduce, SoundError, toSixteenBits} from "../../site/locate/sound.js";
 import {standalone} from "../../site/locate/keep.js";
 import {inWords} from "../../site/locate/place.js";
-import {nameOf, newReplyKey, toBytes, toText} from "../../site/locate/lock.js";
+import {nameOf, newReplyKey, roomBeside, squeeze, toBytes, toText} from "../../site/locate/lock.js";
+import * as birds from "../../site/locate/birds.js";
 import {PIECE, Refused, send} from "../../site/locate/post.js";
 import {lasted, stand} from "../../site/locate/way.js";
 
@@ -181,21 +182,61 @@ test("a recording is sent in pieces, and a lost piece is sent again", async () =
 
 test("the page shows a step only when something has said so", () => {
   const at = (...x) => { const {now, part, title, notes, took} = stand(...x); return {now, part, title, notes, took}; };
-  assert.deepEqual([at({doing: "lock"}).now, at({doing: "lock"}).part], [0, null]);
+  assert.deepEqual([at({doing: "lock"}).now, at({doing: "lock"}).part], ["lock", null]);
+  assert.deepEqual([at({doing: "lock", part: .3}).part, at({doing: "lock", part: .3}).notes.lock], [.3, "It cuts out the pieces for the birds first."]);
   const half = at({doing: "send", sent: 5e6, size: 1e7});
-  assert.deepEqual([half.now, half.part, half.notes.send], [1, .5, "5.0 of 10.0 MB"]);
+  assert.deepEqual([half.now, half.part, half.notes.send], ["send", .5, "5.0 of 10.0 MB"]);
   assert.match(stand({doing: "send", sent: 0, size: 1, stuck: true}).words, /no connection/);
-  assert.deepEqual([at(null, {state: "waiting", ahead: 2, seconds: 1}).now, at(null, {state: "waiting", ahead: 2}).notes.line], [2, "2 ahead of yours. "]);
+  assert.deepEqual([at(null, {state: "waiting", ahead: 2, seconds: 1}).now, at(null, {state: "waiting", ahead: 2}).notes.line], ["line", "2 ahead of yours. "]);
   assert.match(at(null, {state: "waiting", ahead: 0, opens: Date.parse("2026-12-25T00:00:00Z")}).notes.line, /^Today.s searches are used up. Yours starts by itself \w+day at /);
-  assert.equal(at(null, {state: "starting", seconds: 3}).now, 3);
-  assert.equal(at(null, {state: "searching", seconds: 3}, null).now, 3);
+  assert.equal(at(null, {state: "starting", seconds: 3}).now, "computer");
+  assert.equal(at(null, {state: "searching", seconds: 3}, null).now, "computer");
   const told = {done: [["listen", "60 minutes", 4], ["lines", "9 fly-overs heard", 2]], now: "flights"}, s = at(null, {state: "searching", seconds: 3}, told);
-  assert.deepEqual([s.now, s.notes, s.took, s.part], [5, {listen: "9 fly-overs heard."}, {listen: 6}, null]);
-  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["flights", "x", 1], ["luck", "y", 1]], now: "search"}).now, 6);
-  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["report", "", 1]], now: null}).now, 7);
-  assert.equal(at(null, {state: "done"}, null).now, 7);
-  assert.equal(at(null, {state: "searching", seconds: 3}, null, true).now, 4);
+  assert.deepEqual([s.now, s.notes, s.took, s.part], ["flights", {listen: "9 fly-overs heard."}, {listen: 6}, null]);
+  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["flights", "x", 1], ["luck", "y", 1]], now: "search"}).now, "search");
+  assert.equal(at(null, {state: "searching"}, {done: [...told.done, ["report", "", 1]], now: null}).now, "answer");
+  assert.equal(at(null, {state: "done"}, null).now, "answer");
+  assert.equal(at(null, {state: "searching", seconds: 3}, null, {here: true}).now, "listen");
+  // the hum: its records come one by one, then up to three searches, and the clues that this browser remembers count until
+  // the search names its own
+  const said = {state: "searching", seconds: 3}, clues = ["hum", "birds"];
+  assert.deepEqual([stand(null, said, null, {ticked: ["hum"]}).clues, stand(null, said, null).clues, stand(null, said, {done: [], now: "hum", clues}).clues], [["hum"], [], clues]);
+  assert.equal(stand(null, said, null, {here: true, ticked: clues}).now, "hum");
+  const between = (done, clues) => at(null, said, {done: done.map(name => [name, "x", 1]), now: null, clues}).now;
+  assert.deepEqual([[], ["hum"], ["hum", "birds"], ["hum", "birds", "listen", "lines"], ["search 2"], ["report"]].map(done => between(done, clues)),
+    ["hum", "birds", "listen", "flights", "search", "answer"]);
+  assert.deepEqual([[], ["listen"]].map(done => between(done, [])), ["listen", "listen"]);
+  const reading = at(null, said, {done: [], now: "hum", clues, part: [2, 3]}), three = [["search", "x", 5], ["search 2", "y", 6], ["search 3", "z; luck judged by the whole country", 7]];
+  assert.deepEqual([reading.now, reading.part], ["hum", .5]);
+  assert.match(reading.notes.hum, /2 of 3 are done\.$/);
+  const late = at(null, said, {done: [["hum", "It began at noon.", 300], ["birds", "No birds.", 60], ...three], now: "report", clues});
+  assert.deepEqual([late.now, late.notes, late.took], ["answer", {hum: "It began at noon.", birds: "No birds.", search: "z."}, {hum: 300, birds: 60, search: 18}]);
+  const again = at(null, said, {done: three.slice(0, 1), now: "search 2", clues});
+  assert.deepEqual([again.now, again.notes.search], ["search", "It searches again with other clues, to compare."]);
   assert.deepEqual([lasted(7.4), lasted(65), lasted(600)], ["7 s", "1 min 05 s", "10 min 00 s"]);
+});
+
+test("the pieces for the birds are spread evenly and fit beside the recording", () => {
+  const hour = birds.starts(3600, roomBeside(3600 * RATE)), long = birds.starts(7200, roomBeside(7200 * RATE));
+  assert.equal(hour.length, birds.PIECES);
+  assert.equal(hour[0], 150);
+  assert.equal(hour.at(-1) + birds.PIECE, 3600 - 150);
+  assert.equal(long.length, 6);
+  assert.deepEqual(birds.starts(900, 1e7).map(s => s + 30), Array.from({length: 10}, (_, i) => 45 + 90 * i));
+  assert.deepEqual(birds.starts(3600, 1000), []);
+  assert.equal(squeeze(new Int16Array(1000)).length, 25e6 - 20e3 - roomBeside(1000));
+});
+
+test("sound is made smaller for the birds without losing what they sing", () => {
+  const rate = 44100, tone = hz => Float32Array.from({length: rate}, (_, i) => Math.sin(2 * Math.PI * hz * i / rate));
+  const loud = hz => {
+    const r = new Reducer(rate, 16000, 7200);
+    r.push(tone(hz));
+    const y = r.finish().subarray(2000, 14000);
+    return Math.hypot(...y) / Math.sqrt(y.length / 2);
+  };
+  for (const hz of [500, 3000, 7000]) assert.ok(Math.abs(loud(hz) - 1) < 0.01, String(hz));
+  for (const hz of [9000, 15000]) assert.ok(loud(hz) < 0.001, String(hz));
 });
 
 const example = name => JSON.parse(readFileSync(new URL(`../../site/locate/${name}.json`, import.meta.url)));

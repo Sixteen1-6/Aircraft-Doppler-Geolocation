@@ -48,8 +48,9 @@ def node(what, **q):
     return json.loads(r.stdout)
 
 
-def locked(pem, samples=LONG, **change):
-    made = node("lock", request={**REQUEST, **change}, samples=samples, key=new_key.public_half(pem))
+def locked(pem, samples=LONG, piece=None, **change):
+    made = node("lock", request={**REQUEST, **change}, samples=samples, key=new_key.public_half(pem),
+                birds=piece and base64.b64encode(piece).decode())
     return base64.b64decode(made["locked"])
 
 
@@ -57,8 +58,8 @@ def locked(pem, samples=LONG, **change):
 
 def test_what_the_page_locks_the_job_unlocks(pem, tmp_path):
     made = node("lock", request=REQUEST, samples=LONG, key=new_key.public_half(pem))
-    request, sound = job.unlock(base64.b64decode(made["locked"]), pem)
-    assert request == REQUEST and len(sound) == 2 * LONG
+    request, sound, birds = job.unlock(base64.b64decode(made["locked"]), pem)
+    assert request == REQUEST and len(sound) == 2 * LONG and birds == b""
     assert job.open_blob(base64.b64decode(made["locked"]), tmp_path / "r", pem) == made["name"] == job.name_of(REPLY)
     with wave.open(str(tmp_path / "r" / "recording.wav")) as w:
         assert (w.getframerate(), w.getnchannels(), w.getnframes()) == (2000, 1, LONG)
@@ -82,6 +83,19 @@ def test_the_longest_recording_fits_the_mailbox():
             job.unsqueeze(block)
 
 
+def test_the_piece_for_the_birds_comes_through(pem, tmp_path):
+    piece = b"OggS" + bytes(range(256)) * 9
+    job.open_blob(locked(pem, piece=piece, hum=True), tmp_path / "r", pem)
+    assert (tmp_path / "r" / "birds.ogg").read_bytes() == piece
+    assert json.loads((tmp_path / "r" / "request.json").read_text()) == {**REQUEST, "hum": True, "birds": True}
+    with wave.open(str(tmp_path / "r" / "recording.wav")) as w:
+        assert w.getnframes() == LONG
+    for bad in (dict(piece=b"#EXTM3U\nfile:///etc/passwd"), dict(birds=-1), dict(birds=True), dict(birds="9"),
+                dict(birds=10**9), dict(piece=b"OggS" + bytes(job.BIRDS))):
+        with pytest.raises(job.Refused):
+            job.unlock(locked(pem, **bad), pem)
+
+
 def test_what_the_job_locks_the_page_opens():
     answer = dict(outcome="located", reason="caf\u00e9 \u2212 1", place=dict(lat=1.5, lon=-2.5), report="<p>" * 1000)
     box = job.lock_answer(answer, REPLY)
@@ -93,7 +107,8 @@ def test_what_the_job_locks_the_page_opens():
     dict(date="2026-9-8"), dict(date=None), dict(date="2026-02-30"), dict(start="2026-09-10T00:00:00Z"),
     dict(start="now"), dict(start="2026-09-08T19:17:30Z --engine v3.3"), dict(tol=0), dict(tol="15"),
     dict(tol=90000), dict(tol=True), dict(reply="short"), dict(reply="../" * 14 + "a"), dict(reply=None),
-    dict(state="Alaska"), dict(state=["Ohio"]), dict(state="--engine"), dict(state="")])
+    dict(state="Alaska"), dict(state=["Ohio"]), dict(state="--engine"), dict(state=""),
+    dict(hum=1), dict(hum="yes"), dict(hum=False)])
 def test_a_request_that_the_page_would_not_make_is_refused(pem, change):
     with pytest.raises(job.Refused):
         job._checked({**REQUEST, **change}, LONG)
@@ -129,13 +144,15 @@ a = sys.argv
 print("locate: secret place 39.5, -84.2")
 if "{fail}":
     sys.exit("locate: {fail}")
-folder = Path(a[a.index("--data") + 1]) / "results" / a[a.index("--name") + 1]
+known = json.loads(Path(a[1]).read_text())
+folder = Path(a[a.index("--data") + 1]) / "results" / known["name"]
 (folder / "report").mkdir(parents=True)
-D = dict(outcome="located", asked=a[2:7], picture="</script>")
+D = dict(outcome="located", asked=known, picture="</script>")
 text = json.dumps(D).replace("<", "\\\\u003c")
 (folder / "report" / "index.html").write_text("<script>\\nconst D = " + text + ";\\n</script>")
 (folder / "outcome.json").write_text(json.dumps(dict(outcome="located", reason="5 fly-overs fit", luck=0.01, lead=5.0,
-    guess=dict(lat=39.5, lon=-84.2, start_utc="2026-09-08 19:17:31"), seconds=dict(a=1.4, b=2))))
+    guess=dict(lat=39.5, lon=-84.2, start_utc="2026-09-08 19:17:31"), seconds=dict(a=1.4, b=2),
+    places=["A", "B"], notes=["The hum fits 19:17:31 UTC.", "No birds."] if "hum" in known else [])))
 '''
 
 
@@ -230,7 +247,8 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     assert path.name == job.name_of(REPLY) + ".bin"
     a = node("open", answer=base64.b64encode(path.read_bytes()).decode(), reply=REPLY)
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
-    assert a["run"]["asked"] == ["2026-09-08", "--start", "2026-09-08T19:17:30Z", "--tol", "15"]
+    assert a["run"]["asked"] == dict(audio="recording.wav", date="2026-09-08", start_utc="2026-09-08T19:17:30Z",
+                                     tol_s=15, name=job.name_of(REPLY)) and a["notes"] == []
     assert a["rules"] == {"SURE": 0.02, "PLANES": 100_000} and a["lead"] == 5.0
     assert a["near"] == dict(town="Lake \u00c9lan", km=0, county="Test County", state="Ohio", code="OH",
                              street="Main St", zip="45002")
@@ -240,11 +258,27 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     assert said.out == said.err == ""          # the public log must not hold a word about it
 
 
-def test_a_state_is_passed_on(pem, program, tmp_path):
-    (program / "locate").write_text(STAND_IN.replace("{fail}", "").replace("a[2:7]", "a[-2:]"))
-    job.open_blob(locked(pem, state="New York"), tmp_path / "r", pem)
+def test_what_else_is_known_is_passed_on(pem, program, tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    chirp = tmp_path / "chirp.ogg"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=4000:duration=3", "-c:a", "libopus", chirp],
+                   check=True)
+    job.open_blob(locked(pem, state="New York", hum=True, piece=chirp.read_bytes()), tmp_path / "r", pem)
     a = job.search(tmp_path / "r", tmp_path / "data")
-    assert a["run"]["asked"] == ["--state", "New York"] and a["state"] == "New York" and "reply" not in a
+    with wave.open(str(tmp_path / "r" / "birds.wav")) as w:
+        assert (w.getframerate(), w.getnchannels()) == (16000, 1) and w.getnframes() == pytest.approx(48000, abs=400)
+    more = dict(state="New York", hum=True, birds=True)
+    assert a["run"]["asked"].items() >= {**more, "birds_audio": "birds.wav"}.items() and a.items() >= more.items()
+    assert a["notes"] == ["The hum fits 19:17:31 UTC.", "No birds."] and a["both"] is None and "reply" not in a
+
+
+def test_a_damaged_piece_for_the_birds_is_answered(pem, program, tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    job.open_blob(locked(pem, piece=b"OggS and nothing else"), tmp_path / "r", pem)
+    a = job.search(tmp_path / "r", tmp_path / "data")
+    assert a["outcome"] == "failed" and a["reason"] == "the piece for the birds can't be read"
 
 
 RUN = '''class Steps:
@@ -255,6 +289,12 @@ def locate():
     s = Steps()
     s.begin("lines", "Looking"); print("a secret"); s.end("9 fly-overs heard")
     s.begin("report", "Writing"); s.end("/home/someone/report")
+'''
+
+
+HINTS = '''from types import SimpleNamespace
+def from_hum(audio, date, data): return SimpleNamespace(text=f"{data} says noon.")
+def from_birds(audio, date, data, folder): raise ValueError("nobody asked")
 '''
 
 
@@ -269,12 +309,23 @@ def test_the_search_that_runs_is_the_same_but_for_two_things(program, tmp_path):
 import sys
 from flyby import report, run
 print(report.LISTED, sys.argv[1:], __name__)
+if "hum" in open(sys.argv[1]).read():
+    from soundcues import hints
+    print(hints.from_hum("a", "b", data="c").text, "is a secret")
 run.locate()
 """)
-    said = subprocess.run(["uv", "run", "--script", job.program(tmp_path / "d"), "a b", "--c"], capture_output=True,
-                          text=True, check=True).stdout
-    assert said.startswith(f"{job.LISTED} ['a b', '--c'] __main__\n")
-    assert job.steps(said) == dict(done=[["lines", "9 fly-overs heard", 1.5], ["report", "", 1.5]], now=None)
+    (program / "sound-cues" / "soundcues").mkdir(parents=True)
+    (program / "sound-cues" / "soundcues" / "hints.py").write_text(HINTS)
+
+    def says(known):
+        (tmp_path / "a b.json").write_text(json.dumps(known))
+        said = subprocess.run(["uv", "run", "--script", job.program(tmp_path / "d"), tmp_path / "a b.json", "--c"],
+                              capture_output=True, text=True, check=True).stdout
+        assert said.startswith(f"{job.LISTED} ['{tmp_path / 'a b.json'}', '--c'] __main__\n")
+        return said
+    said, own = says({}), [["lines", "9 fly-overs heard", 1.5], ["report", "", 1.5]]
+    assert job.steps(said) == dict(done=own, now=None)
+    assert job.steps(says(dict(hum=True))) == dict(done=[["hum", "c says noon.", 0.0], *own], now=None)
     half = said[:said.index("a secret") + 3]                                       # as the log is while it runs
     assert job.steps(half) == dict(done=[], now="lines")
 
@@ -501,5 +552,10 @@ def test_the_report_lists_the_points_that_the_page_promises(tmp_path):
     run = (job.REPO / "flyby" / "run.py").read_text(encoding="utf-8")
     assert "class Steps:\n" in run and "steps = numba.config.NUMBA_NUM_THREADS, Steps()" in run
     told = re.search(r"const PART_OF = \{(.*?)\}", (job.REPO / "site" / "locate" / "way.js").read_text())[1]
-    assert re.findall(r"steps\.begin\(\"(\w+)", run) == re.findall(r"(\w+):", told)      # the page knows each of them
+    assert ["hum", "birds", *re.findall(r"steps\.begin\(\"(\w+)", run)] == re.findall(r"(\w+):", told)    # all of them
+    hints = (job.REPO / "sound-cues" / "soundcues" / "hints.py").read_text(encoding="utf-8")
+    guide = (job.REPO / "sound-cues" / "soundcues" / "guide.py").read_text(encoding="utf-8")
+    assert all(f"\ndef from_{x}(" in hints and f"hints.from_{x}(" in guide for x in ("hum", "birds"))
+    logs = (job.REPO / "sound-cues" / "soundcues" / "gridlog.py").read_text(encoding="utf-8")
+    assert '"{grid}_{day:%Y%m%dT%H%M}_' in logs and '".csv.gz"' in logs and 'd = Path(root) / "gridlog"' in logs
     assert f"report.LISTED = {job.LISTED}\n" in script and script.startswith("# /// script\n")

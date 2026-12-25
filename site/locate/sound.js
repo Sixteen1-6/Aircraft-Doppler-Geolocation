@@ -3,8 +3,8 @@
 // most of what makes speech understandable.
 
 export const RATE = 2000;                      // Hz
-const PASS = 850, STOP = RATE - PASS;          // Hz: what lies in between may fold back, but never below PASS
-const QUIET = 80;                              // dB: how far down everything above STOP is
+const PASS = 850;                              // Hz: from there to RATE - PASS sound may fold back, but never below PASS
+const QUIET = 80;                              // dB: how far down everything above that is
 const PIECE = 1 << 20;                         // sample frames read from a file at a time
 
 export class SoundError extends Error {}
@@ -19,13 +19,14 @@ function commonDivisor(a, b) {
   return b ? commonDivisor(b, a % b) : a;
 }
 
-// Takes one channel at any rate, piece by piece, and gives it back at RATE, low-passed.
+// Takes one channel at any rate, piece by piece, and gives it back at the rate `to`, low-passed. Up to `pass` nothing is
+// lost, and above to - pass nothing is left.
 export class Reducer {
-  constructor(rate) {
-    if (!(rate >= RATE)) throw new SoundError(`it holds only ${rate} samples a second, and the search needs ${RATE} or more`);
-    this.step = rate / RATE;
-    this.phases = RATE / commonDivisor(Math.round(rate), RATE);
-    const beta = 0.1102 * (QUIET - 8.7), wide = (QUIET - 8) / (2.285 * 2 * Math.PI * (STOP - PASS));      // s
+  constructor(rate, to = RATE, pass = PASS) {
+    if (!(rate >= to)) throw new SoundError(`it holds only ${rate} samples a second, and the search needs ${to} or more`);
+    this.step = rate / to;
+    this.phases = to / commonDivisor(Math.round(rate), to);
+    const beta = 0.1102 * (QUIET - 8.7), wide = (QUIET - 8) / (2.285 * 2 * Math.PI * (to - 2 * pass));     // s
     this.half = Math.ceil(wide / 2 * rate);
     this.taps = [];
     for (let p = 0; p < this.phases; p++) {    // one set of weights for each place between two samples
@@ -138,10 +139,12 @@ export async function reduceWav(file, wav, longest, progress = () => {}) {
 // ---- MP3, M4A and the like are decoded a few thousand samples at a time, by the browser's own decoder. Two hours of
 // stereo sound as a whole would take gigabytes, more than a phone's browser has.
 
+export const FORMATS = ["ADTS", "FLAC", "MATROSKA", "MP3", "MP4", "OGG", "QTFF", "WAVE", "WEBM"];     // as mediabunny calls them
+
 export async function reducePieces(file, longest, progress = () => {}) {
   if (!globalThis.AudioDecoder) return null;
   const {AudioSampleSink, BlobSource, Input, ...kinds} = await import("./vendor/mediabunny.js");
-  const input = new Input({source: new BlobSource(file), formats: Object.values(kinds)});
+  const input = new Input({source: new BlobSource(file), formats: FORMATS.map(name => kinds[name])});
   let reducer = null, rate = 0, given = 0, mono = null, filled = 0, first = 0;
   const empty = async () => {
     reducer.push(mono.subarray(0, filled));

@@ -12,7 +12,7 @@ from the blind test ([`docs/ACCURACY.md`](../docs/ACCURACY.md)): of 20 ordinary 
 ## The way of a recording
 
 1. **The visitor's browser** makes the sound small: one channel, and only the pitches below 1,150 Hz, which are more than
-   the search listens to. This muffles speech but doesn't remove it. Two hours become a file of 22 MB.
+   the search for planes listens to. This muffles speech but doesn't remove it. Two hours become a file of 22 MB.
 2. The browser **locks** it, together with the date and time, with the project's public key, and shows the visitor a
    **private link**.
 3. The browser sends the locked file, piece by piece, to **the mailbox** ([`mailbox/`](mailbox/)), a small program on
@@ -27,7 +27,7 @@ from the blind test ([`docs/ACCURACY.md`](../docs/ACCURACY.md)): of 20 ordinary 
 
 **The progress that the page shows is real.** It counts the bytes that have left. The mailbox knows the place in line and
 whether the search has begun. `job.py` reports each step of `./locate` with what came out of it, locked with the visitor's
-key. Where nobody can know how much is left, the page shows the time that has passed instead of a percentage.
+key. For the hum it counts the power grids whose records are done. Where nobody can know how much is left, the page shows the time that has passed instead of a percentage.
 
 ## What the answer shows
 
@@ -96,10 +96,23 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 
 - **Place:** the lower 48 states. The search looks nowhere else, so for a recording from elsewhere it should answer "not
   located". It can't notice by itself that a recording is from abroad.
-- **State:** optional, `./locate --state`. Only places there count then, or a little beyond the border. With a
+- **State:** optional, `"state"` for `./locate`. Only places there count then, or a little beyond the border. With a
   wrong state the answer is never the right place. If the right one stands out in the whole country, or explains the
   same planes better, the page shows it; otherwise it only says "not located". The state is locked with the recording,
   so nobody else reads it.
+- **The hum of the power lines:** optional, `"hum"` for `./locate`. It uses the sound that is sent anyway, and puts the
+  power grids' records of that day together from public seismometers, which takes 4 to 10 minutes. The data centres see
+  that a computer asks for that day. Don't keep those records in GitHub's cache: its name and time would show everyone
+  which day a visitor recorded. What the hum changes, for better and worse, is in
+  [`sound-cues/`](../sound-cues/README.md#what-they-change). It can't date a recording that runs past midnight UTC.
+- **The birds:** optional, `"birds"` for `./locate`. They sing above what is sent for the planes, so the page adds up to
+  ten pieces of one minute, spread evenly over the recording, at 16,000 samples a second (`birds.js`; Opus at 64 kbit/s,
+  4.9 MB). Beside a recording of two hours there is room for six. **Speech in them can be understood,** so this is off
+  unless it is ticked, and the page says it there. `job.py` turns the pieces into a wav file with ffmpeg, which may read
+  them only as Ogg, because they come from a stranger. The search asks [GBIF](https://www.gbif.org/) where and when in the
+  year the kinds of birds that it heard are seen; that names neither the day nor a place. **The website doesn't offer
+  this tick for now,** because the birds haven't helped to locate a recording yet. `"birds": true` in `setup.json` shows
+  it. On one computer (below) it is always there.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
 - **Length:** 15 minutes to 2 hours, best 40 minutes or more: the longer it runs, the more planes pass. This was measured
@@ -122,7 +135,7 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
 
 | File | What it does |
 | --- | --- |
-| [`site/locate/page.js`](../site/locate/page.js) | the page's flow; `sound.js` makes the sound small (with [mediabunny](https://github.com/Vanilagy/mediabunny) in `vendor/`, which reads MP3, M4A and other files piece by piece), `when.js` reads the dates and times, `lock.js` locks and unlocks, `post.js` sends, `way.js` shows how far it is, `sky.js`, `strip.js`, `draw.js` and `day.js` draw what moves |
+| [`site/locate/page.js`](../site/locate/page.js) | the page's flow; `sound.js` makes the sound small (with [mediabunny](https://github.com/Vanilagy/mediabunny) in `vendor/`, which reads MP3, M4A and other files piece by piece), `birds.js` cuts the pieces for the birds, `when.js` reads the dates and times, `lock.js` locks and unlocks, `post.js` sends, `way.js` shows how far it is, `sky.js`, `strip.js`, `draw.js` and `day.js` draw what moves |
 | [`site/locate/answer.js`](../site/locate/answer.js) | the answer: `finding.js` is the map, `replay.js` the fly-overs, `deck.js` the slides, `chart.js`, `place.js` and `ink.js` help them, `keep.js` saves it as one file |
 | [`site/how/`](../site/how/) | the parts that the page shares with the walkthrough: style, moving pictures, physics, maps |
 | [`job.py`](job.py) | unlocks a request, runs `./locate`, locks the answer; the code on the slides is read from the running search, so it can't go out of date |

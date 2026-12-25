@@ -75,6 +75,13 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     return c && h('details', {class: 'more'}, h('summary', {}, 'The code that does it', h('span', {}, `${c.name}() in ${c.file}, line ${c.line}`)), h('div', {}, h('pre', {tabindex: '0'}, c.text)));
   };
   const p = (...words) => h('p', {}, ...words);
+  // What the birds' region adds to the best place or takes from it, and how good that place is by the planes alone
+  const birds = D.likely?.used ? D.places[0]?.extra ?? 0 : 0, alone = g0 ? g0.value - birds : 0;
+  // The part of the country that counts: the visitor's state, or the power grid that the hum names, or with both the area
+  // "New York, on this power grid"
+  const area = typeof D.area === 'string' ? D.area : null, shared = area?.endsWith(', on this power grid') ? area.slice(0, -', on this power grid'.length) : null;
+  const within = D.state ?? (shared ? `the part of ${shared} on that power grid` : area);
+  const beyond = Boolean(D.outside) && D.reason.includes('outside'), against = !beyond && (Boolean(D.outside) || D.reason.includes('contradict'));
   const aircraft = new Set(fits.map(f => f.plane.icao)).size, few = D.luck === null && D.outcome === 'ambiguous';     // few: too few wrong places to tell
 
   // ---- pictures
@@ -197,8 +204,9 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
   }
   function sums(box) {
     const total = D.places[0].value, items = [...fits].sort((a, b) => a.number - b.number).map(f => [`${f.number}`, f.plane.name || f.plane.icao, f.plane.worth]);
-    const rest = Math.min(0, total - items.reduce((a, b) => a + b[2], 0));
+    const rest = Math.min(0, total - birds - items.reduce((a, b) => a + b[2], 0));
     if (missed.length) items.push(['', `${missed.length} not heard`, rest]);
+    if (birds) items.push(['', 'the birds', birds]);
     const most = Math.max(total, items.reduce((a, b) => a + Math.max(0, b[2]), 0));
     const s = stage(box, {ratio: Math.max(1.25, 13 / (items.length + 2)), narrow: Math.max(.8, 7.6 / (items.length + 2)), auto: true, label: `Points: ${items.map(q => `${q[1]} ${fixed(q[2], 1)}`).join(', ')}. Total ${fixed(total, 1)}`, draw(g, w, hh, tt) {
       const L = w < 560 ? 134 : 170, k = (w - L - 66) / most, H = (hh - 24) / (items.length + 1);
@@ -221,7 +229,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     }});
   }
   function luck(box) {
-    const all = [D.places[0].value, ...D.values.slice(1)], lo = Math.floor(Math.min(...all)) - 1, hi = Math.max(Math.ceil(all[0]) + 2, lo + 14), bins = new Map();
+    const all = [alone, ...D.values.slice(1)], lo = Math.floor(Math.min(...all)) - 1, hi = Math.max(Math.ceil(all[0]) + 2, lo + 14), bins = new Map();
     const dots = all.slice(1).map((v, j) => { const b = Math.floor(v * 2); bins.set(b, (bins.get(b) || 0) + 1); return [(b + .5) / 2, bins.get(b), j]; }).reverse(), most = Math.max(...bins.values(), 1);
     const s = stage(box, {ratio: 1.9, narrow: 1.05, auto: true, label: `The points of the best ${all.length} places: ${fixed(all[0], 1)} for ${place}, ${fixed(all[1] ?? 0, 1)} for the next one`, draw(g, w, hh, tt) {
       const base = hh - 44, X = v => 16 + (v - lo) / (hi - lo) * (w - 32), gap = Math.min(15, (base - 70) / most), r = Math.min(5.5, gap * .42, (X(.5) - X(0)) * .44);
@@ -274,13 +282,16 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     steps.push(['Adding up, also what was not heard', () => [
       p('A plane that passed low and close should be in the recording. If it isn\'t, that counts against the place. The chance h to hear a plane was measured on recordings from known places.'),
       ...formula([mrow(t('total'), eq, sum('heard'), t('points'), plus, sum('missed'), ln, par(n(1), minus, i('h')))], 'A plane that is heard half of the time and wasn\'t costs ln(1 \u2212 0.5) = \u22120.7 points.'),
-      p(missed.length ? `${missed.length} plane${missed.length > 1 ? 's' : ''} passed ${place} without being found in the sound.` : `No plane passed ${place} without being found in the sound.`), code('odds')], sums]);
+      p(missed.length ? `${missed.length} plane${missed.length > 1 ? 's' : ''} passed ${place} without being found in the sound.` : `No plane passed ${place} without being found in the sound.`,
+        birds ? ` The birds count too: ${place} lies ${birds > 0 ? 'in' : 'outside'} the region they point to.` : ''), code('odds')], sums]);
     steps.push(['Could it be luck?', () => [
       p('The search looks at millions of places and times, so something always fits a little. At most one place is right. All the others are wrong, and they show how far luck gets with this recording on this day.'),
-      D.more && p(D.state ? `You said it was made in ${D.state}, so a wrong place elsewhere can\u2019t mislead, and only a part of the luck counts` : 'The start you gave leaves few wrong places to learn from', '. So here luck was judged by ', D.more, '.'),
+      D.more && p(D.state ? `You said it was made in ${D.state}, so a wrong place elsewhere can\u2019t mislead, and only a part of the luck counts`
+        : shared ? `You said it was made in ${shared}, and the hum names the power grid. A wrong place elsewhere can\u2019t mislead then, and only a part of the luck counts`
+        : within ? `The hum says that it was made in ${within}. A wrong place elsewhere can\u2019t mislead then, and only a part of the luck counts` : birds ? 'The birds make some places likelier than others, and that changes how much of the luck counts' : 'The start you gave leaves few wrong places to learn from', '. So here luck was judged by ', D.more, '.'),
       ...formula([mrow(i('L'), par(i('x')), eq, ...D.more ? [i('a'), o('\u00b7')] : [], i('k'), sup(par(n(1), plus, over(mrow(i('x'), minus, i('u')), mrow(i('S'), plus, n(RULE.THEORY)))), mrow(minus, par(i('k'), plus, n(RULE.THEORY)))))],
-        `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.${D.more ? ' a is the part of that wider search that you asked for.' : ''}`),
-p(`The best place has x = ${fixed(g0.value, 1)} points. `, few ? 'There are too few wrong places to say how likely luck is, so the answer can\u2019t be sure.' : D.luck === null || D.luck >= .5 ? 'Wrong places this good turn up in most recordings.'
+        `L is how many wrong places with x points or more luck makes. k is the ${RULE.TAIL} best wrong places, u the points of the last of them, S how far they lie above it in all.${D.more ? ' a is the part of that wider search that was asked for.' : ''}`),
+      p(`The best place has x = ${fixed(alone, 1)} points${birds ? ' for its planes' : ''}. `, few ? 'There are too few wrong places to say how likely luck is, so the answer can\u2019t be sure.' : D.luck === null || D.luck >= .5 ? 'Wrong places this good turn up in most recordings.'
         : `That gives L ${D.luck < .001 ? '< 0.001' : `= ${Number(D.luck.toPrecision(2))}`}: a wrong place this good turns up in ${oneIn(D.luck)}.`),
       code('luck')], luck]);
   }
@@ -292,11 +303,12 @@ p(`The best place has x = ${fixed(g0.value, 1)} points. `, few ? 'There are too 
     box.append(h('p', {class: 'huge'}, sure ? degrees(g0) : D.outcome === 'ambiguous' ? 'Not sure' : 'Not located'));
     if (!best) return;
     const check = (ok, what, is) => h('li', {class: ok ? 'yes' : 'no'}, h('b', {}, ok ? '\u2713' : '\u2715'), h('span', {}, what, h('small', {}, `Here: ${is}`)));
-    box.append(h('p', {}, `\u201cLocated\u201d needs all ${D.state ? 'four' : 'three'}:`), h('ul', {},
+    box.append(h('p', {}, `\u201cLocated\u201d needs all ${['three', 'four', 'five'][Boolean(within) + Boolean(D.notes?.length)]}:`), h('ul', {},
       check(D.luck !== null && D.luck <= RULE.SURE, `Luck does as well in at most 1 recording in ${Math.round(1 / RULE.SURE)}`, few ? 'too few wrong places to tell' : D.luck === null || D.luck >= .5 ? 'in most recordings' : oneIn(D.luck)),
       check(LEAD >= RULE.LEAD, `At least ${RULE.LEAD} points ahead of any place more than 2 km away`, LEAD > 0 ? `${fixed(LEAD, 1)} points ahead` : 'another place fits as well'),
       check(aircraft > 1, 'At least two different planes fit', aircraft < fits.length ? `${aircraft} plane${aircraft > 1 ? 's' : ''} in ${fits.length} fly-overs` : String(aircraft)),
-      D.state && check(!D.outside, `No place outside ${D.state} stands out instead`, D.outside ? degrees(D.outside) : 'none does')),
+      within && check(!beyond, `No place outside ${within} stands out instead`, beyond ? degrees(D.outside) : 'none does'),
+      D.notes?.length && check(!against, 'No other clue names another place', against ? D.outside ? degrees(D.outside) : 'one does' : 'none does')),
       h('p', {class: 'small'}, WORTH));
   }]);
 
