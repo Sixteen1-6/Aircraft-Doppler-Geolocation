@@ -1327,7 +1327,7 @@
   <ul class="limits">
     <li><b>It needs small planes:</b> two different ones at least, better four or more. One plane that goes round and round isn’t enough, however often it passes, and jets don’t help.</li>
     <li><b>With nothing but the date, expect no answer</b> more often than a right one. It helps to know when the recording began, because that leaves luck fewer starts to try.</li>
-    <li><b>It needs the right date, in UTC.</b> That is world time, in which a new day begins in the American afternoon or evening. Planes heard after midnight UTC can’t be matched, because only one day of flights is loaded.</li>
+    <li><b>It needs the right date, in UTC.</b> That is world time, in which a new day begins in the American afternoon or evening. With the date alone, planes heard after midnight UTC can’t be matched, because only that day’s flights are loaded. If you also say when the recording began, to within six hours, the next day’s are used too.</li>
     <li><b>It covers the lower 48 states of the US,</b> and there only the planes that <a href="#sky">broadcast their position</a>. The others leave a line that nothing explains.</li>
     <li><b>It listens to low notes,</b> from 36 to 850&nbsp;hertz. When a filter has taken those out, <a href="#use">no plane is left to find</a>.</li>
     <li><b>It hasn’t been tried with a phone.</b> None of the 67 recordings was made with one. A phone in a city hears less, and the planes it misses count against the right place.</li>
@@ -1664,9 +1664,9 @@
     <summary>Run it on your own recording <span>what you need, and what it answers</span></summary>
     <div class="cols run">
       <div>
-        <p><a href="../locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC, and a few minutes. Before the first run for a date the flights of that day are downloaded. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB.</p>
+        <p><a href="../locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC, and a few minutes. The first run for a date also downloads the flights of that day. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB.</p>
         <p>At least two different propeller planes must have passed within a few kilometres, better four. So half an hour of sound is better than ten minutes, and it must have been recorded in the lower 48 states of the US.</p>
-        <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 5&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
+        <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 6&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
         <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
         <p>The last line it prints is one of three answers:</p>
         <dl class="answers">
@@ -1685,7 +1685,7 @@ cd Aircraft-Doppler-Geolocation
           <label class="toggle"><input type="checkbox" autocomplete="off" checked value="--start 2026-09-08T20:17:30 --tol 15"><span><b>When it began,</b> in UTC, and by how many seconds that may be off</span></label>
           <label class="toggle"><input type="checkbox" autocomplete="off" value="--state NY"><span><b>The state</b> it was made in</span></label>
           <label class="toggle"><input type="checkbox" autocomplete="off" value="--hum"><span><b>The hum</b> of the power grid, if the sound holds one. A new date takes up to 10&nbsp;minutes longer</span></label>
-          <label class="toggle"><input type="checkbox" autocomplete="off" value="--birds"><span><b>The birds,</b> if the file has 16,000 samples a second or more. Hearing them takes a few minutes longer</span></label>
+          <label class="toggle"><input type="checkbox" autocomplete="off" value="--birds"><span><b>The birds,</b> if the file has 16,000 samples a second or more. Hearing them takes about a minute longer, and a few more the first time</span></label>
         </fieldset>
         <div class="cmd"><pre aria-live="polite"><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
         <p>What <a href="#hum">the hum</a> and <a href="#h-else">the birds</a> can tell, and what happens when they are wrong, stands in the chapter about them.</p>
