@@ -294,7 +294,7 @@ start, before the first search: it hands the same program fewer recordings at a 
 after two hours.
 
 Points 1 to 4 were kept. **Point 5 was not:** 7 more, but only 1 of them among TS72-TS111. The hum alone added 6, 1 of them
-there, the birds 1, none there.
+there, the birds 1, none there. The owner of the project then decided that the hum is on from the start all the same.
 [`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds) has the numbers. The records aren't
 published, because they would give the places away.
 
@@ -397,3 +397,10 @@ The auditor drew 8 of the 24 places at random, listened to their 10 recordings i
 three ways. 3. 0.25 for planes (0.19 to 0.34, 90 % range from drawing the places again) and 0.22 for helicopters (0.08 to
 0.36). With the start an hour off 90 planes would have been due and 4 were "heard", so that much is luck. 14 of the 43
 have fewer than two fly-overs and can't be located at all.
+
+## Version 4.6: the hum is on from the start
+
+Version 4.6 uses the hum of the power grid unless it is turned off. The search is that of 4.5, and with `--no-hum` every
+answer is the same. It has no rule of its own: the owner of the project decided it on 2026-12-25, although the hum alone
+didn't pass [point 5 above](#the-second-run-on-the-sealed-recordings). `run_blind.py` runs every clip with `--no-hum`, so
+that a later blind test from the date alone asks the same question as the first one.

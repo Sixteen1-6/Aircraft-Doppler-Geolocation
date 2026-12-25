@@ -12,9 +12,9 @@ const KINDS = [
 ];
 // Of each kind: how many were located, all of them right, and how many were ambiguous. No answer named a wrong place.
 const TOLD = {
-  date: {name: 'Only the date', from: 'With nothing but the date', found: [[7, 3], [13, 1], [3, 1]], clues: []},
+  date: {name: 'Planes only', from: 'From the planes alone', found: [[7, 3], [13, 1], [3, 1]], clues: []},
   state: {name: 'The state', from: 'With the right state', found: [[9, 7], [14, 1], [3, 1]], clues: ['state']},
-  hum: {name: 'The hum', from: 'With the hum', found: [[12, 3], [14, 1], [3, 3]], clues: ['hum']},
+  hum: {name: 'The hum', from: 'With the hum, as the program runs by itself', found: [[12, 3], [14, 1], [3, 3]], clues: ['hum']},
   birds: {name: 'The birds', from: 'With the birds', found: [[8, 4], [13, 1], [3, 2]], clues: ['birds']},
   both: {name: 'Hum and birds', from: 'With the hum and the birds', found: [[13, 2], [14, 1], [3, 5]], clues: ['hum', 'birds']},
   all: {name: 'All three', from: 'With all three', found: [[14, 5], [15, 3], [3, 2]], clues: ['state', 'hum', 'birds']},
@@ -25,7 +25,7 @@ const faces = way => KINDS.flatMap(({n}, j) => {              // the marks of th
   const [right, several] = TOLD[way].found[j], before = TOLD.date.found[j][0];
   return Array.from({length: n}, (_, i) => i < before ? 'right' : i < right ? 'new' : i < right + several ? 'several' : 'none');
 });
-const BACK = .5, SWEEP = 1.7, APART = .5, TURN = .3, WIDE = 90;                // seconds: back to the date alone, one clue's way, from clue to clue, turning a mark; px beside the picture
+const BACK = .5, SWEEP = 1.7, APART = .5, TURN = .3, WIDE = 90;                // seconds: back to the planes alone, one clue's way, from clue to clue, turning a mark; px beside the picture
 
 // ---- the clues, on their way across at x, from y0 to y1; t: seconds
 const UTAH = [[0, 0], [.53, 0], [.53, .2], [1, .2], [1, 1], [0, 1], [0, 0]];
@@ -119,7 +119,7 @@ export default function mount(root) {
   }
 
   const say = says(), total = readout('Located', 'you'), usual = readout('Ordinary hours', 'you'), wrong = readout('Wrong places');
-  const pick = choice({label: 'What the program was told', value: 'both', options: Object.entries(TOLD).map(([k, {name}]) => [k, name]), change: to});
+  const pick = choice({label: 'What the program could use', value: 'hum', options: Object.entries(TOLD).map(([k, {name}]) => [k, name]), change: to});
   root.append(tells(say, total, usual, wrong), row(pick),
     h('figcaption', {}, 'A filled pin is a place that was found, and right. A white rim means only with the clue. Hollow pins are “ambiguous”, rings “not located”. The marks stand for the numbers, not for particular recordings.'));
 
@@ -130,11 +130,11 @@ export default function mount(root) {
   }
   function show() {
     const n = located(way), all = sum(n), more = all - sum(located('date')), own = n[0] - TOLD.date.found[0][0], {from} = TOLD[way];
-    total.set(`${all} of 67`, more ? `${more} more` : 'with the date alone');
+    total.set(`${all} of 67`, more ? `${more} more` : 'from the planes alone');
     usual.set('3 of 20', more ? 'as without' : '');
     wrong.set('0', '');
     const where = own === more ? ', made like those it was built with' : `: ${own} made like those it was built with, ${more - own} from other recorders`;
-    const words = more ? `${from}, it found ${more} more${where}. Of the ordinary hours it still found 3.` : `${from}, the planes have to do it all. They gave away 23 of the 67 places, 3 of them from ordinary hours.`;
+    const words = more ? `${from}, it found ${more} more${where}. Of the ordinary hours it still found 3.` : `${from}, it found 23 of the 67 places, 3 of them from ordinary hours.`;
     say.set(over?.words || words);
     s.say(`${from}: ${KINDS.map((k, j) => `${n[j]} of ${k.n} ${k.name}`).join(', ')} located. All ${all} were right.`);
   }

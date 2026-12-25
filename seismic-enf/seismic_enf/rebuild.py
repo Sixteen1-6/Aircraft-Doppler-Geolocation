@@ -89,6 +89,8 @@ def probe_one(ch, t0, seconds):
     """Score one channel on a short sample: best harmonic and how grid-like its hum is."""
     try:
         segs = _segments(ch, t0, t0 + seconds)
+    except fdsn.DownloadFailed as e:
+        return dict(ch, score=0.0, harmonic=None, error=str(e)[:80], failed=True)
     except RuntimeError:
         raise
     except Exception as e:   # a malformed record should not stop the scan
@@ -103,16 +105,21 @@ def probe_one(ch, t0, seconds):
 
 
 def probe(chans, t0, seconds=600, workers=6, log=print, max_channels=1200):
-    """Probe every channel (cached). Returns all results, best first."""
-    p = os.path.join(cache_dir(), f"probe_{_ckey(fdsn.iso(t0), seconds, len(chans), max_channels)}.json")
+    """Probe every channel. Returns all results, best first. They are cached, except where a download failed: such a
+    channel is asked again the next time."""
+    p = os.path.join(cache_dir(), f"probed_{_ckey(fdsn.iso(t0), seconds, len(chans), max_channels)}.json")
+    res = []
     if os.path.exists(p):
         with open(p) as fh:
-            return json.load(fh)
+            res = json.load(fh)
     todo = probe_order(chans)
     if max_channels:
         todo = todo[:max_channels]
+    asked = {r["sid"] for r in res}
+    todo = [c for c in todo if c["sid"] not in asked]
+    if not todo:
+        return res
     log(f"probing {len(todo)} channels with {seconds // 60} min of data each ({workers} at a time) ...")
-    res = []
     with ThreadPoolExecutor(workers) as ex:
         for k, r in enumerate(ex.map(lambda c: probe_one(c, t0, seconds), todo), 1):
             res.append(r)
@@ -120,7 +127,7 @@ def probe(chans, t0, seconds=600, workers=6, log=print, max_channels=1200):
                 log(f"  {k}/{len(todo)} probed, {sum(x['score'] >= 0.5 for x in res)} with a usable hum line")
     res.sort(key=lambda r: -r["score"])
     with open(p, "w") as fh:
-        json.dump(res, fh)
+        json.dump([r for r in res if not r.get("failed")], fh)
     return res
 
 
@@ -139,18 +146,24 @@ def pick(probed, keep=30, min_score=0.5):
 
 
 def station_track(ch, t0, n):
-    """1 s hum track of one channel for [t0, t0 + n), downloaded in 3 h pieces (cached)."""
-    p = os.path.join(cache_dir(), f"track_{ch['sid']}_{ch['harmonic']}_{int(t0)}_{n}.npz")
+    """1 s hum track of one channel for [t0, t0 + n), downloaded in 3 h pieces, and how many of these failed. The track
+    is cached if none did."""
+    p = os.path.join(cache_dir(), f"hum_{ch['sid']}_{ch['harmonic']}_{int(t0)}_{n}.npz")
     if os.path.exists(p):
-        return np.load(p)["f"].astype(float)
-    f = np.full(n, np.nan)
+        return np.load(p)["f"].astype(float), 0
+    f, failed = np.full(n, np.nan), 0
     for a in range(t0, t0 + n, CHUNK_S):
         b = min(a + CHUNK_S, t0 + n)
-        segs = _segments(ch, a, b)
+        try:
+            segs = _segments(ch, a, b)
+        except fdsn.DownloadFailed:
+            failed += 1
+            continue
         if segs:
             f[a - t0:b - t0], _ = track_on_grid(segs, a, b - a, ch["harmonic"], NOMINAL_HZ)
-    np.savez_compressed(p, f=f.astype(np.float32))
-    return f
+    if not failed:
+        np.savez_compressed(p, f=f.astype(np.float32))
+    return f, failed
 
 
 def save_tracks(path, t0, ids, rows, lat, lon):
@@ -195,7 +208,7 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
     log(f"downloading {len(chosen)} stations x {n / 3600:.1f} h ...")
     with ThreadPoolExecutor(workers) as ex:
         tr = list(ex.map(lambda c: station_track(c, t0, n), chosen))
-    tracks = {c["sid"]: f for c, f in zip(chosen, tr) if np.isfinite(f).mean() > 0.02}
+    tracks = {c["sid"]: f for c, (f, _) in zip(chosen, tr) if np.isfinite(f).mean() > 0.02}
     res = consensus.build(tracks, log)
     body = slice(lead_s, lead_s + (s1 - s0))
     f, cnt, spr = res["f"][body], res["n_sources"][body], res["spread_mhz"][body]
@@ -222,6 +235,7 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
         median_stations=float(np.median(cnt)) if len(cnt) else 0.0,
         channels_on_grid=len(chans), channels_probed=len(probed),
         with_hum=sum(r["score"] >= 0.5 for r in probed), kept=len(chosen), agreement_core=res["core"],
+        failed_downloads=sum(r.get("failed", False) for r in probed) + sum(failed for _, failed in tr),
         stations=[dict(c, **res["stations"].get(c["sid"], {})) for c in chosen],
         networks_used=sorted({i.split(".")[0] for i in used}),
         timing="each value is the hum frequency over an 8 s frame centred on that UTC second",

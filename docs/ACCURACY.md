@@ -5,8 +5,9 @@ but the sound and its date. It named a place for 23 of them, and all 23 are righ
 that it wasn't sure. Of the 67, 20 are ordinary hours, drawn without looking at the flights. It located 3 of these: that is
 the nearest there is to a number for an ordinary recording, and it is a rough one.
 
-The hum of the power grid and the birds in a recording can help. With both it located 30 of the same 67, still none at a
-wrong place, but of the 20 ordinary hours again 3 ([the whole result](#the-same-67-with-the-state-the-hum-and-the-birds)).
+That was from the planes alone. The hum of the power grid, which `./locate` now uses unless it is turned off, raised it to 29
+of the same 67, still none at a wrong place, but of the 20 ordinary hours it was again 3
+([the whole result](#the-same-67-with-the-state-the-hum-and-the-birds)).
 
 What decides is how many small planes pass near by. With four or more fly-overs that a plane explains the date alone is
 usually enough: it located 21 of 27 such recordings in the blind test. With two or fewer it never was: 0 of 35 in the blind
@@ -158,9 +159,16 @@ run, and what came:
 | 4. A wrong clue does no harm | at most 1 in 50 "located" at a wrong place, for each clue | kept, see below |
 | 5. The hum and the birds are worth switching on for everybody | at least 5 more located, and at least 2 of them among the 40 from other recorders, places and years | **not kept:** 7 more, but only 1 of them among the 40 |
 
-So the state, the hum and the birds stay as options, and the hum and the birds are off unless a person asks for them. By
-themselves neither would have passed rule 5 either: the hum added 6, 1 of them among the 40, and the birds 1, none among
-the 40.
+By themselves neither would have passed rule 5 either: the hum added 6, 1 of them among the 40, and the birds 1, none among
+the 40. So by the rule both would be off unless a person asks for them.
+
+**The hum is on all the same.** The owner of this project decided that on the day of the test, knowing this result:
+`./locate` uses the hum unless `--no-hum` turns it off, and the birds only with `--birds`. What speaks for it is that
+the hum cost no right answer and led to no wrong place in 67 recordings. What speaks against it is that outside of
+recordings like those it was developed on it gained 1 of 40. It also costs something: a download of about 1.2 GB and up
+to 10 minutes for each new date, which is all that the seismometers' data centre gives one internet address in a day,
+and a hum that is read wrongly turns a right "located" into "ambiguous". No new test stands behind this choice. If a
+start is given to within 15 s the hum isn't asked, because it can't tell more, and with several files it can't be.
 
 How to read this:
 

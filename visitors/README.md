@@ -100,7 +100,8 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   wrong state the answer is never the right place. If the right one stands out in the whole country, or explains the
   same planes better, the page shows it; otherwise it only says "not located". The state is locked with the recording,
   so nobody else reads it.
-- **The hum of the power lines:** optional, `"hum"` for `./locate`. It uses the sound that is sent anyway, and puts the
+- **The hum of the power lines:** optional, `"hum"` for `./locate`, which would use it if nothing were said, so `job.py`
+  always says yes or no. It uses the sound that is sent anyway, and puts the
   power grids' records of that day together from public seismometers, which takes 4 to 10 minutes. The data centres see
   that a computer asks for that day. Don't keep those records in GitHub's cache: its name and time would show everyone
   which day a visitor recorded. What the hum changes, for better and worse, is in

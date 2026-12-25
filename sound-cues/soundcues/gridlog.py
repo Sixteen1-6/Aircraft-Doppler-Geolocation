@@ -11,6 +11,8 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -23,6 +25,9 @@ from seismic_enf import rebuild as enf  # noqa: E402 - found through the path ab
 GRIDS = ("US-EAST", "US-WEST", "US-TEXAS")
 KNOWN = HERE / "stations.json"
 GOOD = {"coverage": 0.95, "median_stations": 3}
+ENOUGH = 0.5               # of the day, from the known stations. Others are looked for only below. In Texas often fewer
+                           # than three agree, but listening to 200 more never made the log better
+PATIENCE = 12 * 60         # s: a day takes 4 to 10 minutes; a data centre that hangs must not hold up the search
 
 
 def folder(data=None):
@@ -35,6 +40,19 @@ def folder(data=None):
 
 def _stem(out, grid, day):
     return Path(out) / f"{grid}_{day:%Y%m%dT%H%M}_{day + dt.timedelta(days=1):%Y%m%dT%H%M}"
+
+
+def whole(path):
+    """Whether this log is as good as it gets. If not, because a download failed, it is built again the next time."""
+    try:
+        meta = json.loads(Path(str(path).removesuffix(".csv.gz") + ".json").read_text())
+    except (OSError, ValueError):
+        return False
+    return path.exists() and (_good(meta) or meta.get("failed_downloads") == 0)
+
+
+def _good(meta):
+    return all(meta[k] >= v for k, v in GOOD.items())
 
 
 def _answers(service):
@@ -56,11 +74,11 @@ def _reachable(channels, seen):
 
 
 def log_for(grid, date, out=None, workers=6, log=print):
-    """Path of the grid's log for the UTC date (YYYY-MM-DD), or None when too few stations carry a hum."""
+    """Path of the grid's log for the UTC date (YYYY-MM-DD), or None when too few stations answer or carry a hum."""
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     path = Path(str(_stem(out, grid, day)) + ".csv.gz")
-    if path.exists():
+    if whole(path):
         return path
     end = day + dt.timedelta(days=1)
     known = set(json.loads(KNOWN.read_text()).get(grid, []))
@@ -70,11 +88,17 @@ def log_for(grid, date, out=None, workers=6, log=print):
             enf.channels_for = lambda *a, only=only, **k: _reachable(
                 [c for c in every(*a, **k) if only is None or c["sid"] in only], seen)
             try:
-                _, meta = enf.rebuild(grid, day, end, str(out), workers=workers, log=log)
-                if all(meta[k] >= v for k, v in GOOD.items()):
+                stem, meta = enf.rebuild(grid, day, end, str(out), workers=workers, log=log)
+                silent = sorted(centre for centre, answers in seen.items() if not answers)
+                if silent:                  # their stations were left out, which is a failed download too
+                    meta.update(failed_downloads=meta["failed_downloads"] + len(silent), silent_centres=silent)
+                    Path(stem + ".json").write_text(json.dumps(meta, indent=1))
+                if meta["coverage"] >= ENOUGH:
                     break
             except SystemExit as e:         # seismic-enf's way of saying: too few stations
                 log(f"{grid}: {e}")
+            if enf.fdsn.closed:             # the known stations may be there another day: don't ask 1,200 others for it
+                break
             if only is not None:
                 log(f"{grid}: the known stations are not enough, looking for more")
     finally:
@@ -84,19 +108,39 @@ def log_for(grid, date, out=None, workers=6, log=print):
 
 def logs_for(date, out=None):
     """{grid: path of its log for the date, or None}. Logs that are missing are built side by side, each by a Python of
-    its own, because most of the time goes into waiting for the data centres."""
+    its own, because most of the time goes into waiting for the data centres, and stopped after PATIENCE. An OSError if
+    none could be had. What was finished stays, and the next time goes on from there."""
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     paths = {g: Path(str(_stem(out, g, day)) + ".csv.gz") for g in GRIDS}
-    missing = [g for g, path in paths.items() if not path.exists()]
+    missing = [g for g, path in paths.items() if not whole(path)]
     if missing:
         print(f"Building the record of the power grid's pitch on {date}, once per date: 4 to 10 minutes", flush=True)
-    running = [subprocess.Popen([sys.executable, "-m", "soundcues.gridlog", g, date, str(out)], cwd=HERE.parent,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) for g in missing]
-    for process in running:
-        process.wait()
+    with tempfile.TemporaryFile() as wrong:
+        running = [subprocess.Popen([sys.executable, "-m", "soundcues.gridlog", g, date, str(out)], cwd=HERE.parent,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=wrong) for g in missing]
+        until, late = time.monotonic() + PATIENCE, False
+        for g, process in zip(missing, running):
+            try:
+                process.wait(max(0, until - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                paths[g].unlink(missing_ok=True)       # it may have been stopped while writing
+                late = True
+        if late and not any(path.exists() for path in paths.values()):
+            raise TimeoutError(f"working out the pitch of the power grid on that day took more than {PATIENCE // 60} "
+                               "minutes. The next run goes on from there, and --no-hum does without it")
+        if any(process.returncode for process in running) and not any(path.exists() for path in paths.values()):
+            wrong.seek(0)
+            last = wrong.read().decode(errors="replace").strip().splitlines()[-1:]
+            raise OSError(f"no record of the power grid could be had ({''.join(last) or 'no reason given'})")
     return {g: path if path.exists() else None for g, path in paths.items()}
 
 
 if __name__ == "__main__":
-    log_for(*sys.argv[1:4])
+    try:
+        if log_for(*sys.argv[1:4]) is None:
+            sys.exit(next(iter(enf.fdsn.closed.values()), "too few of the seismometers answered or carry its hum"))
+    except (OSError, RuntimeError) as e:               # one line for logs_for
+        sys.exit(" ".join(str(e).split()))

@@ -151,7 +151,7 @@ text = json.dumps(D).replace("<", "\\\\u003c")
 (folder / "report" / "index.html").write_text("<script>\\nconst D = " + text + ";\\n</script>")
 (folder / "outcome.json").write_text(json.dumps(dict(outcome="located", reason="5 fly-overs fit", luck=0.01, lead=5.0,
     guess=dict(lat=39.5, lon=-84.2, start_utc="2026-09-08 19:17:31"), seconds=dict(a=1.4, b=2),
-    places=["A", "B"], notes=["The hum fits 19:17:31 UTC.", "No birds."] if "hum" in known else [])))
+    places=["A", "B"], notes=["The hum fits 19:17:31 UTC.", "No birds."] if known["hum"] else [])))
 '''
 
 
@@ -247,7 +247,7 @@ def test_a_run_from_request_to_answer(pem, program, tmp_path, capfd):
     a = node("open", answer=base64.b64encode(path.read_bytes()).decode(), reply=REPLY)
     assert a["outcome"] == "located" and a["place"]["lat"] == 39.5 and a["seconds"] == 3
     assert a["run"]["asked"] == dict(audio="recording.wav", date="2026-09-08", start_utc="2026-09-08T19:17:30Z",
-                                     tol_s=15, name=job.name_of(REPLY)) and a["notes"] == []
+                                     tol_s=15, name=job.name_of(REPLY), hum=False) and a["notes"] == []
     assert a["rules"] == {"SURE": 0.02, "PLANES": 100_000} and a["lead"] == 5.0
     assert a["near"] == dict(town="Lake \u00c9lan", km=0, county="Test County", state="Ohio", code="OH",
                              street="Main St", zip="45002")
