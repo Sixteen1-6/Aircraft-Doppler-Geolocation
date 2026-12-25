@@ -108,8 +108,11 @@ such run takes up to 3 GB of memory.
 **The hum makes the first run for a date up to 10 minutes longer.** The pitch of the three power grids on that day is
 worked out from the public records of some 40 seismometers. **That downloads about 1.2 GB for each new date,** beside the
 flights, and leaves 7 MB on the disk. Over a very fast connection it took 2 minutes. Over one with less than about 15
-Mbit/s it isn't done after 12, and then the search goes on without the hum. Once a date has its record, the hum adds a
-quarter of a minute. The data centres see which day is asked for, never the sound. `--no-hum` avoids all of this.
+Mbit/s it isn't done after 12, and then the search goes on without the hum. It goes on without it, too, when the day's
+allowance is used up: EarthScope, which holds nearly all of these records, has given each internet address
+[1 GiB a day](https://docs.earthscope.org/user-limits/) since 15 December 2026. That is enough for about one new date a
+day. Once a date has its record, the hum adds a quarter of a minute and downloads nothing. The data centres see which day
+is asked for, never the sound. `--no-hum` avoids all of this.
 
 ## What it needs from a recording
 

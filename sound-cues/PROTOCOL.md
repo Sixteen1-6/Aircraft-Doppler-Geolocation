@@ -386,4 +386,5 @@ which is all that it could tell, and with several files. And each of them has a 
 the day and 20 for the birds, after which the search goes on without it. The log itself is made as before. What changed is
 what happens when a data centre fails: until now a failed download counted as "no sound there" for good, and so could spoil
 the log of a day. Now it is tried again the next time, unless the log is good without it (95 % of the day, by three stations
-or more). None of the logs that the results above rest on was built again.
+or more). A centre that fails 12 times in a row, or says that the day's allowance is used up, isn't asked any more. None of the
+logs that the results above rest on was built again.

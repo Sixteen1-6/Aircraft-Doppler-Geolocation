@@ -94,8 +94,10 @@ Both are heard while the search listens for planes, so an hour of sound with bot
 the log of the day and the bird model are there. Plan for 7 GB of free memory: the birds take almost 2 of it.
 
 If one of them can't say anything, the search goes on without it, and the answer says why. The same holds if the network
-fails, if the day's hum isn't there after 12 minutes, or the birds after 20. The sound itself never leaves your computer.
-The data centres of the seismometers see which day is asked for. If one of them fails, it is asked again the next time.
+fails, if the day's hum isn't there after 12 minutes, or the birds after 20, and if the data centre of the seismometers
+gives nothing more that day: it allows [1 GiB a day](https://docs.earthscope.org/user-limits/) to each internet address,
+about one new date. The sound itself never leaves your computer. The data centres of the seismometers see which day is
+asked for. If one of them fails, it is asked again the next time.
 
 ### How they are used
 

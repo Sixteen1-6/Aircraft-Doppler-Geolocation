@@ -40,8 +40,8 @@ def _stem(out, grid, day):
     return Path(out) / f"{grid}_{day:%Y%m%dT%H%M}_{day + dt.timedelta(days=1):%Y%m%dT%H%M}"
 
 
-def _finished(path):
-    """Whether this log is kept. One that isn't good is built again if a download failed: the next time it may work."""
+def whole(path):
+    """Whether this log is as good as it gets. If not, because a download failed, it is built again the next time."""
     try:
         meta = json.loads(Path(str(path).removesuffix(".csv.gz") + ".json").read_text())
     except (OSError, ValueError):
@@ -76,7 +76,7 @@ def log_for(grid, date, out=None, workers=6, log=print):
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     path = Path(str(_stem(out, grid, day)) + ".csv.gz")
-    if _finished(path):
+    if whole(path):
         return path
     end = day + dt.timedelta(days=1)
     known = set(json.loads(KNOWN.read_text()).get(grid, []))
@@ -95,6 +95,8 @@ def log_for(grid, date, out=None, workers=6, log=print):
                     break
             except SystemExit as e:         # seismic-enf's way of saying: too few stations
                 log(f"{grid}: {e}")
+            if enf.fdsn.closed:             # the known stations may be there another day: don't ask 1,200 others for it
+                break
             if only is not None:
                 log(f"{grid}: the known stations are not enough, looking for more")
     finally:
@@ -109,7 +111,7 @@ def logs_for(date, out=None):
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     paths = {g: Path(str(_stem(out, g, day)) + ".csv.gz") for g in GRIDS}
-    missing = [g for g, path in paths.items() if not _finished(path)]
+    missing = [g for g, path in paths.items() if not whole(path)]
     if missing:
         print(f"Building the record of the power grid's pitch on {date}, once per date: 4 to 10 minutes", flush=True)
     with tempfile.TemporaryFile() as wrong:
@@ -137,6 +139,6 @@ def logs_for(date, out=None):
 if __name__ == "__main__":
     try:
         if log_for(*sys.argv[1:4]) is None:
-            sys.exit("too few of the seismometers answered or carry its hum")
+            sys.exit(next(iter(enf.fdsn.closed.values()), "too few of the seismometers answered or carry its hum"))
     except (OSError, RuntimeError) as e:               # one line for logs_for
         sys.exit(" ".join(str(e).split()))

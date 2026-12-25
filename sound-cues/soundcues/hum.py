@@ -42,7 +42,6 @@ def date_clip(audio, date, logs=None):
     """logs: {grid: path of its log}; built from public seismometers when not given."""
     if logs is None:
         logs = gridlog.logs_for(date)
-    missing = sorted(g for g, p in logs.items() if not p)
     logs = {g: p for g, p in logs.items() if p}
     if not logs:
         return {"status": "not dated", "why": "no grid log for this day"}
@@ -54,7 +53,7 @@ def date_clip(audio, date, logs=None):
     for g, p in logs.items():
         t0, f = humclock.load_log(p)
         matches[g] = humclock.match(centres, L.sum(axis=0), t0, f, first=day0)[0]
-    return decide(matches, day0) | ({"missing": missing} if missing else {})
+    return decide(matches, day0)
 
 
 def main():

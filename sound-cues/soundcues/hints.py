@@ -46,10 +46,14 @@ class Hint:
 def from_hum(audio, date, data):
     """When the recording started, and on which power grid. Builds the logs of the grids when the date is new."""
     try:
-        said = hum.date_clip(audio, date, gridlog.logs_for(date, gridlog.folder(data)))
+        logs = gridlog.logs_for(date, gridlog.folder(data))
+        said = hum.date_clip(audio, date, logs)
     except Exception as e:                     # whatever it is, the planes can still be searched for
         return Hint(False, f"The mains hum could not be used: {_first_line(e)}.", {"status": "failed"})
-    without = "".join(f" The record of {GRIDS[g]} power grid could not be had." for g in said.get("missing", []))
+    short = [g for g, path in logs.items() if not path or not gridlog.whole(path)]
+    if short:
+        said["incomplete"] = short
+    without = "".join(f" The record of {GRIDS[g]} power grid could not be had in full." for g in short)
     if said["status"] != "dated":
         why = said.get("why") or "it is too faint, or it fits several times of the day about as well"
         return Hint(False, f"The mains hum does not tell the time: {why}.{without}", said)

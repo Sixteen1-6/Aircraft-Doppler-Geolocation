@@ -2,9 +2,9 @@
 
 Station discovery uses the EarthScope federated catalogue, which knows which data centre holds each
 network (EarthScope, SCEDC, NCEDC, ...) and returns the right download address for each. No account is
-used. EarthScope announced that archive downloads need a free account from 2026-12-15 [VERIFY]. If that
-happens, set SEISMIC_ENF_TOKEN to a token from your account and it is sent as a bearer token [VERIFY
-the exact scheme EarthScope adopts].
+needed, but since 2026-12-15 EarthScope gives each internet address without one only 1 GiB a day, and then
+answers 429 until 00:00 UTC (https://docs.earthscope.org/user-limits/). A free account gets 1 TiB: set
+SEISMIC_ENF_TOKEN to its token, which is sent as a bearer token [VERIFY: not tried with an account].
 
 Raspberry Shake (network AM) is left out: its licence forbids redistributing the data.
 """
@@ -23,10 +23,17 @@ EXCLUDED_NETWORKS = {"AM"}
 EXCLUDED_CENTRES = {"RASPISHAKE"}
 CHANNELS = "HHZ,HNZ,EHZ"          # broadband, strong-motion and short-period verticals at >= 100 Hz
 MIN_RATE = 80.0
+GIVE_UP = 12                      # downloads that fail in a row before a data centre isn't asked any more
+closed = {}                       # {data centre: why it isn't asked any more}, for as long as this Python runs
+_failures = {}                    # {data centre: downloads that failed in a row}
 
 
 class DownloadFailed(RuntimeError):
     """A data centre that can't be reached or is in trouble. It says nothing about whether there is data."""
+
+
+class AllowanceUsed(DownloadFailed):
+    """The data centre gives this internet address nothing more today."""
 
 
 def _headers():
@@ -44,6 +51,7 @@ def iso(ts):
 def _get(url, timeout=120, retries=3):
     err = None
     for k in range(retries):
+        wait = 3 * (k + 1)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=_headers()), timeout=timeout) as r:
                 return r.read()
@@ -53,10 +61,16 @@ def _get(url, timeout=120, retries=3):
             if e.code in (401, 403):
                 raise RuntimeError(f"HTTP {e.code} from {url.split('?')[0]}: the archive now needs an account. "
                                    "Set SEISMIC_ENF_TOKEN (see README).") from e
+            if e.code == 429:              # up to a minute: too many requests at once. Longer: enough for today
+                after = (e.headers or {}).get("Retry-After") or ""
+                if not after.isdigit() or int(after) > 60:
+                    raise AllowanceUsed(f"{urllib.parse.urlsplit(url).hostname} gives each internet address a limited "
+                                        "amount of data a day, and today's is used up until 00:00 UTC") from e
+                wait = int(after)
             err = e
         except Exception as e:          # timeouts, resets
             err = e
-        time.sleep(3 * (k + 1))
+        time.sleep(wait)
     refused = isinstance(err, urllib.error.HTTPError) and 400 <= err.code < 500 and err.code not in (408, 429)
     raise (RuntimeError if refused else DownloadFailed)(f"download failed after {retries} tries: {err}")
 
@@ -99,14 +113,26 @@ def catalogue(t0, t1, box, channels=CHANNELS):
 
 
 def fetch(ch, t0, t1, timeout=180):
-    """Raw miniSEED bytes for one channel between t0 and t1 (b'' when there is no data, or the centre won't give it)."""
+    """Raw miniSEED bytes for one channel between t0 and t1 (b'' when there is no data, or the centre won't give it).
+    DownloadFailed if it fails. After GIVE_UP of these in a row, or when the day's allowance is used up, the centre
+    isn't asked again."""
     net, sta, loc, cha = ch["sid"].split(".")
     if net in EXCLUDED_NETWORKS:
         raise ValueError(f"{net} is excluded (licence)")
     q = dict(net=net, sta=sta, loc=loc or "--", cha=cha, start=iso(t0), end=iso(t1), nodata="404")
+    centre = ch["dataselect"]
+    if centre in closed:
+        raise DownloadFailed(closed[centre])
     try:
-        return _get(f"{ch['dataselect']}/query?" + urllib.parse.urlencode(q), timeout=timeout)
+        raw = _get(f"{centre}/query?" + urllib.parse.urlencode(q), timeout=timeout)
+    except DownloadFailed as e:
+        _failures[centre] = _failures.get(centre, 0) + 1
+        if isinstance(e, AllowanceUsed) or _failures[centre] >= GIVE_UP:
+            closed[centre] = str(e)
+        raise
     except RuntimeError as e:
-        if isinstance(e, DownloadFailed) or "account" in str(e):
+        if "account" in str(e):
             raise
-        return b""
+        raw = b""
+    _failures[centre] = 0
+    return raw
