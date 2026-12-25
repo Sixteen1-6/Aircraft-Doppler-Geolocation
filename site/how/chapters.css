@@ -462,7 +462,10 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 @media (min-width: 560px) and (max-width: 1000px) and (min-height: 600px) {
   #tests [data-fig=results] .stage { min-height: 400px }
   #tests [data-fig=sample] .stage { min-height: 420px }
+  #tests [data-fig=longer] .stage { min-height: 460px }
 }
+#tests [data-fig=longer] { margin-top: 24px }
+#tests [data-fig=longer] .choice i { font-style: normal }
 #tests [data-fig=sample] { margin-top: 26px }
 #tests [data-s=hit] { color: var(--you) }
 
@@ -475,6 +478,7 @@ math [data-piece].on { background: color-mix(in srgb, var(--you) 20%, transparen
 @media (max-width: 895px) { :is(#tests, #hum) :is([data-fig=longer], [data-fig=told]) .tells { min-height: 137px } }
 @media (max-width: 735px) { :is(#tests, #hum) :is([data-fig=longer], [data-fig=told]) .tells { min-height: 163px } }
 @media (max-width: 700px) {
+  #tests [data-fig=longer] .choice i { display: none }           /* 40 min, 1 h, 2 h, 3 h */
   :is(#tests, #hum) :is([data-fig=longer], [data-fig=told]) .says { flex-basis: 100%; min-height: 0 }
   :is(#tests, #hum) :is([data-fig=longer], [data-fig=told]) .readouts { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
   :is(#tests, #hum) :is([data-fig=longer], [data-fig=told]) .readout b { font-size: 24px }

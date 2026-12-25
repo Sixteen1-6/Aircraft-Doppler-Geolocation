@@ -114,6 +114,7 @@ When the program changes, these have to follow:
 - The numbers of this run in the text of `country`, `score`, `quiet`, `luck` and `exact`, and in their panels "Our hour
   so far": 442,466 places, 999, 13.9 points ahead, luck once in 12,700 recordings, 46 m.
 - The results in `tests`, and those with more clues in `hum`, by the same rule as on the front page. They come from
-  [`docs/ACCURACY.md`](../docs/ACCURACY.md), and two pictures hold them as well: `results.js` and `told.js`.
+  [`docs/ACCURACY.md`](../docs/ACCURACY.md), and three pictures hold them as well: `results.js`, `told.js` and, for how long
+  a recording should be, `longer.js`.
 - `hum`, which says what the hum clock and the birds can do, and how `./locate --hum --birds` uses them. Its numbers are
   those of [`sound-cues/README.md`](../sound-cues/README.md#the-hum-and-the-birds-in-locate).

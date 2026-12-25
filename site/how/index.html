@@ -1315,6 +1315,20 @@
     <p><b>The recordings.</b> 27 of the 67 were made like the ones the program was built on: 25 to 40 minutes, by day, by volunteers of the Eclipse Soundscapes project. The other 40 come from other recorders, places and years. The 20 ordinary hours are 55 minutes each, from several places and days.</p>
   </div>
 
+  <div class="cols gap">
+    <h3 id="long">How long should you record?</h3>
+    <div>
+      <p>Two hours or more, if you can. Planes decide, and the longer you wait, the more of them pass.</p>
+      <p>Here are 20 practice recordings of three hours, begun at random by day, each in a lane of its own. A white plane has passed near the microphone. Keep recording, and see which places the program finds.</p>
+    </div>
+  </div>
+  <figure class="fig" data-fig="longer"><p class="wait">Loading the picture…</p></figure>
+  <div class="under flow">
+    <p><b>Expect less at a new place.</b> The program was built with recordings from these places, and 4 of the 20 even hold a piece of one. After an hour it has found 7 of them, but in the blind test it found only 3 of the 20 ordinary hours. What the picture shows is how much time helps. A place found early was also found from every longer part. Nothing longer than three hours was tried.</p>
+    <p><b>Several files count as one recording,</b> if one phone or recorder made them in one place. Even if its clock is wrong, the time between them is known. So together they are one long recording with holes. From three files of 40 minutes together, the program found 10 of these 20 places. One file at a time, it found 7.</p>
+    <p><b>One long file is better than many short ones.</b> A plane takes one to three minutes to pass, and in short files more of them are cut. Twelve files of 10 minutes hold as much sound as three of 40, but they gave away 9 places, and once a wrong one.</p>
+  </div>
+
   <h3 class="gap">What makes a test blind</h3>
   <ol class="blind">
     <li><b>The answers are locked away.</b> Whoever builds the program or runs it doesn’t see the true places until the end.</li>
@@ -1327,7 +1341,7 @@
   <h3 class="gap">Where it stops working</h3>
   <ul class="limits">
     <li><b>It needs small planes:</b> two different ones at least, better four or more. One plane that goes round and round isn’t enough, however often it passes, and jets don’t help.</li>
-    <li><b>With nothing but the date, expect no answer</b> more often than a right one. It helps to know when the recording began, because that leaves luck fewer starts to try.</li>
+    <li><b>With nothing but the date, expect no answer</b> more often than a right one. It helps to <a href="#long">record longer</a>, and to know when the recording began, because that leaves luck fewer starts to try.</li>
     <li><b>It needs the right date, in UTC.</b> That is world time, in which a new day begins in the American afternoon or evening. With the date alone, planes heard after midnight UTC can’t be matched, because only that day’s flights are loaded. If you also say when the recording began, to within six hours, the next day’s are used too.</li>
     <li><b>It covers the lower 48 states of the US,</b> and there only the planes that <a href="#sky">broadcast their position</a>. The others leave a line that nothing explains.</li>
     <li><b>It listens to low notes,</b> from 36 to 850&nbsp;hertz. When a filter has taken those out, <a href="#use">no plane is left to find</a>.</li>
@@ -1392,7 +1406,7 @@
           <p>For <var data-s="n">n</var> = 57 this falls to 2.5&nbsp;% when <var>w</var> is 6.3&nbsp;%. So “none wrong” rules out more than about 1 wrong place in 16 recordings, and nothing below that. The program’s own limit, 1 in 50, fits, but it isn’t proven: even then a test like this one would show none wrong in 32 of 100 cases.</p>
           <h4>One in 50 of what?</h4>
           <p>Of the recordings that can’t be located, not of the answers. Suppose 17 of 100 recordings can be, and luck “locates” 1 in 50 of the other 83. That makes 1 or 2 wrong places beside 17 right ones. So about 1 in 10 of the answers that say “located” would be wrong.</p>
-          <p>All of this holds only for recordings like these. A longer one, or one with more planes in it, may do better.</p>
+          <p>All of this holds only for recordings like these. A <a href="#long">longer one</a>, or one with more planes in it, does better.</p>
         </div>
       </div>
     </div>
@@ -1726,7 +1740,7 @@
     <div class="cols run">
       <div>
         <p><a href="../locate/">Send it through this website</a>, and a private link brings you the answer. Or run the program yourself: one command, a sound file and its date in UTC, and a few minutes. The first run for a date also downloads the flights of that day. We have packed them for nearly every day of 2025 and 2026, mostly 80 to 170&nbsp;MB a day. For any other date it is the whole archive of the day, 2 to 4&nbsp;GB.</p>
-        <p>At least two different propeller planes must have passed within a few kilometres, better four. So half an hour of sound is better than ten minutes, and it must have been recorded in the lower 48 states of the US.</p>
+        <p>At least two different propeller planes must have passed within a few kilometres, better four. So <a href="#long">record two hours or more</a> if you can. The recording must come from the lower 48 states of the US.</p>
         <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and <a href="https://aria2.github.io/">aria2</a>; uv installs everything else. Plan for 7&nbsp;GB of free memory and 10&nbsp;GB of disk. Free to use under the MIT licence.</p>
         <p>We built it for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
         <p>The last line it prints is one of three answers:</p>
@@ -1750,6 +1764,8 @@ cd Aircraft-Doppler-Geolocation
         </fieldset>
         <div class="cmd"><pre aria-live="polite"><code>./locate recording.flac 2026-09-08 <span>--start 2026-09-08T20:17:30</span> <span>--tol 15</span></code></pre></div>
         <p>What <a href="#hum">the hum</a> and <a href="#h-else">the birds</a> can tell, <a href="#clues">how much they help</a> and what happens when they are wrong, stands in the chapter about them.</p>
+        <p>Did your phone or recorder cut the sound into several files? Give all of them, with the date on which the first one began. They <a href="#long">count as one recording</a> then. The hum and the birds work with a single file only, and so does this website.</p>
+        <div class="cmd"><pre><code>./locate first.wav second.wav third.wav 2026-09-08</code></pre></div>
         <p>For the hour in this walkthrough, with nothing but its date, the last line reads:</p>
         <div class="cmd"><pre><samp>RESULT: located: 40.87613, -73.52527, recording started 2026-09-08 20:17:30 UTC (5 fly-overs fit the flights that passed there; luck does this well in less than 1 recording in 1000)</samp></pre></div>
         <p>It also makes a page that shows why: the map with the planes around the place, how far luck got, and every line with the curve of its plane.</p>
