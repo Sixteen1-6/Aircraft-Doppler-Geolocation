@@ -79,7 +79,7 @@ with the planes was made smaller, that is `"birds_audio"`.
 | Says | when the recording began, to 15 s, and on which of the three power grids | a region that holds the place 9 times in 10 |
 | Needs | something electric near by | a file with 16,000 samples a second or more, and birds |
 | Asks the network for | the day's ground motion at some 40 public seismometers | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
-| Takes | 5 to 10 minutes for a new date, then 15 s | 3 minutes for 40 minutes of sound, and as long again to set up the first time |
+| Takes | up to 10 minutes for a new date, then 15 s | 3 minutes for 40 minutes of sound, and as long again to set up the first time |
 
 If one of them can't say anything, the search goes on without it, and the answer says why. The sound itself never leaves
 your computer.
@@ -109,8 +109,9 @@ On the 35 real recordings that this project was built with, knowing only the dat
 | best guess within 2 km, sure or not | 18 | 24 | 18 | 25 |
 
 **The hum helps when it can be read**, which was so in 21 of the 35. **The birds have not helped yet:** they point to
-the right region, but that turned no unsure answer into a sure one. A region as large as theirs [helps when the start is
-roughly known too](../docs/ACCURACY.md#if-an-area-is-only-likely), and that wasn't tried with real birds.
+the right region, but that turned no unsure answer into a sure one. They can help only where the planes alone are almost
+sure. That is more likely when the start is [roughly known too](../docs/ACCURACY.md#if-an-area-is-only-likely), which
+wasn't tried with real birds.
 
 **A wrong hum has a price.** It hardly ever leads to a wrong place, but it makes the program doubt a right one. With 18
 made-up wrong hums for each recording, 2 of 630 answers were "located" at a wrong place. And every answer that was
@@ -120,7 +121,9 @@ itself, and 24 of 87 right ones were no longer sure. A right place was named eve
 
 These are not figures for new recordings. The search was built on many of these, and the four that the hum adds are all
 among the 24 on which the hum clock was built. On the 11 others, which the hum clock had never heard, it gave the right
-start for 5 and said nothing for 6. A blind run on 67 sealed recordings is prepared.
+start for 5 and said nothing for 6. Ten older blind recordings, asked once with the finished code, came out alike: 6
+"located" with neither option, 7 with the hum, 6 with the birds, 7 with both, none at a wrong place. A blind run on 67
+sealed recordings is prepared.
 
 ## The other cues
 
@@ -132,7 +135,7 @@ ordinary computer.
 | Cue | Can give | Open data to match | Tried here | Verdict |
 | --- | --- | --- | --- | --- |
 | Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | 21 of 35 recordings dated; 19 located instead of 15 | use it: `./locate --hum` |
-| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 33 of 34 recordings; the region covers 12 % of the country (24 clips); no more of them located | `./locate --birds`, on sound of 16 kHz or more |
+| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 32 of 34 recordings; the region covers 12 % of the country (24 clips); no more of them located | `./locate --birds`, on sound of 16 kHz or more |
 | Rain | places where it rained at that minute | NOAA weather radar, public domain | heard in 2 clips, and the radar agrees; adds at most 1 bit | not worth a step |
 | Thunder | places with lightning near by | NOAA GOES lightning maps, public domain | the tagger hears thunder where the nearest lightning was 1,400 km away | don't use |
 | Train horns | a railway crossing within a few km | US railway crossing inventory, public domain | no clear one in 24 clips | open |
