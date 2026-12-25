@@ -3,7 +3,7 @@
 import {stage, C, text, dot, tip} from '../how/js/lib/stage.js';
 import {clamp, mix} from '../how/js/lib/physics.js';
 import {json} from '../how/js/lib/data.js';
-import {clockIn, toUtc} from './when.js';
+import {clockIn, toUtc, ZONES} from './when.js';
 
 const HOURS = 3600e3, RAD = Math.PI / 180, UNKNOWN = 2700;     // ms; s: the length drawn before a recording is chosen
 const MIDDLE = {'America/New_York': [40, -77], 'America/Chicago': [39, -92], 'America/Denver': [40, -106], 'America/Phoenix': [33.5, -112], 'America/Los_Angeles': [38, -121], UTC: [39, -96]};
@@ -24,6 +24,7 @@ export function ribbon(host, {changed}) {
   let now = {date: '2026-09-08', zone: 'America/New_York', time: '', seconds: null, search: null}, from, to, air = null, over = null;
   json('day.json').then(d => { air = d.air.propeller.map((n, i) => n + d.air.helicopter[i]); s.redraw(); }, () => {});
   const L = 14, X = ms => L + (ms - from) / (to - from) * (s.w - 2 * L), T = x => from + clamp((x - L) / (s.w - 2 * L), 0, 1) * (to - from);
+  const zoneName = () => ZONES.find(([z]) => z === now.zone)[1];
   const planes = ms => air ? air[Math.floor((ms % 86400e3 + 86400e3) % 86400e3 / 600e3)] : 0;
   const start = () => now.time ? toUtc(now.date, now.time, now.zone) : (from + to) / 2, long = () => (now.seconds || UNKNOWN) * 1000;
   const s = stage(host, {ratio: 4.6, narrow: 1.75, label: '', draw(g, w, h) {
@@ -41,7 +42,7 @@ export function ribbon(host, {changed}) {
     const step = w < 560 ? 6 : 3;
     for (let i = 0; i <= 24; i += step) {
       const ms = i === 24 ? to : toUtc(now.date, `${i}:00`, now.zone);
-      text(g, clockIn(ms, now.zone).replace(':00', ''), clamp(X(ms), L, w - L), h - 12, {size: 12, color: C.soft, align: i === 0 ? 'left' : i === 24 ? 'right' : 'center'});
+      text(g, clockIn(ms, now.zone).replace(':00', '') + (i === 12 ? ` ${zoneName()}` : ''), clamp(X(ms), L, w - L), h - 12, {size: 12, color: C.soft, align: i === 0 ? 'left' : i === 24 ? 'right' : 'center'});
       if (i % 24) { g.fillStyle = '#ffffff30'; g.fillRect(X(ms), base - 5, 1, 5); }
     }
     if (now.search) {
@@ -73,7 +74,7 @@ export function ribbon(host, {changed}) {
       now = {...now, ...next};
       now.date ||= '2026-09-08';
       limits();
-      s.say(`The day from midnight to midnight. ${now.time ? `The recording starts at ${clockIn(start(), now.zone)}.` : 'The start is not known.'} Small planes fly mostly by day: about ${Math.round(planes(from + 14 * HOURS) / 100) * 100} at 2 PM, ${Math.round(planes(from + 3 * HOURS) / 100) * 100} at 3 AM.`);
+      s.say(`The day from midnight to midnight, ${zoneName()} time. ${now.time ? `The recording starts at ${clockIn(start(), now.zone)}.` : 'The start is not known.'} Small planes fly mostly by day: about ${Math.round(planes(from + 14 * HOURS) / 100) * 100} at 2 PM, ${Math.round(planes(from + 3 * HOURS) / 100) * 100} at 3 AM.`);
       s.redraw();
     },
   };

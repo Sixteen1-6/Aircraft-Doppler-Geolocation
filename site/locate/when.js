@@ -4,6 +4,7 @@ export const ZONES = [
   ["America/New_York", "Eastern"], ["America/Chicago", "Central"], ["America/Denver", "Mountain"],
   ["America/Phoenix", "Arizona"], ["America/Los_Angeles", "Pacific"], ["UTC", "UTC"],
 ];
+const EAST = "America/New_York", WEST = "America/Los_Angeles";
 export const GIVE_OR_TAKE = [
   [15, "15 seconds"], [60, "1 minute"], [300, "5 minutes"], [1800, "30 minutes"], [3600, "1 hour"], [10800, "3 hours"],
 ];
@@ -47,26 +48,28 @@ export function clockIn(ms, zone) {
 
 const moment = (ms, zone) => new Intl.DateTimeFormat("en-US", {timeZone: zone, month: "long", day: "numeric", hour: "numeric", minute: "2-digit"}).format(ms);
 
-// {date, time, tol, zone, seconds} as typed: time "" if unknown, tol in s, seconds: the recording's length or null.
+// {date, time, tol, zone, seconds} as typed: time "" if unknown, tol in s, zone: the time's (without a time it doesn't
+// matter), seconds: the recording's length or null.
 // Returns {problem} or {request: {date, start, tol}, notes: [text, ...]}.
 export function when({date, time, tol, zone, seconds}, now = Date.now()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return {problem: "Give the date on which it was recorded."};
-  const midnight = toUtc(date, "00:00", zone), notes = [];
+  const notes = [];
   let from, to;
   if (time) {
     const start = toUtc(date, time, zone);
     [from, to] = [start - tol * 1000, start + tol * 1000];
-  } else {                                     // any time that day, as far as that day's flights go
-    from = midnight;
-    to = Math.min(toUtc(date, "23:59:59", zone) + 1000, Date.parse(date + "T00:00:00Z") + DAY);
+  } else {                                     // any time that day, wherever it was: from the first midnight in the
+    zone = EAST;                               // lower 48 states, which is the Eastern one, as far as that day's flights go
+    from = toUtc(date, "00:00", EAST);
+    to = Date.parse(date + "T00:00:00Z") + DAY;
   }
   const middle = (from + to) / 2, day = iso(middle).slice(0, 10), begins = Date.parse(day + "T00:00:00Z"), ends = begins + DAY;
   if (middle > now) return {problem: "That is in the future."};
   if (day < FIRST_DAY) return {problem: "The public flight records begin on 10 March 2023."};
   if (day === MISSING) return {problem: `The public flight records of ${day} (UTC) are missing, so nothing can be found for that day.`};
   if (ends + LATE > now) return {problem: `The flights of that day are published about a day later. Come back after ${new Date(ends + LATE).toLocaleDateString("en-US", {month: "long", day: "numeric"})}.`};
-  if (!time && to < toUtc(date, "23:59:59", zone)) {
-    notes.push(`Without a time, starts from midnight to ${clockIn(ends, zone)} are searched. Was it later in the evening? Then give a rough time.`);
+  if (!time) {
+    notes.push(`Without a time, starts until ${clockIn(ends, EAST)} Eastern or ${clockIn(ends, WEST)} Pacific time are searched. Was it later that day? Then give a rough time.`);
   } else if (time && (from < begins || to > ends)) {
     const edge = from < begins ? begins : ends;
     notes.push(`Only starts ${from < begins ? "after" : "before"} ${clockIn(edge, zone)} can be searched: the flight records change to another day then.`);
@@ -78,7 +81,7 @@ export function when({date, time, tol, zone, seconds}, now = Date.now()) {
   const over = Math.min(to + (seconds ?? 0) * 1000, ends);     // when the recording has ended in any case
   for (const [a, b] of HOLES) {
     if (a >= over || b <= from) continue;
-    const span = `from ${moment(a, zone)} to ${moment(b, zone)}`;
+    const span = `from ${moment(a, zone)} to ${moment(b, zone)}${time ? "" : " Eastern time"}`;
     if (a <= from && b >= over) return {problem: `The public flight records have almost nothing ${span}, so nothing can be found for that time.`};
     notes.push(`The public flight records have almost nothing ${span}. Planes from then can't be matched.`);
   }
