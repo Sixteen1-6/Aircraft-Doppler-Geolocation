@@ -111,8 +111,8 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   unless it is ticked, and the page says it there. `job.py` turns the pieces into a wav file with ffmpeg, which may read
   them only as Ogg, because they come from a stranger. The search asks [GBIF](https://www.gbif.org/) where and when in the
   year the kinds of birds that it heard are seen; that names neither the day nor a place. **The website doesn't offer
-  this tick for now,** because the birds haven't helped to locate a recording yet. `"birds": true` in `setup.json` shows
-  it. On one computer (below) it is always there.
+  this tick for now,** because the birds help little: in the blind test they added 1 recording to 23 of 67. `"birds": true`
+  in `setup.json` shows it. On one computer (below) it is always there.
 - **Date:** from 2023-03-10, the first day in the archive of flights, up to yesterday. The one day that the archive
   lacks, and the hours in which it has almost nothing, are listed in [`when.js`](../site/locate/when.js).
 - **Start time:** optional, with a give or take. Only then does the page ask for the time zone, because the flights are

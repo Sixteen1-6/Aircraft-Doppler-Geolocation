@@ -21,9 +21,9 @@ pip install -r ../seismic-enf/requirements.txt        # and ffmpeg
 python -m soundcues.hum recording.flac 2024-04-06
 ```
 
-The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the
-grid with the area it serves, and the chance that the date is wrong. The first run for a day builds the three grid
-logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the stations that worked before still do
+The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the chance
+that the start is farther off than that, and the grid with the area it serves. The first run for a day builds the three
+grid logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the stations that worked before still do
 (`stations.json`), 15 minutes or more when it has to look for others. After that a clip takes about 15 seconds.
 
 ### How well it works
@@ -36,7 +36,14 @@ logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the st
 | Not dated | 8 |
 
 The first version of this page counted a start within 10 s as right, and so all 16. That looser limit was set after the
-results were known. The 10 s tolerance the command gives was chosen the same way, so these clips don't test it.
+results were known.
+
+**In the blind test** of 67 sealed recordings, given the sound and the date only, it dated 35, all on the right grid. 31 of
+the starts are within 5 s of the true one, 32 within 10 s and 33 within 15 s, which is the tolerance that the command gives
+and the search allows for. The other two are less than a minute off, and in at least one of them the hum was wrong, not the
+recorder's clock. So take a start from the hum to be off by more than 15 s in about 1 of 17 cases, however far it leads.
+Until this test the command gave a chance of 1 in 1,000. That was measured on logs that can't match, so it only said how
+rarely a clip fits a wrong grid or a wrong time of day. It said nothing about a start that is a little off on the right log.
 
 A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In
 216 such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three.
@@ -46,7 +53,7 @@ rightly; one of those five the new matcher leaves undated. Adding up faint hum i
 
 Read this with care. The matcher was written while looking at the seven clips on the Texas grid. Its rule was fixed
 before the logs of the other two grids were used ([`PROTOCOL.md`](PROTOCOL.md)); on the 17 clips there it dated 10.
-All clips come from one project, one kind of recorder and one week. The sealed clips have not been run.
+These 24 clips come from one project, one kind of recorder and one week. The blind test above has 40 from elsewhere.
 
 On 2026-12-24 the finished clock was run on 11 recordings that it had never been tried on: Oyster Bay, a video from
 September 2026, and TS01 to TS10. It dated 5 of them, all within 5 s of the true start and on the right grid.
@@ -103,7 +110,32 @@ measured. Two faults in the code came to light during the measurement. What they
 
 ### What they change
 
-On the 35 real recordings that this project was built with, knowing only the date:
+**In a blind test** on 67 sealed recordings, knowing only the date, and none of them ever used to build this:
+
+| "Located" at the right place | neither | `--hum` | `--birds` | both |
+| --- | --- | --- | --- | --- |
+| all 67 | 23 | 29 | 24 | **30** |
+| of these, 20 ordinary hours, drawn without looking at the flights | 3 | 3 | 3 | **3** |
+| the 27 made like the recordings both were developed on | 7 | 12 | 8 | **13** |
+| the 40 from other recorders, places and years | 16 | 17 | 16 | **17** |
+
+None was "located" at a wrong place, and none that was located without the two was lost. **Expect the gain of the last row,
+1 of 40, unless your recording is like the ones they were developed on.** Before the test it was written down that both
+would be switched on for everybody only with at least 2 more in that row. So they stay off unless you ask for them.
+[`docs/ACCURACY.md`](../docs/ACCURACY.md#the-same-67-with-the-state-the-hum-and-the-birds) has the rules and all results.
+
+**The hum helps when it can be read**, which was so in 35 of the 67, and mostly where few planes passed. **The birds help
+little:** they gave a region for 48 of the 67, and all 48 hold the place, but that made only one unsure answer sure. They
+can help only where the planes alone are almost sure. That is more likely when the start is
+[roughly known too](../docs/ACCURACY.md#if-an-area-is-only-likely), which wasn't tried with real birds.
+
+**A wrong hum has a price.** It hardly ever leads to a wrong place, but it makes the program doubt a right one. With made-up
+wrong hums none of 402 answers in the blind test was "located" at a wrong place. But all 138 that were rightly "located"
+without the hum turned into "ambiguous", with the right place still named. With the birds of another recording it was none
+of 154, and 4 of 45 right ones were no longer sure.
+
+**Before the blind test** both were tried on the 35 real recordings that this project was built with. These are not figures
+for new recordings:
 
 | 35 recordings | neither | `--hum` | `--birds` | both |
 | --- | --- | --- | --- | --- |
@@ -111,22 +143,11 @@ On the 35 real recordings that this project was built with, knowing only the dat
 | "located" at a wrong place | 0 | 0 | 0 | 0 |
 | best guess within 2 km, sure or not | 18 | 24 | 18 | 25 |
 
-**The hum helps when it can be read**, which was so in 21 of the 35. **The birds have not helped yet:** they point to
-the right region, but that turned no unsure answer into a sure one. They can help only where the planes alone are almost
-sure. That is more likely when the start is [roughly known too](../docs/ACCURACY.md#if-an-area-is-only-likely), which
-wasn't tried with real birds.
-
-**A wrong hum has a price.** It hardly ever leads to a wrong place, but it makes the program doubt a right one. With 18
-made-up wrong hums for each recording, 2 of 630 answers were "located" at a wrong place. And every answer that was
-rightly "located" without the hum turned into "ambiguous", with the right place named as the best guess. With the birds
-of another recording, 4 of 206 answers were "located" at a wrong place, just within the 1 in 50 that the program allows
-itself, and 24 of 87 right ones were no longer sure. A right place was named every time.
-
-These are not figures for new recordings. The search was built on many of these, and the four that the hum adds are all
-among the 24 on which the hum clock was built. On the 11 others, which the hum clock had never heard, it gave the right
-start for 5 and said nothing for 6. Ten older blind recordings, asked once with the finished code, came out alike: 6
-"located" with neither option, 7 with the hum, 6 with the birds, 7 with both, none at a wrong place. A blind run on 67
-sealed recordings is prepared.
+The search was built on many of these, and the four that the hum adds are all among the 24 on which the hum clock was built.
+On the 11 others, which the hum clock had never heard, it gave the right start for 5 and said nothing for 6. With 18 made-up
+wrong hums for each of the 35, 2 of 630 answers were "located" at a wrong place, and with the birds of another recording 4
+of 206, just within the 1 in 50 that the program allows itself. Ten older blind recordings, asked once with the finished
+code, came out alike: 6 "located" with neither option, 7 with the hum, 6 with the birds, 7 with both, none at a wrong place.
 
 ## The other cues
 
@@ -137,8 +158,8 @@ ordinary computer.
 
 | Cue | Can give | Open data to match | Tried here | Verdict |
 | --- | --- | --- | --- | --- |
-| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | 21 of 35 recordings dated; 19 located instead of 15 | use it: `./locate --hum` |
-| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | the true place is in its 90 % region for 32 of 34 recordings; the region covers 12 % of the country (24 clips); no more of them located | `./locate --birds`, on sound of 16 kHz or more |
+| Mains hum, HVAC and motor harmonics | start to seconds, and the grid | public seismometers | in the blind test 35 of 67 recordings dated, 33 of them within 15 s; 29 located instead of 23 | use it: `./locate --hum` |
+| Birds | the region | eBird checklists through GBIF (CC BY 4.0) | in the blind test 48 of 67 got a region, and all 48 hold the true place; 24 located instead of 23. The region covers 12 % of the country (24 development clips) | `./locate --birds`, on sound of 16 kHz or more |
 | Rain | places where it rained at that minute | NOAA weather radar, public domain | heard in 2 clips, and the radar agrees; adds at most 1 bit | not worth a step |
 | Thunder | places with lightning near by | NOAA GOES lightning maps, public domain | the tagger hears thunder where the nearest lightning was 1,400 km away | don't use |
 | Train horns | a railway crossing within a few km | US railway crossing inventory, public domain | no clear one in 24 clips | open |

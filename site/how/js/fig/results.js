@@ -36,21 +36,21 @@ const glow = document.createElement('canvas');
   fade.addColorStop(0, '#ff6aa966'); fade.addColorStop(.5, '#ff6aa922'); fade.addColorStop(1, '#ff6aa900');
   g.fillStyle = fade; g.fillRect(0, 0, 96, 96);
 }
-const FACES = {
+export const FACES = {
   right: g => { g.drawImage(glow, -44, -48, 88, 88); pin(g, 0, 17); },
   several: g => pin(g, 0, 17, {hollow: true}),
   none: g => { g.globalAlpha *= .75; dot(g, 0, 0, 10, null, C.soft); },
 };
 const kinds = c => ['right', 'several', 'none'].flatMap(k => Array(c[k]).fill(k));
-const box = (g, x, y, w, h, color, alpha) => { g.save(); g.globalAlpha *= alpha; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill(); g.restore(); };
+export const box = (g, x, y, w, h, color, alpha) => { g.save(); g.globalAlpha *= alpha; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill(); g.restore(); };
 /** Words in several lines, no wider than max. */
-const wrapped = (g, words, x, y, max, size) => {
+export const wrapped = (g, words, x, y, max, size, align = 'left') => {
   let now = '';
   text(g, '', x, y, {size});                                  // sets the type, to measure with
   for (const word of words.split(' ')) {
-    if (now && g.measureText(`${now} ${word}`).width > max) { text(g, now, x, y, {size, color: C.soft}); y += size + 4; now = word; } else now = now ? `${now} ${word}` : word;
+    if (now && g.measureText(`${now} ${word}`).width > max) { text(g, now, x, y, {size, color: C.soft, align}); y += size + 4; now = word; } else now = now ? `${now} ${word}` : word;
   }
-  text(g, now, x, y, {size, color: C.soft});
+  text(g, now, x, y, {size, color: C.soft, align});
 };
 
 // ---- three ways to lay them out, for a stage of w x H. Each gives slots for the marks, {x, y, size, face, turn: when it is turned
