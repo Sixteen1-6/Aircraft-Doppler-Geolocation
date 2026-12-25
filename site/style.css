@@ -181,6 +181,7 @@ fieldset input:focus-visible + span { outline: 3px solid var(--pink); outline-of
 .res .half { background: repeating-linear-gradient(135deg, var(--plot) 0 3px, transparent 3px 8px) }
 .key { grid-column: 1 / 3; grid-row: 4; display: flex; flex-wrap: wrap; gap: 4px 24px; max-width: none; padding-top: 16px; font-size: 15px }
 .key span { display: flex; gap: 8px; align-items: center }
+.res .clues { grid-column: 1 / 3; grid-row: 5; max-width: 46em; padding-top: 22px }
 .key i { flex: none; width: 18px; height: 18px }
 .bars { margin: 14px 0 0; display: grid; gap: 14px; align-content: start }
 .bars div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px }
@@ -237,7 +238,8 @@ footer ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap
   .res p { font-size: 15px; line-height: 1.45 }
   .marks { gap: 3px } .marks i { border-width: 1.5px; border-radius: 3px }
   .key { grid-column: 1 / -1; font-size: 14px }
-  .res article:last-child { grid-column: 1 / -1; grid-row: 5; display: block; margin-top: 34px }
+  .res .clues { grid-column: 1 / -1; padding-top: 16px; font-size: 17px }
+  .res article:last-child { grid-column: 1 / -1; grid-row: 6; display: block; margin-top: 34px }
   .cmd { flex-direction: column; align-items: stretch }
   .cmd pre { font-size: 14px }
 }

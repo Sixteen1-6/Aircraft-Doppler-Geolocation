@@ -37,18 +37,19 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
   host.prepend(canvas);
   const s = {w: 0, h: 0, t: 0, g, canvas, host, playing: false};
   const grips = [];
-  let seen = false, kept = true, blank = true, queued = 0, last = 0;
+  let seen = false, kept = true, blank = true, paper = '', queued = 0, last = 0;
 
   const frame = now => {
     queued = 0;
     if (!s.w || !kept) return;
-    const dt = s.playing && last ? Math.min(.05, (now - last) / 1000) : 0;
+    const dt = s.playing && last ? clamp((now - last) / 1000, 0, .05) : 0;
     last = now;
     s.t += dt;
     const k = Math.min(2, devicePixelRatio || 1);
     g.setTransform(k, 0, 0, k, 0, 0);
     if (!blank) g.clearRect(0, 0, s.w, s.h);                         // on paper, clearing would leave white
     blank = false;
+    if (paper) { g.fillStyle = paper; g.fillRect(0, 0, s.w, s.h); }  // and it does so by itself where the picture was moving
     draw(g, s.w, s.h, s.t, dt);
     for (const p of grips) {
       p.place();
@@ -79,7 +80,8 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
   watch(host, 80, on => { seen = on; last = 0; if (on) s.redraw(); });
   // A canvas far away gives its memory back: all of them together would be too much for a tablet. For paper all come back.
   watch(host, 1200, on => { kept = on; if (on) size(); else canvas.width = canvas.height = 0; });
-  addEventListener('beforeprint', () => { kept = true; s.w = 0; size(); cancelAnimationFrame(queued); frame(performance.now()); });
+  addEventListener('beforeprint', () => { paper = getComputedStyle(host).backgroundColor; kept = true; s.w = 0; size(); cancelAnimationFrame(queued); frame(performance.now()); });
+  addEventListener('afterprint', () => { paper = ''; s.redraw(); });
   document.fonts?.ready.then(s.redraw);
   document.fonts?.addEventListener('loadingdone', s.redraw);         // a face first used on a canvas arrives later
   size();

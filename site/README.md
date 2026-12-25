@@ -53,8 +53,8 @@ program:
 - in `app.js`: the marks and bars under the results, and the points from which a plane "fits" (`FITS`).
 
 The results come only from recordings that the program was never tuned on. "23 of 67" never stands without "3 of 20"
-beside it, because most of the 67 were picked for their many planes. [`docs/ACCURACY.md`](../docs/ACCURACY.md) has the
-whole account.
+beside it, because most of the 67 were picked for their many planes. The same holds for "32 of 67" with the state, the hum
+and the birds, and the two are never added up. [`docs/ACCURACY.md`](../docs/ACCURACY.md) has the whole account.
 
 Data credits are at the bottom of the page and in [`CREDITS.md`](../CREDITS.md).
 
@@ -113,6 +113,8 @@ When the program changes, these have to follow:
   `match.py` and `solve.py`, in `luck` `verdict.py`, in `exact` `solve.py`. Those in `use` describe `./locate` itself.
 - The numbers of this run in the text of `country`, `score`, `quiet`, `luck` and `exact`, and in their panels "Our hour
   so far": 442,466 places, 999, 13.9 points ahead, luck once in 12,700 recordings, 46 m.
-- The results in `tests`, by the same rule as on the front page.
+- The results in `tests`, and those with more clues in `hum`, by the same rule as on the front page. They come from
+  [`docs/ACCURACY.md`](../docs/ACCURACY.md), and three pictures hold them as well: `results.js`, `told.js` and, for how long
+  a recording should be, `longer.js`.
 - `hum`, which says what the hum clock and the birds can do, and how `./locate --hum --birds` uses them. Its numbers are
   those of [`sound-cues/README.md`](../sound-cues/README.md#the-hum-and-the-birds-in-locate).
