@@ -84,14 +84,29 @@
       <p id="when-note" class="says" aria-live="polite"></p>
     </section>
 
-    <section id="who" class="band" aria-labelledby="h2p">
+    <section id="more" class="band" aria-labelledby="h2m">
+      <h2 id="h2m">One more clue, if you like</h2>
+      <p>The planes decide. Another sound can help when only a few planes were heard, and it can be wrong. So a place that the planes are sure of is always named.</p>
+      <div class="clues">
+        <label class="clue"><svg viewBox="0 0 400 150" aria-hidden="true"><path class="grid" d="M0 45 5 45 10 44 15 43 20 40 25 36 30 35 35 34 40 38 45 41 50 44 55 45 60 45 65 43 70 37 75 32 80 30 85 32 90 37 95 39 100 39 105 39 110 41 115 44 120 48 125 50 130 54 135 58 140 60 145 60 150 60 155 57 160 54 165 53 170 56 175 55 180 54 185 50 190 51 195 52 200 56 205 59 210 60 215 61 220 59 225 56 230 54 235 52 240 49 245 46 250 44 255 44 260 43 265 43 270 42 275 42 280 43 285 44 290 46 295 50 300 50 305 50 310 47 315 45 320 43 325 42 330 41 335 39 340 41 345 44 350 45 355 42 360 38 365 34 370 30 375 24 380 24 385 25 390 34 395 38 400 42"/><path class="heard" d="M110 107 115 114 120 113 125 111 130 122 135 121 140 123 145 126 150 128 155 121 160 120 165 115 170 126 175 121 180 120 185 118 190 117 195 119 200 120 205 124 210 127 215 130 220 125 225 122 230 121 235 119 240 115 245 111 250 108 255 112 260 110 265 109 270 116 275 110 280 111 285 111 290 110 295 118 300 116 305 116"/><path class="same" d="M110 62v38M305 62v38"/></svg>
+          <span class="tick"><input id="hum" type="checkbox"> <b>The hum of the power lines</b></span>
+          <span>Power lines hum at 60&nbsp;Hz, and the pitch wavers a little, in the same way all over one power grid. If your recording caught the hum, that can tell when it started, to a few seconds. With it, 19 of our 35 practice recordings were located instead of 15. Expect less from a new one: it could tell the time of fewer than half of the recordings that it wasn’t built with.</span>
+          <small>Nothing more is sent. The search takes up to 10 minutes longer.</small></label>
+        <label id="clue-birds" class="clue"><svg viewBox="0 0 400 150" aria-hidden="true"><path class="heard" transform="translate(0 13)" d="M24 58q5 -22 10 -4t10 -6M76 58q5 -22 10 -4t10 -6M128 58q5 -22 10 -4t10 -6M180 58q5 -22 10 -4t10 -6M232 58q5 -22 10 -4t10 -6M284 58q5 -22 10 -4t10 -6M336 58q5 -22 10 -4t10 -6M388 58q5 -22 10 -4t10 -6M46 104v-12M53 95v-12M60 104v-12M67 95v-12M74 104v-12M81 95v-12M132 104v-12M139 95v-12M146 104v-12M153 95v-12M160 104v-12M167 95v-12M218 104v-12M225 95v-12M232 104v-12M239 95v-12M246 104v-12M253 95v-12M304 104v-12M311 95v-12M318 104v-12M325 95v-12M332 104v-12M339 95v-12M8 30q22 -16 44 2M128 30q22 -16 44 2M248 30q22 -16 44 2M368 30q22 -16 44 2"/></svg>
+          <span class="tick"><input id="birds" type="checkbox"> <b>The birds</b></span>
+          <span>The kinds of birds that sing there point to a part of the country. That was right for 32 of our 34 practice recordings, but it hasn’t helped to locate a single one more so far.</span>
+          <small id="birds-note"><b>Speech can be understood in what is sent for this:</b> up to ten pieces of one minute, spread over your recording, in better sound. They are locked like the rest.</small></label>
+      </div>
+    </section>
+
+    <section id="who" class="band tint" aria-labelledby="h2p">
       <h2 id="h2p">Who will see it?</h2>
       <div class="see">
         <div><canvas id="see-all" role="img" aria-label="Noise: the locked file"></canvas><h3>On its way it looks like this</h3><p>A locked file. A mailbox at Cloudflare holds it until the search is done, 3 days at most, and then deletes it. Everyone can see on GitHub that a search ran, not whose or of what.</p></div>
-        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key, so while the file is there the owner could read the sound below 1,150&nbsp;Hz, the date, and the time and state if you gave them.</p></div>
+        <div><canvas id="see-us" role="img" aria-label="The recording as a picture"></canvas><h3>This project's owner could open it</h3><p>The owner holds the key, so while the file is there the owner could read the sound below 1,150&nbsp;Hz, the date, <span id="see-birds" hidden>the clearer pieces for the birds, </span>and the time and state if you gave them.</p></div>
         <div><canvas id="see-you" role="img" aria-label="A pin on the map"></canvas><h3>Only you get the answer</h3><p>It opens with your private link and nothing else. It is taken down after 30 days, when a later answer is published.</p></div>
       </div>
-      <p class="small">Your browser cuts everything above 1,150&nbsp;Hz. That muffles speech but doesn't remove it. The file's name and whatever else is stored in it are left out.</p>
+      <p class="small">Your browser cuts everything above 1,150&nbsp;Hz. That muffles speech but doesn't remove it. <span id="small-birds" hidden>The pieces for the birds are cut only above 8,000&nbsp;Hz, so speech in them stays clear. To compare, the search asks <a href="https://www.gbif.org/">GBIF</a>, an open collection of sightings, about the kinds of birds it heard and the month. It doesn’t say who asks or where. </span>The file's name and whatever else is stored in it are left out.</p>
     </section>
 
     <section id="send" class="deep band" aria-labelledby="h2s">

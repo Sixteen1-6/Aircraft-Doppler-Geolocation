@@ -25,11 +25,21 @@ const frame = (first, rest) => (w, hh) => {
 /** root: an empty element. a: the answer. save(): keeps the page as a file, if that is possible here. */
 export async function show(root, a, {save = null} = {}) {
   const D = a.run, sure = a.outcome === 'located', points = D?.places || [], best = a.place, tracks = timed(D?.tracks || []);
+  const likely = D?.likely, signed = v => `${v < 0 ? '\u2212' : '+'}${Math.abs(v).toFixed(1)}`;
   const names = await Promise.all(points.map(p => stateOf(p.lat, p.lon).catch(() => null)));
   const words = h('div', {class: 'say'}), rest = h('div', {class: 'say'}), sky = h('div', {class: 'sky'}), top = h('section', {class: `top-of-answer ${sure ? '' : 'flat'}`, 'aria-labelledby': 'says'}, sky, words, rest);
   const spoken = inWords(a.near, names[0]), count = points.length, reason = `${cap(a.reason)}.`, most = points[0]?.value || 1, lead = a.rules?.LEAD ?? 3, rivals = points.filter(p => p.value > most - lead).length;
+  // What stands against the answer: a place outside the state, or outside the power grid that the hum names, or the place
+  // that comes out without the birds. Or the planes are sure of one place, and with the hum it would be another.
+  const beyond = Boolean(a.outside) && a.reason.includes('outside'), against = Boolean(a.both), shared = a.state && a.reason.includes('on this power grid');
+  const doubt = beyond ? shared ? 'A place elsewhere fits better' : a.state ? `A place outside ${a.state} fits better` : 'A place on another power grid fits better' : a.outside || against ? 'The clues contradict each other'
+    : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure';
   words.append(h('p', {class: `verdict ${sure ? 'yes' : 'no'}`}, sure ? 'Located' : a.outcome === 'ambiguous' ? 'Not sure' : 'Not located'),
-    h('h1', {id: 'says', tabindex: '-1'}, sure ? spoken.title : a.outside ? `A place outside ${a.state} fits better` : a.outcome !== 'ambiguous' ? 'No place stands out' : a.lead < lead ? 'More than one place fits' : 'One place, but not sure'));
+    h('h1', {id: 'says', tabindex: '-1'}, sure ? spoken.title : doubt));
+  const linked = async p => {
+    const there = await stateOf(p.lat, p.lon).catch(() => null);
+    return [there && `${there}, `, h('a', {href: mapLink(p), target: '_blank', rel: 'noopener noreferrer'}, degrees(p))];
+  };
   let map = null;
   if (sure) {
     const zoom = button('Show the country', () => map.zoom(!map.down));
@@ -43,12 +53,14 @@ export async function show(root, a, {save = null} = {}) {
   } else {
     if (count) words.append(h('p', {class: 'guesses'}, `The ${count} points that fit best. They are guesses, and the real place may be none of them.`));
     rest.append(h('p', {class: 'lead'}, reason));
-    if (a.outside) {
-      const there = await stateOf(a.outside.lat, a.outside.lon).catch(() => null);
-      rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), '. If that may be wrong, look at ', there && `${there}, `, h('a', {href: mapLink(a.outside), target: '_blank', rel: 'noopener noreferrer'}, degrees(a.outside)), ', or send the recording again without a state.'));
-    }
+    if (beyond && shared) rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), ', and the hum names the power grid. If one of the two may be wrong, look at ', ...await linked(a.outside), '.'));
+    else if (beyond && a.state) rest.append(h('p', {}, 'You said it was made in ', h('b', {}, a.state), '. If that may be wrong, look at ', ...await linked(a.outside), ', or send the recording again without a state.'));
+    else if (a.outside) rest.append(h('p', {}, beyond ? 'That place is ' : 'Without the birds it would be ', ...await linked(a.outside), '.'));
+    if (against) rest.append(h('p', {}, a.both.length > 1 ? 'Either of these places may be right:' : 'This place may still be right:'));
+    if (against) for (const p of a.both) rest.append(h('p', {}, ...await linked(p), `, with the start at ${p.start_utc.slice(11)} UTC`));
     if (count) rest.append(h('div', {class: 'row'}, h('a', {class: 'btn main', href: '#', onclick: e => { e.preventDefault(); list.scrollIntoView(); }}, `See the ${count} points`)));
   }
+  if (a.notes?.length) rest.append(h('div', {class: 'hints'}, h('b', {}, 'The other clues'), ...a.notes.map(text => h('p', {}, text))));
   root.append(top);
 
   // ---- the points, ranked
@@ -73,8 +85,8 @@ export async function show(root, a, {save = null} = {}) {
     h('h2', {id: 'h-points'}, sure ? `The ${count} points that fit best` : `The ${count} best points, ranked`),
     h('div', {class: 'cols'},
       h('p', {}, sure ? `Number 1 is the answer. The others show how well a wrong place can do by luck.`
-        : `These are guesses. At most one of them is right, and the real place may be none of them. ${rivals > 1 ? `The first ${rivals} are too close to tell apart.` : a.outcome === 'ambiguous' ? 'Number 1 is well ahead of the others, but that is not enough to be sure.' : 'Number 1 does no better than luck often does.'}`),
-      h('p', {class: 'small'}, `The score says how much better a point explains the recording than luck does. ${WORTH} To be the answer, one place must be at least ${lead} points ahead of every other place.`)),
+        : `These are guesses. At most one of them is right, and the real place may be none of them. ${rivals > 1 ? `The first ${rivals} are too close to tell apart.` : against || a.outside ? 'Number 1 is well ahead of the others here, but another place speaks against it.' : a.outcome === 'ambiguous' ? 'Number 1 is well ahead of the others, but that is not enough to be sure.' : 'Number 1 does no better than luck often does.'}`),
+      h('p', {class: 'small'}, `The score says how much better a point explains the recording than luck does. ${WORTH} To be the answer, one place must be at least ${lead} points ahead of every other place.${likely?.used ? ` The birds have a part in it: places in their region got ${signed(likely.points_inside)}, all others ${signed(likely.points_outside)}.` : ''}`)),
     h('ol', {}, ...rows)) : null;
 
   // ---- the fly-overs, the mathematics, everything else
