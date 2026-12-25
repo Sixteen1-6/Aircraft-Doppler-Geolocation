@@ -25,6 +25,7 @@ fate of every early branch and a list of every path that ever held an answer, is
 | The website, and visitors' own recordings | [`site/`](site/); [`visitors/`](visitors/) searches what is sent from [`site/locate/`](site/locate/) |
 | Old plans, reviews and hand-offs | [`docs/history/`](docs/history/) (kept as a record; nothing there describes how the pipeline works today) |
 | Packed days of flight data, 2025 and 2026 | this repository's Releases; [`flight-data/`](flight-data/) lists them and downloads them |
+| Packed records of the power grids, 2025 and 2026, for the hum | this repository's Releases; [`hum-data/`](hum-data/) lists them and makes them |
 | Whole archives of flight data, decoded audio, map layers, results | `$FLYOVER_DATA` (default `~/flyover-data`), never this repository |
 
 ## Branches

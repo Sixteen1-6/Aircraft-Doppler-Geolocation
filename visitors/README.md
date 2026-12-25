@@ -102,9 +102,10 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   so nobody else reads it.
 - **The hum of the power lines:** ticked from the start, and a visitor can untick it; `"hum"` for `./locate`, which
   would use it if nothing were said, so `job.py` always says yes or no. It says no if the start is known to 15 seconds,
-  because the hum tells it no better. It uses the sound that is sent anyway, and puts the power grids' records of that
-  day together from public seismometers, which takes 2 to 10 minutes. The data centre gives each internet address a
-  limited amount a day, and GitHub's computers may share theirs. After 12 minutes the search goes on with the records
+  because the hum tells it no better. It uses the sound that is sent anyway, and gets the power grids' records of that
+  day from [`hum-data/`](../hum-data/README.md). For a day that isn't packed there it puts them together from public
+  seismometers, which takes 2 to 10 minutes. Their data centre gives each internet address a limited amount a day, and
+  GitHub's computers may share theirs. After 12 minutes the search goes on with the records
   that are there, or without the hum if there are none, and the answer says so. The data centres see that a computer
   asks for that day. Don't keep those records in GitHub's cache: its name and time would show everyone which day a
   visitor recorded. What the hum changes, for better and worse, is in

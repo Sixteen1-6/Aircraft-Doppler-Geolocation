@@ -164,10 +164,10 @@ the 40. So by the rule both would be off unless a person asks for them.
 **The hum is on all the same.** The owner of this project decided that on the day of the test, knowing this result:
 `./locate` uses the hum unless `--no-hum` turns it off, and the birds only with `--birds`. What speaks for it is that
 the hum cost no right answer and led to no wrong place in 67 recordings. What speaks against it is that outside of
-recordings like those it was developed on it gained 1 of 40. It also costs something: a download of about 1.2 GB and up
-to 10 minutes for each new date, which is all that the seismometers' data centre gives one internet address in a day,
-and a hum that is read wrongly turns a right "located" into "ambiguous". No new test stands behind this choice. If a
-start is given to within 15 s the hum isn't asked, because it can't tell more, and with several files it can't be.
+recordings like those it was developed on it gained 1 of 40. It also costs something. For a date that isn't
+[packed](../hum-data/README.md) it takes a download of about 1.2 GB and up to 10 minutes. And for every date, a hum that
+is read wrongly turns a right "located" into "ambiguous". No new test stands behind this choice. If a start is given to
+within 15 s the hum isn't asked, because it can't tell more, and with several files it can't be.
 
 How to read this:
 
