@@ -65,6 +65,12 @@ def _nothing(path):
     return Path(str(path).removesuffix(".csv.gz") + ".none")
 
 
+def _empty(path):
+    """Whether no two stations agreed for a single second. Then the log is as good as it gets, but says nothing."""
+    meta = Path(str(path).removesuffix(".csv.gz") + ".json")
+    return meta.exists() and json.loads(meta.read_text())["coverage"] == 0
+
+
 def _good(meta):
     return all(meta[k] >= v for k, v in GOOD.items())
 
@@ -163,9 +169,10 @@ def names(date):
 
 
 def logs_for(date, out=None):
-    """{grid: path of its log for the date, or None}. Logs that this repository doesn't have are built side by side,
-    each by a Python of its own, because most of the time goes into waiting for the data centres, and stopped after
-    PATIENCE. An OSError if none could be had. What was finished stays, and the next time goes on from there."""
+    """{grid: path of its log for the date, or None if there is nothing in it}. Logs that this repository doesn't have
+    are built side by side, each by a Python of its own, because most of the time goes into waiting for the data
+    centres, and stopped after PATIENCE. An OSError if none could be had. What was finished stays, and the next time
+    goes on from there."""
     out = Path(out or folder())
     paths = paths_for(date, out)
     if not all(settled(path) for path in paths.values()):
@@ -192,7 +199,7 @@ def logs_for(date, out=None):
             wrong.seek(0)
             last = wrong.read().decode(errors="replace").strip().splitlines()[-1:]
             raise OSError(f"no record of the power grid could be had ({''.join(last) or 'no reason given'})")
-    return {g: path if path.exists() else None for g, path in paths.items()}
+    return {g: path if path.exists() and not _empty(path) else None for g, path in paths.items()}
 
 
 if __name__ == "__main__":

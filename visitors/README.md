@@ -105,10 +105,11 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   because the hum tells it no better. It uses the sound that is sent anyway, and gets the power grids' records of that
   day from [`hum-data/`](../hum-data/README.md). For a day that isn't packed there it puts them together from public
   seismometers, which takes 2 to 10 minutes. Their data centre gives each internet address a limited amount a day, and
-  GitHub's computers may share theirs. After 12 minutes the search goes on with the records
-  that are there, or without the hum if there are none, and the answer says so. The data centres see that a computer
-  asks for that day. Don't keep those records in GitHub's cache: its name and time would show everyone which day a
-  visitor recorded. What the hum changes, for better and worse, is in
+  GitHub's computers may share theirs. After 12 minutes the search goes on with the records that are there, or without
+  the hum if there are none, and the answer says so. The data centres see that a computer asks for that day. Don't keep
+  those records in GitHub's cache: its name and time would show everyone which day a visitor recorded. For a packed day,
+  of flights or of the hum, somebody who watches the Releases can tell it too: GitHub shows how often each file was
+  downloaded. What the hum changes, for better and worse, is in
   [`sound-cues/`](../sound-cues/README.md#what-they-change). It can't date a recording that runs past midnight UTC.
 - **The birds:** only if a visitor ticks them; `"birds"` for `./locate`. They sing above what is sent for the planes, so
   the page adds up to ten pieces of one minute, spread evenly over the recording, at 16,000 samples a second

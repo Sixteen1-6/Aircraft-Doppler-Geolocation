@@ -371,6 +371,23 @@ def test_a_packed_day_gives_the_logs_that_were_packed(centre, pack, monkeypatch,
     assert not centre.asked and not list(out.glob("*.zip"))
 
 
+def test_a_record_without_a_single_second_is_left_out(centre, pack, monkeypatch, tmp_path):
+    """On some days no two stations agree in Texas. The other two grids are used, and the answer names the third."""
+    build = enf.consensus.build
+
+    def apart(tracks, log):
+        return build(tracks if len(tracks) > 3 else dict(list(tracks.items())[:1]), log)
+
+    monkeypatch.setattr(enf.consensus, "build", apart)
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: every(grid)[:3 if grid == "US-TEXAS" else 4])
+    assert pack.make(["2025-12-31"], True, 1) == []
+    monkeypatch.setattr(hum.humclock, "load_audio", lambda audio: np.random.default_rng(3).normal(0, 1, 2_000_000))
+    hint = hints.from_hum(Path("clip.flac"), "2025-12-31", tmp_path / "data")
+    assert "too faint" in hint.text and "The record of the Texas power grid could not be had in full" in hint.text
+    assert set(hint.facts["grids"]) == {"US-EAST", "US-WEST"} and hint.facts["incomplete"] == ["US-TEXAS"]
+
+
 def test_a_day_that_is_not_packed_is_built(pack, monkeypatch, tmp_path):
     begun, start = [], subprocess.Popen
 
