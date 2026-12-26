@@ -1,12 +1,14 @@
-"""The three grid logs of one UTC day, built once and kept.
+"""The three grid logs of one UTC day: downloaded if this repository has them, else built once and kept.
 
-seismic-enf finds stations by listening to ten minutes of up to 1,200 of them, which takes most of its time. The
-stations that agreed on earlier days usually still do, so those are asked first (stations.json). If fewer than three
-agree, or the log has holes, the full search runs.
+The days of 2025 and 2026 are packed (hum-data/README.md): 2 MB instead of the 1 GB from which they were built. For any
+other day seismic-enf does it. It finds stations by listening to ten minutes of up to 1,200 of them, which takes most of
+its time. The stations that agreed on earlier days usually still do, so those are asked first (stations.json). The full
+search runs only if they give less than half of the day.
 """
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import os
 import subprocess
@@ -15,10 +17,12 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zipfile
+from http.client import HTTPException
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "seismic-enf"))
+sys.path[:0] = [str(HERE.parents[1] / "seismic-enf"), str(HERE.parents[1] / "flyover-locate")]
 
 from seismic_enf import rebuild as enf  # noqa: E402 - found through the path above
 
@@ -42,13 +46,29 @@ def _stem(out, grid, day):
     return Path(out) / f"{grid}_{day:%Y%m%dT%H%M}_{day + dt.timedelta(days=1):%Y%m%dT%H%M}"
 
 
-def whole(path):
-    """Whether this log is as good as it gets. If not, because a download failed, it is built again the next time."""
+def whole(path, strict=False):
+    """Whether this log is as good as it gets. If not, because a download failed, it is built again the next time.
+    Unless `strict`, a good log counts as whole though something failed."""
     try:
         meta = json.loads(Path(str(path).removesuffix(".csv.gz") + ".json").read_text())
     except (OSError, ValueError):
         return False
-    return path.exists() and (_good(meta) or meta.get("failed_downloads") == 0)
+    return path.exists() and (meta.get("failed_downloads") == 0 or (not strict and _good(meta)))
+
+
+def settled(path, strict=False):
+    """Whether asking again would be of no use: the log is there, or no station had anything to give that day."""
+    return whole(path, strict) or (_nothing(path).exists() and not path.exists())
+
+
+def _nothing(path):
+    return Path(str(path).removesuffix(".csv.gz") + ".none")
+
+
+def empty(path):
+    """Whether no two stations agreed for a single second. Then the log is as good as it gets, but says nothing."""
+    meta = Path(str(path).removesuffix(".csv.gz") + ".json")
+    return meta.exists() and json.loads(meta.read_text())["coverage"] == 0
 
 
 def _good(meta):
@@ -73,22 +93,23 @@ def _reachable(channels, seen):
     return [c for c in channels if seen[c["dataselect"]]]
 
 
-def log_for(grid, date, out=None, workers=6, log=print):
-    """Path of the grid's log for the UTC date (YYYY-MM-DD), or None when too few stations answer or carry a hum."""
+def log_for(grid, date, out=None, workers=6, log=print, strict=False):
+    """Path of the grid's log for the UTC date (YYYY-MM-DD), or None when too few stations answer or carry a hum. With
+    `strict` a good log that is there is built again if something is missing in it."""
     out = Path(out or folder())
     day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
     path = Path(str(_stem(out, grid, day)) + ".csv.gz")
-    if whole(path):
+    if whole(path, strict):
         return path
     end = day + dt.timedelta(days=1)
     known = set(json.loads(KNOWN.read_text()).get(grid, []))
-    every, seen = enf.channels_for, {}
+    every, seen, failed = enf.channels_for, {}, len(enf.fdsn.failed)
     try:
         for only in (known, None):
             enf.channels_for = lambda *a, only=only, **k: _reachable(
                 [c for c in every(*a, **k) if only is None or c["sid"] in only], seen)
             try:
-                stem, meta = enf.rebuild(grid, day, end, str(out), workers=workers, log=log)
+                stem, meta = enf.rebuild(grid, day, end, str(out), workers=workers, log=log, known=known)
                 silent = sorted(centre for centre, answers in seen.items() if not answers)
                 if silent:                  # their stations were left out, which is a failed download too
                     meta.update(failed_downloads=meta["failed_downloads"] + len(silent), silent_centres=silent)
@@ -103,17 +124,60 @@ def log_for(grid, date, out=None, workers=6, log=print):
                 log(f"{grid}: the known stations are not enough, looking for more")
     finally:
         enf.channels_for = every
-    return path if path.exists() else None
+    if path.exists():
+        return path
+    if len(enf.fdsn.failed) == failed and all(seen.values()):
+        _nothing(path).touch()
+    return None
+
+
+def paths_for(date, out):
+    """{grid: where its log for the date is, or would be}."""
+    day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
+    return {g: Path(str(_stem(out, g, day)) + ".csv.gz") for g in GRIDS}
+
+
+def url(date):
+    from flyloc import packed
+    return f"{packed.HOME}/releases/download/hum-{date[:4]}/{date}.zip"
+
+
+def fetch(date, out):
+    """Unpacks the day's logs from this repository's Releases. False if it has no such day, or if it can't be reached
+    three times: building the logs instead loads 1 GB."""
+    for wait in (2, 4, 0):
+        try:
+            with urllib.request.urlopen(url(date), timeout=30) as r:
+                day = zipfile.ZipFile(io.BytesIO(r.read()))
+            if set(day.namelist()) - names(date):
+                return False
+            day.extractall(out)
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return False
+        except (OSError, HTTPException, zipfile.BadZipFile):
+            pass
+        time.sleep(wait)
+    return False
+
+
+def names(date):
+    """The files that a packed day may hold. A log comes before its JSON file, without which it doesn't count."""
+    stems = [path.name.removesuffix(".csv.gz") for path in paths_for(date, "").values()]
+    return {stem + end for stem in stems for end in (".csv.gz", ".json", ".none")}
 
 
 def logs_for(date, out=None):
-    """{grid: path of its log for the date, or None}. Logs that are missing are built side by side, each by a Python of
-    its own, because most of the time goes into waiting for the data centres, and stopped after PATIENCE. An OSError if
-    none could be had. What was finished stays, and the next time goes on from there."""
+    """{grid: path of its log for the date, or None if there is nothing in it}. Logs that this repository doesn't have
+    are built side by side, each by a Python of its own, because most of the time goes into waiting for the data
+    centres, and stopped after PATIENCE. An OSError if none could be had. What was finished stays, and the next time
+    goes on from there."""
     out = Path(out or folder())
-    day = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc)
-    paths = {g: Path(str(_stem(out, g, day)) + ".csv.gz") for g in GRIDS}
-    missing = [g for g, path in paths.items() if not whole(path)]
+    paths = paths_for(date, out)
+    if not all(settled(path) for path in paths.values()):
+        fetch(date, out)
+    missing = [g for g, path in paths.items() if not settled(path)]
     if missing:
         print(f"Building the record of the power grid's pitch on {date}, once per date: 4 to 10 minutes", flush=True)
     with tempfile.TemporaryFile() as wrong:
@@ -135,7 +199,7 @@ def logs_for(date, out=None):
             wrong.seek(0)
             last = wrong.read().decode(errors="replace").strip().splitlines()[-1:]
             raise OSError(f"no record of the power grid could be had ({''.join(last) or 'no reason given'})")
-    return {g: path if path.exists() else None for g, path in paths.items()}
+    return {g: path if path.exists() and not empty(path) else None for g, path in paths.items()}
 
 
 if __name__ == "__main__":

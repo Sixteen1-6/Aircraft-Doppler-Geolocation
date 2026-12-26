@@ -30,10 +30,10 @@ def gh(*args):
     return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
 
 
-def stored(year):
-    """The files of a year's release that are completely uploaded: name -> size and SHA-256."""
+def stored(tag):
+    """The files of a release that are completely uploaded: name -> size and SHA-256."""
     releases = json.loads(gh("api", f"repos/{REPO}/releases?per_page=100"))
-    release = next((r["id"] for r in releases if r["tag_name"] == packed.tag(str(year))), None)
+    release = next((r["id"] for r in releases if r["tag_name"] == tag), None)
     out, page = {}, 1
     while release:
         assets = json.loads(gh("api", f"repos/{REPO}/releases/{release}/assets?per_page=100&page={page}"))
@@ -48,7 +48,7 @@ def stored(year):
 def missing(first, last, per_job):
     """The days from first to last that aren't stored, in groups of per_job."""
     first, last = dt.date.fromisoformat(first), dt.date.fromisoformat(last)
-    have = {name for year in range(first.year, last.year + 1) for name in stored(year)}
+    have = {name for year in range(first.year, last.year + 1) for name in stored(packed.tag(str(year)))}
     days = [(first + dt.timedelta(days=k)).isoformat() for k in range((last - first).days + 1)]
     days = [d for d in days if f"{d}.zip" not in have]
     return [" ".join(days[i:i + per_job]) for i in range(0, len(days), per_job)]
@@ -74,7 +74,7 @@ def make(date, upload):
 
 def index():
     rows = [(name.removesuffix(".zip"), size, sha, packed.url(name.removesuffix(".zip")))
-            for year in (2025, 2026) for name, (size, sha) in sorted(stored(year).items())]
+            for year in (2025, 2026) for name, (size, sha) in sorted(stored(packed.tag(str(year))).items())]
     with open(HERE / "index.csv", "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(("date", "bytes", "sha256", "url"))

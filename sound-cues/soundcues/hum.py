@@ -15,6 +15,8 @@ MIN_LEAD = 1.5            # PROTOCOL.md: fixed before the Eastern and Western lo
 TOLERANCE_S = 15          # the search allows for as much (hints.py)
 CHANCE_WRONG = 0.06       # 2 of the 35 starts it gave in the blind test were farther off, by less than a minute. A long
                           # lead makes that no rarer: it is the lead over starts that are more than a minute away
+UNSURE = 2.0              # below this lead right starts are so rare that luck makes about 3 in 10 of all starts
+CHANCE_UNSURE = 0.3       # (PROTOCOL.md, "The packed days")
 MIN_FRAMES = 10           # about 2 minutes of sound: less can't hold enough of the grid's wander
 # Where each grid serves homes, drawn generously because the grids overlap at their borders:
 # south, north, west, east.
@@ -32,7 +34,8 @@ def decide(matches, day0):
     if out["status"] == "dated":
         out.update(grid=grid, start_s=m.start_unix - day0, tolerance_s=TOLERANCE_S, area=AREAS[grid],
                    start_utc=dt.datetime.fromtimestamp(m.start_unix, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   chance_wrong=CHANCE_WRONG, recorder_clock_ppm=round(m.clock_ppm))
+                   chance_wrong=CHANCE_WRONG if lead >= UNSURE else CHANCE_UNSURE,
+                   recorder_clock_ppm=round(m.clock_ppm))
     out["grids"] = {g: {"score": round(q.score, 2), "lead": round(q.lead, 2), "log_covers": round(q.covered, 2)}
                     for g, q in matches.items()}
     return out

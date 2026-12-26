@@ -1,12 +1,21 @@
 """Unit tests without downloads. The hum tests use a real grid log (seismic-enf/results) and noise: a made-up sound is
 fine for checking the arithmetic, but says nothing about how often real clips can be dated."""
+import csv
+import http.client
+import io
 import json
+import shutil
 import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import wave
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -89,6 +98,8 @@ def test_the_decision_needs_a_lead_over_every_grid():
     assert far["start_s"] == 100
     assert far["lead"] == 4
     assert far["tolerance_s"] == hints.TOLERANCE and far["chance_wrong"] == 0.06       # the blind test's 2 of 35
+    near = hum.decide({"US-EAST": m(6.2, 4), "US-WEST": m(4.5, 0.2)}, 1_000_000)
+    assert near["status"] == "dated" and near["chance_wrong"] == 0.3       # luck makes about 3 in 10 of these
     close = hum.decide({"US-EAST": m(6, 2), "US-WEST": m(5, 0.2)}, 1_000_000)
     assert close["status"] == "not dated"
     assert "start_s" not in close
@@ -211,6 +222,7 @@ def test_a_hint_that_fails_is_left_out(monkeypatch, tmp_path):
 def test_a_hint_that_takes_too_long_is_left_out(monkeypatch, tmp_path):
     """The search goes on, and what was still running is stopped. A log that was finished is used, and stays."""
     begun, start, finished = [], subprocess.Popen, set()
+    monkeypatch.setattr(gridlog, "fetch", lambda date, out: False)
 
     def slow(command, **k):
         for grid in set(command) & set(gridlog.GRIDS):
@@ -315,6 +327,230 @@ def test_a_good_log_is_kept_though_a_station_failed(centre, tmp_path):
 
 
 @pytest.fixture
+def pack(monkeypatch, tmp_path):
+    """hum-data/pack.py, with a stand-in for GitHub: what is uploaded lands in a folder and is downloaded from there."""
+    monkeypatch.setattr(sys, "path", [str(ROOT.parent / "hum-data"), *sys.path])
+    import pack
+
+    def gh(*args):
+        assert args[:2] == ("release", "upload")
+        for file in args[3:args.index("--clobber")]:
+            pack.stored_here.append(f"{args[2]}/{Path(file).name}")
+            (tmp_path / "github" / args[2]).mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, tmp_path / "github" / args[2])
+
+    def urlopen(url, **k):
+        file = tmp_path / "github" / "/".join(url.split("/")[-2:])
+        if not file.exists():
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return open(file, "rb")
+
+    pack.stored_here = []
+    monkeypatch.setattr(pack, "gh", gh)
+    monkeypatch.setattr(pack, "DAYS", tmp_path / "days")
+    monkeypatch.setattr(pack, "ProcessPoolExecutor", lambda n: ThreadPoolExecutor(1))
+    monkeypatch.setattr(pack, "time", SimpleNamespace(time=time.time, sleep=lambda s: pack.slept.append(round(s))))
+    pack.slept = []
+    monkeypatch.setattr(gridlog.urllib.request, "urlopen", urlopen)
+    return pack
+
+
+def test_a_packed_day_gives_the_logs_that_were_packed(centre, pack, monkeypatch, tmp_path):
+    """Two grids have a record, on the third no station carries a hum. Nothing is asked for a second time."""
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: [] if grid == "US-TEXAS" else every(grid, *a, **k))
+    assert pack.make(["2025-12-31", "2026-01-01"], True, 1) == []
+    assert pack.stored_here == [f"hum-{d[:4]}/{d}{end}" for d in ("2025-12-31", "2026-01-01")
+                                for end in (".tracks.zip", ".zip")]
+    assert not list((tmp_path / "days").iterdir())                 # deleted once it is stored
+    centre.asked.clear()
+    monkeypatch.setattr(gridlog.subprocess, "Popen", lambda *a, **k: pytest.fail("a log was built"))
+    out = tmp_path / "data"
+    out.mkdir()
+    for _ in range(2):
+        logs = gridlog.logs_for("2025-12-31", out)
+        assert logs["US-TEXAS"] is None and all(gridlog.whole(logs[g]) for g in ("US-EAST", "US-WEST"))
+    assert not centre.asked and not list(out.glob("*.zip"))
+
+
+def test_a_record_without_a_single_second_is_left_out(centre, pack, monkeypatch, tmp_path):
+    """On some days no two stations agree in Texas. The other two grids are used, and the answer names the third."""
+    build = enf.consensus.build
+
+    def apart(tracks, log, known):
+        return build(tracks if len(tracks) > 3 else dict(list(tracks.items())[:1]), log, known)
+
+    monkeypatch.setattr(enf.consensus, "build", apart)
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: every(grid)[:3 if grid == "US-TEXAS" else 4])
+    assert pack.make(["2025-12-31"], True, 1) == []
+    monkeypatch.setattr(hum.humclock, "load_audio", lambda audio: np.random.default_rng(3).normal(0, 1, 2_000_000))
+    hint = hints.from_hum(Path("clip.flac"), "2025-12-31", tmp_path / "data")
+    assert "too faint" in hint.text and "The record of the Texas power grid could not be had in full" in hint.text
+    assert set(hint.facts["grids"]) == {"US-EAST", "US-WEST"} and hint.facts["incomplete"] == ["US-TEXAS"]
+
+
+def two_noisy_stations(log, seed=5):
+    """Two tracks of the same day that agree well for a quarter of it, and too little over all of it."""
+    wander, rng = np.tile(np.nan_to_num(log[1]), 8)[:86400], np.random.default_rng(seed)
+    noise = np.where(np.arange(86400) < 21600, 0.1, 1.1) * wander.std()
+    return {sid: 60 + wander + noise * np.repeat(rng.normal(0, 1, 14400), 6) for sid in ("N0.STA..HHZ", "N1.STA..HHZ")}
+
+
+def test_known_stations_may_agree_for_a_part_of_the_day(log):
+    tracks, build = two_noisy_stations(log), enf.consensus.build
+    for known in ((), ["N0.STA..HHZ"]):
+        assert not np.isfinite(build(tracks, known=known)["f"]).any()
+    f = build(tracks, known=list(tracks))["f"]
+    assert np.isfinite(f[:21600]).all() and np.isfinite(f[21600:]).mean() < 0.1
+    tracks["N1.STA..HHZ"] = tracks["N1.STA..HHZ"][::-1].copy()     # another grid's hum
+    assert not np.isfinite(build(tracks, known=list(tracks))["f"]).any()
+
+
+def test_an_empty_record_is_made_again_from_its_tracks(centre, pack, monkeypatch, tmp_path, log):
+    """Without loading anything, and only where that brings something."""
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-EAST", "US-TEXAS"))
+    gridlog.KNOWN.write_text(json.dumps({"US-TEXAS": ["N0.STA..HHZ", "N1.STA..HHZ"], "US-EAST": []}))
+    tracks, least = two_noisy_stations(log), enf.consensus.R_SEED_KNOWN
+    tracks = {sid: np.pad(tracks.get(sid, tracks["N0.STA..HHZ"]), 1800, mode="edge")
+              for sid in ("N0.STA..HHZ", "N1.STA..HHZ", "N2.STA..HHZ", "N3.STA..HHZ")}
+    monkeypatch.setattr(enf.consensus, "R_SEED_KNOWN", 0.7)
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: every(grid)[:2 if grid == "US-TEXAS" else 4])
+    monkeypatch.setattr(enf, "station_track", lambda c, t0, n: (tracks[c["sid"]], 0))
+    assert pack.make(["2025-12-31"], True, 1) == [] and record(tmp_path)["coverage"] == 0
+    centre.asked.clear()
+    assert pack.again(["2025-12-31"], True) == [] and record(tmp_path)["coverage"] == 0
+    monkeypatch.setattr(enf.consensus, "R_SEED_KNOWN", least)
+    stored = len(pack.stored_here)
+    assert pack.again(["2025-12-31"], True) == [] and len(pack.stored_here) == stored + 2
+    assert 0.25 <= record(tmp_path)["coverage"] < 0.35 and not centre.asked
+    assert pack.again(["2025-12-31"], True) == [] and len(pack.stored_here) == stored + 2
+
+
+def test_a_day_that_is_not_packed_is_built(pack, monkeypatch, tmp_path):
+    begun, start = [], subprocess.Popen
+
+    def built(command, **k):
+        begun.append(command[3])
+        return start([sys.executable, "-c", ""], **k)
+
+    monkeypatch.setattr(gridlog.subprocess, "Popen", built)
+    (tmp_path / "github" / "hum-2025").mkdir(parents=True)
+    with zipfile.ZipFile(tmp_path / "github" / "hum-2025" / "2025-01-02.zip", "w") as z:
+        z.writestr("../elsewhere.json", "{}")                      # not a file of ours
+    for date in ("2025-01-01", "2025-01-02"):
+        gridlog.logs_for(date, tmp_path)
+    assert begun == [*gridlog.GRIDS, *gridlog.GRIDS] and not (tmp_path.parent / "elsewhere.json").exists()
+
+
+def test_a_day_with_a_failure_is_not_stored(centre, pack):
+    centre.fails = lambda url: True
+    assert pack.make(["2025-12-31"], True, 2) == ["2025-12-31"] and not pack.stored_here
+    assert pack.slept == [0, 0, 60, 60]                            # one try, and three more at the end
+    centre.asked.clear()
+    assert pack.make(["2025-12-31"], True, -1) == ["2025-12-31"] and not centre.asked              # too late to begin
+
+
+def test_a_failed_download_costs_no_day(centre, pack, monkeypatch):
+    """One download fails for three of four stations, which is 3 hours without a record. Only these are asked again."""
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    holes = {"N1", "N2", "N3"}
+
+    def fails(url):
+        station = url.split("net=")[1][:2]
+        hole = "T14" in url.split("start=")[1][:13] and station in holes
+        return hole and not holes.remove(station)
+
+    centre.fails = fails
+    assert pack.make(["2025-12-31"], True, 1) == [] and len(pack.stored_here) == 2 and pack.slept == [0, 0]
+    whole = [url for url in centre.asked if "net=N0" in url]
+    assert not holes and len(whole) == len(set(whole)) == 10
+
+
+@pytest.mark.parametrize("last", ["N3", "N0"])
+def test_an_allowance_that_is_used_up_is_waited_for(centre, pack, monkeypatch, tmp_path, last):
+    """Though a good log could be made of what is there (N3), and though nothing is there but the samples (N0)."""
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    centre.fails = lambda url: not pack.slept[1:] and "T00" not in url and url.split("net=")[1][:2] >= last
+    centre.how = enf.fdsn.AllowanceUsed("yours is used up")
+    assert pack.make(["2025-12-31"], True, 2) == [] and len(pack.stored_here) == 2
+    assert len(pack.slept) == 2 and 60 <= pack.slept[1] <= 3660
+    assert record(tmp_path)["failed_downloads"] == 0
+
+
+def test_a_good_record_with_a_hole_is_stored_only_if_it_cannot_be_mended(centre, pack, monkeypatch, tmp_path):
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    centre.fails = lambda url: "net=N1" in url and "T14" in url
+    assert pack.make(["2025-12-31"], True, 1) == [] and pack.slept == [0, 0, 60, 60]
+    assert record(tmp_path)["failed_downloads"] > 0 and record(tmp_path)["coverage"] > 0.95
+
+
+def record(folder):
+    with zipfile.ZipFile(folder / "github" / "hum-2025" / "2025-12-31.zip") as day:
+        return json.loads(day.read("US-TEXAS_20251231T0000_20260101T0000.json"))
+
+
+def test_the_index_says_how_good_each_day_is(centre, pack, monkeypatch, tmp_path):
+    """A day that is in it already isn't downloaded again."""
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: [] if grid != "US-EAST" else every(grid, *a, **k))
+    monkeypatch.setattr(pack, "HERE", tmp_path)
+    monkeypatch.setattr(pack, "stored", lambda tag: {} if tag != "hum-2025" else
+                        {"2025-12-31.zip": (5, "ab"), "2025-12-31.tracks.zip": (9, "cd")})
+    pack.make(["2025-12-31"], True, 1)
+    pack.index()
+    row, = csv.DictReader(io.StringIO((tmp_path / "index.csv").read_text()))
+    assert row["date"] == "2025-12-31" and row["bytes"] == "5" and row["url"] == gridlog.url("2025-12-31")
+    assert float(row["US-EAST_covered"]) > 0.95 and row["US-EAST_stations"] == "4" and row["US-WEST_stations"] == "0"
+    before = (tmp_path / "index.csv").read_text()
+    shutil.rmtree(tmp_path / "github")
+    pack.index()
+    assert (tmp_path / "index.csv").read_text() == before
+
+
+def test_the_last_days_are_left_out(pack, monkeypatch):
+    monkeypatch.setattr(pack, "stored", lambda tag: {"2025-01-02.zip": (1, "")})
+    assert pack.missing("2025-01-01", "2025-01-05", 2) == ["2025-01-01 2025-01-04", "2025-01-03 2025-01-05"]
+    today = datetime.now(timezone.utc).date()
+    days = " ".join(pack.missing((today - timedelta(days=5)).isoformat(), today.isoformat(), 6)).split()
+    assert days == [(today - timedelta(days=k)).isoformat() for k in (5, 4, 3)]
+
+
+def test_a_lost_connection_is_not_a_missing_day(pack, monkeypatch, tmp_path):
+    """It is tried three times. If GitHub says that it has no such day, once is enough."""
+    said, asked = [ConnectionResetError(), http.client.IncompleteRead(b""), 404], []
+
+    def urlopen(url, **k):
+        asked.append(url)
+        answer = said[(len(asked) - 1) % len(said)]
+        raise urllib.error.HTTPError(url, answer, "", {}, None) if answer == 404 else answer
+
+    monkeypatch.setattr(gridlog.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(gridlog.time, "sleep", lambda s: None)
+    assert not gridlog.fetch("2025-12-31", tmp_path) and len(asked) == 3
+    said[:] = [404]
+    assert not gridlog.fetch("2025-12-31", tmp_path) and len(asked) == 4
+
+
+@pytest.mark.parametrize("refused, waits, missing", [(1, 1, 0), (3, 2, 0), (100, 6, 3)])
+def test_a_refused_upload_costs_no_day(centre, pack, monkeypatch, refused, waits, missing):
+    """The days that are finished are kept and sent again, and the others are built all the same."""
+    upload, left, dates = pack.gh, iter(range(refused)), ["2025-12-29", "2025-12-30", "2025-12-31"]
+
+    def gh(*args):
+        if next(left, None) is not None:
+            raise subprocess.CalledProcessError(1, "gh", stderr="HTTP 403: secondary rate limit")
+        upload(*args)
+
+    monkeypatch.setattr(pack, "gh", gh)
+    monkeypatch.setattr(pack, "AT_ONCE", 2)
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-TEXAS",))
+    assert pack.make(dates, True, 1) == dates[3 - missing:][:missing]
+    assert len(set(pack.stored_here)) == 2 * (3 - missing) and len([s for s in pack.slept if s]) == waits
+
+
+@pytest.fixture
 def busy(monkeypatch):
     """A data centre that answers every request with an HTTP error, and a list of the requests."""
     asked = []
@@ -332,7 +568,7 @@ def busy(monkeypatch):
 
 
 @pytest.mark.parametrize("code, after, asked, why", [
-    (429, "20000", 1, "used up until 00:00 UTC"), (429, "60", 36, "429"), (503, None, 36, "503")])
+    (429, "20000", 1, "yours is used up until"), (429, "60", 36, "429"), (503, None, 36, "503")])
 def test_a_data_centre_that_gives_nothing_more_is_left_alone(busy, code, after, asked, why):
     busy.code, busy.after = code, after
     for _ in range(20):
