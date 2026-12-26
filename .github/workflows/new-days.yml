@@ -21,7 +21,7 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  plan:                                 # the oldest and the newest day: one that is late doesn't hold up the others
+  plan:                                 # the two oldest days and the newest: one that is late doesn't hold up others
     if: github.repository == 'Sixteen1-6/Aircraft-Doppler-Geolocation'
     runs-on: ubuntu-latest
     outputs:
@@ -36,11 +36,11 @@ jobs:
           KEY: ${{ secrets.EARTHSCOPE_REFRESH_TOKEN != '' }}
         run: |
           ago() { date -u -d "$1 days ago" +%F; }
-          flights=$(python flight-data/build.py missing "$(ago 9)" "$(ago 2)" --per-job 1)
+          flights=$(python flight-data/build.py missing "$(ago 14)" "$(ago 2)" --per-job 1)
           hum=[]
-          [ "$KEY" = false ] || hum=$(python hum-data/pack.py missing "$(ago 9)" "$(ago 0)" --jobs 9)
-          echo "flights=$(jq -c '[.[0], .[-1]] | map(values) | unique' <<< "$flights")" | tee -a "$GITHUB_OUTPUT"
-          echo "hum=$(jq -r '[.[0], .[-1]] | map(values) | unique | join(" ")' <<< "$hum")" | tee -a "$GITHUB_OUTPUT"
+          [ "$KEY" = false ] || hum=$(python hum-data/pack.py missing "$(ago 14)" "$(ago 0)" --jobs 14)
+          echo "flights=$(jq -c '[.[0], .[1], .[-1]] | map(values) | unique' <<< "$flights")" | tee -a "$GITHUB_OUTPUT"
+          echo "hum=$(jq -r '[.[0], .[1], .[-1]] | map(values) | unique | join(" ")' <<< "$hum")" | tee -a "$GITHUB_OUTPUT"
           echo "key=$KEY" | tee -a "$GITHUB_OUTPUT"
 
   flights:
@@ -108,7 +108,7 @@ jobs:
       - run: pip install numpy scipy
       - name: Is a day a week late?
         run: |
-          day=$(date -u -d "9 days ago" +%F) hum=[]
+          day=$(date -u -d "10 days ago" +%F) hum=[]
           flights=$(python flight-data/build.py missing "$day" "$day")
           [ "$KEY" = false ] || hum=$(python hum-data/pack.py missing "$day" "$day")
           [ "$flights" = "[]" ] || echo "::error::The flights of $day are still missing"

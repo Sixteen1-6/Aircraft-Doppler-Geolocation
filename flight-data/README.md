@@ -65,10 +65,11 @@ aircraft["reg"][k], aircraft["type"][k], points[first:first + n]
 
 ## Adding days
 
-New days come by themselves. Every morning the workflow [`new-days.yml`](../.github/workflows/new-days.yml) stores the
-oldest and the newest of the last nine days that aren't stored yet. adsb.lol publishes a day one or two days later, and
-the workflow waits for two. A day with a hole of twenty minutes or more isn't stored: adsb.lol may have a fuller archive
-of it, and somebody should look. If a day is still missing after nine days, the run fails, once.
+New days come by themselves. Every morning the workflow [`new-days.yml`](../.github/workflows/new-days.yml) looks for
+days of the last two weeks that aren't stored, and stores the two oldest and the newest. adsb.lol publishes a day one or
+two days later, and the workflow waits for two. A day on which the flights stop for twenty minutes or more isn't stored:
+adsb.lol may have a fuller archive of it, and somebody should look. If a day is still missing after ten days, the run
+fails, once.
 
 GitHub stops such a daily workflow after 60 days without a change to the repository. Then it says so under Actions, and
 one click starts it again.

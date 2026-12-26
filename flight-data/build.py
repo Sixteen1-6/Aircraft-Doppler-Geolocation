@@ -63,11 +63,14 @@ def missing(first, last, per_job):
 
 
 def holes(times, date):
-    """The pieces of ten minutes in which there is next to nothing: less than a 50th of the middle one. On a whole day
-    the quietest piece of the night has a 20th or more."""
+    """When the archive begins or ends to have next to nothing: the ten minutes with five times more or fewer points
+    than the ten before. On days without a hole the largest such step was 3.5, on the 17 with one it was 26 or more."""
+    if not len(times):
+        return ["00:00"]
     midnight = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc).timestamp()
-    pieces = np.bincount(np.clip((times - midnight) // 600, 0, 143).astype(int), minlength=144)
-    return [f"{k // 6:02d}:{k % 6}0" for k in np.flatnonzero(pieces < np.median(pieces) / 50)]
+    pieces = 1 + np.bincount(np.clip((times - midnight) // 600, 0, 143).astype(int), minlength=144)
+    edges = 1 + np.flatnonzero(np.abs(np.diff(np.log(pieces))) > np.log(5))
+    return [f"{k // 6:02d}:{k % 6}0" for k in edges]
 
 
 def make(date, upload, wary=False):
@@ -84,7 +87,7 @@ def make(date, upload, wary=False):
         print(f"{date}: {about['with_points']:,} aircraft, {about['points']:,} points, "
               f"{file.stat().st_size / 1e6:.1f} MB in {time.time() - t0:.0f} s", flush=True)
     if wary and (gone := holes(packed.read(file)[1][:, 0], date)):
-        raise Holes(f"no flights in {len(gone)} pieces of ten minutes, the first from {gone[0]}, so it isn't stored")
+        raise Holes(f"hardly any flights for a while, before or after {' and '.join(gone[:4])}, so it isn't stored")
     if upload:
         gh("release", "upload", packed.tag(date), str(file), "--clobber", "--repo", REPO)
         file.unlink()

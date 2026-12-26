@@ -165,10 +165,13 @@ def test_days_that_are_kept_under_another_name(tmp_path, monkeypatch):
         assert [p.name for p in adsb.parts(date)] == [f"{tag}.tar.aa"]
 
 
-def test_hours_without_flights_are_seen(monkeypatch):
-    """The nights of 720 days are never quieter than a 20th of the middle, and holes are empty."""
+@pytest.mark.parametrize("gone, edges", [((11, 11.4), ["11:00", "11:20"]), ((0, 18), ["18:00"]), ((0, 0), []),
+                                         ((15.5, 24), ["15:30"]), ((0, 24), ["00:00"])])
+def test_hours_without_flights_are_seen(monkeypatch, gone, edges):
+    """Also if they are most of the day. A quiet night is no hole."""
     monkeypatch.syspath_prepend(str(packed.FOLDER.parent))
     import build
-    night = np.concatenate([MIDNIGHT + 600 * k + np.linspace(0, 599, 60 if 50 < k < 70 else 1000) for k in range(144)])
-    assert build.holes(night, DATE) == []
-    assert build.holes(night[(night < MIDNIGHT + 39600) | (night > MIDNIGHT + 41000)], DATE) == ["11:00", "11:10"]
+    many = 1000 + 960 * np.cos(np.arange(144) / 144 * 2 * np.pi)
+    hour = np.concatenate([k / 6 + np.linspace(0, .16, int(n)) for k, n in enumerate(many)])
+    left = hour[(hour < gone[0]) | (hour >= gone[1])]
+    assert build.holes(MIDNIGHT + 3600 * left, DATE) == edges
