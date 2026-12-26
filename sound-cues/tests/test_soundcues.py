@@ -486,15 +486,25 @@ def test_a_good_record_with_a_hole_is_stored_only_if_it_cannot_be_mended(centre,
     assert record(tmp_path)["failed_downloads"] > 0 and record(tmp_path)["coverage"] > 0.95
 
 
-def test_a_day_is_stored_when_its_three_grids_are_joined(centre, pack):
-    """Each grid is built by itself. A day that lacks one isn't stored."""
-    centre.fails, centre.how = lambda url: "T00" not in url, enf.fdsn.AllowanceUsed("yours is used up")
-    assert not pack.one("2025-12-31", "US-TEXAS")
-    centre.fails = lambda url: False
-    assert pack.one("2025-12-31", "US-EAST") and pack.one("2025-12-31", "US-WEST")
-    assert pack.join(["2025-12-31"], True) == ["2025-12-31"] and not pack.stored_here
-    assert pack.one("2025-12-31", "US-TEXAS")
-    assert pack.join(["2025-12-30", "2025-12-31"], True) == ["2025-12-30"] and len(pack.stored_here) == 2
+@pytest.mark.parametrize("thin, late, stored", [((), 9, 2), (("US-TEXAS",), 9, 2), (("US-TEXAS",), 1e6, 0),
+                                                (("US-EAST",), 9, 0)])
+def test_a_thin_day_is_not_stored_by_itself(centre, pack, monkeypatch, thin, late, stored):
+    """These grids' stations have sent their first hours only. In Texas that counts once nothing more is waited for."""
+    def channels(grid, *a, **k):
+        return [dict(c, sid=f"{grid[-2:]}{c['sid']}", dataselect=f"http://x/{grid}") for c in every(grid)]
+
+    every, get = enf.channels_for, enf.fdsn._get
+    monkeypatch.setattr(enf, "channels_for", channels)
+    monkeypatch.setattr(enf.fdsn, "_get", lambda url, **k: b"" if any(g in url for g in thin) and "T0" not in url
+                        else get(url, **k))
+    monkeypatch.setattr(pack, "LATE", late)
+    left = pack.make(["2025-12-31"], True, 1, wary=True)
+    assert len(pack.stored_here) == stored and left == ([] if stored else ["2025-12-31"])
+
+
+def test_a_day_without_any_station_is_not_stored_by_itself(centre, pack, monkeypatch):
+    monkeypatch.setattr(enf, "channels_for", lambda *a, **k: [])
+    assert pack.make(["2025-12-31"], True, 1, wary=True) == ["2025-12-31"] and not pack.stored_here
 
 
 def record(folder):

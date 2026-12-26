@@ -25,7 +25,7 @@ it at any time.
 
 On some days adsb.lol itself recorded nothing for hours. A recording from such a stretch can't be located, with these
 files or with the whole archive. Every day up to 22 December 2026 was compared with the days around it, ten minutes at a
-time (UTC). Later days are stored without that:
+time (UTC). Later days are only looked through for holes, before they are stored:
 
 | When | What is there |
 | --- | --- |
@@ -65,9 +65,10 @@ aircraft["reg"][k], aircraft["type"][k], points[first:first + n]
 
 ## Adding days
 
-New days come by themselves. Every morning the workflow [`new-days.yml`](../.github/workflows/new-days.yml) looks for
-days of the last two weeks that aren't stored, and stores up to two of them. adsb.lol publishes a day one or two days
-later, and the workflow waits for two. If a day is still missing a week after that, its run fails, once.
+New days come by themselves. Every morning the workflow [`new-days.yml`](../.github/workflows/new-days.yml) stores the
+oldest and the newest of the last nine days that aren't stored yet. adsb.lol publishes a day one or two days later, and
+the workflow waits for two. A day with a hole of twenty minutes or more isn't stored: adsb.lol may have a fuller archive
+of it, and somebody should look. If a day is still missing after nine days, the run fails, once.
 
 GitHub stops such a daily workflow after 60 days without a change to the repository. Then it says so under Actions, and
 one click starts it again.

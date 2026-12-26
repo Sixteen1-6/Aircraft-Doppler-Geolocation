@@ -107,8 +107,7 @@ can be deleted afterwards. If you give a start and the recording may run past mi
 well, and every such run takes up to 3 GB of memory.
 
 **The hum adds a quarter of a minute.** It is compared with how the pitch of the three power grids wandered on that day.
-Nearly every day since January 2025 comes packed from [`hum-data/`](hum-data/), 2 MB. New days are there after three
-days.
+Nearly every day since January 2025 comes packed from [`hum-data/`](hum-data/), 2 MB.
 
 **For any other day the hum makes the first run up to 10 minutes longer.** The pitch is then worked out here, from the
 public records of some 40 seismometers. **That downloads about 1.2 GB for each new date,** beside the flights, and leaves

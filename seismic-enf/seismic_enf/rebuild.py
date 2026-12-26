@@ -107,7 +107,8 @@ def probe_one(ch, t0, seconds):
 def probe(chans, t0, seconds=600, workers=6, log=print, max_channels=1200):
     """Probe every channel. Returns all results, best first. They are cached, except where a download failed: such a
     channel is asked again the next time."""
-    p = os.path.join(cache_dir(), f"probed_{_ckey(fdsn.iso(t0), seconds, len(chans), max_channels)}.json")
+    these = _ckey(fdsn.iso(t0), seconds, max_channels, *sorted(c["sid"] for c in chans))
+    p = os.path.join(cache_dir(), f"probed_{these}.json")
     res = []
     if os.path.exists(p):
         with open(p) as fh:

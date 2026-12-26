@@ -3,9 +3,7 @@ and hum-data.yml run this on GitHub's machines; the days that are stored already
 and started again.
 
     python hum-data/pack.py missing 2025-01-01 2025-12-31 [--jobs 6]    the days not stored yet, as JSON, shared out
-    python hum-data/pack.py make 2025-07-12 ... [--upload] [--hours 5]  build days, and store them
-    python hum-data/pack.py grid 2025-07-12 US-EAST                     build one grid's record of a day, 0.5 GB at most
-    python hum-data/pack.py join 2025-07-12 ... [--upload]              store days whose three records are there
+    python hum-data/pack.py make 2025-07-12 ... [--upload] [--hours 5]  build days, and store them (--wary: good ones)
     python hum-data/pack.py again 2025-01-30 ... [--upload]             make empty records again from the stored tracks
     python hum-data/pack.py index                                       write index.csv from what is stored
 
@@ -42,6 +40,7 @@ REPO = packed.HOME.removeprefix("https://github.com/")
 AT_ONCE = 10                                      # days uploaded together: GitHub counts the calls
 TRIES = 3
 SETTLES = 3                                       # days after which a day's data is taken to be complete
+LATE = 9                                          # days after which nothing more is waited for (new-days.yml)
 
 
 def tag(date):
@@ -79,12 +78,12 @@ def full_hour():
     return 3660 - time.time() % 3600
 
 
-def settle(grids, date, until, last, only=gridlog.GRIDS):
-    """Builds the logs of a day, or those of `only`, in the pool `grids`. Returns whether all are there. If the
-    account's hourly allowance is used up, it goes on in the next hour, but not after `until`. If a download failed, the
-    day has to wait for its `last` turn. Then it is asked for a few times more, and a good log counts though something
-    is still missing in it. What was loaded is kept, so another try asks only for the rest."""
-    paths, wait = {grid: path for grid, path in gridlog.paths_for(date, DAYS).items() if grid in only}, 0
+def settle(grids, date, until, last):
+    """Builds the logs of a day in the pool `grids`. Returns whether all are there. If the account's hourly allowance
+    is used up, it goes on in the next hour, but not after `until`. If a download failed, the day has to wait for its
+    `last` turn. Then it is asked for a few times more, and a good log counts though something is still missing in it.
+    What was loaded is kept, so another try asks only for the rest."""
+    paths, wait = gridlog.paths_for(date, DAYS), 0
     try:
         for _ in range(TRIES):
             if time.time() + wait > until:
@@ -105,6 +104,15 @@ def settle(grids, date, until, last, only=gridlog.GRIDS):
     except Exception:                                 # one bad day must not stop the others
         traceback.print_exc()
     return last and all(gridlog.settled(path) for path in paths.values())
+
+
+def sound(date):
+    """Whether the records of a day may be stored without anybody looking at them. In the East and the West they were
+    good on each of the first 721 days, so anything less is a fault. In Texas they weren't on one day in eight of 2026,
+    but such a day waits until it is LATE, because stations may still send."""
+    late = (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(date)).days >= LATE
+    return all(gridlog.good(path) or (grid == "US-TEXAS" and late and path.exists())
+               for grid, path in gridlog.paths_for(date, DAYS).items())
 
 
 def pack(date):
@@ -148,16 +156,19 @@ def store(files):
     return []
 
 
-def make(dates, upload, hours):
+def make(dates, upload, hours, wary=False):
     """Builds and stores the days, and begins none after so many hours. What failed is tried once more at the end.
-    Returns the days that are still missing."""
-    until, left, done = time.time() + hours * 3600, dates, []
+    If `wary`, only days that are sound() are stored. Returns the days that are still missing."""
+    until, left, done, doubtful = time.time() + hours * 3600, dates, [], []
     DAYS.mkdir(exist_ok=True)
     with ProcessPoolExecutor(os.cpu_count()) as grids, ThreadPoolExecutor(2) as days:      # two at once keep it busy
         for last in (False, True):
             failed, turn = [], partial(settle, grids, until=until, last=last)
             for date, there in zip(left, days.map(turn, left), strict=True):
-                if there:
+                if there and wary and not sound(date):
+                    print(f"{date}: something is missing in it, so it isn't stored", flush=True)
+                    doubtful.append(date)
+                elif there:
                     done.append(pack(date))
                 else:
                     failed.append(date)
@@ -166,22 +177,7 @@ def make(dates, upload, hours):
             left = failed
     if upload and done:
         left += [records.stem for records, _ in store(done)]
-    return left
-
-
-def one(date, grid):
-    """Builds the record of one grid, on a machine of its own because of the allowance. Returns whether it is there."""
-    DAYS.mkdir(exist_ok=True)
-    with ProcessPoolExecutor(1) as grids:
-        return settle(grids, date, time.time() + 1200, last=True, only=[grid])
-
-
-def join(dates, upload):
-    """Stores the days whose three records are there. Returns the others."""
-    whole = [date for date in dates if all(map(gridlog.settled, gridlog.paths_for(date, DAYS).values()))]
-    files = [pack(date) for date in whole]
-    refused = [records.stem for records, _ in store(files)] if upload and files else []
-    return [date for date in dates if date not in whole or date in refused]
+    return left + doubtful
 
 
 def again(dates, upload):
@@ -245,29 +241,18 @@ def main():
     p.add_argument("dates", nargs="+")
     p.add_argument("--upload", action="store_true")
     p.add_argument("--hours", type=float, default=1e6, help="begin no day after so many hours")
-    p = sub.add_parser("grid")
-    p.add_argument("date")
-    p.add_argument("grid", choices=gridlog.GRIDS)
-    for name in ("join", "again"):
-        p = sub.add_parser(name)
-        p.add_argument("dates", nargs="+")
-        p.add_argument("--upload", action="store_true")
+    p.add_argument("--wary", action="store_true", help="leave out days in whose records something is missing")
+    p = sub.add_parser("again")
+    p.add_argument("dates", nargs="+")
+    p.add_argument("--upload", action="store_true")
     sub.add_parser("index")
     a = ap.parse_args()
     if a.do == "missing":
         print(json.dumps(missing(a.first, a.last, a.jobs)))
     elif a.do == "index":
         index()
-    elif a.do == "grid":
-        if not one(a.date, a.grid):
-            sys.exit(f"still missing: {a.grid} on {a.date}")
-    else:
-        if a.do == "make":
-            left = make(a.dates, a.upload, a.hours)
-        else:
-            left = (join if a.do == "join" else again)(a.dates, a.upload)
-        if left:
-            sys.exit(f"still missing: {' '.join(left)}")
+    elif left := again(a.dates, a.upload) if a.do == "again" else make(a.dates, a.upload, a.hours, a.wary):
+        sys.exit(f"still missing: {' '.join(left)}")
 
 
 if __name__ == "__main__":

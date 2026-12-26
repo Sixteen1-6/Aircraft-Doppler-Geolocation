@@ -163,3 +163,12 @@ def test_days_that_are_kept_under_another_name(tmp_path, monkeypatch):
                       ("2026-04-02", "v2026.04.02-planes-readsb-staging-0")):
         adsb.fetch(date, archive=True)
         assert [p.name for p in adsb.parts(date)] == [f"{tag}.tar.aa"]
+
+
+def test_hours_without_flights_are_seen(monkeypatch):
+    """The nights of 720 days are never quieter than a 20th of the middle, and holes are empty."""
+    monkeypatch.syspath_prepend(str(packed.FOLDER.parent))
+    import build
+    night = np.concatenate([MIDNIGHT + 600 * k + np.linspace(0, 599, 60 if 50 < k < 70 else 1000) for k in range(144)])
+    assert build.holes(night, DATE) == []
+    assert build.holes(night[(night < MIDNIGHT + 39600) | (night > MIDNIGHT + 41000)], DATE) == ["11:00", "11:10"]

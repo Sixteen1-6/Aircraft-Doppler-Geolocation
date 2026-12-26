@@ -56,14 +56,27 @@ again wouldn't bring more. For a recording from Texas in 2025 the hum will more 
 
 ## Adding days
 
-New days come by themselves. Every morning the workflow [`new-days.yml`](../.github/workflows/new-days.yml) looks for
-days of the last two weeks that aren't stored, and stores up to two of them. It leaves out the last three days, because
-some stations send their data late. It needs no account, because each grid is loaded by a job of its own, 0.5 GB at
-most. If a day is still missing six days after that, its run fails, once. GitHub stops such a daily workflow after 60
-days without a change to the repository. Then it says so under Actions, and one click starts it again.
+New days come by themselves if this repository has a key to an account at EarthScope, which asks for one [for downloads
+that recur](https://docs.earthscope.org/user-limits/). Every morning the workflow
+[`new-days.yml`](../.github/workflows/new-days.yml) stores the oldest and the newest of the last nine days that aren't
+stored yet. It leaves out the last three days, because some stations send their data late. A day in whose records
+something is missing isn't stored, except in Texas, where that is nothing new: there it only waits until the ninth day.
+If a day is still missing then, the run fails, once.
 
-For many days at once there is [`hum-data.yml`](../.github/workflows/hum-data.yml). It needs somebody with a free
-account at [EarthScope](https://www.earthscope.org/user), which raises the limit to 1 TiB a day:
+An account is [free](https://www.earthscope.org/user). To give the key, once, on a computer with
+[uv](https://docs.astral.sh/uv/):
+
+1. `uvx --from earthscope-cli es login`, and confirm in the browser.
+2. `uvx --from earthscope-cli es user get-refresh-token` shows the key. It is as good as a password: don't send it to
+   anybody and don't put it into a file here.
+3. In the repository's *Settings*, under *Secrets and variables* and *Actions*, choose *New repository secret*. The name
+   is `EARTHSCOPE_REFRESH_TOKEN`, the value is the key. Nobody can read it there again, only the workflow gets it.
+
+`uvx --from earthscope-cli es user revoke-refresh-token` on the same computer makes it worthless. Without a key the
+workflow stores only the flights.
+
+For many days at once, or without a key, there is [`hum-data.yml`](../.github/workflows/hum-data.yml). It needs somebody
+who signs in to such an account, which raises the limit to 1 TiB a day:
 
 1. Under Actions choose *hum-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
    already, so after a failure just start it again. It leaves out the last three days, too.

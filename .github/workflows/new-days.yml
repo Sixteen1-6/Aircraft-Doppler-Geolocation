@@ -1,9 +1,9 @@
-# Stores the flights and the power grids' records of the last days in this repository's Releases, every day by itself
-# (flight-data/README.md, hum-data/README.md). It needs no account: EarthScope, where the grids' data comes from, gives
-# each internet address 1 GiB a day, and here every grid has a job of its own that loads half of that at most.
+# Stores the last days in this repository's Releases, every morning by itself: the flights (flight-data/README.md), and
+# the power grids' records (hum-data/README.md) if this repository has a key to an account at EarthScope, where their
+# data comes from. EarthScope asks for an account for downloads that recur.
 #
-# What isn't there yet, or isn't given today, is tried again on the next days. The run fails only when a day is a week
-# late, once for each such day. Then look at the runs before it, and add the day by hand with flight-data or hum-data.
+# What isn't there yet, or has holes, isn't stored but tried again on the next days. The run fails only when a day is a
+# week late, once for each such day. Then look at it, and add it by hand with flight-data or hum-data.
 name: new-days
 
 on:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write                       # the Releases
+  contents: read
 
 concurrency: new-days                   # one at a time
 
@@ -21,29 +21,27 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  plan:
+  plan:                                 # the oldest and the newest day: one that is late doesn't hold up the others
     if: github.repository == 'Sixteen1-6/Aircraft-Doppler-Geolocation'
     runs-on: ubuntu-latest
     outputs:
       flights: ${{ steps.days.outputs.flights }}
       hum: ${{ steps.days.outputs.hum }}
+      key: ${{ steps.days.outputs.key }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install numpy scipy
-      - name: One release per year
-        run: |
-          year=$(date -u +%Y)
-          gh release view "flights-$year" > /dev/null 2>&1 || gh release create "flights-$year" --latest=false \
-            --target main --title "Flight data $year" --notes-file flight-data/RELEASE.md
-          gh release view "hum-$year" > /dev/null 2>&1 || gh release create "hum-$year" --latest=false \
-            --target main --title "Power grid records $year" --notes-file hum-data/RELEASE.md
-      - id: days                        # the oldest first, and few at once, so that visitors' searches needn't wait
+      - id: days
+        env:
+          KEY: ${{ secrets.EARTHSCOPE_REFRESH_TOKEN != '' }}
         run: |
           ago() { date -u -d "$1 days ago" +%F; }
-          flights=$(python flight-data/build.py missing "$(ago 14)" "$(ago 2)" --per-job 1)
-          hum=$(python hum-data/pack.py missing "$(ago 14)" "$(ago 0)" --jobs 14)
-          echo "flights=$(jq -c '.[:2]' <<< "$flights")" | tee -a "$GITHUB_OUTPUT"
-          echo "hum=$(jq -c '.[:2]' <<< "$hum")" | tee -a "$GITHUB_OUTPUT"
+          flights=$(python flight-data/build.py missing "$(ago 9)" "$(ago 2)" --per-job 1)
+          hum=[]
+          [ "$KEY" = false ] || hum=$(python hum-data/pack.py missing "$(ago 9)" "$(ago 0)" --jobs 9)
+          echo "flights=$(jq -c '[.[0], .[-1]] | map(values) | unique' <<< "$flights")" | tee -a "$GITHUB_OUTPUT"
+          echo "hum=$(jq -r '[.[0], .[-1]] | map(values) | unique | join(" ")' <<< "$hum")" | tee -a "$GITHUB_OUTPUT"
+          echo "key=$KEY" | tee -a "$GITHUB_OUTPUT"
 
   flights:
     needs: plan
@@ -51,64 +49,68 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     continue-on-error: true             # the next run tries again
+    permissions:
+      contents: write                   # the Releases
     strategy:
       fail-fast: false
       matrix:
         day: ${{ fromJSON(needs.plan.outputs.flights) }}
+    env:
+      DAY: ${{ matrix.day }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get install -y aria2 && pip install "numpy>=1.26"
-      - run: python flight-data/build.py make ${{ matrix.day }} --upload
-
-  grid:
-    needs: plan
-    if: needs.plan.outputs.hum != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        day: ${{ fromJSON(needs.plan.outputs.hum) }}
-        grid: [US-EAST, US-WEST, US-TEXAS]
-    steps:
-      - uses: actions/checkout@v4
-      - run: pip install numpy scipy
-      - run: python hum-data/pack.py grid ${{ matrix.day }} ${{ matrix.grid }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.day }}-${{ matrix.grid }}
-          path: hum-data/days
-          retention-days: 1
+      - run: |
+          gh release view "flights-${DAY%%-*}" > /dev/null 2>&1 || gh release create "flights-${DAY%%-*}" \
+            --latest=false --target main --title "Flight data ${DAY%%-*}" --notes-file flight-data/RELEASE.md
+          python flight-data/build.py make "$DAY" --upload --wary
 
   hum:
-    needs: [plan, grid]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.hum != '[]' }}
+    needs: plan
+    if: needs.plan.outputs.hum != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     continue-on-error: true
+    permissions:
+      contents: write
+    env:
+      DAYS: ${{ needs.plan.outputs.hum }}
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
     steps:
       - uses: actions/checkout@v4
-      - run: pip install numpy scipy
-      - uses: actions/download-artifact@v4
-        with:
-          path: hum-data/days
-          merge-multiple: true
-      - run: python hum-data/pack.py join ${{ join(fromJSON(needs.plan.outputs.hum), ' ') }} --upload
+      - run: pip install numpy scipy "earthscope-cli==1.3.0"
+      - name: One release per year
+        run: |
+          for year in $(printf '%s\n' $DAYS | cut -d- -f1 | sort -u); do
+            gh release view "hum-$year" > /dev/null 2>&1 || gh release create "hum-$year" --latest=false \
+              --target main --title "Power grid records $year" --notes-file hum-data/RELEASE.md
+          done
+      - name: Load, build and store
+        shell: bash                     # which also stops if the first part of a pipe fails
+        env:
+          ES_OAUTH2__REFRESH_TOKEN: ${{ secrets.EARTHSCOPE_REFRESH_TOKEN }}
+        run: |
+          pass=$(es user get-access-token | tr -d '[:space:]')
+          [ -n "$pass" ]
+          echo "::add-mask::$pass"
+          unset ES_OAUTH2__REFRESH_TOKEN
+          SEISMIC_ENF_TOKEN=$pass python hum-data/pack.py make $DAYS --upload --wary --hours 1
 
   late:
     needs: [plan, flights, hum]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      KEY: ${{ needs.plan.outputs.key }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install numpy scipy
       - name: Is a day a week late?
         run: |
-          day=$(date -u -d "9 days ago" +%F)
+          day=$(date -u -d "9 days ago" +%F) hum=[]
           flights=$(python flight-data/build.py missing "$day" "$day")
-          hum=$(python hum-data/pack.py missing "$day" "$day")
+          [ "$KEY" = false ] || hum=$(python hum-data/pack.py missing "$day" "$day")
           [ "$flights" = "[]" ] || echo "::error::The flights of $day are still missing"
           [ "$hum" = "[]" ] || echo "::error::The power grids' records of $day are still missing"
           [ "$flights$hum" = "[][]" ]

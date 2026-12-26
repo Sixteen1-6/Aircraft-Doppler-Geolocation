@@ -75,6 +75,12 @@ def _good(meta):
     return all(meta[k] >= v for k, v in GOOD.items())
 
 
+def good(path):
+    """Whether the log is there and covers nearly the whole day, with stations enough."""
+    meta = Path(str(path).removesuffix(".csv.gz") + ".json")
+    return path.exists() and meta.exists() and _good(json.loads(meta.read_text()))
+
+
 def _answers(service):
     """Whether a data centre can be reached from here. One that can't costs minutes per station in timeouts."""
     try:
