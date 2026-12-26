@@ -106,13 +106,19 @@ def settle(grids, date, until, last):
     return last and all(gridlog.settled(path) for path in paths.values())
 
 
-def sound(date):
-    """Whether the records of a day may be stored without anybody looking at them. In the East and the West they were
+def faults(date):
+    """Why the records of a day shouldn't be stored without anybody looking at them. In the East and the West they were
     good on each of the first 721 days, so anything less is a fault. In Texas they weren't on one day in eight of 2026,
     but such a day waits until it is LATE, because stations may still send."""
     late = (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(date)).days >= LATE
-    return all(gridlog.good(path) or (grid == "US-TEXAS" and late and path.exists())
-               for grid, path in gridlog.paths_for(date, DAYS).items())
+    out = []
+    for grid, path in gridlog.paths_for(date, DAYS).items():
+        if not path.exists():
+            out.append(f"{grid} has no record")
+        elif not gridlog.good(path) and not (grid == "US-TEXAS" and late):
+            meta = json.loads(Path(str(path).removesuffix(".csv.gz") + ".json").read_text())
+            out.append(f"{grid} covers {100 * meta['coverage']:.0f} % with {meta['median_stations']:g} stations")
+    return out
 
 
 def pack(date):
@@ -158,15 +164,15 @@ def store(files):
 
 def make(dates, upload, hours, wary=False):
     """Builds and stores the days, and begins none after so many hours. What failed is tried once more at the end.
-    If `wary`, only days that are sound() are stored. Returns the days that are still missing."""
+    If `wary`, a day with faults() isn't stored. Returns the days that are still missing."""
     until, left, done, doubtful = time.time() + hours * 3600, dates, [], []
     DAYS.mkdir(exist_ok=True)
     with ProcessPoolExecutor(os.cpu_count()) as grids, ThreadPoolExecutor(2) as days:      # two at once keep it busy
         for last in (False, True):
             failed, turn = [], partial(settle, grids, until=until, last=last)
             for date, there in zip(left, days.map(turn, left), strict=True):
-                if there and wary and not sound(date):
-                    print(f"{date}: something is missing in it, so it isn't stored", flush=True)
+                if there and wary and (why := faults(date)):
+                    print(f"{date} isn't stored, at least not yet: {', '.join(why)}", flush=True)
                     doubtful.append(date)
                 elif there:
                     done.append(pack(date))
