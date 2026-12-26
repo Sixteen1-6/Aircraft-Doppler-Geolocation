@@ -42,6 +42,8 @@ def test_the_pass_is_found(picture):
     assert first.t == pytest.approx(PASS, abs=6) and first.fall == pytest.approx(60 ** 2 / 900, rel=0.35)
     assert first.false_finds < 0.01
     assert first.spacing == pytest.approx(80, rel=0.2)
+    multiple = listen.LOW * np.exp(first.notes[:3, 0] * BIN) / 80                    # its three clearest notes
+    assert np.abs(np.log(multiple / np.round(multiple))).max() < 4 * BIN and np.round(multiple).min() >= 1
     heard = np.flatnonzero(first.strength)
     assert heard[0] < lines.SIDE < heard[-1] and np.all(np.diff(first.level[lines.SIDE - 15:lines.SIDE + 15]) < 1.5)
 

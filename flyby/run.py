@@ -120,12 +120,13 @@ class Search:
     def __init__(self, day, land, heard, length, cores):
         self.day, self.length, self.cores, self.found, self.also = day, length, cores, {}, {}
         self.lines, self.kept = heard[:lines.MOST], min(1.0, lines.MOST / len(heard))
-        kind = np.array([engines.kind_of(str(t), str(s)) for t, s in zip(day.type, day.shape)], np.int8)[day.plane]
+        kinds = np.array([engines.kind_of(str(t), str(s)) for t, s in zip(day.type, day.shape)])
+        kind = match.numbered(day, kinds)
         self.sky = match.Sky(day.flight, day.t, day.y, day.x, day.h, day.vy, day.vx, day.vz, day.order, day.cell_start,
                              day.cell_t, land, kind)
-        self.notes = match.engine_worth(day, kind)
-        self.tables = match.worth(match.luck(day, self.sky, match.as_arrays(self.lines)),
-                                  np.diff(match.stretches(length)).sum(), self.kept)
+        seconds, pitches = match.luck(day, self.sky, match.as_arrays(self.lines))
+        self.notes = match.note_tables(day, kinds, kind, self.lines, pitches)
+        self.tables = match.worth(seconds, np.diff(match.stretches(length)).sum(), self.kept)
 
     def places(self, windows, need, parts):
         """The best places for the starts in the windows, best first, in each of these _parts(): {name: Places}. need:

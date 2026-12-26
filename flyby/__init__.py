@@ -14,6 +14,7 @@ The steps, one module each, in the order they run:
     files     several files from one phone or recorder: when each began, as one recording with holes
     lines     the fly-overs in that picture, one falling line each
     engines   what the note tells about the engine: four cylinders, six, or a turboprop
+    notes     does it sound like that aircraft? The notes that are heard, and those that each type makes
     match     how well a plane's curve fits a line, and how often luck fits as well
     area      where to look, if that is known: in a state, or between two latitudes and longitudes
     sweep     every plane at every spot of the country: where do several curves fit at once?
@@ -32,7 +33,7 @@ from pathlib import Path
 
 import numba
 
-VERSION = "4.6"
+VERSION = "4.6+notes"
 
 # threads that wait for each other sleep instead of spinning: much faster when something else runs on the computer too
 os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")

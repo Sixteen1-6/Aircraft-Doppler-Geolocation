@@ -133,7 +133,7 @@ def _judge(sky, heard, tables, notes, j, i, y, x, ear, begin, turn, pitch, when,
             if value > top:
                 top, s, note, best = value, s_q, note_q, q
         value = math.log(total)
-    value += chance + match.note_worth(notes, sky.kind[sky.flight[i]], heard.spacing[j], note)
+    value += chance + match.note_worth(notes, sky.kind[sky.flight[i]], j, heard.spacing[j], note)
     return value, chance, s, note, best
 
 
