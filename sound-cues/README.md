@@ -24,8 +24,8 @@ python -m soundcues.hum recording.flac 2024-04-06
 
 The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the
 chance that the start is farther off than that, and the grid with the area it serves. The first run for a day gets the
-three grid logs and keeps them in `$FLYOVER_DATA/gridlog`. For nearly every day since January 2025 they are a download
-of 2 MB ([`hum-data/`](../hum-data/README.md)). For any other day it builds them: about 3 minutes each when the stations
+three grid logs and keeps them in `$FLYOVER_DATA/gridlog`. For nearly every day of 2025 and 2026 they are a download of
+2 MB ([`hum-data/`](../hum-data/README.md)). For any other day it builds them: about 3 minutes each when the stations
 that worked before still do (`stations.json`), 15 minutes or more when it has to look for others. After that a clip
 takes about 15 seconds.
 
@@ -92,7 +92,7 @@ should be heard in another file, because the one with the planes was made smalle
 | --- | --- | --- |
 | Says | when the recording began, to 15 s, and on which of the three power grids | a region that holds the place 9 times in 10 |
 | Needs | something electric near by | a file with 16,000 samples a second or more, and birds |
-| Asks the network for | the day's pitch of the power grids, packed for nearly every day since January 2025 ([2 MB](../hum-data/README.md)). For any other day the ground motion at some 40 public seismometers (about 1.2 GB, once) | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
+| Asks the network for | the day's pitch of the power grids, packed for nearly every day of 2025 and 2026 ([2 MB](../hum-data/README.md)). For any other day the ground motion at some 40 public seismometers (about 1.2 GB, once) | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
 | Takes | 15 s; up to 10 minutes more for a date that isn't packed | 40 s for an hour of sound with four processor cores; 3 minutes more to set up the first time |
 
 Both are heard while the search listens for planes, so an hour of sound with both takes about 3 minutes in all, once

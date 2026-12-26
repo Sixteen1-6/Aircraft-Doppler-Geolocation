@@ -29,9 +29,9 @@ to be set or looked at in between. A state or an area makes the answer surer, be
 was given may be wrong. That shows only if the right place stands out in the whole country: then the program names it.
 
 Two other sounds in the recording can help. The faint hum of the power grid can give the start to within 15 s. It is
-used unless --no-hum turns it off. For nearly every day since January 2025 it downloads 2 MB. For any other day the
-pitch of the grid has to be worked out from public seismometers, once: up to 10 minutes and 1.2 GB, which their data
-centre gives each internet address about once a day. If it gives no more, if that takes more than 12 minutes, or if the
+used unless --no-hum turns it off. For nearly every day of 2025 and 2026 it downloads 2 MB. For any other day the pitch
+of the grid has to be worked out from public seismometers, once: up to 10 minutes and 1.2 GB, which their data centre
+gives each internet address about once a day. If it gives no more, if that takes more than 12 minutes, or if the
 recording holds no hum that can be read, the search goes on without it. The kinds of birds give a region, but only if
 --birds asks for them: they need a file with sound up to 8 kHz (16,000 samples a second) and a bird detector of 394 MB.
 The answer names what the two said. Both can be wrong, so a place that the planes are sure of is named even if they

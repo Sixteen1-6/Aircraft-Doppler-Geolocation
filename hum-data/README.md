@@ -1,7 +1,8 @@
 # Power grid records
 
-How the pitch of the hum wandered on each day (UTC) from 1 January 2025 on, on each of the three power grids of the
-lower 48 states. `./locate` compares the hum in a recording with them, which can tell when the recording began.
+How the pitch of the hum wandered on each day (UTC) from 1 January 2025 to 22 December 2026, and on later ones as they
+are added, on each of the three power grids of the lower 48 states. `./locate` compares the hum in a recording with
+them, which can tell when the recording began.
 
 **You don't have to do anything.** `./locate` looks for the day here first and downloads it, 2 MB. A day that isn't
 stored still works: the program then makes the records itself. That loads about 1.2 GB from the archives of public
