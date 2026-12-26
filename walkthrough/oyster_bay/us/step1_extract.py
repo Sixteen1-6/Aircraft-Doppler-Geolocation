@@ -1,6 +1,6 @@
 """Step 1: keep every aircraft position over the continental US from the day's world archive.
 
-Most days of 2025 and 2026 are stored in this repository's Releases, cut to the US and packed small (flight-data/):
+Most days since January 2025 are stored in this repository's Releases, cut to the US and packed small (flight-data/):
 those take seconds. For any other day the archive is adsb.lol's globe_history release for the date (about 4 GB in two
 or more tar parts). If it is not in $WALK_DATA/adsb/<tag>/ yet, it is downloaded first (and resumed if a part is
 incomplete). Once the US positions are cached, neither the download nor the archive is needed again.

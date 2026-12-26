@@ -1,5 +1,6 @@
-"""Make the packed days and store them in this repository's Releases. The workflow flight-data.yml runs this on GitHub's
-machines; the days that are stored already are left alone, so it can be stopped and started again at any time.
+"""Make the packed days and store them in this repository's Releases. The workflows new-days.yml and flight-data.yml run
+this on GitHub's machines; the days that are stored already are left alone, so it can be stopped and started again at
+any time.
 
     python flight-data/build.py missing 2025-01-01 2025-12-31 [--per-job 8]    the days not stored yet, as JSON
     python flight-data/build.py make 2025-07-12 ... [--upload]                 pack days, and store them
@@ -24,6 +25,7 @@ from flyloc import adsb, packed
 
 HERE = Path(__file__).resolve().parent
 REPO = packed.HOME.removeprefix("https://github.com/")
+YEARS = range(2025, dt.date.today().year + 1)             # each has a release
 
 
 def gh(*args):
@@ -74,7 +76,7 @@ def make(date, upload):
 
 def index():
     rows = [(name.removesuffix(".zip"), size, sha, packed.url(name.removesuffix(".zip")))
-            for year in (2025, 2026) for name, (size, sha) in sorted(stored(packed.tag(str(year))).items())]
+            for year in YEARS for name, (size, sha) in sorted(stored(packed.tag(str(year))).items())]
     with open(HERE / "index.csv", "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(("date", "bytes", "sha256", "url"))

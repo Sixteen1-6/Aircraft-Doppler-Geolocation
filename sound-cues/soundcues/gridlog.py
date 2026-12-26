@@ -1,9 +1,9 @@
 """The three grid logs of one UTC day: downloaded if this repository has them, else built once and kept.
 
-The days of 2025 and 2026 are packed (hum-data/README.md): 2 MB instead of the 1 GB from which they were built. For any
-other day seismic-enf does it. It finds stations by listening to ten minutes of up to 1,200 of them, which takes most of
-its time. The stations that agreed on earlier days usually still do, so those are asked first (stations.json). The full
-search runs only if they give less than half of the day.
+Nearly all days since January 2025 are packed (hum-data/README.md): 2 MB instead of the 1 GB from which they were built.
+For any other day seismic-enf does it. It finds stations by listening to ten minutes of up to 1,200 of them, which takes
+most of its time. The stations that agreed on earlier days usually still do, so those are asked first (stations.json).
+The full search runs only if they give less than half of the day.
 """
 from __future__ import annotations
 

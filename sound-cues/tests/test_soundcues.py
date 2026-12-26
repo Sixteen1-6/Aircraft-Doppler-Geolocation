@@ -486,6 +486,17 @@ def test_a_good_record_with_a_hole_is_stored_only_if_it_cannot_be_mended(centre,
     assert record(tmp_path)["failed_downloads"] > 0 and record(tmp_path)["coverage"] > 0.95
 
 
+def test_a_day_is_stored_when_its_three_grids_are_joined(centre, pack):
+    """Each grid is built by itself. A day that lacks one isn't stored."""
+    centre.fails, centre.how = lambda url: "T00" not in url, enf.fdsn.AllowanceUsed("yours is used up")
+    assert not pack.one("2025-12-31", "US-TEXAS")
+    centre.fails = lambda url: False
+    assert pack.one("2025-12-31", "US-EAST") and pack.one("2025-12-31", "US-WEST")
+    assert pack.join(["2025-12-31"], True) == ["2025-12-31"] and not pack.stored_here
+    assert pack.one("2025-12-31", "US-TEXAS")
+    assert pack.join(["2025-12-30", "2025-12-31"], True) == ["2025-12-30"] and len(pack.stored_here) == 2
+
+
 def record(folder):
     with zipfile.ZipFile(folder / "github" / "hum-2025" / "2025-12-31.zip") as day:
         return json.loads(day.read("US-TEXAS_20251231T0000_20260101T0000.json"))
