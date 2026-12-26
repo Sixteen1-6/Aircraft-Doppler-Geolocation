@@ -1,0 +1,25 @@
+# Temporary, taken out before the pull request is merged: makes the records that came out empty again from the stored
+# tracks (python hum-data/pack.py again).
+name: hum-again
+
+on:
+  push:
+    branches: [claude/project-thread-cocvwp]
+    paths: [hum-data/again.txt]
+
+permissions:
+  contents: write                       # the Releases
+
+concurrency: hum-data
+
+jobs:
+  again:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install numpy scipy
+      - run: python hum-data/pack.py again $(cat hum-data/again.txt) --upload
