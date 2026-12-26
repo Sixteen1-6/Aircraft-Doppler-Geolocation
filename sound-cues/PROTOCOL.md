@@ -391,3 +391,23 @@ change is what happens when a data centre fails: until now a failed download cou
 so could spoil the log of a day. Now it is tried again the next time, unless the log is good without it (95 % of the
 day, by three stations or more). A centre that fails 12 times in a row, or says that the day's allowance is used up,
 isn't asked any more. None of the logs that the results above rest on was built again.
+
+### The packed days, and how often the clock names a time on a wrong day, 2026-12-26
+
+The logs of 721 days, 1 January 2025 to 22 December 2026, were built once and stored
+([`hum-data/`](../hum-data/README.md)). They are made by the same rule as before, with one addition. If no two stations
+agree over the whole day with r of 0.7 or more, those that agreed on other days may do so with 0.5. Every ten minutes
+still have to agree with 0.75, three times in a row. This changed 28 days, all in Texas in 2025, whose log had been
+empty. It was tried with 30 pairs of tracks that don't belong together: the highest r is 0.08, and no second of such a
+pair is let through.
+
+With so many days an auditor could measure what the estimate of 1 in 600 for a lead of 1.5 is worth. 107 practice
+recordings were compared with days on which they were not made, 4,494 searches in all. **The clock named a time 57
+times, which is 1 in 80.** 51 of the 57 lead by less than 2, the other 6 by less than 2.5. It makes no difference how
+long the recording is, or how much of the day the log of Texas covers.
+
+On their own days it named the right time for 26 of 56 practice recordings, only once with a lead under 2, and a wrong
+one for one, with a lead of 1.6. Right starts with a lead under 2 are so rare that luck, 1 in 90, makes up about 3 in 10
+of them. The command now says so: it gives a chance of 0.3 there, and 0.06 from 2 on, as before. **The mark for "dated"
+stays at 1.5.** The search doesn't rely on the hum alone, so a wrong start seldom does harm, and a mark of 2 would lose
+right ones: 1 of 16 on the development clips, 3 of 22 in pieces of 20 minutes, 4 of 13 in pieces of 15.

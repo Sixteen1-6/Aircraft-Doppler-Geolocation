@@ -55,9 +55,10 @@ Two real answers are on the page to look at: [`#example`](../site/locate/example
 | The recording and its time | no | yes, if you unlock the file while the mailbox has it | yes |
 | Where it was made | no | no, but you could search again | yes, with the private link |
 
-**The date is not a secret.** Each search downloads the flights of its day, for most days from this repository's
-Releases, and GitHub shows everyone how often each file there was downloaded. Who watches these numbers and the list of
-searches can tell which day a recording is from. They say nothing about who sent it, the time of day or the place.
+**The date is not a secret.** Each search downloads the flights of its day, and for the hum the records of the power
+grids, for most days from this repository's Releases, and GitHub shows everyone how often each file there was
+downloaded. Who watches these numbers and the list of searches can tell which day a recording is from. They say nothing
+about who sent it, the time of day or the place.
 
 Cloudflare carries the locked file and sees the address that it comes from. The mailbox keeps no address: to count each
 visitor's recordings it keeps a fingerprint that can't be followed beyond the day. It deletes a recording when its search
@@ -112,10 +113,9 @@ https in front of it; browsers lock files only on https pages or on `localhost`.
   seismometers, which takes 2 to 10 minutes. Their data centre gives each internet address a limited amount a day, and
   GitHub's computers may share theirs. After 12 minutes the search goes on with the records that are there, or without
   the hum if there are none, and the answer says so. The data centres see that a computer asks for that day. Don't keep
-  those records in GitHub's cache: its name and time would show everyone which day a visitor recorded. For a packed day,
-  of flights or of the hum, somebody who watches the Releases can tell it too: GitHub shows how often each file was
-  downloaded. What the hum changes, for better and worse, is in
-  [`sound-cues/`](../sound-cues/README.md#what-they-change). It can't date a recording that runs past midnight UTC.
+  those records in GitHub's cache: its name and time would show everyone which day a visitor recorded. What the hum
+  changes, for better and worse, is in [`sound-cues/`](../sound-cues/README.md#what-they-change). It can't date a
+  recording that runs past midnight UTC.
 - **The birds:** only if a visitor ticks them; `"birds"` for `./locate`. They sing above what is sent for the planes, so
   the page adds up to ten pieces of one minute, spread evenly over the recording, at 16,000 samples a second
   (`birds.js`; Opus at 64 kbit/s, 4.9 MB). Beside a recording of two hours there is room for six. **Speech in them can

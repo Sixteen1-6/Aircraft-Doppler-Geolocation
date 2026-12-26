@@ -22,10 +22,12 @@ pip install -r ../seismic-enf/requirements.txt        # and ffmpeg
 python -m soundcues.hum recording.flac 2024-04-06
 ```
 
-The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the chance
-that the start is farther off than that, and the grid with the area it serves. The first run for a day builds the three
-grid logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the stations that worked before still do
-(`stations.json`), 15 minutes or more when it has to look for others. After that a clip takes about 15 seconds.
+The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the
+chance that the start is farther off than that, and the grid with the area it serves. The first run for a day gets the
+three grid logs and keeps them in `$FLYOVER_DATA/gridlog`. For nearly every day of 2025 and 2026 they are a download of
+2 MB ([`hum-data/`](../hum-data/README.md)). For any other day it builds them: about 3 minutes each when the stations
+that worked before still do (`stations.json`), 15 minutes or more when it has to look for others. After that a clip
+takes about 15 seconds.
 
 ### How well it works
 
@@ -46,8 +48,11 @@ recorder's clock. So take a start from the hum to be off by more than 15 s in ab
 Until this test the command gave a chance of 1 in 1,000. That was measured on logs that can't match, so it only said how
 rarely a clip fits a wrong grid or a wrong time of day. It said nothing about a start that is a little off on the right log.
 
-A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In
-216 such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three.
+A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In 216
+such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three. With
+the packed days it asked 4,494 times about a wrong day and got 57, which is 1 in 80. Nearly all of these lead by less
+than 2, where right starts are rare. So with such a small lead the command gives a chance of 0.3 that the start is
+wrong, and otherwise 0.06.
 
 The older rule, from the research that built `seismic-enf`, follows one harmonic at a time. It dated 5 of the 24, all
 rightly; one of those five the new matcher leaves undated. Adding up faint hum is what makes the difference.
