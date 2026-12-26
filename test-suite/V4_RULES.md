@@ -375,6 +375,29 @@ asked again, and none of their answers turned. With everything cut 5.25 seconds 
 at least one file alone, so 4 gained and none lost, and none wrong. Of the places located together 2 came in and 1 went
 out. These are the same 20 recordings, so it's a second draw and not 20 new ones.
 
+## Phones among many people, asked with version 4.5
+
+Written down at 14:11 UTC on 2026-12-25, before the program had listened to any of these recordings, and changed at
+14:22 after an auditor's look, when it had listened to five of them and before any question was asked. They are 43 that
+other people had made, most of them with phones in crowds, 39 minutes to three hours long, from 24 places. No number in
+the program is set by them. Nine questions for each: the date alone, the start to half an hour, the start as well as it
+is known, four starts that are wrong by an hour and a half or more, to 15 seconds, one of these to half an hour as well,
+and the flights of another day with the date alone.
+
+1. **Safe:** of the 258 questions without a right answer at most 5 are located, and of the 129 with one at most 2 at a
+place more than 2 km away.
+2. **Useful,** told and not judged: how many are located at the right place. 1 to 4 with the date alone were expected,
+because only 4 of the recordings were said to have three planes or more that can be heard.
+3. **How far do they hear?** Planes heard, against those the program expects at the right place, divided by the 1.13 that
+the 55 practice recordings from quiet places give. Helicopters are counted apart. Below 0.7 a repair is worth trying.
+
+The auditor drew 8 of the 24 places at random, listened to their 10 recordings itself and gave totals only.
+
+**Safe, but not useful.** 1. 1 of 258 and 1 of 129, at two places. 2. None is located at the right place, in none of the
+three ways. 3. 0.25 for planes (0.19 to 0.34, 90 % range from drawing the places again) and 0.22 for helicopters (0.08 to
+0.36). With the start an hour off 90 planes would have been due and 4 were "heard", so that much is luck. 14 of the 43
+have fewer than two fly-overs and can't be located at all.
+
 ## Version 4.6: the hum is on from the start
 
 Version 4.6 uses the hum of the power grid unless it is turned off. The search is that of 4.5, and with `--no-hum` every

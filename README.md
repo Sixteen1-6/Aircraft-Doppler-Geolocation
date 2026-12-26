@@ -2,7 +2,8 @@
 
 Work out where a recording was made from the planes heard in it.
 
-**[See how it works on the website.](https://oaydas.github.io/doppler-geolocation/)**
+**[See how it works on the website](https://sixteen1-6.github.io/Aircraft-Doppler-Geolocation/), or
+[let it locate a recording of yours there](https://sixteen1-6.github.io/Aircraft-Doppler-Geolocation/locate/).**
 
 A propeller plane's pitch falls as it passes. How and when it falls depends on where you stand, and public flight data
 says where every plane was. This program takes a sound file and its date, finds the fly-overs, and searches every flight
@@ -120,6 +121,9 @@ day. The data centres see which day is asked for, never the sound. `--no-hum` av
 
 - At least two different propeller planes passing within a few kilometres, better four or more. Jets roar without a
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
+- A place away from people and music. None of 43 recordings that others had made, 36 of them with phones in crowds, could
+  be located. They hear a quarter of the planes that a recorder in a quiet place hears
+  ([more](docs/ACCURACY.md#phones-among-many-people)).
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
 - Longer is much better, up to the three hours that were tried. Of 20 recordings begun at random by day, at places the
@@ -190,7 +194,8 @@ from how version 3.3 had done on them.
 
 "Located" can be wrong too. Luck makes a place this good in up to 1 of 50 recordings that can't be located. If 17 of 100
 recordings can be, about 1 in 10 of the "located" answers is then wrong. None wrong in the blind test fits that, but
-doesn't prove it. Phones and winter are untested, and the West hardly.
+doesn't prove it. Winter is untested, and the West hardly. Phones in crowds
+[hear too little](docs/ACCURACY.md#phones-among-many-people).
 
 [`docs/ACCURACY.md`](docs/ACCURACY.md) has the whole story: how it was tested, what it takes for granted, the mistakes
 found on the way, and where every number in the code comes from.
