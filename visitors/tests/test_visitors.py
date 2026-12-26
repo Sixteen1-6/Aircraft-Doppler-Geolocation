@@ -360,6 +360,14 @@ def test_steps_can_go_on_beside_each_other():
     assert job.steps(said)["done"] == [["listen", "an hour", 4], ["hum", "noon", 6]]
 
 
+def test_a_grid_without_a_record_is_done_too(tmp_path):
+    for name in ("US-EAST_20260908T0000_20260909T0000.csv.gz", "US-EAST_20260908T0000_20260909T0000.json",
+                 "US-TEXAS_20260908T0000_20260909T0000.none", "US-WEST_20260908T0000_20260909T0000.json",
+                 "US-WEST_20260907T0000_20260908T0000.csv.gz"):
+        (tmp_path / name).touch()
+    assert job.grids(tmp_path, "2026-09-08") == 2 and job.grids(tmp_path / "none", "2026-09-08") == 0
+
+
 def test_the_visitor_hears_of_each_step(pem, program, tmp_path):
     (program / "flyby" / "report.py").write_text("LISTED = 12\n")
     (program / "flyby" / "run.py").write_text(RUN)
@@ -394,6 +402,8 @@ def test_a_search_that_fails_is_answered_too(pem, program, tmp_path):
         (program / "locate").write_text(script)
         a = job.search(tmp_path / "r", tmp_path / "data", patience=60 if "sleep" not in script else 0.5)
         assert a["outcome"] == "failed" and why in a["reason"]
+    if shutil.which("ps"):                     # the last one was stopped, and with it the search that uv had started
+        assert str(program) not in subprocess.run(["ps", "axww", "-o", "args"], capture_output=True, text=True).stdout
     shutil.rmtree(program)
     box = job.run(tmp_path / "r", tmp_path / "data").read_bytes()
     assert node("open", answer=base64.b64encode(box).decode(), reply=REPLY)["outcome"] == "failed"
