@@ -192,8 +192,9 @@ def load_tracks(path):
 
 
 def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, workers=6,
-            max_channels=1200, log=print):
-    """Grid-frequency record for `grid` over [start, end) (UTC datetimes). Writes CSV.gz + JSON."""
+            max_channels=1200, log=print, known=()):
+    """Grid-frequency record for `grid` over [start, end) (UTC datetimes). Writes CSV.gz + JSON.
+    known: stations that agreed on other days (consensus.build)."""
     s0, s1 = int(start.timestamp()), int(end.timestamp())
     t0, t1 = s0 - lead_s, s1 + lead_s
     chans = channels_for(grid, t0, t1, log)
@@ -212,21 +213,8 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
     tracks = {c["sid"]: f for c, (f, _) in zip(chosen, tr) if np.isfinite(f).mean() > 0.02}
     if not tracks:
         raise SystemExit("nothing could be had from the stations kept")
-    res = consensus.build(tracks, log)
-    body = slice(lead_s, lead_s + (s1 - s0))
-    f, cnt, spr = res["f"][body], res["n_sources"][body], res["spread_mhz"][body]
-    q = consensus.quality(cnt)
-    cov = float(np.isfinite(f).mean())
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.join(out_dir, f"{grid}_{start:%Y%m%dT%H%M}_{end:%Y%m%dT%H%M}")
-    with gzip.open(stem + ".csv.gz", "wt") as fh:
-        fh.write("time_utc,f_hz,n_sources,spread_mhz,quality\n")
-        for k in range(len(f)):
-            if np.isfinite(f[k]):
-                ts = dt.datetime.fromtimestamp(s0 + k, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                sp = "" if not np.isfinite(spr[k]) else f"{spr[k]:.2f}"
-                fh.write(f"{ts},{f[k]:.6f},{int(cnt[k])},{sp},{q[k]}\n")
-    used = {i: d for i, d in res["stations"].items() if d["windows_used"] > 0}
     # Keep the evidence: every downloaded station's 1 s hum track (float32, NaN where no line), so the record
     # can be audited or rebuilt later with consensus.build() and no download at all.
     ids = sorted(tracks)
@@ -234,29 +222,58 @@ def rebuild(grid, start, end, out_dir=".", keep=30, probe_s=600, lead_s=1800, wo
     save_tracks(stem + ".tracks.npz", t0, ids, [tracks[i] for i in ids],
                 [pos[i][0] for i in ids], [pos[i][1] for i in ids])
     meta = dict(
-        grid=grid, start=start.isoformat(), end=end.isoformat(), coverage=round(cov, 4),
-        median_stations=float(np.median(cnt)) if len(cnt) else 0.0,
+        grid=grid, start=start.isoformat(), end=end.isoformat(), coverage=0.0, median_stations=0.0,
         channels_on_grid=len(chans), channels_probed=len(probed),
-        with_hum=sum(r["score"] >= 0.5 for r in probed), kept=len(chosen), agreement_core=res["core"],
+        with_hum=sum(r["score"] >= 0.5 for r in probed), kept=len(chosen), agreement_core=[],
         failed_downloads=sum(r.get("failed", False) for r in probed) + sum(failed for _, failed in tr),
-        stations=[dict(c, **res["stations"].get(c["sid"], {})) for c in chosen],
-        networks_used=sorted({i.split(".")[0] for i in used}),
+        stations=chosen, networks_used=[],
         timing="each value is the hum frequency over an 8 s frame centred on that UTC second",
-        data="public FDSN archives via the EarthScope federated catalogue; cite each network used",
-        built=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+        data="public FDSN archives via the EarthScope federated catalogue; cite each network used", built="")
+    return stem, _write(stem, t0, tracks, known, meta, log)
+
+
+def rebuild_offline(stem, known=(), log=print):
+    """Writes the record `stem` (a path without its ending) again from its saved tracks and its JSON file, with today's
+    rules of agreement. Needs no network."""
+    with open(stem + ".json") as fh:
+        meta = json.load(fh)
+    t0, _, tracks = load_tracks(stem + ".tracks.npz")
+    return _write(stem, t0, tracks, known, meta, log)
+
+
+def _write(stem, t0, tracks, known, meta, log):
+    """Lets the stations agree on a record, and writes CSV.gz + JSON. Returns `meta` with what came out of it."""
+    res = consensus.build(tracks, log, known)
+    s0, s1 = (int(dt.datetime.fromisoformat(meta[k]).timestamp()) for k in ("start", "end"))
+    body = slice(s0 - t0, s1 - t0)
+    f, cnt, spr = res["f"][body], res["n_sources"][body], res["spread_mhz"][body]
+    q = consensus.quality(cnt)
+    with gzip.open(stem + ".csv.gz", "wt") as fh:
+        fh.write("time_utc,f_hz,n_sources,spread_mhz,quality\n")
+        for k in range(len(f)):
+            if np.isfinite(f[k]):
+                ts = dt.datetime.fromtimestamp(s0 + k, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                sp = "" if not np.isfinite(spr[k]) else f"{spr[k]:.2f}"
+                fh.write(f"{ts},{f[k]:.6f},{int(cnt[k])},{sp},{q[k]}\n")
+    used = [i for i, d in res["stations"].items() if d["windows_used"] > 0]
+    meta = dict(meta, coverage=round(float(np.isfinite(f).mean()), 4),
+                median_stations=float(np.median(cnt)) if len(cnt) else 0.0, agreement_core=res["core"],
+                stations=[dict(c, **res["stations"].get(c["sid"], {})) for c in meta["stations"]],
+                networks_used=sorted({i.split(".")[0] for i in used}),
+                built=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     with open(stem + ".json", "w") as fh:
         json.dump(meta, fh, indent=1)
-    log(f"{grid}: {cov * 100:.1f}% of seconds covered, median {meta['median_stations']:.0f} agreeing stations "
-        f"({len(used)} used) -> {stem}.csv.gz")
-    return stem, meta
+    log(f"{meta['grid']}: {meta['coverage'] * 100:.1f}% of seconds covered, median {meta['median_stations']:.0f} "
+        f"agreeing stations ({len(used)} used) -> {stem}.csv.gz")
+    return meta
 
 
-def recheck(tracks_path, record_path, log=print):
+def recheck(tracks_path, record_path, log=print, known=()):
     """Rebuild a record offline from its saved per-station tracks and compare it with the saved record.
     Needs no network: this is how a record stays checkable after the archives change or close."""
     from .compare import load
     t0, ids, tracks = load_tracks(tracks_path)
-    res = consensus.build(tracks, log)
+    res = consensus.build(tracks, log, known)
     saved = load(record_path)
     n = len(res["f"])
     got = {t0 + k: res["f"][k] for k in range(n) if np.isfinite(res["f"][k])}

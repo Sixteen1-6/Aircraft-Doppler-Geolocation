@@ -15,8 +15,9 @@ past time** (together, all of the continental US) from those stations, with no a
 2. **Probe** up to 1,200 of them with 10 minutes of data each and keep the ones whose 60, 120 or 180 Hz line
    is clear and wanders like a grid (a line pinned at exactly 60.000 Hz is local electronics, not the grid).
 3. **Download** the best 30 (one channel per station) for the whole span, plus 30 minutes either side.
-4. **Agree**: the largest group of stations that track each other becomes the core. Every station is then
-   checked against the core, in 10-minute windows, and only counts inside a run of three passing windows.
+4. **Agree**: the largest group of stations that track each other (r at least 0.7 over the whole span) becomes the
+   core. If there is none, stations that a caller names because they agreed on other days may form it with 0.5: in the
+   noise of the day even good ones fall short. Every station is then checked against the core, in 10-minute windows, and only counts inside a run of three passing windows.
    Per second, the weighted median of the agreeing stations is the answer.
 5. **Write** `GRID_start_end.csv.gz` (`time_utc,f_hz,n_sources,spread_mhz,quality`), a JSON summary, and
    `.tracks.npz`: every station's own 1 s track, so the record can be rebuilt offline with `recheck`

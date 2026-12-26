@@ -65,7 +65,7 @@ def _nothing(path):
     return Path(str(path).removesuffix(".csv.gz") + ".none")
 
 
-def _empty(path):
+def empty(path):
     """Whether no two stations agreed for a single second. Then the log is as good as it gets, but says nothing."""
     meta = Path(str(path).removesuffix(".csv.gz") + ".json")
     return meta.exists() and json.loads(meta.read_text())["coverage"] == 0
@@ -109,7 +109,7 @@ def log_for(grid, date, out=None, workers=6, log=print, strict=False):
             enf.channels_for = lambda *a, only=only, **k: _reachable(
                 [c for c in every(*a, **k) if only is None or c["sid"] in only], seen)
             try:
-                stem, meta = enf.rebuild(grid, day, end, str(out), workers=workers, log=log)
+                stem, meta = enf.rebuild(grid, day, end, str(out), workers=workers, log=log, known=known)
                 silent = sorted(centre for centre, answers in seen.items() if not answers)
                 if silent:                  # their stations were left out, which is a failed download too
                     meta.update(failed_downloads=meta["failed_downloads"] + len(silent), silent_centres=silent)
@@ -199,7 +199,7 @@ def logs_for(date, out=None):
             wrong.seek(0)
             last = wrong.read().decode(errors="replace").strip().splitlines()[-1:]
             raise OSError(f"no record of the power grid could be had ({''.join(last) or 'no reason given'})")
-    return {g: path if path.exists() and not _empty(path) else None for g, path in paths.items()}
+    return {g: path if path.exists() and not empty(path) else None for g, path in paths.items()}
 
 
 if __name__ == "__main__":

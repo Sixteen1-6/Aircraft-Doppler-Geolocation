@@ -3,6 +3,7 @@ runs this on GitHub's machines; the days that are stored already are left alone,
 
     python hum-data/pack.py missing 2025-01-01 2025-12-31 [--jobs 6]    the days not stored yet, as JSON, shared out
     python hum-data/pack.py make 2025-07-12 ... [--upload] [--hours 5]  build days, and store them
+    python hum-data/pack.py again 2025-01-30 ... [--upload]             make empty records again from the stored tracks
     python hum-data/pack.py index                                       write index.csv from what is stored
 
 A day loads about 1 GB and takes 6 minutes of one core. EarthScope gives 1 GiB a day without an account and 1 TiB with
@@ -165,6 +166,27 @@ def make(dates, upload, hours):
     return left
 
 
+def again(dates, upload):
+    """Makes the records of these days that hold nothing again, from the stored tracks and with today's rules of
+    agreement, without loading anything. Stores the days in which that brought something. Returns those that GitHub
+    refused."""
+    DAYS.mkdir(exist_ok=True)
+    done, known = [], json.loads(gridlog.KNOWN.read_text())
+    for date in dates:
+        for name in (f"{date}.zip", tracks(date)):
+            with urllib.request.urlopen(f"{gridlog.url(date).rpartition('/')[0]}/{name}", timeout=60) as r:
+                zipfile.ZipFile(io.BytesIO(r.read())).extractall(DAYS)
+        empty = {grid: str(path).removesuffix(".csv.gz") for grid, path in gridlog.paths_for(date, DAYS).items()
+                 if gridlog.empty(path)}
+        came = [gridlog.enf.rebuild_offline(stem, known[grid], log=lambda text: None)["coverage"]
+                for grid, stem in empty.items()]
+        if any(came):
+            done.append(pack(date))
+        if upload and len(done) >= AT_ONCE:
+            done = store(done)
+    return [records.stem for records, _ in (store(done) if upload and done else [])]
+
+
 def about(row):
     """A line of index.csv: what stored() says of a day, and how much of it each record covers (a share) with how many
     stations (their median)."""
@@ -205,13 +227,16 @@ def main():
     p.add_argument("dates", nargs="+")
     p.add_argument("--upload", action="store_true")
     p.add_argument("--hours", type=float, default=1e6, help="begin no day after so many hours")
+    p = sub.add_parser("again")
+    p.add_argument("dates", nargs="+")
+    p.add_argument("--upload", action="store_true")
     sub.add_parser("index")
     a = ap.parse_args()
     if a.do == "missing":
         print(json.dumps(missing(a.first, a.last, a.jobs)))
     elif a.do == "index":
         index()
-    elif left := make(a.dates, a.upload, a.hours):
+    elif left := again(a.dates, a.upload) if a.do == "again" else make(a.dates, a.upload, a.hours):
         sys.exit(f"still missing: {' '.join(left)}")
 
 

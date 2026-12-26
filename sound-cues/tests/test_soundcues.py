@@ -375,8 +375,8 @@ def test_a_record_without_a_single_second_is_left_out(centre, pack, monkeypatch,
     """On some days no two stations agree in Texas. The other two grids are used, and the answer names the third."""
     build = enf.consensus.build
 
-    def apart(tracks, log):
-        return build(tracks if len(tracks) > 3 else dict(list(tracks.items())[:1]), log)
+    def apart(tracks, log, known):
+        return build(tracks if len(tracks) > 3 else dict(list(tracks.items())[:1]), log, known)
 
     monkeypatch.setattr(enf.consensus, "build", apart)
     every = enf.channels_for
@@ -386,6 +386,44 @@ def test_a_record_without_a_single_second_is_left_out(centre, pack, monkeypatch,
     hint = hints.from_hum(Path("clip.flac"), "2025-12-31", tmp_path / "data")
     assert "too faint" in hint.text and "The record of the Texas power grid could not be had in full" in hint.text
     assert set(hint.facts["grids"]) == {"US-EAST", "US-WEST"} and hint.facts["incomplete"] == ["US-TEXAS"]
+
+
+def two_noisy_stations(log, seed=5):
+    """Two tracks of the same day that agree well for a quarter of it, and too little over all of it."""
+    wander, rng = np.tile(np.nan_to_num(log[1]), 8)[:86400], np.random.default_rng(seed)
+    noise = np.where(np.arange(86400) < 21600, 0.1, 1.1) * wander.std()
+    return {sid: 60 + wander + noise * np.repeat(rng.normal(0, 1, 14400), 6) for sid in ("N0.STA..HHZ", "N1.STA..HHZ")}
+
+
+def test_known_stations_may_agree_for_a_part_of_the_day(log):
+    tracks, build = two_noisy_stations(log), enf.consensus.build
+    for known in ((), ["N0.STA..HHZ"]):
+        assert not np.isfinite(build(tracks, known=known)["f"]).any()
+    f = build(tracks, known=list(tracks))["f"]
+    assert np.isfinite(f[:21600]).all() and np.isfinite(f[21600:]).mean() < 0.1
+    tracks["N1.STA..HHZ"] = tracks["N1.STA..HHZ"][::-1].copy()     # another grid's hum
+    assert not np.isfinite(build(tracks, known=list(tracks))["f"]).any()
+
+
+def test_an_empty_record_is_made_again_from_its_tracks(centre, pack, monkeypatch, tmp_path, log):
+    """Without loading anything, and only where that brings something."""
+    monkeypatch.setattr(gridlog, "GRIDS", ("US-EAST", "US-TEXAS"))
+    gridlog.KNOWN.write_text(json.dumps({"US-TEXAS": ["N0.STA..HHZ", "N1.STA..HHZ"], "US-EAST": []}))
+    tracks, least = two_noisy_stations(log), enf.consensus.R_SEED_KNOWN
+    tracks = {sid: np.pad(tracks.get(sid, tracks["N0.STA..HHZ"]), 1800, mode="edge")
+              for sid in ("N0.STA..HHZ", "N1.STA..HHZ", "N2.STA..HHZ", "N3.STA..HHZ")}
+    monkeypatch.setattr(enf.consensus, "R_SEED_KNOWN", 0.7)
+    every = enf.channels_for
+    monkeypatch.setattr(enf, "channels_for", lambda grid, *a, **k: every(grid)[:2 if grid == "US-TEXAS" else 4])
+    monkeypatch.setattr(enf, "station_track", lambda c, t0, n: (tracks[c["sid"]], 0))
+    assert pack.make(["2025-12-31"], True, 1) == [] and record(tmp_path)["coverage"] == 0
+    centre.asked.clear()
+    assert pack.again(["2025-12-31"], True) == [] and record(tmp_path)["coverage"] == 0
+    monkeypatch.setattr(enf.consensus, "R_SEED_KNOWN", least)
+    stored = len(pack.stored_here)
+    assert pack.again(["2025-12-31"], True) == [] and len(pack.stored_here) == stored + 2
+    assert 0.25 <= record(tmp_path)["coverage"] < 0.35 and not centre.asked
+    assert pack.again(["2025-12-31"], True) == [] and len(pack.stored_here) == stored + 2
 
 
 def test_a_day_that_is_not_packed_is_built(pack, monkeypatch, tmp_path):
