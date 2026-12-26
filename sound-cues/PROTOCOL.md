@@ -407,7 +407,9 @@ times, which is 1 in 80.** 51 of the 57 lead by less than 2, the other 6 by less
 long the recording is, or how much of the day the log of Texas covers.
 
 On their own days it named the right time for 26 of 56 practice recordings, only once with a lead under 2, and a wrong
-one for one, with a lead of 1.6. Right starts with a lead under 2 are so rare that luck, 1 in 90, makes up about 3 in 10
-of them. The command now says so: it gives a chance of 0.3 there, and 0.06 from 2 on, as before. **The mark for "dated"
-stays at 1.5.** The search doesn't rely on the hum alone, so a wrong start seldom does harm, and a mark of 2 would lose
-right ones: 1 of 16 on the development clips, 3 of 22 in pieces of 20 minutes, 4 of 13 in pieces of 15.
+one for one, with a lead of 1.6. So right starts with a lead under 2 are rare too: 1 in 56 of these recordings, and 1 in
+24 development clips. Luck names one in about 1 of 90 searches. That makes about 3 in 10 starts with such a lead wrong,
+roughly, because both rest on a single right one. The command now says so: it gives a chance of 0.3 there, and 0.06 from
+2 on, as before. **The mark for "dated" stays at 1.5.** The search doesn't rely on the hum alone, so a wrong start
+seldom does harm, and a mark of 2 would lose right ones: 1 of 16 on the development clips, 3 of 22 in pieces of 20
+minutes, 4 of 13 in pieces of 15.

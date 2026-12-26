@@ -99,7 +99,7 @@ def test_the_decision_needs_a_lead_over_every_grid():
     assert far["lead"] == 4
     assert far["tolerance_s"] == hints.TOLERANCE and far["chance_wrong"] == 0.06       # the blind test's 2 of 35
     near = hum.decide({"US-EAST": m(6.2, 4), "US-WEST": m(4.5, 0.2)}, 1_000_000)
-    assert near["status"] == "dated" and near["chance_wrong"] == 0.3                   # most of these come from luck
+    assert near["status"] == "dated" and near["chance_wrong"] == 0.3       # luck makes about 3 in 10 of these
     close = hum.decide({"US-EAST": m(6, 2), "US-WEST": m(5, 0.2)}, 1_000_000)
     assert close["status"] == "not dated"
     assert "start_s" not in close
