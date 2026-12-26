@@ -98,13 +98,13 @@ Since version 4.1 it gives the same answers in two thirds of the time: 74 second
 slower hour of the same computer. A state doesn't make it faster, because the whole country is searched all the same.
 
 The first run for a new date also gets that day's flights and sorts them. Nearly every day since January 2025 comes as
-one packed file of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. For any other day it
-is the whole archive, 2 to 4 GB. Besides the download, that takes 1 to 4 minutes and up to 4 GB of memory. A second
-process does it while the first one listens, so a packed day costs no time if the recording is an hour long and the
-connection fast. From a fresh clone with nothing prepared, the recording from Oyster Bay took 3 minutes over such a
-connection. The flights leave 3 GB on the disk, or 5 to 9 from an archive. All but about 1 GB of it, the folder `adsb`,
-can be deleted afterwards. If you give a start and the recording may run past midnight UTC, the next day is fetched as
-well, and every such run takes up to 3 GB of memory.
+one packed file of 100 to 170 MB from [`flight-data/`](flight-data/), and is ready within a minute. A new day is added
+two or three days later. For any other day it is the whole archive, 2 to 4 GB. Besides the download, that takes 1 to 4
+minutes and up to 4 GB of memory. A second process does it while the first one listens, so a packed day costs no time if
+the recording is an hour long and the connection fast. From a fresh clone with nothing prepared, the recording from
+Oyster Bay took 3 minutes over such a connection. The flights leave 3 GB on the disk, or 5 to 9 from an archive. All but
+about 1 GB of it, the folder `adsb`, can be deleted afterwards. If you give a start and the recording may run past
+midnight UTC, the next day is fetched as well, and every such run takes up to 3 GB of memory.
 
 **The hum adds a quarter of a minute.** It is compared with how the pitch of the three power grids wandered on that day.
 Nearly every day since January 2025 comes packed from [`hum-data/`](hum-data/), 2 MB.
