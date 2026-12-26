@@ -14,7 +14,7 @@ from flyby.lines import SHIFTS, SIDE
 def sky(world, land):
     day, _ = world
     return match.Sky(day.flight, day.t, day.y, day.x, day.h, day.vy, day.vx, day.vz, day.order, day.cell_start,
-                     day.cell_t, land, np.full(len(day.first), engines.FOUR, np.int8))
+                     day.cell_t, land, np.full(len(day.first), engines.FOUR, np.int8), day.plane)
 
 
 def closest(sky, day, flight, place):

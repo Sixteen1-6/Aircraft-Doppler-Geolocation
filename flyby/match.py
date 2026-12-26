@@ -26,9 +26,9 @@ from .ground import ear_height
 from .lines import SHIFTS, SIDE
 from .units import BIN, SOUND, cos_lat
 
-Sky = namedtuple("Sky", "flight t y x h vy vx vz order cell_start cell_t ground kind")
+Sky = namedtuple("Sky", "flight t y x h vy vx vz order cell_start cell_t ground kind aircraft")
 Heard = namedtuple("Heard", "level strength first last total middle t spacing")
-Notes = namedtuple("Notes", "classes exact quick")         # see note_tables()
+Notes = namedtuple("Notes", "classes exact quick mean share")              # see note_tables()
 
 # Tolerance of a fit: in pitch, times PITCH_ERROR + SHIFT_ERROR per row of shift; and in time, s. The first two are for
 # the search, the other four judge: from an engine as steady as a clock to one that hunts, or gusty wind.
@@ -299,14 +299,37 @@ def note_worth(tables, kind, j, spacing, note):
     (ln Hz); note: where the plane's own pitch lies (rows)."""
     if kind >= KINDS:
         return _at(tables.exact[j, kind - KINDS], note)
-    if spacing <= 0:
-        return 0.0
-    at = spacing + (note - SHIFTS) * BIN               # the spacing with the Doppler shift taken out
-    c = -1
+    c = _class(spacing, note)
+    return tables.classes[kind, c] if c >= 0 else 0.0
+
+
+@nb.njit(cache=True, nogil=True, error_model="numpy")
+def _class(spacing, note):
+    """The class of a line's spacing (engines.EDGES), with the Doppler shift taken out; -1: none."""
+    at, c = spacing + (note - SHIFTS) * BIN, -1
     for edge in EDGES:
         if at >= edge:
             c += 1
-    return tables.classes[kind, c] if 0 <= c < len(EDGES) - 1 else 0.0
+    return c if spacing > 0 and c < len(EDGES) - 1 else -1
+
+
+@nb.njit(cache=True, nogil=True, error_model="numpy")
+def note_worth_known(tables, kind, j, spacing, note, odds, keep):
+    """Which type an aircraft is, is one fact, however often it passes. So this much of what the notes are worth for all
+    lines of one aircraft is counted more than once: ln(their worth together, as odds, for the average plane of the day)
+    where line j joins the others. odds: how likely each kind and type is by the others, tables.share without any;
+    keep: line j is one of the others from now on."""
+    if kind == engines.OTHER:                          # nothing is known about its notes
+        return 0.0
+    first, end = (1, KINDS) if kind < KINDS else (KINDS, len(odds))
+    c = _class(spacing, note) if kind < KINDS else 0
+    total = 0.0
+    for t in range(first, end):
+        mean = tables.mean[j, t - KINDS] if kind >= KINDS else math.exp(tables.classes[t, c]) if c >= 0 else 1.0
+        total += odds[t] * mean
+        if keep:
+            odds[t] *= mean
+    return math.log(total)
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
@@ -339,8 +362,10 @@ def numbered(day, kinds):
 def note_tables(day, kinds, kind, lines, pitches, samples=200_000, seed=3):
     """What the notes of the lines are worth, for the planes that would be heard at a random place that day. classes:
     engines.worth(). exact: notes.worth() [line, type, row], from SHIFTS - notes.REACH to SHIFTS + notes.REACH, and one
-    more at both ends for all that lies beyond. quick: the best within ROUGH rows. kinds: the kind of engine of each
-    plane; kind: see numbered(); pitches: from luck()."""
+    more at both ends for all that lies beyond. quick: the best within ROUGH rows. mean: what the notes of a line are
+    worth on average, as odds, for a plane of each type at the pitches of luck, [line, type]. share: what part of the
+    planes heard that day are of each kind of engine (the first KINDS, without the unknown ones) and of each type.
+    kinds: the kind of engine of each plane; kind: see numbered(); pitches: from luck()."""
     rng = np.random.default_rng(seed)
     i = rng.integers(0, len(day.t), samples)
     v = np.hypot(day.vx[i], day.vy[i])
@@ -350,10 +375,32 @@ def note_tables(day, kinds, kind, lines, pitches, samples=200_000, seed=3):
     far = np.hypot(rng.uniform(0, 7000, len(i)), height)
     chance = np.array([odds(a, b, c) for a, b, c in zip(far, height, v)])
     passes, flight = v / (1 + np.exp(-chance)), day.flight[i]          # a fast plane passes more places per hour
-    classes = engines.worth(np.bincount(kinds[day.plane[flight]], passes, KINDS))
+    common = np.bincount(kinds[day.plane[flight]], passes, KINDS)
     share = np.bincount(kind[flight], passes, KINDS + len(notes.TYPES))[KINDS:]
     near = slice(SHIFTS - notes.REACH, SHIFTS + notes.REACH + 1)
     luck = gaussian_filter1d(pitches + 1e-12, BLUR, axis=1)[:, near]
-    exact = notes.worth(notes.agree(lines), share, luck / luck.sum(1, keepdims=True))
+    luck /= luck.sum(1, keepdims=True)
+    exact = notes.worth(notes.agree(lines), share, luck)
+    mean = np.einsum("jtr,jr->jt", np.exp(exact), luck)
     exact = np.pad(exact, ((0, 0), (0, 0), (1, 1)), constant_values=math.log(notes.OTHERWISE))
-    return Notes(classes, exact, maximum_filter1d(exact, 2 * ROUGH + 1, axis=2))
+    engine, of_type = _heard_that_day(day.above, day.vy, day.vx, day.flight, kinds[day.plane], kind, len(share))
+    engine[engines.OTHER] = 0
+    return Notes(engines.worth(common), exact, maximum_filter1d(exact, 2 * ROUGH + 1, axis=2), mean,
+                 np.concatenate([engine / engine.sum(), of_type / max(1.0, of_type.sum())]))
+
+
+@nb.njit(cache=True, nogil=True, parallel=True, error_model="numpy")
+def _heard_that_day(above, vy, vx, flight, engine, kind, types):
+    """How many planes are heard at a random place that day, by kind of engine and by type, from every sample of every
+    flight and one more of each: a rare type that was missing here would be a new fact at every pass."""
+    by_engine, by_type = np.zeros((CHUNKS, KINDS)), np.zeros((CHUNKS, types))
+    for c in nb.prange(CHUNKS):
+        for i in range(c * len(above) // CHUNKS, (c + 1) * len(above) // CHUNKS):
+            v, height = math.hypot(vx[i], vy[i]), above[i]
+            if v > 15 and 60 < height < 7000:
+                far = 7000 * (i * 0.6180339887498949 % 1)               # evenly spread, as good as random
+                heard = v / (1 + math.exp(-odds(math.hypot(far, height), height, v)))
+                by_engine[c, engine[flight[i]]] += heard
+                if kind[flight[i]] >= KINDS:
+                    by_type[c, kind[flight[i]] - KINDS] += heard
+    return by_engine.sum(0) + 1, by_type.sum(0) + 1

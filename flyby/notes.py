@@ -19,6 +19,16 @@ which of its sources are heard. The worth of a match is
     ln( how well this plane agrees  /  how well the planes of the day do on average, at the pitches luck gives them )
 
 so luck is measured in the same run, as it is for the curves (match.py): it gains w points at most one time in exp(w).
+
+Which type an aircraft is, is one fact, however often it passes. So the passes of one aircraft are compared together
+with the planes of the day, and not each pass anew (match.note_worth_known). What they are worth is the sum of their
+worths, less
+
+    ln( the mean over the planes of the day of the product of what the passes are worth to them, as odds )
+
+where that is above 0. For one pass it is 0. An aircraft of a rare type gains its rareness once, by all of its passes
+together. Two aircraft are two facts, also when they are of the same type.
+
 It is one calculation for everything that flies. A type that isn't in the table is judged by the kind of its engine
 instead, as before (engines.py).
 """

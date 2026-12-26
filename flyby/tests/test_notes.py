@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from conftest import LENGTH, START
 
-from flyby import engines, match, notes, run, sweep
+from flyby import engines, match, notes, run, solve, sweep
 from flyby.lines import SHIFTS, STANDS_OUT
 from flyby.listen import FREQUENCY, LOW, PITCHES
 from flyby.units import BIN, cos_lat
@@ -79,6 +79,64 @@ def test_luck_gains_nothing():
     assert np.abs(table[3]).max() < 1e-9               # a line without notes says nothing
 
 
+def known(tables, kind, which, spacing=0.0, note=float(SHIFTS)):
+    """What several lines of one aircraft are worth together for the average plane of the day, ln, never below 0."""
+    odds = tables.share.copy()
+    return max(0.0, [match.note_worth_known(tables, kind, j, spacing, note, odds, True) for j in which][-1])
+
+
+def test_a_type_is_one_fact_however_often_it_passes():
+    """The same for several lines of one aircraft. Added up line by line, an R44 on tours would be proved again at every
+    pass. Without what is known by the other lines, luck gains nothing here either, whoever made the lines."""
+    rng = np.random.default_rng(4)
+    lines = [sung(R44), sung([f * 1.01 for f in R44]), sung(R44[1:]), sung(CARAVAN), sung([]), sung(SKYHAWK),
+             *(sung(np.sort(rng.uniform(60, 800, 9))) for _ in range(6))]
+    share = rng.uniform(0, 1, len(notes.TYPES)) ** 4
+    share[notes.TYPES.index("R44")] = 0.003 * share.sum()
+    share /= share.sum()
+    pitch = np.exp(-0.5 * ((np.arange(2 * notes.REACH + 1) - HERE - rng.uniform(-5, 5, (len(lines), 1))) / 8) ** 2)
+    pitch /= pitch.sum(1, keepdims=True)
+    exact = notes.worth(notes.agree(lines), share, pitch)
+    mean = np.einsum("jtr,jr->jt", np.exp(exact), pitch)
+    tables = match.Notes(np.zeros((match.KINDS, 4)), exact, exact, mean, np.r_[np.full(match.KINDS, 0.25), share])
+    r44 = notes.TYPES.index("R44")
+    for many in range(1, 7):                           # an aircraft of any type that passes so often, at any pitch
+        for which in [rng.choice(len(lines), many, replace=False) for _ in range(50)]:
+            odds = share @ mean[which].prod(0)
+            assert odds * math.exp(-known(tables, match.KINDS, which)) <= 1 + 1e-9
+            assert known(tables, match.KINDS, which) == pytest.approx(known(tables, match.KINDS, which[::-1]))
+    assert share @ mean[:3].prod(0) > 100              # added up line by line, luck would gain that much
+    best = exact[:3, r44].max(1)                       # the type adds what its rareness is worth, the pitch anew
+    assert best.sum() - known(tables, match.KINDS + r44, range(3)) < math.log(1 / 0.003) + (
+        best - np.log(mean[:3, r44])).sum() + 0.01
+    assert known(tables, match.KINDS, (0, 4)) == pytest.approx(0, abs=1e-9)       # a line without notes adds nothing
+
+
+def test_kinds_of_engines_are_one_fact_too():
+    """Types without an entry: four classes instead of the notes, and the same calculation."""
+    common = np.array([0.1, 0.5, 0.3, 0.1])
+    tables = match.Notes(engines.worth(common), *[np.zeros((3, 0, 3))] * 2, np.zeros((3, 0)),
+                         np.r_[0, common[1:] / common[1:].sum()])
+    heard = math.log(120), float(SHIFTS)               # a turboprop's
+    once = match.note_worth(tables, engines.TURBOPROP, 0, *heard)
+    two, three = (known(tables, engines.TURBOPROP, range(n), *heard) for n in (2, 3))
+    assert known(tables, engines.TURBOPROP, (0,), *heard) == pytest.approx(0, abs=1e-9)
+    assert once < 2 * once - two < 3 * once - three < math.log(0.9 / 0.1)        # one in nine is a turboprop
+    assert known(tables, engines.TURBOPROP, range(3), 0.0) == pytest.approx(0, abs=1e-9)          # no spacing heard
+    assert known(tables, engines.OTHER, range(3), *heard) == 0
+
+
+def test_every_type_that_flies_is_known(world):
+    """How often each type is heard is counted from all samples of the day. The one R44 among 303 is there."""
+    day, _ = world
+    engine, kind = np.ones(len(day.first), np.int64), np.full(len(day.first), match.KINDS + 1, np.int16)
+    kind[0], kind[1] = match.KINDS, engines.SIX
+    engine[1] = engines.SIX
+    by_engine, by_type = match._heard_that_day(day.above, day.vy, day.vx, day.flight, engine, kind, 3)
+    assert by_type[0] > 2 and by_type[2] == 1 and by_type[1] > 50 * by_type[0]
+    assert by_engine[engines.SIX] > 2 and by_engine[engines.TURBOPROP] == 1
+
+
 def test_notes_are_read_from_the_picture():
     """Rows that stand out, between the rows, clearest first; and moved to the pitch where the line was found."""
     along = np.random.default_rng(3).normal(0, 1, PITCHES)
@@ -144,3 +202,42 @@ def test_the_first_pass_knows_the_pitch(tables, place):
 
     without = best(40)
     assert max(best(2), best(3)) > without + 8 and best(-5) < without + 1
+
+
+def test_further_passes_count_for_what_they_add(tables):
+    """Three lines that sound alike. The first aircraft can have made all of them, in three flights; another one of its
+    type the third line too, a little less well."""
+    sky = tables.sky._replace(aircraft=np.array([0, 0, 0, 1], np.int32), kind=np.full(4, tables.sky.kind[0]),
+                              flight=np.arange(4, dtype=np.int32), t=np.array([100.0, 900.0, 1700.0, 1700.0]))
+    line = tables.lines[0]
+    heard = match.as_arrays([line] * 3)
+    odds = np.exp(tables.notes.exact[0, sky.kind[0] - match.KINDS])
+    mean = np.repeat(tables.notes.mean[:1], 3, axis=0)
+    told = tables.notes._replace(mean=mean, exact=np.repeat(tables.notes.exact[:1], 3, axis=0))
+    again = math.log((told.share[match.KINDS:] * mean[0] ** 2).sum())
+    assert 0.5 < again < math.log(odds.max())
+    near, found = np.array([[0, 0], [1, 0], [2, 3]]), np.array([1, 1, 2])
+    note, value = np.full((3, 2), float(SHIFTS)), np.empty((3, 2))
+    given, off = np.empty(3, np.int64), np.empty(3)
+
+    def hand_out(*total):
+        solve._hand_out(sky, heard, told, near, found, np.array(total), note, value, given, off, told.share.copy())
+        return list(given), list(off)
+
+    planes, less = hand_out([9.0, 0], [8.0, 0], [7.0, 6.9])
+    assert planes == [0, 0, 1] and less == pytest.approx([0, again, 0])       # the other one counts in full
+    planes, less = hand_out([9.0, 0], [again - 0.1, 0], [7.0, 0.0])
+    assert planes[:2] == [0, -1] and less[2] > 0       # nothing is left of the second pass: it isn't used
+    planes, less = hand_out([9.0, 0], [8.0, 0], [7.0, -1.0])
+    first, second, third = less
+    assert planes == [0, 0, 0] and first == 0 and second == pytest.approx(again) and third > second
+
+
+def test_one_pass_each_is_as_before(tables, place):
+    """In the made-up world every aircraft passes once. So it makes no difference that passes are counted together."""
+    window = (START - 60, START + 60)
+    spots = sweep.sweep(tables.day, tables.sky, tables.lines, tables.tables, tables.notes, window, LENGTH, 2, 2)
+    alone = tables.notes._replace(mean=np.ones_like(tables.notes.mean))      # nothing is ever taken off
+    a, b = (solve.solve(tables.sky, tables.lines, tables.tables, n, spots, window, LENGTH, 2)[0]
+            for n in (tables.notes, alone))
+    assert len(a) and np.array_equal(a.value, b.value) and np.array_equal(a.sample, b.sample)

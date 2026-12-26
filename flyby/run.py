@@ -123,7 +123,7 @@ class Search:
         kinds = np.array([engines.kind_of(str(t), str(s)) for t, s in zip(day.type, day.shape)])
         kind = match.numbered(day, kinds)
         self.sky = match.Sky(day.flight, day.t, day.y, day.x, day.h, day.vy, day.vx, day.vz, day.order, day.cell_start,
-                             day.cell_t, land, kind)
+                             day.cell_t, land, kind, day.plane)
         seconds, pitches = match.luck(day, self.sky, match.as_arrays(self.lines))
         self.notes = match.note_tables(day, kinds, kind, self.lines, pitches)
         self.tables = match.worth(seconds, np.diff(match.stretches(length)).sum(), self.kept)

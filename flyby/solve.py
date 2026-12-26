@@ -12,7 +12,8 @@ What a place is worth is one sum of natural logarithms:
                                         times the chance that a plane passing like this is heard at all
     for each plane near by without one  the chance that it was missed
 
-So a place gains by planes that explain the lines, and loses by planes that should have been heard and were not.
+Several lines of one aircraft tell its type only once: a further one counts for what it adds (notes.py). So a place
+gains by planes that explain the lines, and loses by planes that should have been heard and were not.
 """
 import math
 from concurrent.futures import ThreadPoolExecutor
@@ -138,10 +139,12 @@ def _judge(sky, heard, tables, notes, j, i, y, x, ear, begin, turn, pitch, when,
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
-def _hand_out(sky, near, found, value, given):
-    """Planes to lines, best match first: a line has one plane, and a pass makes one line. value is used up."""
+def _hand_out(sky, heard, notes, near, found, total, note, value, given, known, odds):
+    """Planes to lines, best match first: a line has one plane, and a pass makes one line. A further line of an aircraft
+    is worth what it adds to the ones that it has. known: the part of total that was known by those. value and odds are
+    used up."""
     lines = len(given)
-    given[:] = -1
+    given[:], known[:], value[:] = -1, 0, total
     while True:
         best, line, plane = 0.0, -1, -1
         for j in range(lines):
@@ -151,13 +154,25 @@ def _hand_out(sky, near, found, value, given):
                         best, line, plane = value[j, p], j, p
         if line < 0:
             return
-        given[line] = plane
+        given[line], known[line] = plane, total[line, plane] - best
         i = near[line, plane]
+        aircraft, kind = sky.aircraft[sky.flight[i]], sky.kind[sky.flight[i]]
+        odds[:], of_it, by_now = notes.share, 0, 0.0
+        for j in range(lines):
+            if given[j] >= 0 and sky.aircraft[sky.flight[near[j, given[j]]]] == aircraft:
+                by_now = match.note_worth_known(notes, kind, j, heard.spacing[j], note[j, given[j]], odds, True)
+                of_it += 1
+        by_now = max(0.0, by_now) if of_it > 1 else 0.0          # together never worth more than one by one
         for j in range(lines):
             for p in range(found[j]):
                 k = near[j, p]
-                if given[j] < 0 and sky.flight[k] == sky.flight[i] and abs(sky.t[k] - sky.t[i]) < AGAIN:
-                    value[j, p] = -1
+                if given[j] >= 0 or sky.aircraft[sky.flight[k]] != aircraft:
+                    continue
+                if sky.flight[k] == sky.flight[i] and abs(sky.t[k] - sky.t[i]) < AGAIN:
+                    value[j, p] = -np.inf              # the same pass
+                elif value[j, p] > -np.inf:
+                    value[j, p] = total[j, p] + by_now - max(0.0, match.note_worth_known(
+                        notes, kind, j, heard.spacing[j], note[j, p], odds, False))
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
@@ -242,7 +257,7 @@ def _solve(sky, heard, tables, notes, first, last, place, sample, shares, worth,
     shared, note = np.empty((lines, CLOSE)), np.empty((lines, CLOSE))
     tolerance = np.zeros((lines, CLOSE), np.int64)
     given, before = np.empty(lines, np.int64), np.empty(lines, np.int64)
-    at = np.empty(lines)
+    at, known, odds = np.empty(lines), np.empty(lines), np.empty(len(notes.share))
     pitch, when, on, count = np.empty(POINTS), np.empty(POINTS), np.empty((4, POINTS)), np.empty(420)
     follow = np.zeros((lines, 5))
     normal, right = np.zeros((3, 3)), np.zeros(3)
@@ -260,8 +275,7 @@ def _solve(sky, heard, tables, notes, first, last, place, sample, shares, worth,
                 for p in range(found[j]):
                     total[j, p], chance[j, p], shared[j, p], note[j, p], tolerance[j, p] = _judge(
                         sky, heard, tables, notes, j, near[j, p], y, x, ear, begin, turn, pitch, when, on, count)
-            value[:] = total
-            _hand_out(sky, near, found, value, given)
+            _hand_out(sky, heard, notes, near, found, total, note, value, given, known, odds)
             same, planes = True, 0
             for j in range(lines):
                 i = near[j, given[j]] if given[j] >= 0 else -1
@@ -299,7 +313,7 @@ def _solve(sky, heard, tables, notes, first, last, place, sample, shares, worth,
             p = given[j]
             if p >= 0:
                 sample[c, j], shares[c, j], note_out[c, j] = near[j, p], shared[j, p], note[j, p]
-                worth[c, j] = total[j, p] - math.log1p(math.exp(chance[j, p]))
+                worth[c, j] = total[j, p] - known[j] - math.log1p(math.exp(chance[j, p]))
                 place[c, 0] += worth[c, j]
 
 
