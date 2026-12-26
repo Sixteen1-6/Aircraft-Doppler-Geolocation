@@ -50,8 +50,8 @@ in several, find a place far more often than forty minutes do.
 
 It needs uv (https://docs.astral.sh/uv/) and aria2 (`apt install aria2`, `brew install aria2`, `winget install
 aria2.aria2`). uv installs the Python packages and ffmpeg on the first run; aria2 downloads the flights of the day (100
-to 170 MB for a day of 2025 or 2026, else 2 to 4 GB; once per date) and the heights of the ground (70 MB, once). If a
-start is given and the recording may run past midnight UTC, it gets the next day's flights too. On Windows:
+to 170 MB for nearly every day since January 2025, else 2 to 4 GB; once per date) and the heights of the ground (70 MB,
+once). If a start is given and the recording may run past midnight UTC, it gets the next day's flights too. On Windows:
 `uv run --script locate AUDIO DATE`.
 
 INPUT.json holds "audio" and "date", and whatever else is known:

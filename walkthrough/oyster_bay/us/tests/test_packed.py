@@ -163,3 +163,15 @@ def test_days_that_are_kept_under_another_name(tmp_path, monkeypatch):
                       ("2026-04-02", "v2026.04.02-planes-readsb-staging-0")):
         adsb.fetch(date, archive=True)
         assert [p.name for p in adsb.parts(date)] == [f"{tag}.tar.aa"]
+
+
+@pytest.mark.parametrize("gone, edges", [((11, 11.4), ["11:00", "11:20"]), ((0, 18), ["18:00"]), ((0, 0), []),
+                                         ((15.5, 24), ["15:30"]), ((0, 24), ["00:00"])])
+def test_hours_without_flights_are_seen(monkeypatch, gone, edges):
+    """Also if they are most of the day. A quiet night is no hole."""
+    monkeypatch.syspath_prepend(str(packed.FOLDER.parent))
+    import build
+    many = 1000 + 960 * np.cos(np.arange(144) / 144 * 2 * np.pi)
+    hour = np.concatenate([k / 6 + np.linspace(0, .16, int(n)) for k, n in enumerate(many)])
+    left = hour[(hour < gone[0]) | (hour >= gone[1])]
+    assert build.holes(MIDNIGHT + 3600 * left, DATE) == edges

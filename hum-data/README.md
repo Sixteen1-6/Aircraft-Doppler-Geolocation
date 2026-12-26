@@ -1,8 +1,8 @@
 # Power grid records
 
-How the pitch of the hum wandered on each day (UTC) from 1 January 2025 to 22 December 2026, on each of the three power
-grids of the lower 48 states. `./locate` compares the hum in a recording with them, which can tell when the recording
-began.
+How the pitch of the hum wandered on each day (UTC) from 1 January 2025 to 22 December 2026, and on later ones as they
+are added, on each of the three power grids of the lower 48 states. `./locate` compares the hum in a recording with
+them, which can tell when the recording began.
 
 **You don't have to do anything.** `./locate` looks for the day here first and downloads it, 2 MB. A day that isn't
 stored still works: the program then makes the records itself. That loads about 1.2 GB from the archives of public
@@ -13,9 +13,9 @@ packed.
 ## Where the files are
 
 In this repository's [Releases](https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases), one release per
-year: `hum-2025` and `hum-2026`. [`index.csv`](index.csv) lists every stored day with its size, its SHA-256 and its
-address, and for each grid how much of the day its record covers (1 is all of it) and how many stations agreed on it
-most of the time.
+year: `hum-2025`, `hum-2026` and so on. [`index.csv`](index.csv) lists the stored days with their size, their SHA-256
+and their address, and for each grid how much of the day its record covers (1 is all of it) and how many stations agreed
+on it most of the time.
 
 - `2025-07-12.zip` holds what `./locate` needs: for each grid a table with one line per second (`.csv.gz`), and a JSON
   file that says how much of the day it covers and which stations it was made from. A grid without any station that
@@ -35,7 +35,8 @@ rows[0]     # time_utc, f_hz, n_sources (stations that agree), spread_mhz, quali
 
 ## What is missing
 
-The East and the West are covered on all of these 721 days, for at least 99 % of the day. **Texas is thin in 2025:**
+On the 721 days up to 22 December 2026 the East and the West are covered for at least 99 % of the day. **Texas is thin
+in 2025:**
 
 | Texas | 2025 | 2026 |
 | --- | --- | --- |
@@ -56,12 +57,31 @@ again wouldn't bring more. For a recording from Texas in 2025 the hum will more 
 
 ## Adding days
 
-The workflow [`hum-data.yml`](../.github/workflows/hum-data.yml) does it on GitHub's machines. It needs somebody with a
-free account at [EarthScope](https://www.earthscope.org/user), which raises the limit to 1 TiB a day:
+New days come by themselves if this repository has a key to an account at EarthScope, which asks for one [for downloads
+that recur](https://docs.earthscope.org/user-limits/). Every morning the workflow
+[`new-days.yml`](../.github/workflows/new-days.yml) looks for days of the last two weeks that aren't stored, and stores
+the two oldest and the newest. It leaves out the last three days, because some stations send their data late. A day in
+whose records something is missing isn't stored, except in Texas, where that is nothing new: there it only waits until
+the ninth day. If a day is still missing after ten days, the run fails, once.
+
+An account is [free](https://www.earthscope.org/user). To give the key, once, on a computer with
+[uv](https://docs.astral.sh/uv/):
+
+1. `uvx --from earthscope-cli es login`, and confirm in the browser.
+2. `uvx --from earthscope-cli es user get-refresh-token` shows the key. It is as good as a password: don't send it to
+   anybody and don't put it into a file here.
+3. In the repository's *Settings*, under *Secrets and variables* and *Actions*, choose *New repository secret*. The name
+   is `EARTHSCOPE_REFRESH_TOKEN`, the value is the key. Nobody can read it there again, only the workflow gets it.
+
+`uvx --from earthscope-cli es user revoke-refresh-token` on the same computer makes it worthless. *hum-data*, below,
+does that with its own key at the end, and that may end this one too. Then give a new one. Without a key the workflow
+stores only the flights.
+
+For many days at once, or without a key, there is [`hum-data.yml`](../.github/workflows/hum-data.yml). It needs somebody
+who signs in to such an account, which raises the limit to 1 TiB a day:
 
 1. Under Actions choose *hum-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
-   already, so after a failure just start it again. It leaves out the last three days, because some stations send their
-   data late.
+   already, so after a failure just start it again. It leaves out the last three days, too.
 2. Open the job *sign-in*. After about a minute it shows a link. Open it within 15 minutes, sign in and
    confirm.
 
@@ -69,7 +89,7 @@ No password and no key is stored. The run gets a pass that ends after a day, han
 the right to renew it. The link is public like everything a workflow shows, but it is no danger: somebody else who opens
 it can only lend the run an account of their own.
 
-Afterwards `python hum-data/pack.py index` brings `index.csv` up to date.
+`index.csv` doesn't follow by itself: `python hum-data/pack.py index` brings it up to date.
 
 ## Credit
 

@@ -1,8 +1,9 @@
-"""Make the packed records of the power grids and store them in this repository's Releases. The workflow hum-data.yml
-runs this on GitHub's machines; the days that are stored already are left alone, so it can be stopped and started again.
+"""Make the packed records of the power grids and store them in this repository's Releases. The workflows new-days.yml
+and hum-data.yml run this on GitHub's machines; the days that are stored already are left alone, so it can be stopped
+and started again.
 
     python hum-data/pack.py missing 2025-01-01 2025-12-31 [--jobs 6]    the days not stored yet, as JSON, shared out
-    python hum-data/pack.py make 2025-07-12 ... [--upload] [--hours 5]  build days, and store them
+    python hum-data/pack.py make 2025-07-12 ... [--upload] [--hours 5]  build days, and store them (--wary: good ones)
     python hum-data/pack.py again 2025-01-30 ... [--upload]             make empty records again from the stored tracks
     python hum-data/pack.py index                                       write index.csv from what is stored
 
@@ -29,7 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "flight-data"), str(HERE.parent / "sound-cues")]
 
-from build import gh, stored  # noqa: E402 - flight-data/build.py
+from build import YEARS, gh, stored  # noqa: E402 - flight-data/build.py
 from soundcues import gridlog  # noqa: E402
 
 from flyloc import packed  # noqa: E402
@@ -39,6 +40,7 @@ REPO = packed.HOME.removeprefix("https://github.com/")
 AT_ONCE = 10                                      # days uploaded together: GitHub counts the calls
 TRIES = 3
 SETTLES = 3                                       # days after which a day's data is taken to be complete
+LATE = 9                                          # days after which nothing more is waited for (new-days.yml)
 
 
 def tag(date):
@@ -104,6 +106,15 @@ def settle(grids, date, until, last):
     return last and all(gridlog.settled(path) for path in paths.values())
 
 
+def sound(date):
+    """Whether the records of a day may be stored without anybody looking at them. In the East and the West they were
+    good on each of the first 721 days, so anything less is a fault. In Texas they weren't on one day in eight of 2026,
+    but such a day waits until it is LATE, because stations may still send."""
+    late = (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(date)).days >= LATE
+    return all(gridlog.good(path) or (grid == "US-TEXAS" and late and path.exists())
+               for grid, path in gridlog.paths_for(date, DAYS).items())
+
+
 def pack(date):
     """The day's two files: the records, and what they were made of."""
     paths = gridlog.paths_for(date, DAYS)
@@ -145,16 +156,19 @@ def store(files):
     return []
 
 
-def make(dates, upload, hours):
+def make(dates, upload, hours, wary=False):
     """Builds and stores the days, and begins none after so many hours. What failed is tried once more at the end.
-    Returns the days that are still missing."""
-    until, left, done = time.time() + hours * 3600, dates, []
+    If `wary`, only days that are sound() are stored. Returns the days that are still missing."""
+    until, left, done, doubtful = time.time() + hours * 3600, dates, [], []
     DAYS.mkdir(exist_ok=True)
     with ProcessPoolExecutor(os.cpu_count()) as grids, ThreadPoolExecutor(2) as days:      # two at once keep it busy
         for last in (False, True):
             failed, turn = [], partial(settle, grids, until=until, last=last)
             for date, there in zip(left, days.map(turn, left), strict=True):
-                if there:
+                if there and wary and not sound(date):
+                    print(f"{date}: something is missing in it, so it isn't stored", flush=True)
+                    doubtful.append(date)
+                elif there:
                     done.append(pack(date))
                 else:
                     failed.append(date)
@@ -163,7 +177,7 @@ def make(dates, upload, hours):
             left = failed
     if upload and done:
         left += [records.stem for records, _ in store(done)]
-    return left
+    return left + doubtful
 
 
 def again(dates, upload):
@@ -205,7 +219,7 @@ def index():
         with open(file) as f:
             known = {row["sha256"]: row for row in csv.DictReader(f)}
     days = [dict(date=name.removesuffix(".zip"), bytes=size, sha256=sha, url=gridlog.url(name.removesuffix(".zip")))
-            for year in (2025, 2026) for name, (size, sha) in sorted(stored(f"hum-{year}").items())
+            for year in YEARS for name, (size, sha) in sorted(stored(f"hum-{year}").items())
             if not name.endswith(".tracks.zip")]
     with ThreadPoolExecutor(8) as some:
         rows = list(some.map(lambda day: known.get(day["sha256"]) or about(day), days))
@@ -227,6 +241,7 @@ def main():
     p.add_argument("dates", nargs="+")
     p.add_argument("--upload", action="store_true")
     p.add_argument("--hours", type=float, default=1e6, help="begin no day after so many hours")
+    p.add_argument("--wary", action="store_true", help="leave out days in whose records something is missing")
     p = sub.add_parser("again")
     p.add_argument("dates", nargs="+")
     p.add_argument("--upload", action="store_true")
@@ -236,7 +251,7 @@ def main():
         print(json.dumps(missing(a.first, a.last, a.jobs)))
     elif a.do == "index":
         index()
-    elif left := again(a.dates, a.upload) if a.do == "again" else make(a.dates, a.upload, a.hours):
+    elif left := again(a.dates, a.upload) if a.do == "again" else make(a.dates, a.upload, a.hours, a.wary):
         sys.exit(f"still missing: {' '.join(left)}")
 
 

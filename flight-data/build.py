@@ -1,8 +1,9 @@
-"""Make the packed days and store them in this repository's Releases. The workflow flight-data.yml runs this on GitHub's
-machines; the days that are stored already are left alone, so it can be stopped and started again at any time.
+"""Make the packed days and store them in this repository's Releases. The workflows new-days.yml and flight-data.yml run
+this on GitHub's machines; the days that are stored already are left alone, so it can be stopped and started again at
+any time.
 
     python flight-data/build.py missing 2025-01-01 2025-12-31 [--per-job 8]    the days not stored yet, as JSON
-    python flight-data/build.py make 2025-07-12 ... [--upload]                 pack days, and store them
+    python flight-data/build.py make 2025-07-12 ... [--upload] [--wary]        pack days, and store them
     python flight-data/build.py index                                          write index.csv from what is stored
 
 One day takes about 5 minutes on 4 cores, 16 GB of memory and 13 GB of disk. Needs aria2, and for everything but `make`
@@ -19,11 +20,18 @@ import time
 import traceback
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "flyover-locate"))
 from flyloc import adsb, packed
 
 HERE = Path(__file__).resolve().parent
 REPO = packed.HOME.removeprefix("https://github.com/")
+YEARS = range(2025, dt.date.today().year + 1)             # each has a release
+
+
+class Holes(Exception):
+    pass
 
 
 def gh(*args):
@@ -54,8 +62,19 @@ def missing(first, last, per_job):
     return [" ".join(days[i:i + per_job]) for i in range(0, len(days), per_job)]
 
 
-def make(date, upload):
-    """Pack one day; with upload, store it and delete it here."""
+def holes(times, date):
+    """When the archive begins or ends to have next to nothing: the ten minutes with five times more or fewer points
+    than the ten before. On days without a hole the largest such step was 3.5, on the 17 with one it was 26 or more."""
+    if not len(times):
+        return ["00:00"]
+    midnight = dt.datetime.fromisoformat(date).replace(tzinfo=dt.timezone.utc).timestamp()
+    pieces = 1 + np.bincount(np.clip((times - midnight) // 600, 0, 143).astype(int), minlength=144)
+    edges = 1 + np.flatnonzero(np.abs(np.diff(np.log(pieces))) > np.log(5))
+    return [f"{k // 6:02d}:{k % 6}0" for k in edges]
+
+
+def make(date, upload, wary=False):
+    """Pack one day; with upload, store it and delete it here. If `wary`, a day with holes isn't stored."""
     t0 = time.time()
     file = packed.FOLDER / f"{date}.zip"
     if not file.exists():
@@ -67,6 +86,8 @@ def make(date, upload):
         shutil.rmtree(cache.parent)
         print(f"{date}: {about['with_points']:,} aircraft, {about['points']:,} points, "
               f"{file.stat().st_size / 1e6:.1f} MB in {time.time() - t0:.0f} s", flush=True)
+    if wary and (gone := holes(packed.read(file)[1][:, 0], date)):
+        raise Holes(f"hardly any flights for a while, before or after {' and '.join(gone[:4])}, so it isn't stored")
     if upload:
         gh("release", "upload", packed.tag(date), str(file), "--clobber", "--repo", REPO)
         file.unlink()
@@ -74,7 +95,7 @@ def make(date, upload):
 
 def index():
     rows = [(name.removesuffix(".zip"), size, sha, packed.url(name.removesuffix(".zip")))
-            for year in (2025, 2026) for name, (size, sha) in sorted(stored(packed.tag(str(year))).items())]
+            for year in YEARS for name, (size, sha) in sorted(stored(packed.tag(str(year))).items())]
     with open(HERE / "index.csv", "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(("date", "bytes", "sha256", "url"))
@@ -92,6 +113,7 @@ def main():
     p = sub.add_parser("make")
     p.add_argument("dates", nargs="+")
     p.add_argument("--upload", action="store_true")
+    p.add_argument("--wary", action="store_true", help="leave out days with holes of twenty minutes or more")
     sub.add_parser("index")
     a = ap.parse_args()
     if a.do == "missing":
@@ -102,9 +124,12 @@ def main():
         failed = []
         for date in a.dates:
             try:
-                make(date, a.upload)
+                make(date, a.upload, a.wary)
             except FileNotFoundError as e:                    # adsb.lol has no such day
                 print(f"{date}: {e}", flush=True)
+            except Holes as e:
+                print(f"{date}: {e}", flush=True)
+                failed.append(date)
             except Exception:                                 # one bad day must not stop the others
                 traceback.print_exc()
                 failed.append(date)
