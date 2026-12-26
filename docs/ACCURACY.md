@@ -58,10 +58,11 @@ to the last digit. The 67 sealed recordings were run once more, with version 4.3
 [the state, the hum and the birds](#the-same-67-with-the-state-the-hum-and-the-birds). From the date alone it gave the same
 answer as version 4.0 for all 67.
 
-**What this can't tell.** Phones and winter are untested, and the West hardly. All clips but Oyster Bay and the 40 sealed
-ones from elsewhere come from volunteers of one project, [Eclipse Soundscapes](https://eclipsesoundscapes.org/), who
-recorded with one model of recorder, by day, in one week of April 2024, mostly in quiet places. And every group is small:
-one recording more or less can change its picture.
+**What this can't tell.** None of these clips is known to come from a phone or from winter, and hardly any comes from the
+West. Phones in crowds [were tried later](#phones-among-many-people), and none of those recordings could be located. All
+clips but Oyster Bay and the 40 sealed ones from elsewhere come from volunteers of one project, [Eclipse
+Soundscapes](https://eclipsesoundscapes.org/), who recorded with one model of recorder, by day, in one week of April 2024,
+mostly in quiet places. And every group is small: one recording more or less can change its picture.
 
 **Most ordinary recordings are harder.** A clip with planes was only kept when its planes can be heard. By the flight data
 of those days, only 5 to 20 of 100 ordinary stretches of 40 minutes by day have as many small planes near by as the richer
@@ -660,10 +661,44 @@ practice recordings were cut every 10 minutes, with 2 seconds lost at each cut. 
 uncut 18, none at a wrong place. Of the fly-overs heard in the uncut recordings 91 % are found again in the joined ones,
 but 78 % if each piece is listened to by itself.
 
+## Phones among many people
+
+Nearly everything above comes from recorders in quiet places. So version 4.5 was also asked about 43 recordings that other
+people had made, 75 hours in all, each of them 39 minutes to three hours long. 36 were filmed with phones in crowds that
+talk, shout and drum. They come from 24 places. The [rule](../test-suite/V4_RULES.md) was written down before the program
+had listened to any of them, and an auditor asked 10 of the 43 on another computer and counted the others again.
+
+| The 43 recordings, asked with | Questions | "Located" at the right place | At a wrong one |
+| --- | --- | --- | --- |
+| the date alone | 43 | 0 | 0 |
+| the start, to half an hour | 43 | 0 | 0 |
+| the start as well as it is known, to 40 seconds for most | 43 | 0 | 1 |
+| a start that is wrong by hours, or another day's flights | 258 | there is none | 1 |
+
+**None of them could be located, because too little is heard.** From what recorders in quiet places hear, 99 of the planes
+that passed should have been heard. 25 were, a quarter of them, and 23 of 103 helicopters. Of 19 more aircraft whose kind
+isn't known none was. In 14 of the 43 not even two fly-overs were found, and with fewer than two nothing can be located.
+The planes that weren't heard count against the right place, too. But that is the smaller part: if they had cost
+nothing, the right place would have led clearly in 4 of the 33 recordings that this was worked out for, and in 2 of these
+it does already.
+
+**So record away from people and music, and don't believe a "located" from a crowd.** With the right date it was said once
+in 129 answers. That is as rare as it should be, but where no right answer can be expected, a wrong one is all there is.
+
+**14 long recordings from other microphones,** 7 of them iPhones, were asked in the same way. One was located, at the right
+place however it was asked, and none at a wrong one in 119 questions, 84 of them without a right answer. Few small planes
+passed near them: over twelve of these recordings together the program expected 9, and 9 were heard.
+
+**Phones in quiet places have hardly been tried.** None of the 7 recordings from iPhones was located, but only one of them
+had two usable planes near by. In 40 short recordings from another phone, each picked because a certain plane passes in
+it, 34 of 38 planes were found at the right moment. About 20 would have been by luck, so that says little.
+
 ## What it takes for granted
 
-- **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. A phone in a
-  city hears less, and the planes it couldn't hear count against the right place.
+- **Every microphone hears equally far.** Which planes are heard was measured with recorders in quiet places. On 55
+  practice recordings from such places it says that 213 planes were to be heard, and 239 were, about 20 of these by luck.
+  Among many people a phone hears [a quarter of them](#phones-among-many-people), and the planes it couldn't hear count
+  against the right place. Allowing for every range at once [didn't help](#tried-and-left-out).
 - **What falls in pitch is mostly planes.** Many equal sounds, such as the cars that pass on one road, are untested.
 - **The date is right, and so is the start if one is given.** Nothing warns of a wrong clock. A wrong state shows only if
   the right place stands out in the whole country.
@@ -767,10 +802,17 @@ measured on practice recordings with known places.
   a little. At 14 places with two or three recordings of 25 to 60 minutes, one recording alone was enough at 4, and all
   together at 5. The bar was 3 more. If the time between them is known, it's
   [another matter](#several-files-from-one-device).
+- **Every range of hearing at once.** Microphones don't all hear equally far, and a phone in a crowd hears little. So
+  each place was judged for thirteen ranges of hearing, from much worse than the recorders in quiet places to a little
+  better, and it got the mean over all of them. With 75 questions about 55 recordings from quiet places, and the date
+  alone, it located 29 with it and 30 without, none at a wrong place either way. The bar was 4 more. It wasn't tried in
+  crowds: at most 2 of 33 recordings could have gained by it there, because [too little is
+  heard](#phones-among-many-people). And it was one more idea tried on the same recordings.
 
-The last three were counted again by an auditor. They say the same thing: to know better which lines are planes, or to add
-up recordings that hold one plane each, hardly changes an answer. What decides is how many planes pass near by within one
-recording. When it can't be placed, a second or third plane is mostly what it lacks.
+The last four were counted again by an auditor. They say the same thing: to know better which lines are planes, to be
+fairer about the planes that weren't heard, or to add up recordings that hold one plane each, hardly changes an answer.
+What decides is how many planes pass near by within one recording. When it can't be placed, a second or third plane is
+mostly what it lacks.
 
 ## Where every number in the code comes from
 
