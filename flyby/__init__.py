@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numba
 
-VERSION = "4.6"
+VERSION = "4.7"
 
 # threads that wait for each other sleep instead of spinning: much faster when something else runs on the computer too
 os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")

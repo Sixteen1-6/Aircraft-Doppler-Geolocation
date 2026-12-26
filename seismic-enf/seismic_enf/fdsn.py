@@ -4,7 +4,8 @@ Station discovery uses the EarthScope federated catalogue, which knows which dat
 network (EarthScope, SCEDC, NCEDC, ...) and returns the right download address for each. No account is
 needed, but since 2026-12-15 EarthScope gives each internet address without one only 1 GiB a day, and then
 answers 429 until 00:00 UTC (https://docs.earthscope.org/user-limits/). A free account gets 1 TiB: set
-SEISMIC_ENF_TOKEN to its token, which is sent as a bearer token [VERIFY: not tried with an account].
+SEISMIC_ENF_TOKEN to its access token (`es user get-access-token` of the package earthscope-cli prints it), which
+is sent to EarthScope and to nobody else.
 
 Raspberry Shake (network AM) is left out: its licence forbids redistributing the data.
 """
@@ -25,6 +26,7 @@ CHANNELS = "HHZ,HNZ,EHZ"          # broadband, strong-motion and short-period ve
 MIN_RATE = 80.0
 GIVE_UP = 12                      # downloads that fail in a row before a data centre isn't asked any more
 closed = {}                       # {data centre: why it isn't asked any more}, for as long as this Python runs
+failed = []                       # what every failed download said, for as long as this Python runs
 _failures = {}                    # {data centre: downloads that failed in a row}
 
 
@@ -36,16 +38,22 @@ class AllowanceUsed(DownloadFailed):
     """The data centre gives this internet address nothing more today."""
 
 
-def _headers():
-    h = dict(UA)
-    tok = os.environ.get("SEISMIC_ENF_TOKEN")
-    if tok:
-        h["Authorization"] = f"Bearer {tok}"
-    return h
+def _request(url):
+    r, host = urllib.request.Request(url, headers=UA), urllib.parse.urlsplit(url).hostname or ""
+    token = os.environ.get("SEISMIC_ENF_TOKEN")
+    if token and url.startswith("https://") and host.endswith(".earthscope.org"):
+        r.add_unredirected_header("Authorization", f"Bearer {token}")
+    return r
 
 
 def iso(ts):
     return dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _until(seconds):
+    if not seconds.isdigit():
+        return ""
+    return f" until {dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=int(seconds)):%H:%M} UTC"
 
 
 def _get(url, timeout=120, retries=3):
@@ -53,7 +61,7 @@ def _get(url, timeout=120, retries=3):
     for k in range(retries):
         wait = 3 * (k + 1)
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=_headers()), timeout=timeout) as r:
+            with urllib.request.urlopen(_request(url), timeout=timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code in (204, 404):
@@ -64,8 +72,8 @@ def _get(url, timeout=120, retries=3):
             if e.code == 429:              # up to a minute: too many requests at once. Longer: enough for today
                 after = (e.headers or {}).get("Retry-After") or ""
                 if not after.isdigit() or int(after) > 60:
-                    raise AllowanceUsed(f"{urllib.parse.urlsplit(url).hostname} gives each internet address a limited "
-                                        "amount of data a day, and today's is used up until 00:00 UTC") from e
+                    raise AllowanceUsed(f"{urllib.parse.urlsplit(url).hostname} gives everybody a limited amount of "
+                                        f"data, and yours is used up{_until(after)}") from e
                 wait = int(after)
             err = e
         except Exception as e:          # timeouts, resets
@@ -126,6 +134,7 @@ def fetch(ch, t0, t1, timeout=180):
     try:
         raw = _get(f"{centre}/query?" + urllib.parse.urlencode(q), timeout=timeout)
     except DownloadFailed as e:
+        failed.append(str(e))
         _failures[centre] = _failures.get(centre, 0) + 1
         if isinstance(e, AllowanceUsed) or _failures[centre] >= GIVE_UP:
             closed[centre] = str(e)

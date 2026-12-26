@@ -22,10 +22,12 @@ pip install -r ../seismic-enf/requirements.txt        # and ffmpeg
 python -m soundcues.hum recording.flac 2024-04-06
 ```
 
-The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the chance
-that the start is farther off than that, and the grid with the area it serves. The first run for a day builds the three
-grid logs and keeps them in `$FLYOVER_DATA/gridlog`: about 3 minutes each when the stations that worked before still do
-(`stations.json`), 15 minutes or more when it has to look for others. After that a clip takes about 15 seconds.
+The answer is `dated` or `not dated`. When dated it gives the start in seconds after midnight UTC, a tolerance, the
+chance that the start is farther off than that, and the grid with the area it serves. The first run for a day gets the
+three grid logs and keeps them in `$FLYOVER_DATA/gridlog`. For nearly every day of 2025 and 2026 they are a download of
+2 MB ([`hum-data/`](../hum-data/README.md)). For any other day it builds them: about 3 minutes each when the stations
+that worked before still do (`stations.json`), 15 minutes or more when it has to look for others. After that a clip
+takes about 15 seconds.
 
 ### How well it works
 
@@ -46,8 +48,11 @@ recorder's clock. So take a start from the hum to be off by more than 15 s in ab
 Until this test the command gave a chance of 1 in 1,000. That was measured on logs that can't match, so it only said how
 rarely a clip fits a wrong grid or a wrong time of day. It said nothing about a start that is a little off on the right log.
 
-A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In
-216 such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three.
+A false-alarm test ran every clip against logs it can't match: another day, another grid, or a log run backwards. In 216
+such searches the rule would have given a date twice. A separate audit made 216 searches of its own and got three. With
+the packed days it asked 4,494 times about a wrong day and got 57, which is 1 in 80. Nearly all of these lead by less
+than 2, where right starts are rare. So with such a small lead the command gives a chance of 0.3 that the start is
+wrong, and otherwise 0.06.
 
 The older rule, from the research that built `seismic-enf`, follows one harmonic at a time. It dated 5 of the 24, all
 rightly; one of those five the new matcher leaves undated. Adding up faint hum is what makes the difference.
@@ -87,8 +92,8 @@ should be heard in another file, because the one with the planes was made smalle
 | --- | --- | --- |
 | Says | when the recording began, to 15 s, and on which of the three power grids | a region that holds the place 9 times in 10 |
 | Needs | something electric near by | a file with 16,000 samples a second or more, and birds |
-| Asks the network for | the day's ground motion at some 40 public seismometers (about 1.2 GB, once for each date) | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
-| Takes | up to 10 minutes for a new date, then 15 s | 40 s for an hour of sound with four processor cores; 3 minutes more to set up the first time |
+| Asks the network for | the day's pitch of the power grids, packed for nearly every day of 2025 and 2026 ([2 MB](../hum-data/README.md)). For any other day the ground motion at some 40 public seismometers (about 1.2 GB, once) | [BirdNET](https://github.com/birdnet-team) (394 MB, once), and from GBIF how often birders report these species in that month |
+| Takes | 15 s; up to 10 minutes more for a date that isn't packed | 40 s for an hour of sound with four processor cores; 3 minutes more to set up the first time |
 
 Both are heard while the search listens for planes, so an hour of sound with both takes about 3 minutes in all, once
 the log of the day and the bird model are there. Plan for 7 GB of free memory: the birds take almost 2 of it.
@@ -96,8 +101,9 @@ the log of the day and the bird model are there. Plan for 7 GB of free memory: t
 If one of them can't say anything, the search goes on without it, and the answer says why. The same holds if the network
 fails, if the day's hum isn't there after 12 minutes, or the birds after 20, and if the data centre of the seismometers
 gives nothing more that day: it allows [1 GiB a day](https://docs.earthscope.org/user-limits/) to each internet address,
-about one new date. The sound itself never leaves your computer. The data centres of the seismometers see which day is
-asked for. If one of them fails, it is asked again the next time.
+about one date that isn't packed. The sound itself never leaves your computer. The data centres of the seismometers see
+which day is asked for. If one of them fails, it is asked again the next time. A packed day comes from GitHub, which
+shows everybody how often each file was downloaded, but not by whom.
 
 ### How they are used
 

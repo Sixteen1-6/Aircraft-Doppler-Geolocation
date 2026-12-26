@@ -39,10 +39,10 @@ If the state is wrong, the program notices it only if the right place stands out
 place.
 
 **Two other sounds in the recording can help.** The faint hum of the power grid can tell the start to within 15 seconds.
-It is used unless you turn it off, and makes the first run for a date
-[up to 10 minutes and 1.2 GB longer](#how-long-it-takes). The birds point to a region, and are used only if you ask for
-them. They need a file with 16,000 samples a second or more, and the first time a download of 394 MB. If one of them can't
-say anything, the search goes on without it.
+It is used unless you turn it off. For nearly every day of 2025 and 2026 that costs next to nothing, for any other [up
+to 10 minutes and 1.2 GB](#how-long-it-takes). The birds point to a region, and are used only if you ask for them. They
+need a file with 16,000 samples a second or more, and the first time a download of 394 MB. If one of them can't say
+anything, the search goes on without it.
 
 ```bash
 ./locate recording.flac 2024-04-06 --no-hum
@@ -106,14 +106,16 @@ flights leave 3 GB on the disk, or 5 to 9 from an archive. All but about 1 GB of
 afterwards. If you give a start and the recording may run past midnight UTC, the next day is fetched as well, and every
 such run takes up to 3 GB of memory.
 
-**The hum makes the first run for a date up to 10 minutes longer.** The pitch of the three power grids on that day is
-worked out from the public records of some 40 seismometers. **That downloads about 1.2 GB for each new date,** beside the
-flights, and leaves 7 MB on the disk. Over a very fast connection it took 2 minutes. Over one with less than about 15
-Mbit/s it isn't done after 12, and then the search goes on without the hum. It goes on without it, too, when the day's
+**The hum adds a quarter of a minute.** It is compared with how the pitch of the three power grids wandered on that day.
+Nearly every day of 2025 and 2026 comes packed from [`hum-data/`](hum-data/), 2 MB.
+
+**For any other day the hum makes the first run up to 10 minutes longer.** The pitch is then worked out here, from the
+public records of some 40 seismometers. **That downloads about 1.2 GB for each new date,** beside the flights, and leaves
+7 MB on the disk. Over a very fast connection it took 2 minutes. Over one with less than about 15 Mbit/s it isn't done
+after 12, and then the search goes on with the grids that are, or without the hum. The same happens when the day's
 allowance is used up: EarthScope, which holds nearly all of these records, has given each internet address
-[1 GiB a day](https://docs.earthscope.org/user-limits/) since 15 December 2026. That is enough for about one new date a
-day. Once a date has its record, the hum adds a quarter of a minute and downloads nothing. The data centres see which day
-is asked for, never the sound. `--no-hum` avoids all of this.
+[1 GiB a day](https://docs.earthscope.org/user-limits/) since 15 December 2026. That is enough for about one such date a
+day. The data centres see which day is asked for, never the sound. `--no-hum` avoids all of this.
 
 ## What it needs from a recording
 
