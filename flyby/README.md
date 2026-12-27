@@ -52,8 +52,8 @@ No rule had to be written for either: it follows from the count.
 heard more often than those that stay far off or low over the horizon. That was measured on recordings from known places.
 
 **It should also sound like that aircraft.** How fast the propeller or rotor of a type turns, how many blades it has and
-how many cylinders its engine: [`notes.py`](notes.py) knows that for 136 types, which make up 95 % of the traffic that
-counts here. So it knows their notes. If the notes that are heard suit the aircraft better than they suit the day's
+how many cylinders its engine: [`notes.py`](notes.py) knows that for 136 types, nine tenths of the traffic that counts
+here. So it knows their notes. If the notes that are heard suit the aircraft better than they suit the day's
 planes on average, that adds points. If they don't, it takes some away. A helicopter can gain a lot like that, because
 few aircraft sound like it. A Cessna gains little, because a hundred others do. Which type an aircraft is counts once,
 however often it passes. For a type that isn't in the table, only the kind of engine counts: four cylinders, six

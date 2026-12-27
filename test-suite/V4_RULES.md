@@ -417,9 +417,11 @@ empty ([28 days of
 
 A place and a start say which aircraft drew each line. Since version 4.8 the notes that are heard have to suit that
 aircraft as well ([how](../docs/ACCURACY.md#does-it-sound-like-that-aircraft)). A first version was tested on
-2026-12-26 under a rule of its own, written down at 03:50 UTC, and missed it: from the date alone it located 30 of the
-75 places, as many as before, where 4 more had been asked for. It also had a fault. Every pass of an aircraft counted
-as new proof of its type, and so one helicopter on tours, five times past the microphone, made a wrong place "certain".
+2026-12-26 under a rule of its own, written down at 03:50 UTC, and missed it. Of 75 questions with the date alone, about
+55 practice recordings, it answered 30 rightly, as many as before, where 4 more had been asked for. Of the 67 sealed
+recordings, used twice before, as many were right with the hum as before, where 3 more had been asked for, and none was
+wrong. It also had a fault. Every pass of an aircraft counted as new proof of its type, and so one helicopter on tours,
+five times past the microphone, made a wrong place "certain".
 
 In the second version all passes of one aircraft are one fact. No number was counted again, and no case is treated by
 itself. Its rule was written down at 13:40 UTC on the same day and changed at 13:50 after an auditor's look, before
@@ -448,9 +450,10 @@ wrong.
 **Then the table of the aircraft was checked, and all of it asked again.** 63 of its 86 rows had come from general
 knowledge. How they would be checked, and when a row changes, was written down first: because of a source, never
 because of a recording. Helpers who didn't see the program's numbers looked up every type in type certificates,
-handbooks and what pilots write, and the auditor read all of it against a table of its own. 65 of the 136 types stayed
-as they were and 71 changed, many of them by a hair. With the table frozen, the same questions were asked under the
-same six marks.
+handbooks and what pilots write, and the auditor read all of it against a table of its own. The last 11 doubtful types
+were looked up by the author and three rows by the auditor, who both knew the numbers. 65 of the 136 types stayed as
+they were and 71 changed, many of them by a hair. With the table frozen, the same questions were asked under the same
+six marks.
 
 One row was mended after that had begun, and everything was started again. The propeller with five blades had been taken
 from the Piper Meridian, because the Piper M600, which can have it, has a type code of its own. Then the auditor saw
@@ -466,7 +469,8 @@ more time. 6. 26 are right after 21: 5 gained from 4 recordings, none lost, and 
 recordings to none in 1 of 16 cases. The right place's lead over the next one grew by 6.0 points on average (standard
 error 1.2), at 17 of 20 recordings.
 
-The checked table changed 7 of the 285 answers to 1. and 6.: 4 more are right and 3 fewer. On the practice questions the
-notes help a little less with it, the lead of the right place grew by 1.2 points instead of 1.6. The 30 new recordings
-were asked for the second time, and the author knew the totals of the first. The auditor had known since then which row
-had cost one of them its place, and told nobody. The look-up mended that row by itself, from its source.
+At 7 of the 285 questions of 1. and 6. the checked table decided whether the right place is named: 4 more, 3 fewer. On
+the practice questions the notes help a little less with it, the lead of the right place grew by 1.2 points instead of
+1.6. The 30 new recordings were asked for the second time, and the author knew the totals of the first. The auditor had
+known since then which row had cost one of them its place, and told nobody. The look-up mended that row by itself, from
+its source.

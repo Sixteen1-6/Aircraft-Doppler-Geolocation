@@ -65,8 +65,9 @@ def _piston(blades, cylinders, gear=1.0):
 # Looked up type by type in type certificates, pilots' handbooks and, where these name none, what pilots write: types
 # (ICAO); turns a minute of the propeller or main rotor, for piston engines the highest that is allowed, for governed
 # ones the slowest and the fastest that are flown in climb, cruise and descent; and how often per turn each source
-# sounds. A type stands in as many rows as it has variants. In it are the types that make up 95 % of all time in the
-# air on eight days drawn by chance from 2025 and 2026, jets and balloons left out.
+# sounds. A type stands in as many rows as it has variants. In it are the 136 types that are in the air most: 89 % of
+# all time in the air on eight days drawn by chance from 2025 and 2026, jets and balloons left out, or 95 % of the time
+# of those whose type is known.
 AIRCRAFT = (
     # four cylinders, two blades
     ("C172 P28A PA44 AA5 C72R M20P P28R DA40 C177 C77R PA30 BE95 PA23 BE23 BE24 BE76 PA18 PA22 BL8 HUSK RV4 RV6 RV7 "
