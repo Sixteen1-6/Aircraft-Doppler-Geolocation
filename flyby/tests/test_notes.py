@@ -26,7 +26,7 @@ def agreed(line, code, up=0):
 
 ROTOR = 408 / 60               # turns a second of an R44's main rotor
 R44 = [2 * ROTOR * n for n in (3, 4, 5, 6)] + [11.9 * ROTOR * n for n in (1, 2, 3)]
-CARAVAN = [3 * 1750 / 60 * n for n in range(1, 7)]
+CARAVAN = [3 * 1900 / 60 * n for n in range(1, 7)]     # in climb: at 1,750 a six-bladed Dash 8 has the same notes
 SKYHAWK = [2350 / 60 * n for n in (1, 2, 3, 4, 6, 8)]
 
 
