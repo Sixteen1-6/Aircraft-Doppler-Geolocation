@@ -661,6 +661,54 @@ practice recordings were cut every 10 minutes, with 2 seconds lost at each cut. 
 uncut 18, none at a wrong place. Of the fly-overs heard in the uncut recordings 91 % are found again in the joined ones,
 but 78 % if each piece is listened to by itself.
 
+## Does it sound like that aircraft?
+
+A place and a start say which aircraft drew each line, and how much motion there was in its sound. Take the motion out,
+and what is left are the notes of the aircraft itself: its propeller or rotor turns so many times a second, every blade
+beats once per turn, every cylinder fires. Since version 4.8 the program compares them with the notes that such an
+aircraft makes. It knows them for 136 types, which make up 95 % of all time in the air on eight days drawn by chance from
+2025 and 2026, jets and balloons left out. What a match gains by it is the logarithm of how much better the notes suit
+this aircraft than they suit the planes of that day on average, at the pitches where luck puts them. So here, too, every
+run measures luck itself. For all other types the kind of engine decides, as before.
+
+The rules for the test, six marks to be kept, were written down before anything was measured, and an auditor counted the
+answers as well. Both versions got the same questions:
+
+| Questions | Version 4.7 | Version 4.8 |
+| --- | --- | --- |
+| 75 practice recordings, with the date alone: located at the right place | 30 | 30 |
+| the same 75, with the start known to half an hour and to 15 seconds: 150 questions | 66 | 70 |
+| 330 questions without a right answer, with a start that is wrong by hours or another day's flights: "located" | 3 | 2 |
+| 350 questions with a wrong day and time, about phone recordings in which helicopters pass: "located" | 0 | 0 |
+| 33 recordings from phones and broadcasts, 66 questions: located at the right place | 0 | 2 |
+| 30 new recordings in which helicopters pass, 60 questions: located at the right place | 21 | 26 |
+
+Where there was a right answer, no version named a wrong place.
+
+**It helps where helicopters pass.** Few aircraft sound like one, so its notes say a lot. The 30 new recordings were
+collected for this test, from 26 places, and each was picked because helicopters can be heard in it. The author of the
+change never saw them, only the totals. 5 answers were gained, from 4 recordings, and none was lost. Luck alone does that
+with 4 recordings in 1 of 16 cases. The stronger sign is the lead of the right place over the next one: it grew by 6.0
+points on average (standard error 1.2), at 17 of 20 recordings. They had been asked once before, with the table as it was
+then, and 26 were right that time too.
+
+**Elsewhere it hardly changes anything.** Most small planes have piston engines, and a Cessna 172 and a Piper Cherokee, a
+third of the traffic, both have two blades, four cylinders and 2,700 turns a minute at most. On the 225 practice
+questions it was 4 more, and single places also get lost: 6 were gained and 2 lost.
+
+**Which type an aircraft is counts once,** however often it passes. A first version took every pass as new proof. On the
+practice recordings it did no harm. But in one of those 350 questions a helicopter on tours that came by five times made
+a wrong place "certain". That version was thrown away, and the second one passed the same questions.
+
+**The table of the aircraft** was looked up type by type in type certificates, pilots' handbooks and, where these name no
+speed that is flown, in what pilots write. Whoever looked didn't see the program's numbers, and a number was changed
+because of its source, never because of an answer. Two practice fly-overs did point to [one mistake in
+it](../test-suite/V4_RULES.md#the-rule-for-version-48-it-must-also-sound-like-that-aircraft), which the flight archive
+and the maker then settled. All this was done after the second version had passed, so all the questions were asked again
+with the checked table. The numbers above are those. Of the 225 practice questions and the 60 on the new recordings 7 got
+another answer by it: 4 more are right and 3 fewer. On the practice questions the notes help a little less than before:
+the lead of the right place grew by 1.2 points, where it had been 1.6.
+
 ## Phones among many people
 
 Nearly everything above comes from recorders in quiet places. So version 4.5 was also asked about 43 recordings that other
@@ -703,7 +751,8 @@ it, 34 of 38 planes were found at the right moment. About 20 would have been by 
 - **The date is right, and so is the start if one is given.** Nothing warns of a wrong clock. A wrong state shows only if
   the right place stands out in the whole country.
 - **Two passes of one plane are two pieces of evidence.** They aren't quite: a plane that comes round again after a few
-  minutes flies much the same path. The one wrong "located" on the unused days got most of its points that way.
+  minutes flies much the same path. The one wrong "located" on the unused days got most of its points that way. Only
+  [what it sounds like](#does-it-sound-like-that-aircraft) counts once.
 - **Several files are untrimmed, from one device in one place, and say truly when they began.** A time in a file's name
   is taken for its beginning. If one name has none, what the devices wrote inside the files counts instead, for all of
   them, because names hold local time and phones write UTC inside. There Android's time is taken for the end, because
@@ -822,6 +871,11 @@ here is where each kind comes from.
 **Physics and geography.** The speed of sound and how it changes with temperature, the height of the ground, the size of
 the Earth, how a pitch shifts with speed. Nothing was adjusted.
 
+**The aircraft.** How fast the propeller or rotor of 136 types turns, and how many blades and cylinders they have
+(`AIRCRAFT` in `notes.py`): from type certificates, handbooks and pilots' reports, type by type. For piston engines it is
+the highest speed that is allowed, and 70 to 100 % of it is tried. For the others it is what is flown in climb, cruise and
+descent, 1.5 % more either way. For three types no source names a speed that is flown, and the limit stands there.
+
 **What planes and sound allow.** Speeds between 30 and 150 m/s, passes up to 8 km away, pitches from 36 to 850 Hz, lines
 followed for up to 100 seconds each way, turns of at most 50 degrees of bank. These are wide limits, and moving them a
 little changes little. What counts as an error in the flight data belongs here too (`flights.py`): a speed above 300 m/s,
@@ -837,6 +891,7 @@ them, each says something general, and none is about a single clip:
 | Which passing planes are heard, by distance, height above the horizon and speed | 119 planes that passed the microphones | 4 | `match.py`, `ODDS` |
 | How often the strongest line, the second strongest and so on is a plane near by | the same clips; a smooth curve drawn through the counts. It fits recordings of 40 minutes; [one that fits other lengths too brought hardly any more right answers](#how-long-should-a-recording-be) | 4 | `match.py`, `from_near` |
 | Which engine hums at which pitch | 64 fly-overs whose planes are known, smoothed by hand | a table of 3 by 4 | `engines.py`, `CHANCE` |
+| How far a note lies off the one it should be, how many of the notes heard are strangers, and how many aircraft don't turn as the table says | 224 fly-overs whose planes are known, at 29 recorders. Three ways to compare the notes were tried on them, and the one that told the right aircraft best was kept | 3 | `notes.py`, `OFF_KEY`, `STRANGE`, `OTHERWISE` |
 
 **Picked after comparing several on the build clips.** How far luck gets is read off the 50 best wrong places that explain
 at least two lines, with a pull towards what theory says that is worth 5 places (`TAIL`, `THEORY` in `verdict.py`).

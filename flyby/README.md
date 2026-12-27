@@ -27,7 +27,8 @@ Each step is one file, and each says on the screen what came out of it.
 | [`files`](files.py) | Only if there are several: when did each begin? | Their names say it, or what the device wrote into them. They become one recording with holes, with one unknown start. Files that follow each other are joined and listened to in one piece. |
 | [`lines`](lines.py), [`templates`](templates.py) | Which planes pass? | It looks for lines that fall as a passing plane's must, then follows each one second by second, through turns too. The same search run backwards in time finds only false lines, and so shows how many to expect. The 16 clearest lines are used. |
 | [`flights`](flights.py), [`ahead`](ahead.py), [`midnight`](midnight.py), [`ground`](ground.py) | Where was every plane? | Each propeller plane, helicopter and plane of unknown type over the lower 48 states, every 4 seconds of the day, without the jumps and speeds that no plane can make. If the recording runs past midnight UTC, the first flights of the next day too. The heights of the ground, every 500 m. For a new date a second process gets all this ready during the listening. |
-| [`match`](match.py), [`engines`](engines.py) | Does this plane explain that line? | It lays the plane's curve on the line and measures how much of the line lies on it. Then 100,000 random planes of the same day are laid on the same line, to see how often luck does as well. |
+| [`match`](match.py) | Does this plane explain that line? | It lays the plane's curve on the line and measures how much of the line lies on it. Then 100,000 random planes of the same day are laid on the same line, to see how often luck does as well. |
+| [`notes`](notes.py), [`engines`](engines.py) | Does it sound like that aircraft? | It takes the motion out of the sound. What is left are the notes of the aircraft itself, and these are compared with the ones that its propeller or rotor and its cylinders make. For types whose speeds and blades it doesn't know, it goes by the kind of engine. |
 | [`sweep`](sweep.py) | Where do several planes fit at once? | It tries every plane at every spot of the country, one spot every 500 m, for every start time of the day. |
 | [`solve`](solve.py) | Where and when exactly? | At the best 200,000 of those it moves the place and the start until all curves lie on their lines as well as they can. The best thousand get there once more from eight sides, in case the first way ended beside the best fit. |
 | [`verdict`](verdict.py) | Is that place clearly the one? | It compares the best place with all the wrong ones the same search has found. |
@@ -50,7 +51,13 @@ No rule had to be written for either: it follows from the count.
 **A plane that should have been heard, but wasn't, takes points away.** Planes that come close and pass high overhead are
 heard more often than those that stay far off or low over the horizon. That was measured on recordings from known places.
 
-**The engine's note adds a little.** Four cylinders, six cylinders and turboprops hum at different pitches.
+**It should also sound like that aircraft.** How fast the propeller or rotor of a type turns, how many blades it has and
+how many cylinders its engine: [`notes.py`](notes.py) knows that for 136 types, which make up 95 % of the traffic that
+counts here. So it knows their notes. If the notes that are heard suit the aircraft better than they suit the day's
+planes on average, that adds points. If they don't, it takes some away. A helicopter can gain a lot like that, because
+few aircraft sound like it. A Cessna gains little, because a hundred others do. Which type an aircraft is counts once,
+however often it passes. For a type that isn't in the table, only the kind of engine counts: four cylinders, six
+cylinders and turboprops hum at different pitches.
 
 ## Could it be luck?
 
