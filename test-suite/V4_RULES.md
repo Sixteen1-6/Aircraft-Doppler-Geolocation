@@ -404,3 +404,11 @@ Version 4.6 uses the hum of the power grid unless it is turned off. The search i
 answer is the same. It has no rule of its own: the owner of the project decided it on 2026-12-25, although the hum alone
 didn't pass [point 5 above](#the-second-run-on-the-sealed-recordings). `run_blind.py` runs every clip with `--no-hum`, so
 that a later blind test from the date alone asks the same question as the first one.
+
+## Version 4.7: the hum's records come packed
+
+Version 4.7 downloads the records of the power grids for a day of 2025 or 2026 instead of building them
+([`hum-data/`](../hum-data/README.md)). The search is that of 4.5 and 4.6, and so is the way in which the hum is used.
+With `--no-hum` every answer is the same. With the hum an answer can differ on days whose record of Texas used to be
+empty ([28 days of
+2025](../sound-cues/PROTOCOL.md#the-packed-days-and-how-often-the-clock-names-a-time-on-a-wrong-day-2026-12-26)).

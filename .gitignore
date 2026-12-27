@@ -12,6 +12,8 @@ viz_out/
 
 # Packed days of flight data: in the Releases, downloaded here when they are used
 flight-data/days/
+# Packed records of the power grids, while hum-data/pack.py makes them
+hum-data/days/
 
 # Local tool settings (machine-specific paths)
 .claude/

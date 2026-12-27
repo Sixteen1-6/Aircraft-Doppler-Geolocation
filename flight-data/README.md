@@ -1,7 +1,7 @@
 # Flight data
 
-Every flight over the lower 48 states that a recording could have caught, one small file per day (UTC), for 2025 and
-2026. With it a run gets its day in seconds. Without it, it downloads and reads that day's whole archive, 2 to 4 GB.
+Every flight over the lower 48 states that a recording could have caught, one small file per day (UTC), from January
+2025 on. With it a run gets its day in seconds. Without it, it downloads and reads that day's whole archive, 2 to 4 GB.
 
 **You don't have to do anything.** `./locate` looks for the day here first and downloads it (about 100 to 170 MB) into
 `flight-data/days/`. A day that isn't stored still works: the program then gets the whole archive, as it always did.
@@ -16,14 +16,16 @@ flight-data/get.py 2025-07-01 2025-07-31     # a month
 ## Where the files are
 
 In this repository's [Releases](https://github.com/Sixteen1-6/Aircraft-Doppler-Geolocation/releases), one release per
-year: `flights-2025` and `flights-2026`. They can't be in the folder itself, because GitHub takes no file over 100 MB
-and recommends keeping a whole repository under 5 GB. [`index.csv`](index.csv) lists every stored day with its size, its
-SHA-256 and its address. `days/` is where they land on your computer; git ignores it, and you can delete it at any time.
+year: `flights-2025`, `flights-2026` and so on. They can't be in the folder itself, because GitHub takes no file over
+100 MB and recommends keeping a whole repository under 5 GB. [`index.csv`](index.csv) lists the stored days with their
+size, their SHA-256 and their address. `days/` is where they land on your computer; git ignores it, and you can delete
+it at any time.
 
 ## Holes in the data
 
 On some days adsb.lol itself recorded nothing for hours. A recording from such a stretch can't be located, with these
-files or with the whole archive. Every stored day was compared with the days around it, ten minutes at a time (UTC):
+files or with the whole archive. Every day up to 22 December 2026 was compared with the days around it, ten minutes at a
+time (UTC). Later days are only looked through for holes, before they are stored:
 
 | When | What is there |
 | --- | --- |
@@ -63,11 +65,20 @@ aircraft["reg"][k], aircraft["type"][k], points[first:first + n]
 
 ## Adding days
 
-The workflow [`flight-data.yml`](../.github/workflows/flight-data.yml) packs days on GitHub's machines and stores them.
-Under Actions choose *flight-data*, then *Run workflow*, and give the first and the last day. It skips what is stored
-already, so after a failure just start it again. To store a day again, in place of the file that is there, give it under
-*days* instead. adsb.lol publishes a day one or two days later. Afterwards `python flight-data/build.py index` brings
-`index.csv` up to date.
+New days come by themselves. Every morning the workflow [`new-days.yml`](../.github/workflows/new-days.yml) looks for
+days of the last two weeks that aren't stored, and stores the two oldest and the newest. adsb.lol publishes a day one or
+two days later, and the workflow waits for two. A day on which the flights stop for twenty minutes or more isn't stored:
+adsb.lol may have a fuller archive of it, and somebody should look. If a day is still missing after ten days, the run
+fails, once.
+
+GitHub stops such a daily workflow after 60 days without a change to the repository. Then it says so under Actions, and
+one click starts it again.
+
+For any other day there is [`flight-data.yml`](../.github/workflows/flight-data.yml). Under Actions choose
+*flight-data*, then *Run workflow*, and give the first and the last day. It skips what is stored already, so after a
+failure just start it again. To store a day again, in place of the file that is there, give it under *days* instead.
+
+`index.csv` doesn't follow by itself: `python flight-data/build.py index` brings it up to date.
 
 If the files ever have to move, change `HOME` in [`packed.py`](../flyover-locate/flyloc/packed.py): it is the only place
 in the code that says where they are.

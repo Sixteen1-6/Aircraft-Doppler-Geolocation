@@ -5,7 +5,8 @@ from their own electronics (inverters, crystal oscillators) that looks right on 
 not wander with the grid. So no station is trusted on its own:
 
 1. Seed: correlate every pair of stations over the whole span (lightly smoothed, best lag within
-   +-5 s). The largest group of stations that agree with each other (r >= 0.7) is the seed core.
+   +-5 s). The largest group of stations that agree with each other (r >= 0.7) is the seed core. If there is none,
+   stations that agreed on other days may form one with r >= 0.5: in the noise of the day even good ones can fall short.
 2. Check every station, in every 10-minute window, against the median of the core without itself
    (r >= 0.75 at its usual lag counts as a pass). A station counts in a window only inside a run of
    at least 3 passing windows, so one lucky window never lets a look-alike in.
@@ -25,6 +26,7 @@ from scipy.ndimage import uniform_filter1d
 
 WINDOW_S = 600
 R_SEED = 0.70
+R_SEED_KNOWN = 0.50
 R_PASS = 0.75
 MAX_LAG_S = 5
 LAG_TOL_S = 2
@@ -95,7 +97,7 @@ def wmedian(vals, w):
     return out
 
 
-def seed_core(tracks, log=None):
+def seed_core(tracks, log=None, least=R_SEED):
     """Largest group of mutually agreeing stations over the whole span -> (ids, lags relative to it)."""
     ids = list(tracks)
     S = {i: smooth(tracks[i]) for i in ids}
@@ -107,7 +109,7 @@ def seed_core(tracks, log=None):
             r, lag = corr_lag(S[ids[a]], S[ids[b]])
             R[a, b] = R[b, a] = r
             L[a, b], L[b, a] = lag, -lag
-    adj = np.nan_to_num(R) >= R_SEED
+    adj = np.nan_to_num(R) >= least
     # connected components of the agreement graph; keep the biggest
     seen, best = set(), []
     for s in range(k):
@@ -129,13 +131,13 @@ def seed_core(tracks, log=None):
     hub = max(best, key=lambda u: adj[u].sum())
     lags = {ids[u]: (0 if u == hub else int(L[u, hub])) for u in best}
     if log:
-        log(f"  agreement core: {len(best)} of {k} stations agree with each other (r >= {R_SEED})")
+        log(f"  agreement core: {len(best)} of {k} stations agree with each other (r >= {least})")
     return [ids[u] for u in best], lags, R, ids
 
 
-def build(tracks, log=None):
-    """tracks: {id: 1 s array, all the same length and start}. Returns a dict with the consensus
-    record and per-station diagnostics."""
+def build(tracks, log=None, known=()):
+    """tracks: {id: 1 s array, all the same length and start}. known: the ids of stations that agreed on other days.
+    Returns a dict with the consensus record and per-station diagnostics."""
     ids = list(tracks)
     n = len(next(iter(tracks.values())))
     out = dict(f=np.full(n, np.nan), n_sources=np.zeros(n, int), spread_mhz=np.full(n, np.nan),
@@ -143,6 +145,8 @@ def build(tracks, log=None):
     if len(ids) < 2:
         return out
     core, lags, _, _ = seed_core(tracks, log)
+    if len(core) < 2:
+        core, lags, _, _ = seed_core({i: tracks[i] for i in ids if i in known}, log, R_SEED_KNOWN)
     out["core"] = core
     if len(core) < 2:
         return out

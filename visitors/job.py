@@ -286,8 +286,12 @@ def follow(command, log, patience, tell, far=steps):
         if code is not None:
             return code, said
         if time.monotonic() > until:
-            p.kill()
-            p.wait()
+            p.terminate()                      # uv hands this on to the search, which a kill would leave running
+            try:
+                p.wait(10)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
             raise subprocess.TimeoutExpired(command, patience)
 
 
@@ -314,6 +318,12 @@ def birds_as_wav(folder):
         return False
 
 
+def grids(folder, date):
+    """How many power grids are done with for the date: their record is there, or a mark that they had none."""
+    there = (p.name for p in folder.glob(f"*_{date.replace('-', '')}T0000_*"))
+    return len({name.split("_")[0] for name in there if name.endswith((".csv.gz", ".none"))})
+
+
 def search(folder, data, patience=PATIENCE, tell=None):
     """Runs ./locate on an opened recording. Returns the answer: what outcome.json says, and what the page shows. tell
     is called with how far it is whenever that has changed: steps(), but with how many seconds each open one has taken,
@@ -334,7 +344,7 @@ def search(folder, data, patience=PATIENCE, tell=None):
         else:                                  # the planes matter most: it goes on without the birds
             del known["birds"]
             notes.append("The birds could not be used: the pieces of sound for them can't be read.")
-    clues, logs = [k for k in ("hum", "birds") if known.get(k)], f"*_{request['date'].replace('-', '')}T0000_*.csv.gz"
+    clues = [k for k in ("hum", "birds") if known.get(k)]
     (folder / "input.json").write_text(json.dumps(known))
     command = ["uv", "run", "--script", str(program(data)), str(folder / "input.json"), "--data", str(data)]
     log = folder / "log.txt"
@@ -342,7 +352,7 @@ def search(folder, data, patience=PATIENCE, tell=None):
     def far(said):
         now = steps(said) | dict(clues=clues)
         if "hum" in now["open"]:               # most of it is building the records of the three power grids for the day
-            now["part"] = [len(list((data / "gridlog").glob(logs))), 3]
+            now["part"] = [grids(data / "gridlog", request["date"]), 3]
         return now
 
     def news(now):
