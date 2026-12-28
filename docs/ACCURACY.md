@@ -62,8 +62,8 @@ was asked and later thrown away: from the date alone one more of the 67 was righ
 before, and none was wrong.
 
 **What this can't tell.** None of these clips is known to come from a phone or from winter, and hardly any comes from the
-West. Phones in crowds [were tried later](#phones-among-many-people), and none of those recordings could be located. All
-clips but Oyster Bay and the 40 sealed ones from elsewhere come from volunteers of one project, [Eclipse
+West. Phones in crowds [were tried later](#phones-among-many-people), and only two of those 43 recordings could be
+located. All clips but Oyster Bay and the 40 sealed ones from elsewhere come from volunteers of one project, [Eclipse
 Soundscapes](https://eclipsesoundscapes.org/), who recorded with one model of recorder, by day, in one week of April 2024,
 mostly in quiet places. And every group is small: one recording more or less can change its picture.
 
@@ -717,27 +717,36 @@ before: the lead of the right place grew by 1.2 points, where it had been 1.6.
 
 ## Phones among many people
 
-Nearly everything above comes from recorders in quiet places. So version 4.5 was also asked about 43 recordings that other
+Nearly everything above comes from recorders in quiet places. So the program was also asked about 43 recordings that other
 people had made, 75 hours in all, each of them 39 minutes to three hours long. 36 were filmed with phones in crowds that
-talk, shout and drum. They come from 24 places. The [rule](../test-suite/V4_RULES.md) was written down before the program
-had listened to any of them, and an auditor asked 10 of the 43 on another computer and counted the others again.
+talk, shout and drum. They come from 24 places. The
+[rule](../test-suite/V4_RULES.md#phones-among-many-people-asked-with-version-45) was written down before the program had
+listened to any of them, and an auditor asked 10 of the 43 on another computer and counted the others again. Version 4.5
+was asked first. Version 4.8, which also compares [what an aircraft sounds like](#does-it-sound-like-that-aircraft), was
+asked the same questions later.
 
-| The 43 recordings, asked with | Questions | "Located" at the right place | At a wrong one |
-| --- | --- | --- | --- |
-| the date alone | 43 | 0 | 0 |
-| the start, to half an hour | 43 | 0 | 0 |
-| the start as well as it is known, to 40 seconds for most | 43 | 0 | 1 |
-| a start that is wrong by hours, or another day's flights | 258 | there is none | 1 |
+| The 43 recordings, asked with | Questions | Located at the right place: 4.5 | 4.8 | At a wrong one: 4.5 | 4.8 |
+| --- | --- | --- | --- | --- | --- |
+| the date alone | 43 | 0 | 1 | 0 | 0 |
+| the start, to half an hour | 43 | 0 | 1 | 0 | 0 |
+| the start as well as it is known, to 40 seconds for most | 43 | 0 | 2 | 1 | 0 |
+| a start that is wrong by hours, or another day's flights | 258 | there is none | there is none | 1 | 1 |
 
-**None of them could be located, because too little is heard.** From what recorders in quiet places hear, 99 of the planes
-that passed should have been heard. 25 were, a quarter of them, and 23 of 103 helicopters. Of 19 more aircraft whose kind
-isn't known none was. In 14 of the 43 not even two fly-overs were found, and with fewer than two nothing can be located.
-The planes that weren't heard count against the right place, too. But that is the smaller part: if they had cost
-nothing, the right place would have led clearly in 4 of the 33 recordings that this was worked out for, and in 2 of these
-it does already.
+**Only two of them can be located, because too little is heard.** One is found with the date alone. Five passes of
+helicopters are heard in it, and their notes make the difference. The other is found only when its start is known to 15
+seconds, and version 4.5 had just missed it. And where version 4.5 named a wrong place although the start was right, the
+answer is now "ambiguous".
 
-**So record away from people and music, and don't believe a "located" from a crowd.** With the right date it was said once
-in 129 answers. That is as rare as it should be, but where no right answer can be expected, a wrong one is all there is.
+From what recorders in quiet places hear, 99 of the planes that passed should have been heard. 25 were, a quarter of them,
+and 23 of 103 helicopters. Of 19 more aircraft whose kind isn't known none was. (This was counted with version 4.5, and so
+was all that follows in this section.) In 14 of the 43 not even two fly-overs were found, and with fewer than two nothing
+can be located. The planes that weren't heard count against the right place, too. But that is the smaller part: if they
+had cost nothing, the right place would have led clearly in 4 of the 33 recordings that this was worked out for, and in 2
+of these it does already.
+
+**So record away from people and music, and don't lean on a "located" from a crowd.** With a wrong start or another day's
+flights both versions said it once in 258 questions, at the same wrong place. That is as rare as it should be. But right
+answers are rare here too, so it is worth less than from a quiet place.
 
 **14 long recordings from other microphones,** 7 of them iPhones, were asked in the same way. One was located, at the right
 place however it was asked, and none at a wrong one in 119 questions, 84 of them without a right answer. Few small planes
