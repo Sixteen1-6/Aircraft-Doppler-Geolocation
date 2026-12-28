@@ -23,7 +23,7 @@ const STORY = {
   51: 'A PC-12 came near this place only once in the whole day, and that was at just the right moment.',
   26: 'Only 14 planes came near this place in the whole day, not counting jets. Two of them came at just the right moments, and both fit well.',
   544: 'Five lines are explained here, but two of them so badly that they take 3 points away. One PC-12 came by twice.',
-  35: 'Four small planes, three of them less than 100 metres up. This place lies beside the airport of Spokane.',
+  35: 'Four planes, three of them less than 100 metres up. This place lies beside the airport of Spokane.',
   16: 'Only two planes, but both fit well. A PC-12 and a Cirrus SR22, and five of each kind passed here that day.',
   15: 'Only two planes, but both fit well. Two PC-12s passed here that day, and one of them came at the right moment.',
 };

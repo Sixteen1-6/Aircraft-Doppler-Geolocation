@@ -15,10 +15,10 @@ const KNOWN = [[DAY, 'only the date'], [21600, 'to 6 hours'], [10800, 'to 3 hour
   [900, 'to 15 minutes'], [300, 'to 5 minutes'], [120, 'to 2 minutes'], [60, 'to 1 minute'], [30, 'to 30 seconds'], [15, 'to 15 seconds']];
 /** Where the places pile up, on the map of us.json, and who makes them: a check made for this page. Places within 50 km. */
 const HEAPS = [
-  {button: 'Boston', name: 'Boston', x: 909.6, y: 173.7, n: 8801, side: -1,
-    words: '8,801 places lie around Boston, more than anywhere else. The Cessna 402, a small airliner with two propellers, comes and goes there all day long. It has a part in 43 of 100 of them.'},
-  {button: 'Vancouver', name: 'Vancouver', x: 95, y: 12.7, n: 7409, side: 1,
-    words: '7,409 places lie around Vancouver. The Dash 8 is a larger airliner with propellers, and 147 of its flights came by here that day. It has a part in more than half of these places.'},
+  {button: 'Boston', name: 'Boston', x: 909.6, y: 173.7, n: 8800, side: -1,
+    words: 'About 8,800 places lie around Boston, more than anywhere else. The Cessna 402, a small airliner with two propellers, comes and goes there all day long. It has a part in 43 of 100 of them.'},
+  {button: 'Vancouver', name: 'Vancouver', x: 95, y: 12.7, n: 7400, side: 1,
+    words: 'About 7,400 places lie around Vancouver. The Dash 8 is a larger airliner with propellers, and 147 of its flights came by here that day. It has a part in more than half of these places.'},
   {button: 'One plane, 6,398 places', name: 'a desert in Texas', x: 307.4, y: 463.2, n: 6412, side: -1,
     words: '6,412 places lie in one piece of desert near El Paso, and a single plane made all but 14 of them. A King Air 350 circled there for four hours, and its rounds agree with each other.'}];
 const AROUND = 50 / 4.9008;                                   // units: 50 km

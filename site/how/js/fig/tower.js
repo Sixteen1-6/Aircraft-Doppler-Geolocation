@@ -137,21 +137,22 @@ export default async function mount(root) {
     const {w, L, Y, small, mid, half} = G, x = w - (small ? 6 : 22), [low, five, fifty] = sea.map(Y), halo = '#1d4f8d';
     for (let p = 0; p <= 40; p += 10) text(g, p, L - 8, Y(p), {size: 12, color: C.soft, align: 'right', base: 'middle', halo: NIGHT});
     text(g, 'points', small ? 4 : 16, Y(small ? 43.5 : TOP) + 2, {size: 12, color: C.soft, halo: NIGHT});
-    for (const [y, words] of [[fifty, 'luck: 1 in 50'], [five, 'luck: 1 in 5']]) {
+    const under = five - fifty < 18;                         // the lines are too close for words between them
+    for (const [y, words, at] of [[fifty, 'luck: 1 in 50', -5], [five, 'luck: 1 in 5', under ? 13 : -5]]) {
       line(g, [[mid + half(28) + (small ? 6 : 16), y], [w, y]], {width: 1.2, dash: [3, 5], alpha: known ? .9 : .4});
-      text(g, words, x, y - 5, {size: 12, align: 'right', halo: '#24487a'});
+      text(g, words, x, y + at, {size: 12, align: 'right', halo: '#24487a'});
     }
     const words = !known ? ['not worked', 'out yet'] : small ? ['best wrong', `place: ${sea[0].toFixed(1)}`] : [`${sea[0].toFixed(1)}, the best wrong place`];
-    words.forEach((v, i) => text(g, v, x, low + (small ? 20 : 26) + 15 * i, {size: 12, align: 'right', halo}));
+    words.forEach((v, i) => text(g, v, x, Math.max(low + (small ? 20 : 26), five + (under ? 28 : 10)) + 15 * i, {size: 12, align: 'right', halo}));
   }
   function verdict(g, r) {                                   // what the program said, and why
     const {L, small} = G, x = L + (small ? 16 : 26), y = small ? 36 : 78;
     text(g, r ? VERDICT[r.outcome] : 'no verdict yet', x, y, {size: small ? 30 : 46, head: true, halo: NIGHT});
     if (!r || !now.n) return;
-    const why = r.rank === 1 ? ['luck gets this high in', `${share(r)} recordings`] : r.rank || r.outcome === 'a' ? ['the best place is', 'a wrong one']
+    const why = r.rank === 1 && small && r.luck < .001 ? ['luck gets this high', 'in fewer than 1 of', '1,000 recordings'] : r.rank === 1 ? ['luck gets this high in', `${share(r)} recordings`] : r.rank || r.outcome === 'a' ? ['the best place is', 'a wrong one']
       : ['the program never came', 'to the right place'];
     why.forEach((v, i) => text(g, v, x + 1, y + (small ? 18 : 26) + i * (small ? 16 : 20), {size: small ? 12 : 15, halo: NIGHT}));
-    if (missed(r)) ['plane 4 is too far', 'away to count'].forEach((v, i) => text(g, v, x + 1, y + (small ? 58 : 78) + i * (small ? 15 : 18), {size: small ? 12 : 14, color: C.soft, halo: NIGHT}));
+    if (missed(r)) ['plane 4 is too far', 'away to count'].forEach((v, i) => text(g, v, x + 1, y + (small ? 26 + 16 * why.length : 78) + i * (small ? 15 : 18), {size: small ? 12 : 14, color: C.soft, halo: NIGHT}));
   }
 
   // ---- all the runs in a table: three rows for the start, six columns for the number of planes
@@ -230,9 +231,9 @@ export default async function mount(root) {
     words();
     s.redraw(); table.redraw();
   }
-  const share = r => often(r.luck || 1).join(' of ');
+  const share = r => r.luck && r.luck < .001 ? 'fewer than 1 of 1,000' : often(r.luck || 1).join(' of ');      // rarer than that the program doesn't say either: it hangs on a few places
   function because(r, who) {
-    if (r.rank === 1 && r.outcome === 'l') return `The right place has ${r.points.toFixed(1)} points, and luck gets that high only in ${share(r)} recordings.`
+    if (r.rank === 1 && r.outcome === 'l') return `The right place has ${r.points.toFixed(1)} points, and luck gets that high in ${r.luck < .001 ? '' : 'only '}${share(r)} recordings.`
       + (missed(r) ? ' Plane 4 doesn’t count in this run: the program tries only planes within 8 kilometres of where it begins, and this one passed at 8.4.' : '');
     if (r.rank === 1) return `The right place comes first with ${r.points.toFixed(1)} points, but luck gets that high in ${share(r)} recordings.`;
     if (!who.length) return 'There is nothing to find, and the program says so.';

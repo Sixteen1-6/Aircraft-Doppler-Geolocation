@@ -12,7 +12,7 @@ const STOPS = [
   {rank: 1, name: 'The microphone', where: 'Oyster Bay', utc: 4, tell: v => [`Four planes earn ${points(v.earned)}. Plane 4 passed a little too far away to be tried.`,
     `Only one more came near, a King Air low over the horizon, and a plane like that is hardly ever heard. Its silence costs ${points(-v.rest)}.`]},
   {rank: 78, name: 'At sea', where: 'Off Rhode Island', utc: 4, tell: v => [`Four planes earn ${points(v.earned)}, and only the microphone earns more.`,
-    `But three others came close enough to be heard, and nobody heard them. With ${points(-v.losses)} less, this place falls to ${nth(v.rank)}.`]},
+    `But three others came close enough to be heard, and nobody heard them: ${points(-v.losses)} less. With ${points(-v.rest)} for ${v.minor.length} more that one seldom hears, this place falls to ${nth(v.rank)}.`]},
   {rank: 2, name: 'Virginia', where: 'In Virginia', utc: 4, tell: v => ['Only two planes explain a line here, but both of them fit well.',
     `Nobody else came near, so there is nobody to miss. With ${points(v.points)} this is the best of all the wrong places.`]},
   {rank: 840, name: 'West Virginia', where: 'In West Virginia', utc: 4, same: true, pass: 'round', tell: v => ['This is one and the same plane, coming down round after round. '
