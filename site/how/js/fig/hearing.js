@@ -11,10 +11,10 @@ const CELL = 5;                                               // px: the glow is
 const EDGE = '#2f629f';                                       // behind words on the glow
 const HOUSE = [[0, 0], [0, -.54], [.8, -.95], [1.6, -.54], [1.6, 0]];                  // its outline, in heights
 // Planes one has met: how far to the side (m), how high (m), how fast (m/s). All but the third are on the bills above.
-const MET = {dash: [5891, 3227, 145], low: [-7222, 872, 96], over: [400, 1500, 75], copter: [4327, 443, 62, true]};
+const MET = {quiet: [4400, 3280, 126], low: [-7218, 872, 96], over: [400, 1500, 75], copter: [6212, 326, 74, true]};
 
 export default function mount(root) {
-  let [x, up, speed] = MET.dash, rotor = false, way = null, L = null, lit = 0;
+  let [x, up, speed] = MET.quiet, rotor = false, way = null, L = null, lit = 0;
   const box = h('div'), glow = document.createElement('canvas');
   root.append(box);
   const s = stage(box, {ratio: 2.06, narrow: .87, draw, label: ''});
@@ -136,7 +136,7 @@ export default function mount(root) {
   function hundred(g) {
     const {w, ground, small, two} = L, n = Math.round(100 * now().chance);
     const across = two ? 50 : 100, gap = Math.min(10.6, (w - 22) / across), left = (w - gap * (across - 1)) / 2, r = Math.min(3.6, .38 * gap);
-    text(g, `Of 100 planes that pass like this, ${n} ${n === 1 ? 'is' : 'are'} heard`, w / 2, ground + (small ? 46 : 48), {size: small ? 13 : 15, align: 'center'});
+    text(g, `Of 100 planes ${w < 310 ? 'like this' : 'that pass like this'}, ${n} ${n === 1 ? 'is' : 'are'} heard`, w / 2, ground + (small ? 46 : 48), {size: small ? 13 : 15, align: 'center'});
     for (let i = 0; i < 100; i++) {
       const a = left + i % across * gap, b = ground + (two ? 65 : 70) + Math.floor(i / across) * 13;
       if (i < n) dot(g, a, b, r, C.hear);
@@ -162,7 +162,7 @@ export default function mount(root) {
   };
   root.classList.add('hold');
   root.append(tells(say, high, loss), row(fast),
-    tries([['The Dash 8 near Vancouver', go('dash')], ['The King Air at the microphone', go('low')],
+    tries([['A PC-12 off Rhode Island', go('quiet')], ['The King Air at the microphone', go('low')],
       ['Right over your head', go('over')], ['A helicopter low over New York', go('copter')]]),
     h('figcaption', {}, 'The plane flies into the picture, and it is drawn at the moment when it is closest to you. Trees and houses are not to scale.'));
 

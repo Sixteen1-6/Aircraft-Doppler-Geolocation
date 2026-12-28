@@ -9,11 +9,6 @@ import {often} from './flood.js';
 
 const PLANES = [['PC-12', 'Pilatus PC-12'], ['King Air', 'King Air 350'], ['Comanche', 'Twin Comanche'], ['Caravan', 'Cessna Caravan'], ['helicopter', 'R44 helicopter']];
 const WHEN = [['date', 'the day'], ['30 min', 'half an hour'], ['15 s', '15 seconds']];
-// What each plane brings to the right place, in points, for every set of planes: bit 0 of its number is plane 1. Worked out with
-// js/lib/flyby.js at the place that suits the set best. With fewer planes the place gives way a little, and suits the others better.
-const BRINGS = ['', ...('13.4|14.8|11.1 13.4|10.0|13.0 8.7|14.4 8.4|11.0 13.3 7.8|7.0|13.3 6.3|13.9 6.1|10.8 12.5 5.4|8.8 6.3|12.7 8.2 6.0|13.8 7.0 6.3|11.0 12.6 7.3 5.3|8.0|'
-  + '11.1 8.0|14.4 8.3|9.9 13.7 7.6|9.2 7.8|10.4 8.4 6.7|14.4 8.4 7.4|10.6 13.4 7.8 6.4|6.5 7.7|10.7 5.4 7.8|13.8 6.4 7.4|10.2 12.6 5.7 7.3|8.5 5.9 7.2|9.5 7.8 5.4 7.3|'
-  + '13.7 7.3 6.0 7.3|9.6 12.9 7.3 5.2 7.1').split('|')].map(t => t ? t.split(' ').map(Number) : []);
 const VOTERS = [1, 2];                                       // the planes that may vote for the right place in the program's first, strict round
 const TOP = 48, ALL = 31, NIGHT = '#061a38', DARK = '#10264a', VERDICT = {l: 'located', a: 'ambiguous', n: 'not located'};
 const flew = n => PLANES.map((_, k) => k).filter(k => n >> k & 1);
@@ -21,23 +16,23 @@ const listed = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} an
 const nth = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 
 /** A run of fewer.json: how high luck got, and where it gets only once in 5 and once in 50 recordings, from the best 51 wrong places as in
- *  verdict.py. If a wrong place came first, it isn't among those, and its height follows from the luck that the program gave it. */
-function read([outcome, rank, points, , luck, wrong]) {
+ *  verdict.py. If a wrong place came first, it isn't among those, and its height follows from the luck that the program gave it.
+ *  adds: what each of the five planes brings to the right place, off: how far that lies from the microphone, m. */
+function read([outcome, rank, points, off, adds, luck, wrong]) {
   const floor = wrong[50], wide = wrong.slice(0, 51).reduce((s, v) => s + v - floor, 5), at = e => floor + wide * ((50 / e) ** (1 / 55) - 1);
-  return {outcome, rank, points, luck, sea: [Math.max(wrong[0], rank === 1 ? 0 : at(luck)), at(.2), at(.02)]};
+  return {outcome, rank, points, off, adds, luck, sea: [Math.max(wrong[0], rank === 1 ? 0 : at(luck)), at(.2), at(.02)]};
 }
 
 export default async function mount(root) {
   const data = await json('fewer.json'), runs = Object.fromEntries(WHEN.map(([w]) => [w, data[w].map(v => v && read(v))]));    // null: not finished yet
-  const total = n => WHEN.map(([w]) => runs[w][n]?.points).find(v => v > 0);
+  const sum = v => v.reduce((a, b) => a + b, 0), total = n => WHEN.map(([w]) => runs[w][n]?.points).find(v => v > 0) ?? sum(data.best[n]);
   const middle = v => v.sort((a, b) => a - b)[v.length >> 1], levels = (w, i) => runs[w].filter(Boolean).map(r => r.sea[i]);
   const usual = Object.fromEntries(WHEN.map(([w]) => [w, [0, 1, 2].map(i => middle(levels(w, i)))]));                    // the sea of an unfinished run
-  function blocks(n) {                                       // how much each of the five adds, together as high as the program's own points
-    const own = BRINGS[n], k = total(n) ? total(n) / own.reduce((a, b) => a + b, 0) : 1, out = [0, 0, 0, 0, 0];
-    flew(n).forEach((p, i) => { out[p] = own[i] * k; });
-    return out;
-  }
-  const now = {n: ALL, when: 'date'}, run = () => runs[now.when][now.n], high = blocks(ALL), sea = [...run()?.sea || usual.date];
+  // The planes' blocks. Where the program never came to the right place, they are what it would have given them there
+  const blocks = ({n, when}) => runs[when][n]?.rank ? runs[when][n].adds : data.best[n];
+  // Plane 4 passed 8.4 km from the microphone, and the program tries only planes within 8 km of where it begins. So it counts in some runs only
+  const missed = r => r?.rank && r.off < 900 && now.n >> 3 & 1 && !r.adds[3];
+  const now = {n: ALL, when: 'date'}, run = () => runs[now.when][now.n], high = [...blocks(now)], sea = [...run()?.sea || usual.date];
   let shine = 0, G = null, marks = null;
 
   const box = h('div'), chart = h('div'), beside = h('div', {class: 'runs'}, chart);
@@ -51,7 +46,7 @@ export default async function mount(root) {
   }
   function draw(g, w, hh, t, dt) {
     if (G?.w !== w || G.h !== hh) G = layout(w, hh);
-    const to = blocks(now.n), r = run(), level = r?.sea || usual[now.when], k = calm.matches || !dt ? 1 : 1 - Math.exp(-6 * dt), lit = r?.rank === 1 ? r.outcome : 'n';
+    const to = blocks(now), r = run(), level = r?.sea || usual[now.when], k = calm.matches || !dt ? 1 : 1 - Math.exp(-6 * dt), lit = r?.rank === 1 ? r.outcome : 'n';
     high.forEach((v, i) => { high[i] = mix(v, to[i], k); });
     sea.forEach((v, i) => { sea[i] = mix(v, level[i], k); });
     shine = calm.matches ? +(lit === 'l') : clamp(shine + (lit === 'l' ? dt : -dt * 3) / .7, 0, 1);
@@ -68,7 +63,7 @@ export default async function mount(root) {
 
   // ---- the lighthouse
   function tower(g, t, lit) {
-    const {mid, Y, half, small} = G, sum = high.reduce((a, b) => a + b, 0), top = Y(sum);
+    const {mid, Y, half, small} = G, all = sum(high), top = Y(all);
     let p = 0, light = true;
     if (shine) beam(g, mid, top - (small ? 11 : 15), t);
     for (const v of high) {
@@ -80,7 +75,7 @@ export default async function mount(root) {
       light = !light; p += v;
     }
     // the gallery, the lantern and its roof. The gallery is as high as the points
-    const wide = half(sum) + (small ? 4 : 7), room = wide * .46, thick = small ? 3 : 4, tall = small ? 14 : 20, roof = small ? 14 : 20, y = top - thick - tall;
+    const wide = half(all) + (small ? 4 : 7), room = wide * .46, thick = small ? 3 : 4, tall = small ? 14 : 20, roof = small ? 14 : 20, y = top - thick - tall;
     if (lit === 'a') glow(g, mid, y + tall / 2, small ? 46 : 78, .75);
     g.fillStyle = lit === 'n' ? '#143a6d' : C.you; g.fillRect(mid - room, y, 2 * room, tall);
     if (lit !== 'n') { g.fillStyle = '#ffe9f3'; g.fillRect(mid - room * .5, y + 2, room, tall - 4); }
@@ -102,10 +97,15 @@ export default async function mount(root) {
     const {mid, Y, half, small} = G, water = Y(sea[0]);
     let p = 0;
     high.forEach((v, i) => {
-      const foot = Y(p), top = Y(p + v), cut = clamp(water, top, foot), dry = cut - top > foot - cut, [a, b] = dry ? [top, Math.min(foot, cut)] : [Math.max(top, cut + 8), foot];
+      const foot = Y(p), top = Y(p + v), cut = clamp(water, top, foot), dry = cut - top > foot - cut, [a, b] = dry ? [top, Math.min(foot, cut)] : [Math.max(top, cut + (small ? 5 : 8)), foot];
       const y = (a + b) / 2, two = !small && b - a > 38, w = half(p + v) - (small ? 7 : 14), size = small ? 12 : 14, color = dry ? DARK : '#d5e4f9';
       p += v;
-      if (b - a < 15) return;                                // a block that the water's surface cuts is named in its larger part
+      if (b - a < (small ? 13 : 15)) return;                                // a block that the water's surface cuts is named in its larger part
+      if (2 * w < 72 && b - a > 32) {                        // too narrow for both beside each other
+        text(g, `plane ${i + 1}`, mid, y - 8, {size, bold: true, color, align: 'center', base: 'middle'});
+        text(g, v.toFixed(1), mid, y + 8, {size, color, align: 'center', base: 'middle'});
+        return;
+      }
       text(g, `plane ${i + 1}`, mid - w, y + (two ? -8 : 0), {size, bold: true, color, base: 'middle'});
       text(g, v.toFixed(1), mid + w, y + (two ? -8 : 0), {size, color, align: 'right', base: 'middle'});
       if (two) text(g, PLANES[i][1], mid - w, y + 10, {size: 12, color, base: 'middle'});
@@ -151,6 +151,7 @@ export default async function mount(root) {
     const why = r.rank === 1 ? ['luck gets this high in', `${share(r)} recordings`] : r.rank || r.outcome === 'a' ? ['the best place is', 'a wrong one']
       : ['the program never came', 'to the right place'];
     why.forEach((v, i) => text(g, v, x + 1, y + (small ? 18 : 26) + i * (small ? 16 : 20), {size: small ? 12 : 15, halo: NIGHT}));
+    if (missed(r)) ['plane 4 is too far', 'away to count'].forEach((v, i) => text(g, v, x + 1, y + (small ? 58 : 78) + i * (small ? 15 : 18), {size: small ? 12 : 14, color: C.soft, halo: NIGHT}));
   }
 
   // ---- all the runs in a table: three rows for the start, six columns for the number of planes
@@ -231,13 +232,13 @@ export default async function mount(root) {
   }
   const share = r => often(r.luck || 1).join(' of ');
   function because(r, who) {
-    if (r.rank === 1 && r.outcome === 'l') return `The right place has ${r.points.toFixed(1)} points, and luck gets that high only in ${share(r)} recordings.`;
+    if (r.rank === 1 && r.outcome === 'l') return `The right place has ${r.points.toFixed(1)} points, and luck gets that high only in ${share(r)} recordings.`
+      + (missed(r) ? ' Plane 4 doesn’t count in this run: the program tries only planes within 8 kilometres of where it begins, and this one passed at 8.4.' : '');
     if (r.rank === 1) return `The right place comes first with ${r.points.toFixed(1)} points, but luck gets that high in ${share(r)} recordings.`;
     if (!who.length) return 'There is nothing to find, and the program says so.';
-    if (r.rank) return `The right place comes only ${nth(r.rank)}. ${r.rank > 2 ? 'Wrong ones fit' : 'A wrong one fits'} better.`;
+    if (r.rank) return `${r.off > 900 ? 'The best place within two kilometres of the microphone' : 'The right place'} comes only ${nth(r.rank)}. Wrong ones fit better.`;
     const votes = who.filter(k => VOTERS.includes(k));
-    return (r.outcome === 'a' ? `A wrong place is ahead, and luck gets as high as that in ${share(r)} recordings. ` : '')
-      + (votes.length ? `Only plane ${votes} votes for the right place, and it takes two. ` : 'None of these planes is clear enough to vote for the right place. ')
+    return (votes.length ? `Only plane ${votes} votes for the right place, and it takes two. ` : 'None of these planes is clear enough to vote for the right place. ')
       + 'So the program never looked at it.';
   }
   function words() {

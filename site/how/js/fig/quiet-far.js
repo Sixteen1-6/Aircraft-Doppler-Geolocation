@@ -3,17 +3,16 @@
 import {stage, C, text, line, dot, plane, axes, colour} from '../lib/stage.js';
 import {row, choice, readout, says, tells, h} from '../lib/ui.js';
 import {pass, random, clamp, km} from '../lib/physics.js';
-import {json} from '../lib/data.js';
+import {flyby, START} from '../lib/flyby.js';
 
-// Planes 1 to 5: the line each drew, and how many times stronger than the noise at its pitch its clearest tone was, on average from half a
-// minute before the closest moment to half a minute after it (measured for this page).
-const LOUD = [[1, 164], [5, 88], [7, 25], [2, 38], [11, 4.6]];
+// Planes 1 to 5: how many times stronger than the noise at its pitch the clearest tone of each was, on average from half a minute before
+// the closest moment to half a minute after it (measured for this page).
+const LOUD = [164, 88, 25, 38, 4.6];
 const NEAR = 1000, FAR = 100000, LEAST = .3, TOP = 20000, W = 160, H = 100;
 
 export default async function mount(root) {
-  const {accounts} = await json('places.json');
-  // [name, closest distance (m), height (m), times stronger than the noise there]
-  const heard = LOUD.map(([k, times], i) => { const [, , at, up] = accounts[0].earns.find(e => e[0] === k); return [`Plane ${i + 1}`, at, up, times]; });
+  // [name, its closest distance to the microphone (m), its height (m), times stronger than the noise there]
+  const heard = (await flyby()).pairs([0, 0], START).map(({near, height}, i) => [`Plane ${i + 1}`, near, height, LOUD[i]]);
   const r = random(11), noise = Float32Array.from({length: W * H}, () => -Math.log(1 - r())), px = new Uint8Array(W * H);
   let who = 0, d = 12000, picture = null, P = null;
 

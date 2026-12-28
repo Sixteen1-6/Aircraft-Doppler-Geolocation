@@ -103,7 +103,8 @@ const time = t => [t / 3600, t / 60 % 60, t % 60].map(v => String(Math.floor(v))
 export default async function mount(root) {
   const [F, {answer}] = await Promise.all([flyby(), json('places.json')]), exact = answer.off / Math.hypot(answer.east, answer.north);
   const home = [exact * answer.east, exact * answer.north, answer.start];         // the file rounds each to whole metres
-  const planes = hooked(F, home), rests = new Map([['12345', home], ['', home]]), r = random(11);
+  // The program's answer counts planes 1, 2, 3 and 5. With plane 4 as well its own steps end less than ten metres beside it: too little to show.
+  const planes = hooked(F, home), rests = new Map([['1235', home], ['12345', home], ['', home]]), r = random(11);
   let x = [...home], v = [0, 0, 0], rest = home, search = null, pulled = null, shake = null;                    // the motion: metres east, north, and seconds
   let shape = null, mid = [...home], V = null, k = 0, trail = [], dots = [], told = 0;                          // what is drawn, which follows a little later
 
@@ -234,7 +235,7 @@ export default async function mount(root) {
       const pulls = on.map(p => Math.hypot(...force(p).slice(0, 2)));
       return `Plane ${n[pulls.indexOf(Math.max(...pulls))]} pulls back hardest.`;
     }
-    if (n.length === 5) return 'Pull the microphone away and let go. Five planes swing it back to 46 metres from where it really stood.';
+    if (n.length === 5) return 'Pull the microphone away and let go. Five planes swing it back to 47 metres from where it really stood.';
     if (n.length < 4) return `Planes ${n.slice(0, -1).join(', ')} and ${n.at(-1)} hold it. ${safe}`;
     const gone = planes.find(p => !p.on), without = `Without ${gone.copter ? 'the helicopter' : `plane ${gone.n}`}`;
     return `${without} ${longer < 1.1 ? 'the others hold it almost as firmly.' : `it hangs looser: the spot is ${longer.toFixed(1)} times as long.`} ${safe}`;
@@ -282,7 +283,8 @@ export default async function mount(root) {
     ['Without plane 2', () => set([1, 3, 4, 5])],
     ['All five', () => set([1, 2, 3, 4, 5])],
   ]), h('figcaption', {}, 'Each plane holds the microphone with a hard spring and, at right angles to it, a soft one. The plane is drawn at the hard one. '
-    + 'How hard they are follows from the real flights, the real lines and the program’s own calculation. The start is held in the same way, so the second hand swings along. '
+    + 'How hard they are follows from the real flights, the real lines and the program’s own calculation. Its answer counts planes 1, 2, 3 and 5; with plane 4 as well it would lie less than ten metres further on. '
+    + 'The start is held in the same way, so the second hand swings along. '
     + 'Only the pace of the swinging is made for the eye.'));
 
   const grip = s.handle({

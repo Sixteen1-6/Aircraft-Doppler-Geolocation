@@ -6,21 +6,21 @@ import {clamp, clock, ease, mix, km} from '../lib/physics.js';
 import {json, hour} from '../lib/data.js';
 import {america} from '../lib/maps.js';
 
-// Where one can stand: the place's rank among the 999, its button, its name on the bill, how many hours its clocks are behind UTC, and what
-// there is to say about it, first of its lines and then of its silent planes. v: what visit() worked out for the place.
+// Where one can stand: the place's rank among those that are left, its button, its name on the bill, how many hours its clocks are behind
+// UTC, and what there is to say about it, first of its lines and then of its silent planes. v: what visit() worked out for the place.
 const STOPS = [
-  {rank: 1, name: 'The microphone', where: 'Oyster Bay', utc: 4, tell: v => [`Five planes earn ${points(v.gains)}.`,
+  {rank: 1, name: 'The microphone', where: 'Oyster Bay', utc: 4, tell: v => [`Four planes earn ${points(v.earned)}. Plane 4 passed a little too far away to be tried.`,
     `Only one more came near, a King Air low over the horizon, and a plane like that is hardly ever heard. Its silence costs ${points(-v.rest)}.`]},
-  {rank: 3, name: 'Vancouver', where: 'Near Vancouver', utc: 7, tell: v => ['Five planes explain five lines, as many as at the microphone.',
-    `But three more came close enough to be heard, and the recording has no trace of them. They cost ${points(-v.losses)}.`]},
-  {rank: 135, name: 'At sea', where: 'Off Rhode Island', utc: 4, tell: v => [`Four planes earn ${points(v.gains)}, and only two places earn more.`,
+  {rank: 78, name: 'At sea', where: 'Off Rhode Island', utc: 4, tell: v => [`Four planes earn ${points(v.earned)}, and only the microphone earns more.`,
     `But three others came close enough to be heard, and nobody heard them. With ${points(-v.losses)} less, this place falls to ${nth(v.rank)}.`]},
-  {rank: 225, name: 'Lake Tahoe', where: 'Near Lake Tahoe', utc: 7, same: true, pass: 'round', tell: v => ['This is one and the same plane, going round and round, '
-    + 'about 3 km away every time. Five of its rounds fall on lines, two of them badly.', `The other two should have been heard as well: ${points(-v.losses)} less.`]},
-  {rank: 328, name: 'New York', where: 'Near New York', utc: 4, tell: v => ['Four planes explain four lines.',
-    `But the sky is full here. Most of the others stay low over the horizon, where one seldom hears them. Two should have been heard: ${points(-v.losses)} less.`]},
-  {rank: 438, name: 'Enid', where: 'Near Enid', utc: 5, pass: 'pass', tell: v => ['Two training planes go to and fro over Oklahoma and explain six lines, more than '
-    + 'at any other place.', `But they came by four more times, and nobody heard them: ${points(-v.losses)} less.`]},
+  {rank: 2, name: 'Virginia', where: 'In Virginia', utc: 4, tell: v => ['Only two planes explain a line here, but both of them fit well.',
+    `Nobody else came near, so there is nobody to miss. With ${points(v.points)} this is the best of all the wrong places.`]},
+  {rank: 840, name: 'West Virginia', where: 'In West Virginia', utc: 4, same: true, pass: 'round', tell: v => ['This is one and the same plane, coming down round after round. '
+    + 'Three of its rounds fall on lines, one of them badly.', `The two rounds in between should have been heard as well: ${points(-v.losses)} less.`]},
+  {rank: 767, name: 'New York', where: 'Near New York', utc: 4, tell: v => ['Two planes explain two lines, and both fit well.',
+    `But the sky is full here. Most of the others stay low over the horizon, where one seldom hears them. A second Caravan came as close as the first and left no line: ${points(-v.losses)} less.`]},
+  {rank: 949, name: 'Del Rio', where: 'Near Del Rio', utc: 5, pass: 'pass', tell: v => ['Military pilots learn to fly here, all in the same trainer. '
+    + 'One of them explains two lines, and another one a third, but badly.', `One more came by twice, close enough to be heard, and nobody heard it: ${points(-v.losses)} less.`]},
 ];
 const HOUR = 3600, STEP = 12, SURE = .5;                                 // a plane heard more often than this should have been heard
 const PAPER = {bg: '#ffffff', ink: '#10264a', soft: '#4a5d7d', line: '#b9c9de', hear: '#0f5fc9', you: '#c2126b'};
@@ -104,6 +104,7 @@ export default async function mount(root) {
   /** Where the planes hang. Each is moved aside a little if need be, so that no string runs through another plane. */
   function hang(v, X, rows, [other, same, rise, lo, hi]) {
     const list = v.planes.filter(p => p.kind !== 'minor');
+    if (v.same) same *= 1.35;                                // room for its loops between the prices
     for (const p of v.planes) { p.x = clamp(X(p.at), lo, hi); p.y = rows[v.same ? 'heard' : p.kind]; }
     v.silent.forEach((q, i) => { const p = v.silent[i - 1]; if (p && !v.same && p.y === q.y && q.x - p.x < same * .3) q.y -= rise; });
     for (let n = 0; n < 80; n++) list.forEach((q, i) => {
@@ -295,7 +296,7 @@ export default async function mount(root) {
   }
 
   // ---- controls and words
-  const say = says(), first = readout('By what it earned'), then = readout('With the silent planes', 'you');
+  const say = says(), first = readout('By what it earned'), then = readout('With the silent planes', 'you'), of = `of ${places.length.toLocaleString('en-US')} places`;
   const stand = choice({label: 'Stand at', value: spot.name, options: stops.map(v => [v.name, v.name]), change: name => go(stops.find(v => v.name === name))});
   const silent = toggle({label: 'Count the silent planes', on: true, change: v => { counted = v; one = null; words(); s.play(); }});
   root.classList.add('hold');
@@ -355,8 +356,8 @@ export default async function mount(root) {
     const [lines, silent] = spot.tell(spot);
     told = age > spot.then;                                   // the silent planes are told about when they come
     say.set(one ? story(one) : !counted ? `Without its silent planes this place has ${points(spot.earned)} and comes ${nth(spot.first)}.` : told ? `${lines} ${silent}` : lines);
-    first.set(nth(spot.first), 'of 999 places');
-    then.set(told ? nth(spot.rank) : '…', 'of 999 places');
+    first.set(nth(spot.first), of);
+    then.set(told ? nth(spot.rank) : '…', of);
     const where = spot.rank === 1 ? 'at the microphone' : spot.where.replace(/^./, c => c.toLowerCase());
     s.say(`An hour ${where} and its bill: ${points(counted ? spot.points : spot.earned)}. ${say.textContent}`);
   }

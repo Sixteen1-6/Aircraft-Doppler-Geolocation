@@ -42,7 +42,7 @@ export const region = (x, y) => clamp(Math.floor(y / 61), 0, DOWN - 1) * ACROSS 
 export const REGIONS = ACROSS * DOWN;
 
 let lights = null;
-/** All 442,466 places as one picture of 488 x 305, two units of the map to a pixel. rain.webp says how many lie in each pixel: its levels
+/** All 433,251 places as one picture of 488 x 305, two units of the map to a pixel. rain.webp says how many lie in each pixel: its levels
  *  go with ln(1 + n), up to 60 of them. A single place is a dim light, and where dozens lie together it is nearly white.
  *  Returns there(f): the picture when only a part of them is there, f of them in all, or f[i] in region i. */
 export const crowd = () => lights ||= grey('rain.webp').then(({w, h, px}) => {

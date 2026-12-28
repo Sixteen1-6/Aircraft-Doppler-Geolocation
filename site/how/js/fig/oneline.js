@@ -4,7 +4,7 @@
 import {stage, calm, C, text, line, dot, plane, pin, colour} from '../lib/stage.js';
 import {h, row, button, says, tells, pausing} from '../lib/ui.js';
 import {clamp, mix, ease} from '../lib/physics.js';
-import {flyby, START, SIDE, OPEN} from '../lib/flyby.js';
+import {flyby, START, FOUND, SIDE, OPEN} from '../lib/flyby.js';
 import {json, stacks} from '../lib/data.js';
 import {view, coast, scale} from '../lib/maps.js';
 
@@ -34,16 +34,15 @@ export function pieces(home, change = () => {}) {
 
 // What each piece means, the chapter about it, and the place that shows it best: [east, north] in metres from the microphone.
 const PIECES = {
-  answer: ['The place where the points are highest is the answer.', '#exact', 'How sharp the answer is', [-33, -56]],
+  answer: ['The place where the points are highest is the answer.', '#exact', 'How sharp the answer is', FOUND.pin],
   best: ['Every place is tried. Each dot here is one of them, and the larger it is, the more points it has.', '#country', 'Thousands of places fit by coincidence'],
-  heard: ['Five lines were heard that a plane of the day can explain. Each of them adds its points.', '#trace', 'Following a faint line through the noise', [150, 260]],
+  heard: ['Five lines were heard that a plane of the day can explain. Each of them adds its points.', '#trace', 'Following a faint line through the noise', [150, 160]],
   worth: ['How many times likelier the right plane fits like this than luck. The logarithm of that gives the points.', '#score', 'A good fit earns points', [80, 60]],
   share: ['The share: the part of the heard line that lies on the curve. It is drawn in white here.', '#score', 'A good fit earns points', [420, 520]],
   curve: ['What this plane would have sounded like at this place. Its note is higher while it comes, and lower once it leaves.', '#wave', 'A plane’s note falls as it passes', [620, 900]],
   silent: ['A plane that passed close by and wasn’t heard takes points away: the hollow ones.', '#quiet', 'Silent planes cost points', [0, 5000]],
 };
-const BEST = {pin: PIECES.answer[3], start: START + .2};     // the answer, where the page's own measure gives the program's 42.0 points
-const FULL = 42, WINDOW = [-.1e3, 3.3e3, 11.4e3];            // points; middle of the map and metres from its south to its north
+const FULL = 47, WINDOW = [-.1e3, 3.3e3, 11.4e3];            // points of all five at the answer; middle of the map and metres from its south to its north
 // How exactly a curve has to lie on its line depends on how steady engine and wind were. For each plane the tolerance of the
 // program (match.py) that suits it at the right place, and what that means in rows of pitch and in seconds.
 const SUITS = [4, 2, 3, 2, 2], WIDE = {2: [.5, .5], 3: [1, .8], 4: [2, .8]};
@@ -113,7 +112,7 @@ export default async function mount(root) {
   function words() {
     if (performance.now() < held || say.matches(':hover')) return;                    // the way to the chapter stays for a moment
     const [loud] = [...me.silent].sort((a, b) => b.cost - a.cost), n = me.lines.filter(l => l.points > 1).length;
-    say.set(me.points > 36 ? 'All five curves lie on their lines. No other place in the country has as many points.'
+    say.set(me.points > 41 ? 'All five curves lie on their lines. No other place in the country has as many points.'
       : loud?.cost > 1.2 ? `Here ${/^([aA]|H160|RV)/.test(loud.f.type) ? 'an' : 'a'} ${loud.f.type} passed ${(loud.near / 1000).toFixed(1)}\u00a0km away, and nobody heard it. That costs ${plain(loud.cost)} points.`
         : me.points > 17 ? 'Close. The curves begin to lie on their lines.'
           : n > 1 ? `${['', '', 'Two', 'Three', 'Four', 'Five'][n]} of the five curves lie on their lines here, more or less. The others earn hardly any points.`
@@ -126,7 +125,7 @@ export default async function mount(root) {
       const [what, to, title] = PIECES[name];
       say.replaceChildren(`${what} `, h('a', {href: to}, document.querySelector(`${to} h2`)?.textContent || title));
       held = Infinity;
-      if (!s.playing && !mine && PIECES[name][3]) go(PIECES[name][3], name === 'answer' ? BEST.start : undefined);
+      if (!s.playing && !mine && PIECES[name][3]) go(PIECES[name][3], name === 'answer' ? FOUND.start : undefined);
     } else { held = performance.now() + 5000; setTimeout(words, 5100); }
     s.redraw();
   }
@@ -141,7 +140,7 @@ export default async function mount(root) {
   root.append(box, tells(say));
   const s = stage(box, {draw, auto: true, ratio: 1.3, narrow: .8});
   const stop = () => { cancelAnimationFrame(tween); mine = true; s.pause(); };
-  root.append(row(pausing(s, () => { cancelAnimationFrame(tween); mine = false; }), button('Go to the best place', () => slide(BEST))),
+  root.append(row(pausing(s, () => { cancelAnimationFrame(tween); mine = false; }), button('Go to the best place', () => slide(FOUND))),
     h('figcaption', {}, 'The real hour with its five planes. The place moves by itself until you drag it, and for every place the start that suits it best is taken.'));
   function slide({pin: to, start}) {
     const from = me.pin, t0 = performance.now(), step = t => {
@@ -185,7 +184,7 @@ export default async function mount(root) {
       if (!lit) turn += dt * .4;
       const [e, n] = to || (lit ? me.pin : aim()), k = 1 - Math.exp(-dt * (to ? 5 : 9));
       const there = lit === 'answer' && Math.hypot(me.pin[0] - e, me.pin[1] - n) < 5;
-      go(there ? to : [mix(me.pin[0], e, k), mix(me.pin[1], n, k)], there ? BEST.start : undefined);
+      go(there ? to : [mix(me.pin[0], e, k), mix(me.pin[1], n, k)], there ? FOUND.start : undefined);
       if (performance.now() - told > 300) { words(); told = performance.now(); }
     }
     if (lit === 'best') scan ||= places();                   // once; what it has found stays on the map
@@ -295,7 +294,7 @@ export default async function mount(root) {
     }
     g.globalAlpha = 1;
     if (lit === 'answer') {
-      dot(g, V.X(BEST.pin[0]), V.Y(BEST.pin[1]), 16, null, C.ink);
+      dot(g, V.X(FOUND.pin[0]), V.Y(FOUND.pin[1]), 16, null, C.ink);
     }
     pin(g, px, py, {size: ['answer', 'best'].includes(lit) ? 1.2 : 1});
     text(g, 'the place x', px, py + (lit === 'answer' ? 33 : 20), {size: 14, bold: true, color: C.you, halo: C.sea, align: 'center'});

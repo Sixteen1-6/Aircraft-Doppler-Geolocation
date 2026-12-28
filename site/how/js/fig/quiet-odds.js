@@ -7,12 +7,13 @@ import {json} from '../lib/data.js';
 
 const MOST = 97;                                              // of 100: how many are heard at best
 const price = n => -Math.log(1 - n / 100);
-const FAMOUS = [[1, 'King Air 350', 'the King Air at the microphone'], [3, 'Beech 1900', 'a Beech 1900 near Vancouver'], [3, 'Dash 8', 'a Dash 8 near Vancouver']];
+// Silent planes from the bills above: the rank of the place, the type, and how the curve calls it. Of several, the one that is heard least.
+const FAMOUS = [[1, 'King Air 350', 'the King Air at the microphone'], [78, 'Pilatus PC-12', 'a PC-12 off Rhode Island'], [767, 'Cessna Caravan', 'a Caravan near New York']];
 
 export default async function mount(root) {
   const {accounts} = await json('places.json');
-  // silent planes from the bills above: [how many of 100 are heard, whose it is]
-  const known = FAMOUS.map(([rank, type, words]) => [100 * accounts.find(a => a.rank === rank).silent.find(p => p[0] === type)[5], words]);
+  // [how many of 100 are heard, whose it is]
+  const known = FAMOUS.map(([rank, type, words]) => [100 * accounts.find(a => a.rank === rank).silent.findLast(p => p[0] === type)[5], words]);
   let n = 95, P = null;
 
   const box = h('div');
@@ -50,7 +51,7 @@ export default async function mount(root) {
       g.beginPath(); g.roundRect(a, b, d, d, small ? 2 : 3); g.fill();
       if (out) line(g, [[.14, .3], [.38, .34], [.62, .64], [.86, .7]].map(([p, q]) => [a + p * d, b + q * d]), {color: C.hear, width: small ? 1 : 1.5, alpha: .75});
     }
-    text(g, `${100 - heard} of 100 without a line`, x, y + 10 * tile + (small ? 16 : 21), {size, color: C.soft});
+    text(g, small ? `${100 - heard} have no line` : `${100 - heard} of 100 without a line`, x, y + 10 * tile + (small ? 16 : 21), {size, color: C.soft});
   }
 
   const say = says(), less = readout('Place A is less likely', 'you'), cost = readout('So the plane costs', 'you');
