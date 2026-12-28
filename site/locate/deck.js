@@ -204,7 +204,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
   }
   function sums(box) {
     const total = D.places[0].value, items = [...fits].sort((a, b) => a.number - b.number).map(f => [`${f.number}`, f.plane.name || f.plane.icao, f.plane.worth]);
-    const rest = Math.min(0, total - birds - items.reduce((a, b) => a + b[2], 0));
+    const rest = Math.min(0, (D.values[0] ?? alone) - items.reduce((a, b) => a + b[2], 0));      // values: two decimals, places only one
     if (missed.length) items.push(['', `${missed.length} not heard`, rest]);
     if (birds) items.push(['', 'the birds', birds]);
     const most = Math.max(total, items.reduce((a, b) => a + Math.max(0, b[2]), 0));
@@ -282,6 +282,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     steps.push(['Adding up, also what was not heard', () => [
       p('A plane that passed low and close should be in the recording. If it isn\'t, that counts against the place. The chance h to hear a plane was measured on recordings from known places.'),
       ...formula([mrow(t('total'), eq, sum('heard'), t('points'), plus, sum('missed'), ln, par(n(1), minus, i('h')))], 'A plane that is heard half of the time and wasn\'t costs ln(1 \u2212 0.5) = \u22120.7 points.'),
+      aircraft < fits.length && p('Some of these fly-overs are passes of the same plane. What it sounds like counts only once, however often it passes.'),
       p(missed.length ? `${missed.length} plane${missed.length > 1 ? 's' : ''} passed ${place} without being found in the sound.` : `No plane passed ${place} without being found in the sound.`,
         birds ? ` The birds count too: ${place} lies ${birds > 0 ? 'in' : 'outside'} the region they point to.` : ''), code('odds')], sums]);
     steps.push(['Could it be luck?', () => [
