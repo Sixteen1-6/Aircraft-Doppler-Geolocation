@@ -6,13 +6,13 @@ are laid on top of each other, and the smooth path that collects the most is the
 it is blanked, so that each plane is found once, and the search goes on for the next.
 """
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numba as nb
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 
-from . import engines, templates
+from . import engines, notes, templates
 from .listen import FREQUENCY, HOP, LOW, PITCHES
 from .units import BIN, SOUND
 
@@ -44,6 +44,7 @@ class Line:
     false_finds: float         # finds this good that luck would make in this recording
     stack: np.ndarray          # all harmonics on top of each other [second, row], for the report
     score: float = 0.0         # how clearly it was found; the clearest come first
+    notes: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))      # all that moves with it: notes.heard()
 
 
 @nb.njit(cache=True)
@@ -148,8 +149,9 @@ def follow(picture, find):
     far = (np.arange(LONG) - start) / max(6.0, 2.5 * find["v"] / find["k"])
     w /= np.sqrt(1 + far ** 4)               # long after the pass there is little left to learn, and much to get wrong
     w[w < 1] = 0
+    along, noise = _along(picture, middle, path - path[start], first, last, strength)
     return dict(cells=cells, middle=middle, path=path, start=start, first=first, last=last, strength=strength, w=w,
-                harmonics=harmonics)
+                harmonics=harmonics, notes=notes.heard(along, noise, path[start] - SHIFTS, STANDS_OUT))
 
 
 def _blank(picture, line):
@@ -186,7 +188,7 @@ def _measure(line, find, false_finds):
     return Line(t=line["middle"] + s - SIDE, fall=float(fall[s]), middle=line["middle"], near=find["t"], level=level,
                 strength=uniform_filter1d(line["w"].astype(np.float32), 5).astype(float) ** 2 * heard,
                 harmonics=line["harmonics"], spacing=engines.spacing(line["harmonics"]), false_finds=false_finds,
-                stack=line["cells"], score=float(find["first_score"]))
+                stack=line["cells"], score=float(find["first_score"]), notes=line["notes"])
 
 
 def _new_finds(search, picture, scores, level_of_luck):

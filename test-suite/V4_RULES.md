@@ -412,3 +412,65 @@ Version 4.7 downloads the records of the power grids for a day of 2025 or 2026 i
 With `--no-hum` every answer is the same. With the hum an answer can differ on days whose record of Texas used to be
 empty ([28 days of
 2025](../sound-cues/PROTOCOL.md#the-packed-days-and-how-often-the-clock-names-a-time-on-a-wrong-day-2026-12-26)).
+
+## The rule for version 4.8: it must also sound like that aircraft
+
+A place and a start say which aircraft drew each line. Since version 4.8 the notes that are heard have to suit that
+aircraft as well ([how](../docs/ACCURACY.md#does-it-sound-like-that-aircraft)). A first version was tested on
+2026-12-26 under a rule of its own, written down at 03:50 UTC, and missed it. Of 75 questions with the date alone, about
+55 practice recordings, it answered 30 rightly, as many as before, where 4 more had been asked for. Of the 67 sealed
+recordings, used twice before, as many were right with the hum as before, where 3 more had been asked for, and none was
+wrong. It also had a fault. Every pass of an aircraft counted as new proof of its type, and so one helicopter on tours,
+five times past the microphone, made a wrong place "certain".
+
+In the second version all passes of one aircraft are one fact. No number was counted again, and no case is treated by
+itself. Its rule was written down at 13:40 UTC on the same day and changed at 13:50 after an auditor's look, before
+anything was measured. Passed if, against the version before (4.6 was asked, and 4.7 searches in the same way),
+
+1. of the 75 practice questions with the date alone, and of the other 150, at most as many right answers are lost as
+gained, and not one more is located at a wrong place,
+2. of 330 questions without a right answer at most 1 in 50 is located, and at most 2 more than before,
+3. of the questions with a wrong day and time, about phone recordings in which helicopters pass, at most 1 in 50 is
+located, and for the recording in which the fault showed luck is put at 0.1 or less in at most 12 of 72,
+4. none of 66 questions about 33 recordings from phones and broadcasts is located at a wrong place,
+5. a question takes at most 10 % more time,
+6. of 60 questions about 30 new recordings at least 4 more are right, gained less lost, from at least 3 recordings, and
+none is wrong that wasn't before.
+
+The 30 new ones were collected for this by a separate Claude session, from 26 places. Each was picked because
+helicopters can be heard in it, judged by their curves and never by asking the program. Another session ran both
+versions on them, and an auditor counted. The author of the change got the totals only.
+
+**Passed, all six.** 1. From the date alone 30 are right, as many as before (1 gained, 1 lost), and of the others 69
+after 66 (4 gained, 1 lost). None is wrong. 2. 2 are located, after 3. 3. None of 350 is located, and luck was put at
+0.1 or less in 4 of the 72. 4. None is wrong, and one recording is located at the right place both times, which it
+never was before. 5. 0.9 % more time. 6. 26 are right after 21: 7 gained from 4 recordings, 2 lost from one, and none
+wrong.
+
+**Then the table of the aircraft was checked, and all of it asked again.** 63 of its 86 rows had come from general
+knowledge. How they would be checked, and when a row changes, was written down first: because of a source, never
+because of a recording. Helpers who didn't see the program's numbers looked up every type in type certificates,
+handbooks and what pilots write, and the auditor read all of it against a table of its own. The last 11 doubtful types
+were looked up by the author and three rows by the auditor, who both knew the numbers. 65 of the 136 types stayed as
+they were and 71 changed, many of them by a hair. With the table frozen, the same questions were asked under the same
+six marks.
+
+One row was mended after that had begun, and everything was started again. The propeller with five blades had been taken
+from the Piper Meridian, because the Piper M600, which can have it, has a type code of its own. Then the auditor saw
+that two passes under the Meridian's code at known places didn't fit the table. The flight archive showed why: it lists
+nearly every M600 under that code, so the row came back. The sound had pointed to it, the archive's list and the maker
+decided. The answers so far were put aside and not used. Seen of them had been that none of the 100 questions with a
+wrong day and time was located, and how far the leads of the first eight practice questions had moved.
+
+**Passed again, all six.** 1. From the date alone 30 are right, as many as before (1 gained, 1 lost), and of the others
+70 after 66 (5 gained, 1 lost). None is wrong. 2. 2 are located, after 3. 3. None of 350 is located, and luck was put at
+0.1 or less in 2 of the 72. 4. None is wrong, and the same recording is located at the right place both times. 5. 2.0 %
+more time. 6. 26 are right after 21: 5 gained from 4 recordings, none lost, and none wrong. Luck alone makes it 4
+recordings to none in 1 of 16 cases. The right place's lead over the next one grew by 6.0 points on average (standard
+error 1.2), at 17 of 20 recordings.
+
+At 7 of the 285 questions of 1. and 6. the checked table decided whether the right place is named: 4 more, 3 fewer. On
+the practice questions the notes help a little less with it, the lead of the right place grew by 1.2 points instead of
+1.6. The 30 new recordings were asked for the second time, and the author knew the totals of the first. The auditor had
+known since then which row had cost one of them its place, and told nobody. The look-up mended that row by itself, from
+its source.
