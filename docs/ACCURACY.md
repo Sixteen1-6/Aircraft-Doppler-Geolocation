@@ -734,8 +734,9 @@ asked the same questions later.
 
 **Only two of them can be located, because too little is heard.** One is found with the date alone. Five passes of
 helicopters are heard in it, and their notes make the difference. The other is found only when its start is known to 15
-seconds, and version 4.5 had just missed it. And where version 4.5 named a wrong place although the start was right, the
-answer is now "ambiguous".
+seconds, and version 4.5 had just missed it. Nobody had written that start down: it was worked out from the planes in the
+recording, at the place where it was made, as for three others of the 43. And where version 4.5 named a wrong place
+although the start was right, the answer is now "ambiguous".
 
 From what recorders in quiet places hear, 99 of the planes that passed should have been heard. 25 were, a quarter of them,
 and 23 of 103 helicopters. Of 19 more aircraft whose kind isn't known none was. (This was counted with version 4.5, and so

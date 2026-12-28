@@ -107,7 +107,7 @@ export default async function mount(root) {
         return;
       }
       text(g, `plane ${i + 1}`, mid - w, y + (two ? -8 : 0), {size, bold: true, color, base: 'middle'});
-      text(g, v.toFixed(1), mid + w, y + (two ? -8 : 0), {size, color, align: 'right', base: 'middle'});
+      text(g, v.toFixed(1), Math.min(mid + w, G.w - 80), y + (two ? -8 : 0), {size, color, align: 'right', base: 'middle'});      // clear of the words on the right on a small phone
       if (two) text(g, PLANES[i][1], mid - w, y + 10, {size: 12, color, base: 'middle'});
     });
   }
