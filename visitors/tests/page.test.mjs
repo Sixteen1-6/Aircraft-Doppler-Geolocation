@@ -262,7 +262,7 @@ test("the place in words", () => {
 });
 
 test("both examples are real answers with 15 ranked places", () => {
-  for (const [name, outcome] of [["example", "located"], ["example-unsure", "not located"]]) {
+  for (const [name, outcome] of [["example", "located"], ["example-unsure", "ambiguous"]]) {
     const a = example(name), values = a.run.places.map(p => p.value);
     assert.equal(a.outcome, outcome);
     assert.equal(values.length, 15);

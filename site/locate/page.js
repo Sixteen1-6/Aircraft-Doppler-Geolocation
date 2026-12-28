@@ -320,7 +320,7 @@ async function fetchAnswer(name, key) {
 
 const EXAMPLES = {
   '#example': ['example.json', 'an hour of sound from Oyster Bay, New York, with the start known to 5 minutes', '#example-unsure', 'See one where it isn\u2019t sure'],
-  '#example-unsure': ['example-unsure.json', 'the first 20 minutes of the same hour from Oyster Bay, New York, with the start known to 30 minutes. That is too little: the real place isn\u2019t even among the points', '#example', 'See one where it is sure'],
+  '#example-unsure': ['example-unsure.json', 'the first 20 minutes of the same hour from Oyster Bay, New York, with the start known to 30 minutes. Point 1 is the right place, but 20 minutes are too little for the program to be sure of it', '#example', 'See one where it is sure'],
 };
 async function present(a, isExample) {
   if (a.outcome === 'failed' || !a.run) return status('The search didn\u2019t finish', `${a.reason[0].toUpperCase()}${a.reason.slice(1)}. ${isExample ? '' : 'You can send the recording again.'}`);
