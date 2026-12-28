@@ -41,7 +41,7 @@ export function stage(host, {draw, ratio = 16 / 9, narrow = 1, label = '', auto 
 
   const frame = now => {
     queued = 0;
-    if (!s.w || !kept) return;
+    if (!s.w || s.h < 2 || !kept) return;                            // a panel is flat until its styles are there
     const dt = s.playing && last ? clamp((now - last) / 1000, 0, .05) : 0;
     last = now;
     s.t += dt;

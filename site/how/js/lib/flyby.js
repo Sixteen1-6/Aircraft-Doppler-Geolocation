@@ -1,20 +1,24 @@
 // The program's own measure, live on the page: how much of a heard line lies on the curve that a plane would draw at a
 // place, what such a match is worth, and what a plane costs that nobody heard. The rules and numbers are those of
-// flyby/match.py, sweep.py and solve.py; the lines, tables and flights come from one real run (site/tools/search.py).
+// flyby/match.py, notes.py, sweep.py and solve.py; the lines, tables and flights come from one real run (site/tools/search.py).
 //
 // A place is a pin, [east, north] in metres from the real microphone. A time is in seconds since midnight UTC, and `start`
 // is when the recording began. Pitches are rows of half a percent, counted from a plane's own note.
 import {json, bytes} from './data.js';
 
 export const START = 73050;                                     // 20:17:30: when the recording began, as good as we know it
+export const FOUND = {pin: [-33, -34], start: START + .2};      // the program's answer (places.json)
 export const SIDE = 100, SHIFTS = 90, ROW = .005, LONG = 2 * SIDE + 1;      // a line: seconds each way, and rows each way
 export const REACH = 7000, FARTHEST = 8000;                    // m: planes that vote, and planes that count at all
 /** Who may vote for a start: every plane that may have been heard, or, as in the program's first and rougher round, fewer. */
 export const OPEN = {least: 3, reach: 8700, faint: -6, steepness: 1.2}, STRICT = {least: 1, reach: REACH, faint: -1.4, steepness: .5};
-const BESIDE = 700;                                            // m: how far beside a place the program began, with planes up to FARTHEST from there
+// m: the program begins a little beside a place, up to so far, and tries the planes that pass within FARTHEST of that spot. On the page all
+// that may be among them count. So plane 4, 8.4 km away, does here, and in the program's own answer it happened not to
+const BESIDE = 700;
 const SOUND = 343, M_LAT = 110950, EAR = -28, LEVELS = 40, UNSEEN = .35, AGAIN = 100;
 const PITCH = .7, SHIFT = .03, TOLERANCES = [[3, 4], [2, 2], [.5, .5], [1, .8], [2, .8], [4, .8]], JUDGE = [2, 3, 4, 5];
 const ENGINES = [33, 50, 70, 94, 205].map(Math.log);           // Hz: classes of engine notes
+const KINDS = 4, ROWS = 123, TIMES = 16;                       // kinds of engine; notes.bin: rows for each line and type, points x 16
 const PRIOR = 500, PRIOR_START = 20, WIDE = 200;               // m, s; points of a curve
 
 const pitch = new Float64Array(WIDE), when = new Float64Array(WIDE), count = new Float64Array(420);
@@ -32,18 +36,20 @@ export const silence = o => Math.log1p(exp(o));
 
 let loaded = null;
 /** Loads the data once and gives the measure for it. */
-export const flyby = () => loaded ??= Promise.all([json('lines.json'), bytes('near.bin')]).then(([data, buffer]) => make(data, new Int16Array(buffer)));
+export const flyby = () => loaded ??= Promise.all([json('lines.json'), bytes('near.bin'), bytes('notes.bin')])
+  .then(([data, near, notes]) => make(data, new Int16Array(near), new Int8Array(notes)));
 
-function make(data, raw) {
+function make(data, raw, tones) {
   const n = raw.length / 6, [lat0] = data.mic, first = [], cos = north => Math.cos((lat0 + north / M_LAT) * Math.PI / 180);
   const X = new Float64Array(n), Y = new Float64Array(n), H = new Float64Array(n), VX = new Float64Array(n), VY = new Float64Array(n), VZ = new Float64Array(n), T = new Float64Array(n);
   for (let i = 0; i < n; i++) { X[i] = raw[6 * i] / .7; Y[i] = raw[6 * i + 1] / .7; H[i] = raw[6 * i + 2] / 2; VX[i] = raw[6 * i + 3] / 100; VY[i] = raw[6 * i + 4] / 100; VZ[i] = raw[6 * i + 5] / 100; }
-  // flights: a, b: its first sample and the one after its last; t0, t1; type; kind of engine; line: the one it explains
+  // flights: a, b: its first sample and the one after its last; t0, t1; type; kind: of its engine, or from KINDS on one of the types
+  // whose notes the program knows; line: the one it explains; plane: whose flight it is
   let at = 0;
-  const flights = data.flights.map(([t, m, type, kind, line], id) => {
+  const flights = data.flights.map(([t, m, type, kind, line, plane], id) => {
     for (let i = 0; i < m; i++) T[at + i] = 4 * (t + i);
     first.push(at);
-    return {id, a: at, b: at += m, t0: 4 * t, t1: 4 * (t + m - 1), type: data.types[type], kind, line};
+    return {id, a: at, b: at += m, t0: 4 * t, t1: 4 * (t + m - 1), type: data.types[type], kind, line, plane};
   });
   const lines = data.lines.map((l, j) => {
     const on = l.strength.map((s, i) => s > 0 ? i : -1).filter(i => i >= 0), total = l.strength.reduce((a, b) => a + b, 0);
@@ -118,15 +124,34 @@ function make(data, raw) {
     const z = min(LEVELS - 1.001, max(0, s * LEVELS - .5)), k = floor(z);
     return table[k] + (z - k) * (table[k + 1] - table[k]);
   }
-  function engine(kind, l, note) {
-    if (!l.spacingLog) return 0;
+  function engine(l, note) {                                   // the class of the engine's note, without the motion; -1: none
+    if (!l.spacingLog) return -1;
     const at = l.spacingLog + (note - SHIFTS) * ROW;
     let c = -1;
     for (const edge of ENGINES) if (at >= edge) c++;
-    return c >= 0 && c < 4 ? data.engines[kind][c] : 0;
+    return c < 4 ? c : -1;
+  }
+  /** What the notes of line l add for a plane of this kind whose own pitch lies in this row: points. */
+  function sounds(kind, l, note) {
+    if (kind < KINDS) { const c = engine(l, note); return c < 0 ? 0 : data.engines[kind][c]; }
+    const z = min(ROWS - 1.001, max(0, note - SHIFTS + (ROWS >> 1))), k = floor(z), at = (l.j * data.sorts + kind - KINDS) * ROWS + k;
+    return (tones[at] + (z - k) * (tones[at + 1] - tones[at])) / TIMES;
+  }
+  /** What a plane is, is one fact, however often it passes: so much of what line l's notes add was known by its other lines. odds:
+   *  how likely each kind and type is by those, data.share without any; keep: line l is one of them from now on. */
+  function known(kind, l, note, odds, keep) {
+    if (kind === 0) return 0;
+    const c = kind < KINDS ? engine(l, note) : 0;
+    let total = 0;
+    for (let t = kind < KINDS ? 1 : KINDS; t < (kind < KINDS ? KINDS : odds.length); t++) {
+      const mean = kind >= KINDS ? data.mean[l.j][t - KINDS] : c >= 0 ? exp(data.engines[t][c]) : 1;
+      total += odds[t] * mean;
+      if (keep) odds[t] *= mean;
+    }
+    return log(total);
   }
 
-  /** What the curve in pitch[] and when[] is worth on line l, whose second 0 is at `begin`, for a plane of this kind of engine: value
+  /** What the curve in pitch[] and when[] is worth on line l, whose second 0 is at `begin`, for a plane of this kind: value
    *  (points, without the odds that such a plane is heard), share, note, and the tolerance that suits it best. */
   function weigh(l, kind, m, closest, begin, tolerance) {
     const laid = lay(l, m, closest, begin);
@@ -144,15 +169,17 @@ function make(data, raw) {
       }
       value = log(total);
     }
-    return {value: value + engine(kind, l, note), share: s, note, best};
+    const sound = sounds(kind, l, note);
+    return {value: value + sound, sound, share: s, note, best};
   }
   /** Line l against flight f at p = ear(pin), if the recording began at `start`. tolerance: null judges as the program does
    *  at the end, 0 or 1 is one of the wide ones it searches with. value: what the match is worth to a place that has it
-   *  instead of a silent plane; worth: what it adds to the place's points. share: how much of the line lies on the curve;
+   *  instead of a silent plane; worth: what it adds to the place's points; sound: the part of both that the aircraft's own notes
+   *  bring. share: how much of the line lies on the curve;
    *  note: the plane's own note, in rows of the line. */
   function judge(l, f, p, start, tolerance = null) {
     const begin = start + l.middle - SIDE, q = curve(f, p, begin + l.first, begin + l.last);
-    if (q.m < 3) return {value: -1, worth: -1, chance: 0, share: 0, note: 0, best: 0, ...q};
+    if (q.m < 3) return {value: -1, worth: -1, sound: 0, chance: 0, share: 0, note: 0, best: 0, ...q};
     const chance = odds(q.near, q.height, q.speed), w = weigh(l, f.kind, q.m, q.closest, begin, tolerance), value = w.value + chance;
     return {...w, value, worth: value - silence(chance), chance, ...q};
   }
@@ -186,9 +213,10 @@ function make(data, raw) {
     return out.sort((a, b) => a[0] - b[0]).slice(0, 12);
   }
 
-  /** Planes to lines, best match first: a line has one plane, and one pass makes one line. */
+  /** Planes to lines, best match first: a line has one plane, and one pass makes one line. A further line of a plane is worth what it
+   *  adds to the ones that it has. */
   function handOut(p, start, tolerance = null) {
-    const all = [];
+    let all = [];
     for (const l of lines) {
       const begin = start + l.middle - SIDE;
       for (const [, f, i] of around(p, begin + l.first - 30, begin + l.last + 5)) {
@@ -196,9 +224,18 @@ function make(data, raw) {
         if (m.value > 0) all.push({...m, l, f, t: T[i]});
       }
     }
-    all.sort((a, b) => b.value - a.value);
-    const out = [];
-    for (const m of all) if (!out.some(o => o.l === m.l || o.f === m.f && abs(o.t - m.t) < AGAIN)) out.push(m);
+    const out = [], total = new Map(all.map(m => [m, m.value]));
+    while (all.length) {
+      const m = all.reduce((a, b) => b.value > a.value ? b : a);
+      if (m.value <= 0) break;
+      out.push({...m, worth: m.worth - (total.get(m) - m.value)});
+      const odds = [...data.share], its = out.filter(o => o.f.plane === m.f.plane);
+      let before = 0;
+      for (const o of its) before = known(m.f.kind, o.l, o.note, odds, true);
+      before = its.length > 1 ? max(0, before) : 0;            // together never worth more than one by one
+      all = all.filter(o => o.l !== m.l && !(o.f === m.f && abs(o.t - m.t) < AGAIN));
+      for (const o of all) if (o.f.plane === m.f.plane) o.value = total.get(o) + before - max(0, known(o.f.kind, o.l, o.note, odds, false));
+    }
     return out.sort((a, b) => a.l.j - b.l.j);
   }
 

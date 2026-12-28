@@ -9,34 +9,36 @@ import {json} from '../lib/data.js';
 const TEN = 10, SPEED = 18;                                   // so many towers; points a second by which they grow at first
 /** Shorter names, for where there is less room. */
 const SHORT = {
-  'Pilatus PC-12': ['PC-12'], 'King Air 350': ['King Air'], 'Piper Twin Comanche': ['Twin Comanche', 'Comanche'], 'Cessna Caravan': ['Caravan'],
-  'Robinson R44 helicopter': ['R44 helicopter', 'R44'], 'Piper Meridian': ['Meridian'], 'King Air 200': ['King Air'], 'C-130 Hercules': ['C-130'],
-  'T-6 Texan II trainer': ['T-6 trainer', 'T-6'], 'Piaggio Avanti': ['Avanti'],
+  'Pilatus PC-12': ['PC-12'], 'King Air 350': ['King Air'], 'Piper Twin Comanche': ['Twin Comanche', 'Comanche'], 'Robinson R44 helicopter': ['R44 helicopter', 'R44'],
+  'King Air 200': ['King Air'], 'King Air 300': ['King Air'], 'Piper Meridian': ['Meridian'], 'Cessna Skylane': ['Skylane'], 'Beech Bonanza': ['Bonanza'],
+  'Cirrus SR22': ['SR22'], 'Piper Arrow': ['Arrow'], 'aircraft of unknown type': ['unknown type', 'unknown'],
 };
-/** What the towers don't show. How often such planes passed a place that day was counted once for this page: the flights of the same
- *  aircraft type, of all that the program loads for the day, that come within 8 km of the place. */
+/** What the towers don't show, by the rank of the place once silent planes have cost it something. How often such planes passed a place that
+ *  day was counted once for this page: the flights, of all that the program loads for the day, that come within 8 km of the place. */
 const STORY = {
-  'Oyster Bay': 'Here the microphone stood. Five planes of five kinds explain a line each, and none of the five blocks is small.',
-  Vancouver: 'Five planes fit, and all five are Dash 8 airliners. That day Dash 8s passed this place 79 times, so luck had many tries.',
-  Providence: 'Four planes fit, high above the sea, but only three of them earn anything. PC-12s passed here 29 times that day.',
-  'Little Rock': 'Three big C-130 Hercules and a small Cessna. The Air Force trains its C-130 crews near Little Rock.',
-  'Del Rio': 'Two T-6 trainers, and one of them came by twice. Near Del Rio military pilots learn to fly.',
-  'New Orleans': 'Four planes fit, and three of them earn something. Keep an eye on this place: in the next chapter it moves up to second.',
-  Enid: 'Six lines are explained here, but three of them earn next to nothing. Two T-6 trainers made all six. Such trainers passed here 55 times that day.',
-  Pensacola: 'Three T-6 trainers. Near Pensacola, too, military pilots learn to fly, and such trainers passed here 30 times that day.',
-  'Lake Tahoe': 'All five blocks are the same King Air 200. It went round and round there, and passed 22 times that day.',
-  Bakersfield: 'All three blocks are the same Piaggio Avanti. It passed this place 11 times that day.',
+  1: 'Here the microphone stood. Four planes of four kinds explain a line each, and none of the four blocks is small. Plane 4 is missing, because it passed 8.4 km away.',
+  78: 'Four planes explain a line, high above the sea, but one of them so badly that it takes 1.3 points away. PC-12s passed here 29 times that day. Keep an eye on this place: in the next chapter it falls far back.',
+  64: 'Three blocks, but two of them are the same King Air 200, which came by twice.',
+  63: 'Five lines are explained here, more than at the right place, but one of them badly. Three belong to PC-12s. They passed here 33 times that day, so luck had many tries.',
+  51: 'A PC-12 came near this place only once in the whole day, and that was at just the right moment.',
+  26: 'Only 14 planes came near this place in the whole day, not counting jets. Two of them came at just the right moments, and both fit well.',
+  544: 'Five lines are explained here, but two of them so badly that they take 3 points away. One PC-12 came by twice.',
+  35: 'Four planes, three of them less than 100 metres up. This place lies beside the airport of Spokane.',
+  16: 'Only two planes, but both fit well. A PC-12 and a Cirrus SR22, and five of each kind passed here that day.',
+  15: 'Only two planes, but both fit well. Two PC-12s passed here that day, and one of them came at the right moment.',
 };
-const NOTE = 'Each tower is a place, and each block a line of the recording that a plane explains there, as high as its points. '
+const AT_SEA = [63, 78];
+const NOTE = 'Each tower is a place, and each block a line of the recording that a plane explains there, as high as its points. A plane that fits badly takes a little away at the top. '
   + 'Blocks of one and the same plane are tied together. How often planes passed was counted for this page.';
 
 export default async function mount(root) {
   const [{accounts}, {lines}] = await Promise.all([json('places.json'), json('lines.json')]);
   const ten = accounts.map(a => ({...a, earned: a.points - a.cost})).sort((a, b) => b.earned - a.earned).slice(0, TEN), [ours] = ten;
-  for (const a of ten) {                                      // the blocks from the ground up: ours as in the first picture, the others with the highest first
+  for (const a of ten) {                                      // the blocks from the ground up: ours as in the first picture, the others with the highest first and those of one plane together
     a.blocks = a.earns.map(([l, type, , , , , share, points, who]) => ({l, type, share, points, who, n: lines[l - 1].plane}));
     a.same = [...new Set(a.blocks.map(b => b.who))].map(w => a.blocks.filter(b => b.who === w).map(b => b.l)).filter(ls => ls.length > 1);      // lines that one aircraft explains
-    a.blocks.sort(a === ours ? (p, q) => q.n - p.n : (p, q) => q.points - p.points);
+    const most = b => Math.max(...a.blocks.filter(c => c.who === b.who).map(c => c.points));
+    a.blocks.sort(a === ours ? (p, q) => q.n - p.n : (p, q) => most(q) - most(p) || q.points - p.points);
   }
 
   let open = 1, going = calm.matches, grown = calm.matches ? 1e9 : 0, last = 0;            // the open tower; how far all of them have grown, points
@@ -83,11 +85,11 @@ export default async function mount(root) {
     const seats = new Map();                                  // where the plane of each line sits in its block
     let from = 0, top = base;
     for (const b of a.blocks) {
-      const to = Math.min(from + b.points, grown), y = base - to * k, high = (to - from) * k;
-      if (high < 0) { g.fillStyle = C.bg; g.fillRect(x, top, w, -high); }                // a plane that fits badly takes a little away
-      else if (high > .5) {
+      const whole = Math.min(from + b.points, a.earned), to = Math.min(whole, grown), y = base - to * k, high = (to - from) * k;
+      if (high <= 0) continue;                                // a plane that fits badly has no block. It takes a little away at the top
+      if (high > .5) {
         g.fillStyle = mine ? C.you : C.youDim; g.fillRect(x, y, w, Math.max(1, high - (high > 4 ? 2 : 1)));
-        if (to === from + b.points) { words(g, b, x, y, w, high - 2, {small, mine, more}); seats.set(b.l, {y: y + high / 2 - 1 + (small && high > 39 ? 9 : 0), high}); }
+        if (to === whole) { words(g, b, x, y, w, high - 2, {small, mine, more}); seats.set(b.l, {y: y + high / 2 - 1 + (small && high > 39 ? 9 : 0), high}); }
       }
       from = to; top = y;
     }
@@ -98,7 +100,7 @@ export default async function mount(root) {
       g.globalAlpha = more * done;
       g.strokeStyle = C.you; g.lineWidth = 1.5; g.setLineDash([4, 6]);
       g.beginPath(); g.moveTo(x + 1, top - 2); g.lineTo(x + 1, goal); g.moveTo(x + w - 1, top - 2); g.lineTo(x + w - 1, goal); g.stroke();
-      text(g, `${(ours.earned.toFixed(1) - a.earned.toFixed(1)).toFixed(1)} less`, mid, goal + (small ? 20 : 24), {size: small ? 13 : 15, align: 'center', color: C.you});
+      text(g, `${(ours.earned - a.earned).toFixed(1)} less`, mid, goal + (small ? 20 : 24), {size: small ? 13 : 15, align: 'center', color: C.you});
       g.restore();
     }
     // its sum on top, its name below it; where there is no room, both are turned
@@ -117,7 +119,7 @@ export default async function mount(root) {
       const wide = text(g, n, mid - (mine ? 22 : 0), top - 9, {size: big, head: true, align: 'center', color: mine ? C.you : C.ink});
       if (mine) text(g, 'points', mid - 22 + wide / 2 + 6, top - 9, {size: small ? 12 : 14, color: C.soft});
       text(g, near, mid, base + (small ? 53 : 58), {size: 12, align: 'center', color: C.soft});
-      text(g, a.town, mid, base + (small ? 70 : 77), {size: small || !u ? 13 : 15, bold: u > .5, align: 'center'});
+      text(g, a.town, mid, base + (small ? 70 : 77), {size: small ? 13 : u ? 15 : 12.5, bold: u > .5, align: 'center'});
       g.restore();
     }
   }
@@ -165,8 +167,8 @@ export default async function mount(root) {
   // ---- choosing
   const say = says();
   function tell(i) {
-    const a = ten[i], where = a.town === 'Oyster Bay' ? 'Oyster Bay' : `${a.town === 'Providence' ? 'At sea, ' : ''}${a.km} km from ${a.town}`;
-    say.set(`${where}, ${a.earned.toFixed(1)} points. ${STORY[a.town] || ''}`);
+    const a = ten[i], where = a === ours ? a.town : `${AT_SEA.includes(a.rank) ? 'At sea, ' : ''}${a.km} km from ${a.town}`;
+    say.set(`${where}, ${a.earned.toFixed(1)} points. ${STORY[a.rank] || ''}`);
     s.say(`Ten towers of blocks, the places with the most points. Oyster Bay has ${ours.earned.toFixed(1)}. ${say.textContent}`);
   }
   function choose(i) { open = clamp(i, 1, TEN - 1); going = true; grip.el.classList.remove('hint'); tell(open); s.redraw(); }
@@ -186,8 +188,8 @@ export default async function mount(root) {
     nudge: dx => choose(open + dx),
   });
 
-  const to = town => () => choose(ten.findIndex(a => a.town === town));
-  root.append(tells(say), tries([['Five airliners of one kind', to('Vancouver')], ['One plane, five times', to('Lake Tahoe')], ['Six lines, two planes', to('Enid')]]),
+  const to = rank => () => choose(ten.findIndex(a => a.rank === rank));
+  root.append(tells(say), tries([['One plane, twice', to(64)], ['Five lines at sea', to(63)], ['Two planes, both good', to(26)]]),
     h('figcaption', {}, NOTE));
   tell(1);
   const eye = watch(box, -Math.round(innerHeight * .35), on => { if (on) { going = true; eye.disconnect(); s.redraw(); } });

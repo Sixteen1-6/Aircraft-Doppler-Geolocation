@@ -204,7 +204,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
   }
   function sums(box) {
     const total = D.places[0].value, items = [...fits].sort((a, b) => a.number - b.number).map(f => [`${f.number}`, f.plane.name || f.plane.icao, f.plane.worth]);
-    const rest = Math.min(0, total - birds - items.reduce((a, b) => a + b[2], 0));
+    const rest = Math.min(0, (D.values[0] ?? alone) - items.reduce((a, b) => a + b[2], 0));      // values: two decimals, places only one
     if (missed.length) items.push(['', `${missed.length} not heard`, rest]);
     if (birds) items.push(['', 'the birds', birds]);
     const most = Math.max(total, items.reduce((a, b) => a + Math.max(0, b[2]), 0));
@@ -272,8 +272,8 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
       p('The share s says how much of the line lies on the curve: 1 is a perfect fit. Then ', RULE.PLANES ? many(RULE.PLANES) : 'many', ' random planes of the same day are laid on the same line, to see how often luck does as well.'),
       ...formula([mrow(i('s'), eq, over(mrow(sum('k'), sub(heard('w'), i('k')), sup(i('e'), mrow(minus, both(i('d'), i('k'), n(2)), o('/'), n(2), both(i('\u03c3'), i('k'), n(2))))), mrow(sum('k'), sub(heard('w'), i('k'))))),
         mrow(t('points'), eq, ln, over(mrow(i('P'), par(i('s'), o('|'), t('the right plane'))), mrow(i('P'), par(i('s'), o('|'), t('a random plane')))))],
-      'w is how loud second k of the line is, d how far it lies from the curve, \u03c3 how much an engine wanders. Points say how much likelier the right plane is to fit like this than a random one. They also count whether such a plane can be heard at all, and whether the note suits its type.'),
-      code('share'), code('worth')], fitting]);
+      'w is how loud second k of the line is, d how far it lies from the curve, \u03c3 how much an engine wanders. Points say how much likelier the right plane is to fit like this than a random one. They also count whether such a plane can be heard at all, and whether the notes in the sound are the ones that its type makes.'),
+      code('share'), code('worth'), code('notes')], fitting]);
     if (movable.length > 1) steps.push(['One place and one start for all of them', () => [
       p('One plane alone fits at thousands of places. So all curves must fit at the same place, with the same start time. The place and the start are moved until every curve lies on its line as well as it can:'),
       ...formula([mrow(under(i('min'), mrow(M, o(','), sub(i('T'), n(0)), o(','), sub(i('a'), i('j')))), sum('j'), sum('k'), sub(heard('w'), mrow(i('j'), i('k'))), sup(par(sub(heard('\u2113'), mrow(i('j'), i('k'))), minus, sub(i('q'), i('j')), par(M, o(','), sub(i('T'), n(0))), minus, sub(i('a'), i('j'))), n(2)))],
@@ -282,6 +282,7 @@ export function deck(host, {run: D, code: CODE, rules: RULE, lead: LEAD, tracks}
     steps.push(['Adding up, also what was not heard', () => [
       p('A plane that passed low and close should be in the recording. If it isn\'t, that counts against the place. The chance h to hear a plane was measured on recordings from known places.'),
       ...formula([mrow(t('total'), eq, sum('heard'), t('points'), plus, sum('missed'), ln, par(n(1), minus, i('h')))], 'A plane that is heard half of the time and wasn\'t costs ln(1 \u2212 0.5) = \u22120.7 points.'),
+      aircraft < fits.length && p('Some of these fly-overs are passes of the same plane. What it sounds like counts only once, however often it passes.'),
       p(missed.length ? `${missed.length} plane${missed.length > 1 ? 's' : ''} passed ${place} without being found in the sound.` : `No plane passed ${place} without being found in the sound.`,
         birds ? ` The birds count too: ${place} lies ${birds > 0 ? 'in' : 'outside'} the region they point to.` : ''), code('odds')], sums]);
     steps.push(['Could it be luck?', () => [

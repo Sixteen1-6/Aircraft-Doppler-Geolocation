@@ -19,7 +19,7 @@ from scipy.ndimage import uniform_filter1d
 
 from . import match
 from .ground import COLUMNS, ROWS, STEP
-from .lines import LONG, MOST, SHIFTS, SIDE
+from .lines import LONG, MOST, SIDE
 from .match import LEVELS, ODDS, ODDS_RANGE, PITCH_ERROR, SHIFT_ERROR, TOLERANCES, UNSEEN
 from .units import BIN, EAR_GPS, SOUND, cos_lat
 
@@ -55,9 +55,10 @@ class Candidates:
 
 def _shapes(lines):
     """Each line around its steepest moment, at the three scales. [scale, second, line]: level from there, one over the
-    squared tolerance (/ 8), strength per second; [scale, line]: ln of the steepness, and when it is reached."""
+    squared tolerance (/ 8), strength per second; [scale, line]: ln of the steepness, when it is reached, and the level
+    there."""
     level, close, strength = (np.zeros((3, LONG, MOST), np.float32) for _ in range(3))
-    steep, when = np.full((3, MOST), 99, np.float32), np.zeros((3, MOST), np.float32)
+    steep, when, there = np.full((3, MOST), 99, np.float32), *np.zeros((2, 3, MOST), np.float32)
     s = np.arange(LONG)
     for j, line in enumerate(lines):
         heard = np.flatnonzero(line.strength)
@@ -76,12 +77,13 @@ def _shapes(lines):
             when[q, j] = line.middle + i - SIDE + between
             k = s - SIDE + i                           # the line's second for each second from the steepest moment
             ok = (k >= 0) & (k < LONG)
+            there[q, j] = np.interp(i + between, s, smooth)
             level[q, ok, j] = smooth[k[ok]] - np.interp(i + between, s, smooth)
             strength[q, ok, j] = line.strength[k[ok]] / line.strength.sum()
             pitch, time = TOLERANCES[0]
             error = (pitch * (PITCH_ERROR + SHIFT_ERROR * np.abs(level[q, ok, j]))) ** 2 + (time * slope[k[ok]]) ** 2
             close[q, ok, j] = 1 / error / 8
-    return steep, when, level, close, strength
+    return steep, when, there, level, close, strength
 
 
 @nb.njit(cache=True, nogil=True, fastmath=True, error_model="numpy")
@@ -164,7 +166,7 @@ def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines,
     lists that there for _company. Otherwise it lays each curve on the lines whose bit is set in pair_open.
 
     The loops over points and lines have fixed lengths, so that they run in vector registers."""
-    steep, when, level, close, strength = shapes
+    steep, when, there, level, close, strength = shapes
     lines, samples, n, glance = len(heard.t), len(sky.t), 0, len(tests) > 0
     one, zero, quarter = np.float32(1), np.float32(0), np.float32(0.25)
     gentlest = steep[:, :lines].min() - 0.5
@@ -295,7 +297,8 @@ def _vote(sky, heard, pair_i, pair_cell, pair_far, pairs, row0, starts, cosines,
         for j in range(lines):
             if open_[j] == zero or not (pair_open[p] | pair_open[p] >> 16) >> j & 1:
                 continue
-            value = match.look_up(table[j], min(1.0, got[j])) + match.note_worth(notes, kind, heard.spacing[j], SHIFTS)
+            value = match.look_up(table[j], min(1.0, got[j])) + match.rough_note_worth(
+                notes, kind, j, heard.spacing[j], there[q, j] - centre - note[j])
             if value >= GOOD:
                 if n < len(vote_cell):
                     vote_cell[n], vote_t[n], vote_line[n], vote_i[n] = cell, start[j], j, i
@@ -397,10 +400,10 @@ def sweep(day, sky, lines, table, notes, starts, length, need=2, cores=1, parts=
     length = sound[-1, 1]
     heard, shapes = match.as_arrays(lines), _shapes(lines)
     table = table[0]                                   # what a share is worth at the widest tolerance
-    top = max(0.0, float(notes.max()))
+    top = np.maximum(max(0.0, float(notes.classes.max())), notes.quick.max((1, 2), initial=0.0))       # of each line
     least = np.full(MOST, 9, np.float32)               # the share from which a match with each line can be GOOD
     for j in range(len(lines)):
-        good = np.flatnonzero(table[j] + top >= GOOD)
+        good = np.flatnonzero(table[j] + top[j] >= GOOD)
         least[j] = max(SEEN, good[0] / LEVELS) if len(good) else 9
     cosines = np.array([cos_lat(r * STEP) for r in range(ROWS)])
     south, north = np.minimum.reduceat(day.y, day.first), np.maximum.reduceat(day.y, day.first)

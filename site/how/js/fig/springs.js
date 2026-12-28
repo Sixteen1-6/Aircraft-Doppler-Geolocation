@@ -1,4 +1,4 @@
-// Five planes hold the microphone like springs, and the start of the recording too. How hard each one holds, and in which
+// The planes hold the microphone like springs, and the start of the recording too. How hard each one holds, and in which
 // direction, follows from the program's least squares (flyby/solve.py) for the real flights and the real lines. Pull the
 // microphone away and let it go, unhook a plane, or shake it.
 import {stage, watch, calm, C, text, line, dot, plane, pin} from '../lib/stage.js';
@@ -21,6 +21,7 @@ const ALONE = [
   'Plane 4 flew almost straight, 8 kilometres away. Its line falls gently and leaves a lot of room.',
   'The helicopter flew in bends, so every moment sounds a little different. No other plane holds the microphone better by itself.',
 ];
+const FOUR = '1235';                                          // the planes that the program's answer counts: plane 4 is out of its reach by a few hundred metres
 const SHAKES = 200;
 const TWO = [0, 1], THREE = [0, 1, 2];
 const TURNED = {1: [0, 1], 2: [1, 0], 3: [1, 1], 4: [0, 0], 5: [1, 1]};           // on which side the hard and the soft spring of a plane stand: where there is room
@@ -103,7 +104,8 @@ const time = t => [t / 3600, t / 60 % 60, t % 60].map(v => String(Math.floor(v))
 export default async function mount(root) {
   const [F, {answer}] = await Promise.all([flyby(), json('places.json')]), exact = answer.off / Math.hypot(answer.east, answer.north);
   const home = [exact * answer.east, exact * answer.north, answer.start];         // the file rounds each to whole metres
-  const planes = hooked(F, home), rests = new Map([['12345', home], ['', home]]), r = random(11);
+  const planes = hooked(F, home), rests = new Map([[FOUR, home], ['', home]]), r = random(11);
+  Object.assign(planes[3], {on: false, u: 0});                // where the other sets of planes rest is searched for when they are hooked on
   let x = [...home], v = [0, 0, 0], rest = home, search = null, pulled = null, shake = null;                    // the motion: metres east, north, and seconds
   let shape = null, mid = [...home], V = null, k = 0, trail = [], dots = [], told = 0;                          // what is drawn, which follows a little later
 
@@ -215,7 +217,7 @@ export default async function mount(root) {
   // ---- words and numbers
   const say = says(), away = readout('Off by', 'you'), size = readout('The spot', 'you'), start = readout('The start', 'you');
   const metres = m => m < 995 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
-  const whole = 2 * IN * ellipse(inverse(stiff())).long;       // m: how long the spot is with all five
+  const whole = 2 * IN * ellipse(inverse(stiff())).long;       // m: how long the spot is with these four
   function tell() {
     const spread = inverse(stiff()), E = ellipse(spread), long = 2 * IN * E.long, wide = metres(2 * IN * E.wide);
     away.set(metres(Math.hypot(x[0], x[1])), 'from where it really stood');
@@ -234,9 +236,11 @@ export default async function mount(root) {
       const pulls = on.map(p => Math.hypot(...force(p).slice(0, 2)));
       return `Plane ${n[pulls.indexOf(Math.max(...pulls))]} pulls back hardest.`;
     }
-    if (n.length === 5) return 'Pull the microphone away and let go. Five planes swing it back to 46 metres from where it really stood.';
-    if (n.length < 4) return `Planes ${n.slice(0, -1).join(', ')} and ${n.at(-1)} hold it. ${safe}`;
-    const gone = planes.find(p => !p.on), without = `Without ${gone.copter ? 'the helicopter' : `plane ${gone.n}`}`;
+    if (names() === FOUR) return `Pull the microphone away and let go. Four planes swing it back to ${metres(Math.hypot(...home.slice(0, 2)))} from where it really stood.`;
+    if (n.length === 5) return `Plane 4 pulls too now, and it comes to rest ${metres(Math.hypot(...rest.slice(0, 2)))} from where it really stood. ${safe}`;
+    const gone = planes.filter(p => p.n !== 4 && !p.on);
+    if (gone.length > 1 || planes[3].on) return `Planes ${n.slice(0, -1).join(', ')} and ${n.at(-1)} hold it. ${safe}`;
+    const without = `Without ${gone[0].copter ? 'the helicopter' : `plane ${gone[0].n}`}`;
     return `${without} ${longer < 1.1 ? 'the others hold it almost as firmly.' : `it hangs looser: the spot is ${longer.toFixed(1)} times as long.`} ${safe}`;
   }
 
@@ -273,16 +277,18 @@ export default async function mount(root) {
     go();
   }
   const ticked = () => set(planes.filter((p, i) => boxes[i].checked).map(p => p.n));
-  const boxes = planes.map(p => h('input', {type: 'checkbox', checked: true, 'aria-label': `Plane ${p.n}`, onchange: ticked}));
+  const boxes = planes.map(p => h('input', {type: 'checkbox', checked: p.on, 'aria-label': `Plane ${p.n}`, onchange: ticked}));
   const which = h('fieldset', {class: 'choice'}, h('legend', {}, 'Planes that hold it'), ...planes.map((p, i) => h('label', {}, boxes[i], h('span', {}, String(p.n)))));
   root.append(tells(say, away, start, size), row(which, button(`Shake it ${SHAKES} times`, shakeIt, {main: true})), tries([
     ['Only plane 1', () => set([1])],
     ['Only plane 2', () => set([2])],
     ['Only the helicopter', () => set([5])],
-    ['Without plane 2', () => set([1, 3, 4, 5])],
-    ['All five', () => set([1, 2, 3, 4, 5])],
+    ['Without plane 2', () => set([1, 3, 5])],
+    ['Plane 4 too', () => set([1, 2, 3, 4, 5])],
+    ['The first four', () => set([1, 2, 3, 5])],
   ]), h('figcaption', {}, 'Each plane holds the microphone with a hard spring and, at right angles to it, a soft one. The plane is drawn at the hard one. '
-    + 'How hard they are follows from the real flights, the real lines and the program’s own calculation. The start is held in the same way, so the second hand swings along. '
+    + 'How hard they are follows from the real flights, the real lines and the program’s own calculation. Its answer counts planes 1, 2, 3 and 5, so plane 4 hangs loose at first. '
+    + 'The start is held in the same way, so the second hand swings along. '
     + 'Only the pace of the swinging is made for the eye.'));
 
   const grip = s.handle({

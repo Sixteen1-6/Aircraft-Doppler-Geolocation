@@ -3,15 +3,16 @@
 import {stage, watch, calm, C, text, line, dot} from '../lib/stage.js';
 import {row, button, slider, says, tells, h} from '../lib/ui.js';
 import {clamp, random} from '../lib/physics.js';
+import {FOUND} from '../lib/flyby.js';
 import {counter} from './vote-count.js';
 import {turn} from './vote-clock.js';
 
-const HERE = [-27, -38], AGREE = 14;                          // m: the place that the program found; s: votes this close agree
+const AGREE = 14;                                             // s: votes this close agree
 const PACE = 40, LONGEST = 20;                                // comparisons a second on both sides, more if the left one would take longer than this, s
 const thousands = n => n.toLocaleString('en-US');
 
 export default async function mount(root) {
-  const {votes, best} = await counter()(HERE), draws = random(12), five = best.map(i => votes[i]);
+  const {votes, best} = await counter()(FOUND.pin), draws = random(12), five = best.map(i => votes[i]);
   const others = votes.filter(v => !five.includes(v)).map(v => [draws(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
   let list = [], looks = [], pairs = 0, age = 0, L = null, web = null;                 // looks: the comparisons on the right; web: those on the left as far as they are drawn
 

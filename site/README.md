@@ -41,9 +41,9 @@ They need the program's packages, which are listed at the top of [`locate`](../l
 | `local.json`, `us.json` | the coast around Oyster Bay, and the outlines of the states. The other scripts take the origin and the size of the first map from here | [`tools/local.py`](tools/local.py), from two npm map packages that it names |
 
 The five planes and the map with the microphone are the walkthrough's: `app.js` borrows the program's measure
-(`how/js/lib/flyby.js`) with `lines.json`, `near.bin` and `land.bin`, and the plane that flies past "How it works"
-(`how/js/fig/scene-sound.js`). The strip under "Where was yours made?" is put together from `sound.webp`, `tracks.webp`
-and `local.json`.
+(`how/js/lib/flyby.js`) with `lines.json`, `near.bin`, `notes.bin` and `land.bin`, and the plane that flies past "How it
+works" (`how/js/fig/scene-sound.js`). The strip under "Where was yours made?" is put together from `sound.webp`,
+`tracks.webp` and `local.json`.
 
 The five steps under the map read their numbers from `day.json`. These are written by hand and have to follow the
 program:
@@ -91,9 +91,9 @@ Its data files are in `how/data/`:
 | Script | Makes | Needs |
 | --- | --- | --- |
 | [`tools/search.py`](tools/search.py) `sound` | what the program heard: `log.webp` and `log-raw.webp` (the hour with and without the cleaning), `stacks.webp` (each line with its harmonics on top of each other), `tones.webp`, `heard.json` (every find) | the recording |
-| `search.py` `sky` | `lines.json` (the fifteen lines, what a share of each is worth, who passed at that moment) and `near.bin` (the day's flights near the microphone): all that `flyby.js` works with | the folder of `./locate --data` with the day in it |
+| `search.py` `sky` | `lines.json` (the fifteen lines, what a share of each is worth, who passed at that moment), `near.bin` (the day's flights near the microphone) and `notes.bin` (what it is worth if a line sounds like a type of aircraft): all that `flyby.js` works with | the folder of `./locate --data` with the day in it |
 | `search.py` `crowd` | `crowd.bin`: random planes of the day to throw at a line | the same |
-| `search.py` `places` | what the search left: `places.json` (counts, the 999 places, who flew at the best ones, luck, the answer), `rain.bin` and `rain.webp` (all 442,466 places), `land.bin` (the points around the microphone) | the same |
+| `search.py` `places` | what the search left: `places.json` (counts, the 1,000 places, who flew at the best ones, luck, the answer), `rain.bin` and `rain.webp` (all 433,251 places), `land.bin` (the points around the microphone) | the same |
 | `search.py` `fewer` | `fewer.json`: the verdict when some of the five planes are left out | the same, and most of an hour |
 | [`tools/names.py`](tools/names.py) | nothing by itself: the aircraft types and towns in words, for `search.py` | |
 | [`tools/how.py`](tools/how.py) `pictures planes day us` | the first three planes up close and the day as a film: `crop1-clean.webp` to `crop3-clean.webp`, `hour-clean.webp` (which only `locate/` shows), `pictures.json`, `planes.json`, `day.json`, `flights.bin`, `us.json` | the recording's spectrogram, and the day's flights from step 1 of [`walkthrough/oyster_bay/us/`](../walkthrough/oyster_bay/us/) |
@@ -107,13 +107,17 @@ write down the old results. `locate/states.json`, the map of the states on the p
 
 When the program changes, these have to follow:
 
-- `how/js/lib/flyby.js`, which repeats the rules and settings of `flyby/match.py`, `sweep.py` and `solve.py` by hand. To
-  check it, compare the points it gives with those in `places.json`: for the answer they agree within 0.4.
+- `how/js/lib/flyby.js`, which repeats the rules and settings of `flyby/match.py`, `notes.py`, `sweep.py` and `solve.py`
+  by hand. To check it, compare the points it gives with those in `places.json`: for each plane of the answer they agree
+  within 0.3.
 - The "In the program" lines. Most of them describe one or two files of `flyby/`: in `picture` `listen.py`, in `trace`
   `templates.py` and `lines.py`, in `line` `flights.py`, in `cross` and `country` `sweep.py`, in `score` and `quiet`
-  `match.py` and `solve.py`, in `luck` `verdict.py`, in `exact` `solve.py`. Those in `use` describe `./locate` itself.
+  `match.py`, `notes.py` and `solve.py`, in `luck` `verdict.py`, in `exact` `solve.py`. Those in `use` describe
+  `./locate` itself.
 - The numbers of this run in the text of `country`, `score`, `quiet`, `luck` and `exact`, and in their panels "Our hour
-  so far": 442,466 places, 999, 13.9 points ahead, luck once in 12,700 recordings, 46 m.
+  so far": 433,251 places, 1,000, 15.8 points ahead, luck once in 380,000 recordings, 47 m. The stories told of single
+  places, planes and runs belong to them: `account.js`, `coincidence.js`, `hearing.js`, `left-acts.js`, `quiet-odds.js`,
+  `top.js` and `tower.js` name some of them at the top.
 - The results in `tests`, and those with more clues in `hum`, by the same rule as on the front page. They come from
   [`docs/ACCURACY.md`](../docs/ACCURACY.md), and three pictures hold them as well: `results.js`, `told.js` and, for how long
   a recording should be, `longer.js`.

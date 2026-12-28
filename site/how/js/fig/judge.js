@@ -5,20 +5,20 @@ import {stage, calm, watch, C, FONT, text, line, dot, plane, pin, lut} from '../
 import {row, button, tries, says, readout, tells, live, h} from '../lib/ui.js';
 import {where, clamp, clock, ease, mix} from '../lib/physics.js';
 import {json, stacks} from '../lib/data.js';
-import {flyby, START, SIDE, LONG} from '../lib/flyby.js';
+import {flyby, START, FOUND, SIDE, LONG} from '../lib/flyby.js';
 import {view, scale} from '../lib/maps.js';
 import {byHand} from '../stamps.js';
 
-const FROM = [3000, -4000], ANSWER = [-27, -38];              // m east and north of the microphone: where the reader begins, and what the program found
+const FROM = [3000, -4000];                                   // m east and north of the microphone: where the reader begins
 const FRAME = [-9600, -6500, 8800, 11300], CLOSER = 3, WARM = 14;         // the map, m; how much closer it comes, and from how many points on
 const HIGH = 18, SLOT = 3.5, TALL = 49;                       // rows of pitch (half a percent) each way in a strip and between its rails; its pixels
 const SUITS = [4, 2, 3, 2, 2], WIDTH = {2: [.5, .5], 3: [1, .8], 4: [2, .8]};         // the tolerance that suits each plane at the right place (match.py)
-const MOST = 42, CELL = 250, CELLS = 96;                      // points of the best place; the map of where you have been: m a cell, cells a side
+const MOST = 47, CELL = 250, CELLS = 96;                      // points of the best place, by all five; the map of where you have been: m a cell, cells a side
 const NAMES = {'Piper Twin Comanche': 'Twin Comanche', 'Robinson R44 helicopter': 'R44 helicopter'};
 const GO = 'Let the computer do it', BEAT = 230;              // ms for one of its steps
 const VOTES = 'So the search has to begin near the right place, and the votes see to that.';
 const NOTE = 'Each strip is three minutes and 20 seconds long, and white where the line lies on the curve. The start of the recording may move by up to six seconds, '
-  + 'and the best one counts. The two marks at the tower stand at 42 points, the most that any place in the country has earned.';
+  + 'and the best one counts. The two marks at the tower stand at 47 points, the most that these five planes earn anywhere.';
 
 const earned = m => m.value > 0 ? Math.max(0, m.worth) : 0;
 const pm = s => { const t = Math.round(s) - 72000; return `4:${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')} pm`; };       // UTC to New York
@@ -58,7 +58,7 @@ export default async function mount(root) {
     for (const d of [1, .5]) { const c = top.start; look(c - d); look(c + d); }
     return top;
   }
-  const best = measure(ANSWER).each.map(m => m.points), level = (m, k) => m.points > best[k] / 2, five = () => now.each.every(level);
+  const best = measure(FOUND.pin).each.map(m => m.points), level = (m, k) => m.points > best[k] / 2, five = () => now.each.every(level);
   let mic = [...FROM], now = measure(mic);
 
   const picture = tall => {

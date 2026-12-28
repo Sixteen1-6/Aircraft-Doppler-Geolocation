@@ -1,4 +1,4 @@
-// Could it be luck? The 999 places as lights over the country at night, each as high as its points, and water that the reader
+// Could it be luck? The places that are left as lights over the country at night, each as high as its points, and water that the reader
 // raises until only one stands out. Lined up by height, the wrong ones show by themselves how seldom luck gets any higher.
 import {stage, watch, calm, C, FONT, HEAD, text, line, dot, pin, tip} from '../lib/stage.js';
 import {row, button, tries, says, tells, h} from '../lib/ui.js';
@@ -7,9 +7,9 @@ import {json} from '../lib/data.js';
 import {joined} from '../lib/maps.js';
 
 const TOP = 45, DEEP = .8;                                    // points: the top of the scale; how much farther away the northern border is
-const LEFT = 3.1, RIGHT = -4.75;                             // the scale of the row, from 1,260 places to one in 56,000 recordings
+const LEFT = 3.1, RIGHT = -6.1;                              // the scale of the row, from 1,260 places to one in 1.3 million recordings
 const MOVE = 2.6, RING = .9;                                 // s: to line up, and how long a ring on the water lasts
-const TENS = [1000, 100, 10, 1, .1, .01, .001, 1e-4], SURE = .02;
+const TENS = [1000, 100, 10, 1, .1, .01, .001, 1e-4, 1e-5, 1e-6], SURE = .02;
 const NIGHT = '#061a38';
 
 const num = v => v.toLocaleString('en-GB');
@@ -21,8 +21,8 @@ export const often = e => {
 };
 
 export default async function mount(root) {
-  const [{places, accounts, tail, answer}, us] = await Promise.all([json('places.json'), json('us.json')]);
-  const points = Float32Array.from(places, p => p[2]), N = points.length, OURS = answer.points, LAST = points[1];         // the best first
+  const [{places, accounts, tail}, us] = await Promise.all([json('places.json'), json('us.json')]);
+  const points = Float32Array.from(places, p => p[2]), N = points.length, OURS = points[0], LAST = points[1];         // the best first
   const towns = new Map(accounts.map(a => [a.rank - 1, a]));
   const above = p => { let a = 0, b = N; while (a < b) { const m = a + b >> 1; if (points[m] > p) a = m + 1; else b = m; } return a; };
   // How many wrong places reach p points: counted as long as there are any, and then as the program reckons (by_luck in verdict.py).
@@ -198,7 +198,7 @@ export default async function mount(root) {
     g.save(); g.globalAlpha = alpha;
     for (const n of TENS) {
       line(g, [[at(n), G.Y(TOP)], [at(n), base + 4]], {color: n === 1 ? '#ffffff55' : C.faint, width: 1});
-      if (!small || ![10, .1, .001].includes(n)) text(g, num(Math.round(n < 1 ? 1 / n : n)), at(n), y, {size, color: C.soft, align: 'center', base: 'top'});
+      if (!small || ![100, 10, .1, .001, 1e-5].includes(n)) text(g, num(Math.round(n < 1 ? 1 / n : n)), at(n), y, {size, color: C.soft, align: 'center', base: 'top'});
     }
     const [here, else_] = small ? ['in our hour', 'one in so many recordings'] : ['so many wrong places in our recording', 'one wrong place in so many recordings'];
     text(g, here, mix(L, at(1), .5), y + 18, {size, color: C.soft, align: 'center', base: 'top'});
@@ -210,7 +210,7 @@ export default async function mount(root) {
     for (let e = Math.log10(tail.k); e > RIGHT; e -= .1) way.push([at(10 ** e), Y(height(10 ** e))]);
     line(g, way.slice(0, Math.max(2, Math.round(way.length * clamp((turn - .72) / .28, 0, 1)))), {width: 1.8, dash: [7, 6], alpha: .9 * alpha});
     if (turn < 1) return;
-    const x = at(Math.max(luck(level), 1.8e-5)), y = Y(level), sure = height(SURE);
+    const x = at(Math.max(luck(level), 10 ** RIGHT)), y = Y(level), sure = height(SURE);
     if (roomy) {
       text(g, `${LAST.toFixed(1)}, the best wrong place`, at(1) - 6, Y(LAST) - 14, {align: 'right', halo: C.bg});
       dot(g, at(SURE), Y(sure), 3.5, C.ink);
@@ -223,7 +223,7 @@ export default async function mount(root) {
   // ---- words and numbers in the picture
   function legend(g, alpha) {
     g.globalAlpha = alpha;
-    const words = G.small ? 'Each light is a place, as high as its points.' : `Each light is one of the ${N} places, as high as its points.`;
+    const words = G.small ? 'Each light is a place, as high as its points.' : `Each light is one of the ${num(N)} places, as high as its points.`;
     text(g, words, G.L, G.base + (G.small ? 28 : 33), {size: G.small ? 12 : 13, color: C.soft});
     g.globalAlpha = 1;
   }
@@ -239,7 +239,7 @@ export default async function mount(root) {
     if (out === 1) {
       stems(g, 0, n, i => [B[i], wet(i)], C.you, .6, 1.4);
       for (let i = 0; i < n; i++) circle(g, X[i], B[i], small ? 4 : 6, .8);
-      for (let i = 1; i < n; i++) beside(g, `${points[i].toFixed(1)} near ${towns.get(i).town}`, X[i], top(i) - 7, 9, {size, halo: NIGHT});
+      for (let i = 1; i < n; i++) beside(g, `${points[i].toFixed(1)}, ${towns.get(i).km} km from ${towns.get(i).town}`, X[i], top(i) - 7, 9, {size, halo: NIGHT});
     }
     pin(g, X[0], top(0) - 1, {size: small ? .72 : .9});
     beside(g, `${OURS.toFixed(1)} Oyster Bay`, X[0], top(0) - 13, 14, {size: small ? 13 : 15, bold: true, halo: into ? C.bg : NIGHT}, small || into > .5);
@@ -303,8 +303,8 @@ export default async function mount(root) {
   });
   root.append(tells(say), row(swap), tries([
     ['Raise it until one is left', () => { arrange(false); send([LAST + .6, 3.4]); }],
-    ['Follow their line up to our place', () => { arrange(true); send([16.5, 1.6], [16.5, 1.2], [OURS, 7]); }],
-  ]), h('figcaption', {}, 'These are the 999 places of the real search, with their real points. Point at a light, or tap it, to see where it is.'));
+    ['Follow their line up to our place', () => { arrange(true); send([15.5, 1.6], [15.5, 1.2], [OURS, 7]); }],
+  ]), h('figcaption', {}, 'These are the places that the real search kept, with their real points. Point at a light, or tap it, to see where it is.'));
   s.canvas.style.cursor = 'ns-resize';
 
   function by(p) { touched = true; aims = []; near = null; raise(lined && Math.abs(p - OURS) < .25 ? OURS : clamp(p, 0, 44)); s.play(); }
@@ -317,15 +317,15 @@ export default async function mount(root) {
     s.play();
   }
   function words() {
-    const n = above(level), e = luck(level), at = `${level.toFixed(1)} points`, [a, b] = often(e);
-    say.set(!lined ? n === N ? `${N} places, each as high as its points. At most one of them is right. Raise the water.`
+    const n = above(level), e = luck(level), more = Math.max(0, above(level + 3) - 1), at = `${level.toFixed(1)} points`, [a, b] = often(e);
+    say.set(!lined ? n === N ? `${num(N)} places, each as high as its points. At most one of them is right. Raise the water.`
       : n > 1 ? `At ${at}, ${num(n)} places still stand out of the water. The other ${num(N - n)} have gone under.`
         : n ? `Only one is left. The last wrong place went under at ${LAST.toFixed(1)} points. Could luck get as high as ours? Line them up and see.`
           : `Now our place has gone under too. That takes ${OURS.toFixed(1)} points.`
-      : e >= 1 ? `${num(e)} wrong place${e > 1 ? 's reach' : ' reaches'} ${at}. Three points more, and there are about ten times fewer.`
+      : e >= 1 ? `${num(e)} wrong place${e > 1 ? 's reach' : ' reaches'} ${at}. Three points higher there ${more > 1 ? `are ${num(more)}` : more ? 'is only one' : 'is none'}.`
         : Math.abs(level - OURS) < .06 ? `This is as high as our place. Luck gets there in ${a} of ${b} recordings.`
           : `No wrong place got this far here. Go on along their line: luck reaches ${at} in ${a} of ${b} recordings.`);
-    s.say(`${lined ? `${N} places in a row, sorted by height` : `${N} places on a map of the United States, each as high as its points`}, and water at ${at}. ${say.textContent}`);
+    s.say(`${lined ? `${num(N)} places in a row, sorted by height` : `${num(N)} places on a map of the United States, each as high as its points`}, and water at ${at}. ${say.textContent}`);
   }
   words();
   const eye = watch(box, -Math.round(innerHeight * .25), on => { if (!on) return; eye.disconnect(); if (!touched) { aims = [{to: 18.5, long: 2.6}]; s.play(); } });
