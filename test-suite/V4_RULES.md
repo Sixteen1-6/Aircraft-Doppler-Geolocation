@@ -398,6 +398,11 @@ three ways. 3. 0.25 for planes (0.19 to 0.34, 90 % range from drawing the places
 0.36). With the start an hour off 90 planes would have been due and 4 were "heard", so that much is luck. 14 of the 43
 have fewer than two fly-overs and can't be located at all.
 
+**Version 4.8 was asked the same 387 questions** on 2026-12-27 and 28, the auditor's ten again by the auditor. 1. 1 of
+258, the same question as before, and 0 of 129. 2. One recording is located at the right place in all three ways, and
+another one with the start as well as it is known. That start had been worked out from the planes in it, at the right
+place, as for three others of the 43. 3 wasn't counted again.
+
 ## Version 4.6: the hum is on from the start
 
 Version 4.6 uses the hum of the power grid unless it is turned off. The search is that of 4.5, and with `--no-hum` every

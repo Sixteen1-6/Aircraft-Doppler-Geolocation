@@ -1,4 +1,4 @@
-// The scene before the part "The answer": the 999 places that are left stand as its title, one lamp for each. Scrolling lifts every
+// The scene before the part "The answer": the places that are left stand as its title, one lamp for each. Scrolling lifts every
 // lamp as high as the points of its place. One after the other they stop, and one goes on far above the rest, like a lighthouse.
 import {scene} from '../lib/scene.js';
 import {C, text, watch} from '../lib/stage.js';
@@ -9,7 +9,7 @@ import {title} from './scene-type.js';
 import {glowing, paper, part, slow} from './night.js';
 
 const WORDS = ['The', 'answer'], FIRST = .38, FULL = 2 * Math.PI;      // so much of the ink of the title belongs to its first word
-const TOP = 42, TILT = .42, TURN = .12;                                // points; how the camera looks down at the end, and how far it has gone round
+const TOP = 41, TILT = .42, TURN = .12;                                // points; how the camera looks down at the end, and how far it has gone round
 const HALO = 4.4, SHADES = 12, ROUND = 10;                             // the light around a lamp, in radii of it; pictures of lamps; seconds for one turn of the light
 const pink = alpha => `rgba(255, 106, 169, ${alpha})`, hump = (v, wide) => Math.exp(-((v / wide) ** 2)), round = v => v - FULL * Math.round(v / FULL);
 
@@ -24,13 +24,13 @@ export default async function mount(root) {
   const X = new Float32Array(n), Z = new Float32Array(n), bear = new Float32Array(n), at = new Float32Array(3 * n), bright = new Float32Array(n), foot = new Float32Array(3);
   let L = null;
 
-  const label = 'The answer. 999 lamps stand as these words. They rise on beams of light, each as high as the points of a place. '
-    + 'One of them, with 42.0 points, comes out far above all the others. The next one has 28.1.';
+  const [first, second] = points.map(p => p.toFixed(1)), label = 'The answer. A thousand lamps stand as these words. They rise on beams of light, each as high as the points of a place. '
+    + `One of them, with ${first} points, comes out far above all the others. The next one has ${second}.`;
   const s = scene(root, {label, rest: 1, draw(g, w, h, u, t, dt) {
     if (L?.w !== w || L.h !== h) L = layout(g, w, h);
     hand.on += (hand.to - hand.on) * Math.min(1, dt * 4);
     hand.to *= Math.exp(-dt * .5);
-    const lean = slow(part(u, .04, .5)), level = TOP * part(u, .12, .68), alone = slow(part(level, 24, 14)), on = slow(part(u, .8, .12));
+    const lean = slow(part(u, .04, .5)), level = TOP * part(u, .12, .68), alone = slow(part(level, 21, 14)), on = slow(part(u, .8, .12));
     const eye = camera(lean, t), {mid, turn, k} = eye, beams = new Path2D(), angle = 3.7 - FULL * t / ROUND, shine = w * ((t / 7 % 1) * 1.8 - .9), low = mix(.6, .3, alone);
     for (let i = 0; i < n; i++) {
       const near = hand.on > .01 ? hand.on * hump(Math.hypot(at[3 * i] - hand.x, at[3 * i + 1] - hand.y), L.reach) : 0;       // a pointer or a finger lifts the lamps around it
@@ -87,10 +87,10 @@ export default async function mount(root) {
     glowing(g, x, y, Math.max(5, 2.7 * L.r) * k * alone * strong);
     if (!on) return;
     g.globalAlpha = on;
-    text(g, '42.0 points', x + Math.max(16, 9 * L.r), y + 6, {size, head: true});
+    text(g, `${first} points`, x + Math.max(16, 9 * L.r), y + 6, {size, head: true});
     let top = at[4];                                         // the next one: its number stands above it and above its neighbours
     for (let i = 2; i < 80; i++) if (Math.abs(at[3 * i] - x1 - 14) < 28) top = Math.min(top, at[3 * i + 1]);
-    text(g, '28.1', x1 - 3, top - 3 * L.r - 3, {size: size - 2, head: true, color: C.soft});
+    text(g, second, x1 - 3, top - 3 * L.r - 3, {size: size - 2, head: true, color: C.soft});
     g.globalAlpha = 1;
   }
   // The light that it sends round. It falls a little.

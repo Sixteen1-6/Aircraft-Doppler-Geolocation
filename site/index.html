@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Aircraft Doppler geolocation</title>
-<meta name="claude:search" content="Project website for an open-source program that works out where a recording was made from the planes heard in it. Step through a US map from 46,314 aircraft to one place 46 metres from the microphone, see five planes in an hour of sound, drag a microphone until all five fit, read the results of a blind test and the limits, send a recording of your own to be located, and get the code. Deep chart blue and white with magenta marks; a landing page and demo.">
+<meta name="claude:search" content="Project website for an open-source program that works out where a recording was made from the planes heard in it. Step through a US map from 46,314 aircraft to one place 47 metres from the microphone, see five planes in an hour of sound, drag a microphone until all five fit, read the results of a blind test and the limits, send a recording of your own to be located, and get the code. Deep chart blue and white with magenta marks; a landing page and demo.">
 <meta name="description" content="Work out where a recording was made from the planes heard in it, matched against public flight data.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -149,12 +149,12 @@
       <li><b>It needs small planes.</b> At least two different ones with propellers must pass, and four are better. Helicopters count too. Jets roar without a steady tone, so they don’t help.</li>
       <li><b>It needs the date, in UTC.</b> A start time isn’t required, but it helps. With only the date, expect no answer more often than a right one.</li>
       <li><b>It covers the lower 48 states.</b> Planes that don’t broadcast their position can’t be matched.</li>
-      <li><b>It needs some quiet.</b> Crowds and music drown the planes. Of 43 recordings that other people had made, 36 of them with phones in crowds, none was put at the right place, and one was put at a wrong one. Winter is untested.</li>
+      <li><b>It needs some quiet.</b> Crowds and music drown the planes. Of 43 recordings that other people had made, 36 of them with phones in crowds, it finds the place of two, one of them only if it knows the start to 15 seconds. Before it compared the sound of the aircraft, it found none and once named a wrong place. Winter is untested.</li>
       <li><b>A result is a lead, not proof.</b> Check it another way before you rely on it.</li>
     </ul>
     <div class="care">
       <h3>If you post recordings</h3>
-      <p>Low hums in the background can place a recording, even an hour of what sounds like nothing. The safest way is to replace the sound. To keep it, cut everything below 2,000&nbsp;Hz with the steepest filter your sound editor has. After that, the program no longer found the place of the hour above. What stays can still tell the time and the region, through the hum of the power grid and the birds. Leaving out the date makes any search like this one far harder.</p>
+      <p>Low hums in the background can place a recording, even an hour of what sounds like nothing. The safest way is to replace the sound. To keep it, cut everything below 2,000&nbsp;Hz with the steepest filter your sound editor has. After that, the program no longer found the place of the hour above. What stays can still tell the time and the region, through the hum of the power grid and the birds. Leaving out the date makes any search like this one far harder, but not impossible.</p>
       <p>We built this for research, for teaching and for checking your own recordings. Please don’t use it to find or follow someone without their consent.</p>
     </div>
   </div>

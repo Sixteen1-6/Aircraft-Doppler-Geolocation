@@ -5,9 +5,9 @@ import {stage, watch, calm, C, text, line, dot, plane, pin} from '../lib/stage.j
 import {row, button, toggle, tries, readout, says, tells, h} from '../lib/ui.js';
 import {clamp, ease, mix, km, random} from '../lib/physics.js';
 import {json, bytes} from '../lib/data.js';
-import {flyby, START} from '../lib/flyby.js';
+import {flyby, START, FOUND} from '../lib/flyby.js';
 
-const TEN = Math.log(10), MOST = 45;                          // points: a sheet, which is ten times likelier; for so many there is room in the picture
+const TEN = Math.log(10), MOST = 50;                          // points: a sheet, which is ten times likelier; for so many there is room in the picture
 const FAR = 13600, NEAR = 3900;                               // m from the middle to the edge of the model: all of it, and from close by
 const LOW = [32, 41], TURN = -.42;                            // from how many degrees above the table it is seen, on wide and on narrow stages; how it is turned at first, radians
 const CLOCKS = [-3, -2, -1, 0, 1, 2, 3];                      // s: starts of the recording that are tried at every place; the best one counts
@@ -18,7 +18,7 @@ const half = [0];
 while (half.at(-1) < 14000) half.push(half.at(-1) + (half.at(-1) < 800 ? 100 : half.at(-1) < 4000 ? 200 : 400));
 const AXIS = [...half.slice(1).map(v => -v).reverse(), ...half], N = AXIS.length, M = N * N;
 const CELL = Uint8Array.from({length: 281}, (_, i) => Math.min(N - 2, AXIS.filter(v => v <= i * 100 - 14000).length - 1));         // the line of the grid before any place
-const OUT = Float32Array.from({length: M}, (_, q) => Math.hypot(AXIS[q % N], AXIS[Math.floor(q / N)])), SHEETS = 20;             // m from the middle
+const OUT = Float32Array.from({length: M}, (_, q) => Math.hypot(AXIS[q % N], AXIS[Math.floor(q / N)])), SHEETS = 22;             // m from the middle
 // How an outline runs through a cell of the grid, by which of its corners are higher (1, 2, 4, 8 from the south-west against the clock).
 // Sides: 0 south, 1 east, 2 north, 3 west. The higher ground is on the left. 21 and 26: opposite corners, joined across the middle.
 const RUNS = {1: [[0, 3]], 2: [[1, 0]], 3: [[1, 3]], 4: [[2, 1]], 5: [[0, 3], [2, 1]], 6: [[2, 0]], 7: [[2, 3]], 8: [[3, 2]], 9: [[0, 2]], 10: [[1, 0], [3, 2]],
@@ -41,7 +41,7 @@ const PAPER = Array.from({length: 19}, (_, i) => {
 
 export default async function mount(root) {
   const [{land}, F, raw] = await Promise.all([json('planes.json'), flyby(), bytes('land.bin')]), r = random(3);
-  const {pin: summit, start: BEGAN} = F.settle([-27, -38], START + .2).at(-1);                 // the top, as this measure finds it
+  const {pin: summit, start: BEGAN} = F.settle(FOUND.pin, FOUND.start).at(-1);                 // the top, as this measure finds it
   const near = v => AXIS.reduce((best, a, i) => Math.abs(a - v) < Math.abs(AXIS[best] - v) ? i : best, 0);
   const TOP = near(summit[1]) * N + near(summit[0]);          // the place of the grid that stands for it
 

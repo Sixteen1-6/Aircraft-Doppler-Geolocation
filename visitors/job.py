@@ -54,8 +54,8 @@ STEP = "step: "                                # begins the lines in which the s
 GAP = "/*DATA*/null"                           # stands in the report page for its data
 # The functions that the slides of the mathematics (site/locate/deck.js) show, as they are in the program
 SHOWN = {"picture": ("listen", "picture"), "curve": ("match", "curve"), "share": ("match", "share"),
-         "worth": ("match", "worth"), "odds": ("match", "odds"), "solve": ("solve", "_pull"),
-         "luck": ("verdict", "by_luck"), "verdict": ("verdict", "decide")}
+         "worth": ("match", "worth"), "notes": ("notes", "worth"), "odds": ("match", "odds"),
+         "solve": ("solve", "_pull"), "luck": ("verdict", "by_luck"), "verdict": ("verdict", "decide")}
 
 
 class Refused(Exception):

@@ -7,7 +7,7 @@ import {clamp, ease, mix, random} from '../lib/physics.js';
 import {bytes, stacks} from '../lib/data.js';
 import {flyby, START, SIDE, LONG} from '../lib/flyby.js';
 
-const FOUND = [-27, -38], BEGAN = START + .2;                 // the place and the start that the program found
+const HERE = [0, 0];                                          // the right plane is laid on the line as it passed the real microphone
 const SLOTS = 40, BESIDE = 90;                                // slots of the pile; s that a plane passes too early or too late at most
 const STEP = 6, HELD = 35, MORE = 16;                         // crowd.bin: s from point to point, points of a curve; points put on at each end
 const SHORT = 14, TEN = Math.log(10);                         // a short line that nobody knows; points that are ten times
@@ -57,7 +57,7 @@ export default async function mount(root) {
     return {l, t, m, right: rights(RIGHT[t]), only: {...l, worth: l.worth.map((w, k) => k === t ? w : off)}, rows: [(top + low) / 2, Math.max(44, (top - low) / 2 + 14)],
       points(s) { const z = clamp(s * SLOTS - .5, 0, SLOTS - 1.001), k = Math.floor(z); return table[k] + (z - k) * (table[k + 1] - table[k]) - more; }};
   }
-  const cases = F.pairs(FOUND, BEGAN).map(m => make(m.l, m.best, m));
+  const cases = F.pairs(HERE, START).map(m => make(m.l, m.best, m));
   cases.push(make(F.lines[SHORT], 2));
   const usual = cases[1].m.share;                             // the short line has no plane: it gets the share of plane 2
 
@@ -71,9 +71,9 @@ export default async function mount(root) {
     const {l, m, t, only} = c, home = l.t - l.middle;
     let pts, note, share, zero = 0;
     if (who === 'right') {
-      const start = BEGAN - late, q = F.judge(l, m.f, FOUND, start, t);
+      const start = START - late, q = F.judge(l, m.f, HERE, start, t);
       ({note, share, closest: zero} = q);
-      ({pts} = F.drawn(l, m.f, FOUND, start, note));
+      ({pts} = F.drawn(l, m.f, HERE, start, note));
     } else {
       ({note, share} = F.lay(only, crowd[who], STEP, late));
       pts = crowd[who].map((v, i, a) => [home + late + (i - (a.length - 1) / 2) * STEP, v + note]);

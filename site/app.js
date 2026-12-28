@@ -238,7 +238,7 @@ $('ticks').innerHTML = [0, 10, 20, 30, 40, 50, 60].map(m => `<span style="--at:$
 
 // ---- find the microphone
 const BOX = [-18000, -14000, 18000, 14000];                  // m west, south, east and north of the microphone: also the area of land.bin
-const FITS = 3;                                              // points: the right plane fits its line this well 20 times as often as a random one
+const FITS = 3;                                              // points for the curve alone: the right plane fits its line this well 20 times as often as a random one
 const lab = (F, START, {land: shore}, {answer}) => {
   const [x0, y0, x1, y1] = BOX, GOAL = [answer.east, answer.north], pin = {x: 3500, y: -5500};
   const away = () => hypot(pin.x - GOAL[0], pin.y - GOAL[1]);
@@ -306,20 +306,21 @@ const lab = (F, START, {land: shore}, {answer}) => {
   };
 
   let now = [], start = START, said = '';
+  const lies = m => m.worth - m.sound >= FITS;
   const update = () => {
     const here = [pin.x, pin.y];
     start = F.clock(here, START);                            // like the program, it takes the start that suits each place best
     now = F.pairs(here, start);
     map();
     now.forEach((m, i) => {
-      const {X, Y, l, f} = planes[i], fits = m.worth >= FITS, ear = $(`ear${i}`);
+      const {X, Y, l, f} = planes[i], fits = lies(m), ear = $(`ear${i}`);
       m.curve = F.drawn(l, f, here, start, m.note, 110).pts.map(([s, row]) => [s + 100, row]);
       ear.querySelector('.here').setAttribute('d', line(m.curve.map(([s, row]) => [X(s), Y(row)])));
       ear.toggleAttribute('data-fits', fits);
       ear.querySelector('i').textContent = fits ? 'fits' : '';
       ear.setAttribute('aria-label', `Plane ${l.plane}, ${f.type}: ${fits ? 'fits' : 'does not fit'} here. Hear it`);
     });
-    const n = now.filter(m => m.worth >= FITS).length;
+    const n = now.filter(lies).length;
     const off = away() < 1 ? `${answer.off}\u00a0m` : `about ${number(Math.round(hypot(pin.x, pin.y) / 10) * 10)}\u00a0m`;
     const say = n === 5 ? `<b>All five fit</b> You are ${off} from the real microphone.` : `<b>${n} of 5</b> planes ${n === 1 ? 'fits' : 'fit'} here.`;
     if (say !== said) $('verdict').innerHTML = said = say;   // a screen reader reads out each change

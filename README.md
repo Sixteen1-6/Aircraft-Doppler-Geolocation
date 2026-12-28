@@ -121,9 +121,9 @@ day. The data centres see which day is asked for, never the sound. `--no-hum` av
 
 - At least two different propeller planes passing within a few kilometres, better four or more. Jets roar without a
   steady tone and don't help. One plane flying circles, as beside a training airfield, is not enough.
-- A place away from people and music. None of 43 recordings that others had made, 36 of them with phones in crowds, could
-  be located. They hear a quarter of the planes that a recorder in a quiet place hears
-  ([more](docs/ACCURACY.md#phones-among-many-people)).
+- A place away from people and music. Of 43 recordings that others had made, 36 of them with phones in crowds, only two
+  could be located, and one of these only with its start known to 15 seconds. They hear a quarter of the planes that a
+  recorder in a quiet place hears ([more](docs/ACCURACY.md#phones-among-many-people)).
 - Low frequencies: it listens between 36 and 850 Hz.
 - The right UTC date, inside the lower 48 states, with planes that broadcast their position.
 - Longer is much better, up to the three hours that were tried. Of 20 recordings begun at random by day, at places the

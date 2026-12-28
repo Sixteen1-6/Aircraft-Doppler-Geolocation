@@ -1,5 +1,5 @@
-// The same votes for a whole country: what each step of the search leaves, and the 442,466 places at its end, where two planes or more
-// agree on the start. Then: how few are left if you know roughly when the recording began.
+// The same votes for a whole country: what each step of the search leaves, and at its end the places where two planes or more agree on
+// the start. Then: how few are left if you know roughly when the recording began.
 import {stage, calm, C, text, line, dot, pin, tip} from '../lib/stage.js';
 import {row, button, slider, readout, says, tells, tries, h} from '../lib/ui.js';
 import {clamp, ease, mix, random} from '../lib/physics.js';
@@ -15,12 +15,12 @@ const KNOWN = [[DAY, 'only the date'], [21600, 'to 6 hours'], [10800, 'to 3 hour
   [900, 'to 15 minutes'], [300, 'to 5 minutes'], [120, 'to 2 minutes'], [60, 'to 1 minute'], [30, 'to 30 seconds'], [15, 'to 15 seconds']];
 /** Where the places pile up, on the map of us.json, and who makes them: a check made for this page. Places within 50 km. */
 const HEAPS = [
-  {button: 'Vancouver', name: 'Vancouver', x: 93.7, y: 13.3, n: 12829, side: 1,
-    words: '12,829 places lie around Vancouver. The Dash 8, an airliner with propellers, comes and goes there all day long. It has a part in nearly two thirds of them.'},
-  {button: 'Del Rio, Texas', name: 'Del Rio, Texas', x: 411, y: 517, n: 9150, side: -1,
-    words: '9,150 places lie around Del Rio. Military pilots learn to fly there, all in the same trainer, the T-6 Texan II. One single T-6 has a part in 1,605 of these places.'},
-  {button: 'One plane, 7,354 places', name: 'a desert in Texas', x: 312.3, y: 460.6, n: 7376, side: -1,
-    words: '7,376 places lie in one piece of desert near El Paso, and a single plane made all but 22 of them. A King Air 350 circled there for four hours, and its rounds agree with each other.'}];
+  {button: 'Boston', name: 'Boston', x: 909.6, y: 173.7, n: 8800, side: -1,
+    words: 'About 8,800 places lie around Boston, more than anywhere else. The Cessna 402, a small airliner with two propellers, comes and goes there all day long. It has a part in 43 of 100 of them.'},
+  {button: 'Vancouver', name: 'Vancouver', x: 95, y: 12.7, n: 7400, side: 1,
+    words: 'About 7,400 places lie around Vancouver. The Dash 8 is a larger airliner with propellers, and 147 of its flights came by here that day. It has a part in more than half of these places.'},
+  {button: 'One plane, 6,398 places', name: 'a desert in Texas', x: 307.4, y: 463.2, n: 6412, side: -1,
+    words: '6,412 places lie in one piece of desert near El Paso, and a single plane made all but 14 of them. A King Air 350 circled there for four hours, and its rounds agree with each other.'}];
 const AROUND = 50 / 4.9008;                                   // units: 50 km
 const thousands = n => n.toLocaleString('en-US');
 
@@ -254,11 +254,11 @@ export default async function mount(root) {
   root.append(tells(say, fits), row(when, reveal, again),
     tries([...HEAPS.map(q => [q.button, () => point(null, q)]), ['One of the best places', next]]),
     h('figcaption', {}, 'The numbers are from one run of the program with our recording. The map shows one flight in six, and all places as a glow. Dots are single places: all of them with a start up '
-      + 'to 5 minutes from the right one, and some of the others. White rings mark 45 of the best. Tap one to see who flew there. Who makes the heaps is a check made for this page.'));
+      + 'to 5 minutes from the right one, and some of the others. White rings mark 48 of the best. Tap one to see who flew there. Who makes the heaps is a check made for this page.'));
 }
 
 /** The places as lights: rain, 10,000 of the whole day in order of start; stay, places in order of how far their start is from the right one,
- *  each only once; glow, how thick all 442,466 lie, as a picture. */
+ *  each only once; glow, how thick all of them lie, as a picture. */
 function lights({n, x, y, start}, [many, some], {w, h: high, px}) {
   const p = Array.from({length: n}, (_, i) => ({x: x[i], y: y[i], t: start[i], off: Math.abs(start[i] - START)}));
   const stay = p.filter(({off}, i) => i < many ? off > 1800 : i < many + some ? off > 300 : true).sort((a, b) => a.off - b.off);
